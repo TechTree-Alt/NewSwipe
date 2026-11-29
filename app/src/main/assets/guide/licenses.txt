@@ -331,15 +331,16 @@ and Australian word list.  It is under the following copyright:
   OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
   SUCH DAMAGE.
 
-## Space Grotesk · Space Mono · Doto
-Nothing 모드의 글꼴 (본문·제목, 숫자·라벨, 점 행렬 제목)
+## Space Grotesk · Space Mono · Doto · Newsreader
+Nothing 모드의 글꼴 (본문·소제목, 숫자·라벨, 점 행렬 제목, 화면 제목)
 SIL Open Font License 1.1
 ~~~
 Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
 Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)
 Copyright 2024 The Doto Project Authors (https://github.com/oliverlalan/Doto)
+Copyright 2020 The Newsreader Project Authors (https://github.com/productiontype/Newsreader)
 
-변경 사항: 라틴 문자와 자주 쓰는 기호만 남기고(Doto는 대문자·숫자·몇 가지 기호), Space Grotesk는 굵기 400·500 두 가지, Doto는 둥근 점·굵기 700 한 가지만 남겨 크기를 줄였습니다. Doto는 좁은 글자(I, 쌍점, 온점, 대괄호)의 폭을 줄여 글자 사이 간격이 고르게 했습니다. 글꼴 이름은 바꾸지 않았습니다(예약된 글꼴 이름이 없는 글꼴입니다).
+변경 사항: 라틴 문자와 자주 쓰는 기호만 남기고(Doto는 대문자·숫자·몇 가지 기호), Space Grotesk는 굵기 400·500 두 가지, Newsreader는 광학 크기 16·굵기 400 한 가지, Doto는 둥근 점·굵기 700 한 가지만 남겨 크기를 줄였습니다. Doto는 좁은 글자(I, 쌍점, 온점, 대괄호)의 폭을 줄여 글자 사이 간격이 고르게 했습니다. 글꼴 이름은 바꾸지 않았습니다(예약된 글꼴 이름이 없는 글꼴입니다).
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -767,15 +768,16 @@ and Australian word list.  It is under the following copyright:
   OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
   SUCH DAMAGE.
 
-## Space Grotesk · Space Mono · Doto
-Fonts of the Nothing mode (body and titles, numbers and labels, dot-matrix titles)
+## Space Grotesk · Space Mono · Doto · Newsreader
+Fonts of the Nothing mode (body and headings, numbers and labels, dot-matrix titles, screen titles)
 SIL Open Font License 1.1
 ~~~
 Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
 Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)
 Copyright 2024 The Doto Project Authors (https://github.com/oliverlalan/Doto)
+Copyright 2020 The Newsreader Project Authors (https://github.com/productiontype/Newsreader)
 
-Changes: subset to Latin letters and common symbols (Doto: capitals, digits and a few symbols), Space Grotesk fixed to two weights (400 and 500), and Doto fixed to round dots at weight 700, to reduce size. Narrow Doto glyphs (I, colon, period, brackets) were given narrower widths so letters are evenly spaced. Font names are unchanged (none of these fonts declares a Reserved Font Name).
+Changes: subset to Latin letters and common symbols (Doto: capitals, digits and a few symbols), Space Grotesk fixed to two weights (400 and 500), Newsreader fixed to optical size 16 and weight 400, and Doto fixed to round dots at weight 700, to reduce size. Narrow Doto glyphs (I, colon, period, brackets) were given narrower widths so letters are evenly spaced. Font names are unchanged (none of these fonts declares a Reserved Font Name).
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

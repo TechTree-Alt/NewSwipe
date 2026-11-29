@@ -390,12 +390,13 @@ with Kiwi; Kiwi itself is not distributed.
 
 The Apache License, Version 2.0 text is in `LICENSE`.
 
-## Fonts of the Nothing mode (Space Grotesk, Space Mono, Doto)
+## Fonts of the Nothing mode (Space Grotesk, Space Mono, Doto, Newsreader)
 
 `app/src/main/res/font/nothing_grotesk.ttf`, `nothing_grotesk_medium.ttf` (Space Grotesk), `nothing_mono.ttf`
-(Space Mono) and `nothing_dot.ttf` (Doto) are used only by the Nothing design mode (`ui/Nothing.java`).
-They come from the Google Fonts repository (`ofl/spacegrotesk`, `ofl/spacemono`, `ofl/doto`) and were modified
-with fontTools to keep the app small: Space Grotesk is instanced at weights 400 and 500, Doto at round dots
+(Space Mono), `nothing_dot.ttf` (Doto) and `nothing_serif.ttf` (Newsreader) are used only by the Nothing design mode (`ui/Nothing.java`).
+They come from the Google Fonts repository (`ofl/spacegrotesk`, `ofl/spacemono`, `ofl/doto`, `ofl/newsreader`) and were modified
+with fontTools to keep the app small: Space Grotesk is instanced at weights 400 and 500, Newsreader at
+optical size 16 and weight 400, Doto at round dots
 (ROND 100) and weight 700 with narrower advance widths for its narrow glyphs (I, colon, period, brackets) so
 letters are evenly spaced, and all are subset to Latin letters and common symbols (Doto: capitals, digits and
 a few symbols), without hinting. The font names are unchanged; none of the fonts declares a Reserved Font Name.
@@ -409,6 +410,7 @@ Nothing is a trademark of its owner; NewSwipe is not affiliated with or endorsed
 Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
 Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)
 Copyright 2024 The Doto Project Authors (https://github.com/oliverlalan/Doto)
+Copyright 2020 The Newsreader Project Authors (https://github.com/productiontype/Newsreader)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
