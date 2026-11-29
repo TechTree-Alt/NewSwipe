@@ -3655,7 +3655,7 @@ public final class SettingsActivity extends Activity {
         if (at > 0 && list.getChildAt(at - 1) instanceof TextView) markItem((TextView) list.getChildAt(at - 1), box);
         if (Metro.on) widgets.fieldHeader(box, L.t("모드", "Mode"));   // 소제목은 피벗 이름이 되므로 목록 위에 옅은 머리글
         int current = prefs.metro() ? MODE_METRO : prefs.nothing() ? MODE_NOTHING : prefs.neumorphism() ? MODE_NEU : MODE_DEFAULT;
-        addModeRow(box, MODE_DEFAULT, current, L.t("기본", "Default"),
+        addModeRow(box, MODE_DEFAULT, current, "NewSwipe",
                 L.t("Material 3 Expressive에서 영감을 받은 NewSwipe의 기본 디자인입니다.",
                         "NewSwipe's default design, inspired by Material 3 Expressive."),
                 false, false, false);
