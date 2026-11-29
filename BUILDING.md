@@ -6,7 +6,7 @@ NewSwipe를 직접 빌드하고 서명하는 방법입니다. 사용법은 [READ
 
 | 항목 | 값 |
 |---|---|
-| JDK | 17 이상 (CI는 Temurin 21을 씁니다. 앱은 Java 17 문법으로 빌드됩니다) |
+| JDK | 21 이상 (CI는 Temurin 21을 씁니다. 앱은 Java 17 문법으로 빌드되지만, Robolectric이 SDK 36을 돌리려면 테스트 JVM이 21이어야 합니다) |
 | Android SDK | 플랫폼 36 (`compileSdk = 36`). `ANDROID_HOME`을 지정하거나 저장소 루트에 `local.properties`를 만들어 `sdk.dir=/경로/Android/sdk`를 적습니다 |
 | Gradle | 래퍼가 받습니다 (`gradle/wrapper/gradle-wrapper.properties`, 9.6.1) |
 | Android Gradle 플러그인 | 9.4.0 (`gradle/libs.versions.toml`) |
@@ -15,7 +15,13 @@ NewSwipe를 직접 빌드하고 서명하는 방법입니다. 사용법은 [READ
 
 키보드 창은 모든 Android 버전에서 하단 바 뒤까지 그리고(edge-to-edge), 하단 바·키보드 내비게이션 바·작업 표시줄이 가리는 만큼만 키를 위로 띄웁니다. 기준은 키보드 창이 받은 인셋뿐입니다 (`NewSwipeIME.applySystemInsets`).
 
-앱은 AndroidX 등 외부 라이브러리를 쓰지 않습니다. 의존성은 단위 테스트용 JUnit뿐입니다.
+앱은 AndroidX 등 외부 라이브러리를 쓰지 않습니다. 의존성은 단위 테스트용 JUnit과 Robolectric뿐입니다.
+
+Robolectric은 Android 프레임워크(SDK 36)를 JVM에서 흉내 내 에뮬레이터 없이 테스트를 돌립니다. 필요한 `android-all-instrumented` jar(약 220MB)는
+테스트 도중에 Robolectric이 직접 받지 않고, Gradle이 의존성으로 받아 `app/build/robolectric-jars`에 모은 뒤 Robolectric을 오프라인 모드로
+돌립니다(`app/build.gradle.kts`). Maven Central이 이 큰 jar를 IP별 다운로드 한도로 막는 일이 잦아(429), `org.robolectric`은 Google이 운영하는
+Maven Central 미러에서 받습니다(`settings.gradle.kts`). Robolectric 버전을 올릴 때는 `gradle/libs.versions.toml`의
+`robolectric-android-all`도 그 버전이 SDK 36에 쓰는 값으로 맞춰야 합니다.
 
 ## 빌드 명령
 
