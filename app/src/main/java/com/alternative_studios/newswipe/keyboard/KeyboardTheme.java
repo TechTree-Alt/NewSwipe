@@ -106,16 +106,16 @@ public final class KeyboardTheme {
         neuPressedAccentDark = alpha(shadows[7]);   // 눌린 강조색 면의 안쪽 그림자는 모드와 상관없이 검은색
         neuDarkAccent = alpha(shadows[5]) | lo;
         if (this.nothing && dark) {
-            // Nothing (다크, 어두운 방의 계기판): OLED 검정 바탕, 글자 키는 한 단계 위 면(#1A1A1A), 기능키는 카드 면(#111111),
-            // 누르면 보이는 테두리 색(#333333)으로 밝아진다. 말풍선은 한 단계 위 면에 보이는 테두리.
+            // Nothing (다크, 어두운 방의 계기판): OLED 검정 바탕, 글자 키 #2C2C2C(검정과 1.5 : 1), 기능키 #1C1C1C(1.24 : 1, 글자 키와
+            // 1.2 : 1), 누르면 #484848로 밝아진다. 말풍선은 글자 키 면에 밝은 테두리.
             background = 0xFF000000;
-            key = 0xFF1A1A1A;
-            keyPressed = 0xFF333333;
-            functionKey = 0xFF111111;
+            key = 0xFF2C2C2C;
+            keyPressed = 0xFF484848;
+            functionKey = 0xFF1C1C1C;
             text = 0xFFE8E8E8;
             hint = 0xFF999999;
-            popup = 0xFF1A1A1A;
-            divider = 0xFF333333;
+            popup = 0xFF2C2C2C;
+            divider = 0xFF484848;
             lift = 0xFFFFFFFF;
         } else if (this.nothing) {
             // Nothing (라이트, 인쇄된 설명서): 회백색 종이 바탕, 흰 글자 키, 옅은 회색 기능키, 검은 잉크 글자.

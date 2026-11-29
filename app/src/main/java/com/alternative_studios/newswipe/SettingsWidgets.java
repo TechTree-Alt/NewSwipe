@@ -170,6 +170,8 @@ final class SettingsWidgets {
         int p = Ui.dp(c, 16);
         box.setPadding(p, Ui.dp(c, 8), p, Ui.dp(c, 8));
         if (NeuUi.on) NeuUi.card(box, Ui.dp(c, 20));   // Neumorphism: 바탕에서 부드럽게 솟아오른 카드
+        // Nothing (다크): 검정 바탕 위의 카드는 면 색만으로는 경계가 흐리므로 1dp 구분선 색 테두리를 더한다 (지침의 '1px solid --border').
+        if (Nothing.on && Nothing.dark) box.setBackground(Nothing.box(card, Nothing.border, Ui.dp(c, 1), Ui.dp(c, 16)));
         if (Metro.on) {
             // Metro에는 카드가 없다: 항목이 검정·흰 바탕 위에 바로 놓인다.
             box.setBackground(null);

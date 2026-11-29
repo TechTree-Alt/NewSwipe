@@ -46,9 +46,10 @@ public final class Nothing {
     /** 신호 빨강: 강조·되돌릴 수 없는 동작·오류. 두 모드에서 같다. */
     public static final int RED = 0xFFD71921;
 
-    // 다크 (계기판): OLED 검정 위에 빛나는 흰 데이터.
-    public static final int DARK_BLACK = 0xFF000000, DARK_SURFACE = 0xFF111111, DARK_RAISED = 0xFF1A1A1A,
-            DARK_BORDER = 0xFF222222, DARK_BORDER_VISIBLE = 0xFF333333, DARK_DISABLED = 0xFF666666,
+    // 다크 (계기판): OLED 검정 위에 빛나는 흰 데이터. 면 색은 지침(#111111·#1A1A1A·#222222·#333333)보다 한 단계씩 밝다:
+    // 지침 값은 검정과의 대비가 1.1~1.2 : 1뿐이라 실제 화면에서 카드·키가 바탕과 거의 구분되지 않았다. 카드는 여기에 1dp 테두리를 더한다.
+    public static final int DARK_BLACK = 0xFF000000, DARK_SURFACE = 0xFF1C1C1C, DARK_RAISED = 0xFF262626,
+            DARK_BORDER = 0xFF2C2C2C, DARK_BORDER_VISIBLE = 0xFF404040, DARK_DISABLED = 0xFF666666,
             DARK_SECONDARY = 0xFF999999, DARK_PRIMARY = 0xFFE8E8E8, DARK_DISPLAY = 0xFFFFFFFF;
     // 라이트 (인쇄된 기술 설명서): 회백색 종이 위의 검은 잉크, 카드는 흰 종이.
     public static final int LIGHT_BLACK = 0xFFF5F5F5, LIGHT_SURFACE = 0xFFFFFFFF, LIGHT_RAISED = 0xFFF0F0F0,
