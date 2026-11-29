@@ -96,6 +96,19 @@ public final class AppTheme {
     }
 
     /**
+     * 설정 화면의 모드 미리보기용: 지금 모드와 상관없이 고른 모드(neu·metro·nothing, 모두 false면 기본)의 화면 색을 만든다.
+     * Nothing의 강조는 제목색(다크 흰색·라이트 검정)으로 뒤집는 것이라 accent 대신 그 색을 쓴다.
+     */
+    public static AppTheme preview(boolean dark, int accent, int onAccent, boolean neu, boolean metro, boolean nothing) {
+        if (nothing && !metro) {
+            int display = dark ? Nothing.DARK_DISPLAY : Nothing.LIGHT_DISPLAY;
+            int onDisplay = dark ? 0xFF000000 : 0xFFFFFFFF;
+            return new AppTheme(dark, false, false, true, display, onDisplay, Nothing.RED, 0xFFFFFFFF);
+        }
+        return new AppTheme(dark, metro, neu && !metro, false, accent, onAccent, accent, onAccent);
+    }
+
+    /**
      * Nothing 모드면 이 화면의 테마에 Nothing 글꼴(Space Grotesk)을 덧입힌다. 화면을 만들기 전(onCreate에서 setContentView 앞)에
      * 부른다. 모드를 바꾸면 화면을 다시 만들므로(recreate) 새 테마에서 다시 정해진다.
      */

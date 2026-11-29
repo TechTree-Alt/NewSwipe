@@ -24,6 +24,7 @@ import android.widget.Toast;
 
 import com.alternative_studios.newswipe.clipboard.ClipboardHistory;
 import com.alternative_studios.newswipe.keyboard.Icons;
+import com.alternative_studios.newswipe.keyboard.KeyboardTheme;
 import com.alternative_studios.newswipe.suggest.CorrectionMemory;
 import com.alternative_studios.newswipe.suggest.DictionaryPack;
 import com.alternative_studios.newswipe.suggest.UsageHistory;
@@ -35,6 +36,7 @@ import com.alternative_studios.newswipe.ui.IconView;
 import com.alternative_studios.newswipe.ui.IconButton;
 import com.alternative_studios.newswipe.ui.Metro;
 import com.alternative_studios.newswipe.ui.MetroTiles;
+import com.alternative_studios.newswipe.ui.ModePreview;
 import com.alternative_studios.newswipe.ui.Nothing;
 import com.alternative_studios.newswipe.ui.Ui;
 
@@ -732,9 +734,9 @@ public final class SettingsActivity extends Activity {
         switch (id) {
             case "theme":
                 return new String[][]{
-                        {L.t("모드", "Mode"), L.t("모드", "Mode")},   // 라이트/다크 모드는 Metro에서 소제목 없이 이 페이지에 붙는다
-                        {L.t("강조 색", "Accent color"), L.t("강조 색", "Accent color")},
-                        {L.t("키 색", "Key colors"), L.t("키 색", "Key colors")},
+                        {L.t("모드", "Mode"), L.t("모드", "Mode")},   // 모드 고르기만
+                        {L.t("색", "Colors"), L.t("라이트/다크 모드", "Light/dark mode"), L.t("강조 색", "Accent color"),
+                                L.t("키 색", "Key colors")},
                 };
             case "words":
                 return new String[][]{
@@ -3572,14 +3574,8 @@ public final class SettingsActivity extends Activity {
     private void buildTheme() {
         buildDesignMode();   // 화면 전체의 모양을 정하므로 맨 위에
 
-        // Metro: 라이트/다크 모드는 '모드' 페이지에 붙는 한 컨트롤이라 소제목 대신 '색 정렬'처럼 옅은 머리글을 단다.
-        LinearLayout mode;
-        if (Metro.on) {
-            mode = card();
-            widgets.fieldHeader(mode, L.t("라이트/다크 모드", "Light/dark mode"));
-        } else {
-            mode = section(L.t("라이트/다크 모드", "Light/dark mode"));
-        }
+        // Metro: 라이트/다크 모드·강조 색·키 색은 '색' 피벗 한 페이지에 묶음 머리글과 함께 모인다 (pivotPlan).
+        LinearLayout mode = section(L.t("라이트/다크 모드", "Light/dark mode"));
         String[] modeValues = {Prefs.THEME_SYSTEM, Prefs.THEME_LIGHT, Prefs.THEME_DARK};
         mode.addView(choiceRow(new String[]{L.t("시스템", "System"), L.t("라이트", "Light"), L.t("다크", "Dark")}, indexOf(modeValues, prefs.themeMode()), i -> {
             prefs.raw().edit().putString(Prefs.THEME_MODE, modeValues[i]).apply();
@@ -3643,49 +3639,35 @@ public final class SettingsActivity extends Activity {
     private static final int MODE_DEFAULT = 0, MODE_NEU = 1, MODE_METRO = 2, MODE_NOTHING = 3;
 
     /**
-     * 테마 화면 맨 위의 '모드': 앱 전체의 디자인을 고른다. 고르면 화면 전체의 모양이 바뀌므로 이 화면을 새 모양으로 다시 만든다.
-     * 고른 모드의 설명이 아래에 보인다.
+     * 테마 화면 맨 위의 '모드': 앱 전체의 디자인을 고른다. 모드마다 한 줄씩, 왼쪽에 그 모드의 키·스위치·슬라이더 그림(ModePreview), 오른쪽에 이름과
+     * 설명을 둔다. 고르면 화면 전체의 모양이 바뀌므로 이 화면을 새 모양으로 다시 만든다.
      */
     private void buildDesignMode() {
         LinearLayout box = section(L.t("모드", "Mode"));
-        // '키 소리'의 '모드' 링크로 들어오면 머리글만이 아니라 고르기와 설명을 함께 깜빡인다.
+        box.setClipToPadding(false);   // 고른 줄의 바탕은 카드 안쪽 여백까지 넓게 깔리므로 여백에서 잘리지 않게
+        // '키 소리'의 '모드' 링크로 들어오면 머리글만이 아니라 목록을 함께 깜빡인다.
         int at = list.indexOfChild(box);
         if (at > 0 && list.getChildAt(at - 1) instanceof TextView) markItem((TextView) list.getChildAt(at - 1), box);
-        if (Metro.on) widgets.fieldHeader(box, L.t("모드", "Mode"));   // 소제목은 피벗 이름이 되므로 버튼 위에 옅은 머리글
-        java.util.List<String> labels = new java.util.ArrayList<>();
-        java.util.List<Integer> modes = new java.util.ArrayList<>();
-        labels.add(L.t("기본", "Default"));
-        modes.add(MODE_DEFAULT);
-        if (SHOW_NEUMORPHISM || prefs.neumorphism()) {
-            labels.add("Neumorphism");
-            modes.add(MODE_NEU);
-        }
-        labels.add("Metro");
-        modes.add(MODE_METRO);
-        labels.add("Nothing");
-        modes.add(MODE_NOTHING);
+        if (Metro.on) widgets.fieldHeader(box, L.t("모드", "Mode"));   // 소제목은 피벗 이름이 되므로 목록 위에 옅은 머리글
         int current = prefs.metro() ? MODE_METRO : prefs.nothing() ? MODE_NOTHING : prefs.neumorphism() ? MODE_NEU : MODE_DEFAULT;
-        box.addView(choiceRow(labels.toArray(new String[0]), Math.max(0, modes.indexOf(current)), i -> {
-            int mode = modes.get(i);
-            prefs.raw().edit().putBoolean(Prefs.NEUMORPHISM, mode == MODE_NEU).putBoolean(Prefs.METRO, mode == MODE_METRO)
-                    .putBoolean(Prefs.NOTHING, mode == MODE_NOTHING).apply();
-            recreateQuietly(false);
-        }));
-        String desc;
-        if (current == MODE_NEU) {
-            desc = L.t("빛의 표현으로 입체감을 살린 인터페이스입니다. 키를 누르는 감각이 좋아집니다.",
-                    "An interface that brings out depth through light. Pressing keys feels better.");
-        } else if (current == MODE_METRO) {
-            desc = L.t("Windows Phone의 디자인을 아름답게 계승한 인터페이스입니다.",
-                    "An interface that beautifully carries on the design of Windows Phone.");
-        } else if (current == MODE_NOTHING) {
-            desc = L.t("Nothing의 디자인 언어에서 영감을 받은 인터페이스입니다. 단색과 타이포그래피, 점 행렬로 덜어 내고, 빨강은 꼭 필요한 한 곳에만 씁니다.",
-                    "An interface inspired by Nothing's design language. Monochrome, typography and dot matrix strip things back, and red appears only where it matters.");
-        } else {
-            desc = L.t("Material 3 Expressive에서 영감을 받은 NewSwipe의 기본 디자인입니다.",
-                    "NewSwipe's default design, inspired by Material 3 Expressive.");
+        addModeRow(box, MODE_DEFAULT, current, "NewSwipe",
+                L.t("Material 3 Expressive에서 영감을 받은 NewSwipe의 기본 모드입니다.",
+                        "NewSwipe's default mode, inspired by Material 3 Expressive."),
+                false, false, false);
+        if (SHOW_NEUMORPHISM || prefs.neumorphism()) {
+            addModeRow(box, MODE_NEU, current, "Neumorphism",
+                    L.t("빛의 표현으로 입체감을 살린 모드입니다. 키를 누르는 감각이 좋아집니다.",
+                            "A mode that brings out depth through light. Pressing keys feels better."),
+                    true, false, false);
         }
-        box.addView(note(desc));
+        addModeRow(box, MODE_METRO, current, "Metro",
+                L.t("Windows Phone의 디자인을 아름답게 계승한 모드입니다.",
+                        "A mode that beautifully carries on the design of Windows Phone."),
+                false, true, false);
+        addModeRow(box, MODE_NOTHING, current, "Nothing",
+                L.t("Nothing의 디자인을 기반으로 한 모드입니다. 깔끔한 단색과 독특한 타이포그래피가 특징입니다.",
+                        "A mode based on Nothing's design, featuring clean monochrome and distinctive typography."),
+                false, false, true);
         if (current == MODE_METRO) {
             View tilesToggle = toggle(L.t("메인 화면을 타일로 보기", "Show main screen as tiles"),
                     L.t("설정 메뉴를 목록 대신 Windows Phone 시작 화면처럼 라이브 타일로 보여 줍니다.",
@@ -3702,6 +3684,87 @@ public final class SettingsActivity extends Activity {
      * 있으면 보인다.
      */
     private static final boolean SHOW_NEUMORPHISM = true;
+
+    /** 모드를 골라 화면을 다시 만드는 중인지 (그사이 다른 줄을 또 눌러도 무시한다). */
+    private boolean modeSwitching;
+
+    /**
+     * 모드 목록의 한 줄: 왼쪽에 그 모드의 키·스위치·슬라이더 그림, 오른쪽에 이름과 설명. 지금 모드는 강조색을 옅게 깐 둥근 바탕(Neumorphism은 안으로
+     * 들어간 면, Metro는 바탕 없이)에 강조색 이름과 ✓, 그림 테두리도 강조색이다 (기능 고르기 창의 줄과 같은 모양).
+     */
+    private void addModeRow(LinearLayout box, int mode, int current, String name, String desc,
+                            boolean neu, boolean metro, boolean nothing) {
+        boolean selected = mode == current;
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int side = Metro.on ? 0 : Ui.dp(this, 10);   // Metro는 카드 여백이 없어 줄이 목록 왼쪽 선에 바로 붙는다
+        row.setPadding(side, Ui.dp(this, 8), side, Ui.dp(this, 8));
+        float r = Ui.dp(this, 14);
+        row.setBackground(Ui.ripple(Ui.tint(textColor), selected && !Metro.on ? Ui.round(Ui.tint(accentColor), r) : null, r));
+        if (NeuUi.on && selected) NeuUi.sunken(row, r);
+        row.setSelected(selected);
+
+        // 그림은 지금 라이트/다크 설정과 고른 강조 색으로 그린다 (키는 키보드처럼 보정 전 색, 화면은 바탕에 맞게 보정한 색).
+        // Nothing은 화면의 강조가 제목색이고 키보드의 강조색 키는 신호 빨강이다.
+        boolean dark = AppTheme.isDark(this, prefs);
+        int key = AppTheme.keyAccent(this, prefs, dark), shown = AppTheme.accent(this, prefs, dark);
+        ModePreview art = new ModePreview(this,
+                KeyboardTheme.preview(dark, key, AppTheme.onAccent(this, prefs, dark, key), neu, metro, nothing),
+                AppTheme.preview(dark, shown, AppTheme.onAccent(this, prefs, dark, shown), neu, metro, nothing),
+                L.t("가", "A"), prefs.keyRadiusDp(), (textColor & 0x00FFFFFF) | 0x24000000, accentColor, selected);
+        row.addView(art, new LinearLayout.LayoutParams(Ui.dp(this, 96), Ui.dp(this, 64)));
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        TextView title = new TextView(this);
+        title.setText(name);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTextColor(selected ? accentColor : textColor);
+        if (Metro.on) Metro.text(title, Metro.sp(Metro.FONT_MEDIUM_LARGE), Metro.light(), 16);   // 검색은 원래 크기(16sp)로 찾는다
+        else if (selected) title.setTypeface(Ui.bold(this));   // Metro: 고른 줄은 굵기 대신 강조색만
+        texts.addView(title);
+        TextView d = new TextView(this);
+        d.setText(desc);
+        d.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        d.setTextColor(hintColor);
+        if (Metro.on) Metro.text(d, Metro.sp(Metro.FONT_NORMAL), Metro.regular(), 13);
+        d.setLineSpacing(Ui.dp(this, 2), 1f);
+        d.setPadding(0, Ui.dp(this, 2), 0, 0);
+        texts.addView(d);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tlp.leftMargin = Ui.dp(this, 14);
+        row.addView(texts, tlp);
+        if (selected) {
+            TextView check = new TextView(this);
+            check.setText("\u2713");
+            check.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            check.setTypeface(Metro.on ? android.graphics.Typeface.DEFAULT : Ui.bold(this));
+            check.setTextColor(accentColor);
+            check.setPadding(Ui.dp(this, 8), 0, 0, 0);
+            check.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            row.addView(check);
+            row.setContentDescription(name + ", " + desc + L.t(", 선택됨", ", selected"));
+        }
+
+        row.setOnClickListener(v -> {
+            if (mode == current || modeSwitching) return;
+            modeSwitching = true;
+            if (v.isHapticFeedbackEnabled()) {
+                v.performHapticFeedback(Build.VERSION.SDK_INT >= 30 ? android.view.HapticFeedbackConstants.CONFIRM
+                        : android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+            }
+            prefs.raw().edit().putBoolean(Prefs.NEUMORPHISM, mode == MODE_NEU).putBoolean(Prefs.METRO, mode == MODE_METRO)
+                    .putBoolean(Prefs.NOTHING, mode == MODE_NOTHING).apply();
+            recreateQuietly(false);
+        });
+        Metro.tilt(row);   // Metro: 목록 줄은 누르면 기울어진다
+        markItem(title, row);
+
+        LinearLayout.LayoutParams lp = matchWrap();
+        lp.leftMargin = lp.rightMargin = -side;   // 글자는 다른 항목과 같은 선에, 고른 줄 바탕은 카드 가장자리 가까이까지
+        lp.topMargin = lp.bottomMargin = Ui.dp(this, NeuUi.on ? 4 : 1);   // Neumorphism: 들어간 면의 그림자 자리
+        box.addView(row, lp);
+    }
 
     private static int indexOf(String[] values, String v) {
         for (int i = 0; i < values.length; i++) if (values[i].equals(v)) return i;

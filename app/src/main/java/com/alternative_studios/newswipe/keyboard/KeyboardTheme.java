@@ -190,6 +190,19 @@ public final class KeyboardTheme {
 
     private static KeyboardTheme cached;
 
+    /**
+     * 설정 화면의 모드 미리보기용: 지금 모드와 상관없이 고른 모드(neu·metro·nothing, 모두 false면 기본)의 키보드 색을 만든다.
+     * Nothing의 강조색 키는 늘 신호 빨강이다. 캐시하지 않는다.
+     */
+    public static KeyboardTheme preview(boolean dark, int accent, int onAccent, boolean neu, boolean metro, boolean nothing) {
+        if (nothing && !metro) {
+            accent = com.alternative_studios.newswipe.ui.Nothing.RED;
+            onAccent = 0xFFFFFFFF;
+        }
+        return new KeyboardTheme(dark, accent, onAccent, neu, metro, nothing, dark ? DARK_TUNE : LIGHT_TUNE,
+                dark ? DARK_SHADOW : LIGHT_SHADOW);
+    }
+
     /** 설정(화면 모드, 강조 색, Neumorphism·Metro 모드)이 바뀌지 않았다면 같은 객체를 돌려준다. */
     public static synchronized KeyboardTheme of(Context context) {
         AppTheme t = AppTheme.of(context);
