@@ -3650,8 +3650,8 @@ public final class SettingsActivity extends Activity {
         if (Metro.on) widgets.fieldHeader(box, L.t("모드", "Mode"));   // 소제목은 피벗 이름이 되므로 목록 위에 옅은 머리글
         int current = prefs.metro() ? MODE_METRO : prefs.nothing() ? MODE_NOTHING : prefs.neumorphism() ? MODE_NEU : MODE_DEFAULT;
         addModeRow(box, MODE_DEFAULT, current, "NewSwipe",
-                L.t("Material 3 Expressive에서 영감을 받은 NewSwipe의 기본 디자인입니다.",
-                        "NewSwipe's default design, inspired by Material 3 Expressive."),
+                L.t("Material 3 Expressive에서 영감을 받은 NewSwipe의 기본 모드입니다.",
+                        "NewSwipe's default mode, inspired by Material 3 Expressive."),
                 false, false, false);
         if (SHOW_NEUMORPHISM || prefs.neumorphism()) {
             addModeRow(box, MODE_NEU, current, "Neumorphism",
@@ -3664,8 +3664,8 @@ public final class SettingsActivity extends Activity {
                         "An interface that beautifully carries on the design of Windows Phone."),
                 false, true, false);
         addModeRow(box, MODE_NOTHING, current, "Nothing",
-                L.t("Nothing의 디자인 언어에서 영감을 받은 인터페이스입니다. 단색과 타이포그래피, 점 행렬로 덜어 내고, 빨강은 꼭 필요한 한 곳에만 씁니다.",
-                        "An interface inspired by Nothing's design language. Monochrome, typography and dot matrix strip things back, and red appears only where it matters."),
+                L.t("Nothing의 디자인을 기반으로 한 모드입니다. 깔끔한 단색과 독특한 타이포그래피가 특징입니다.",
+                        "A mode based on Nothing's design, featuring clean monochrome and distinctive typography."),
                 false, false, true);
         if (current == MODE_METRO) {
             View tilesToggle = toggle(L.t("메인 화면을 타일로 보기", "Show main screen as tiles"),
