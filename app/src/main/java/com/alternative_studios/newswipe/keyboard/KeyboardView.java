@@ -1884,6 +1884,14 @@ public final class KeyboardView extends View {
         p.lastY = y;
         float dx = x - p.downX, dy = y - p.downY;
         switch (p.mode) {
+            case SWIPE_REPEAT:
+                // ㅣ계 이중모음 연속 입력 중에 손가락을 다시 움직이면 연속 입력을 끝낸다 (손을 떼도 더 입력하지 않는다).
+                if (Math.hypot(x - p.holdX, y - p.holdY) > swipeThreshold * SWIPE_HOLD_SLOP) {
+                    if (p == swipeHoldPointer) cancelSwipeHold();
+                    p.mode = CONSUMED;
+                    invalidate();
+                }
+                break;
             case NORMAL:
             case SWIPED:
                 if (p.key.type == Key.SPACER) {
