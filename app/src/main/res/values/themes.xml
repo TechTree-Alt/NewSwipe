@@ -53,4 +53,10 @@
     <style name="Widget.NewSwipe.Nothing.RadioButton" parent="android:Widget.Material.CompoundButton.RadioButton">
         <item name="android:fontFamily">@font/nothing_grotesk_family</item>
     </style>
+
+    <!-- Nothing 모드의 대화상자 창 움직임 (AppDialog): 짧은 불투명도 위주, 뒤의 막도 같은 시간에 깔리고 걷힌다. -->
+    <style name="Animation.NewSwipe.NothingDialog" parent="">
+        <item name="android:windowEnterAnimation">@anim/nothing_dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/nothing_dialog_exit</item>
+    </style>
 </resources>

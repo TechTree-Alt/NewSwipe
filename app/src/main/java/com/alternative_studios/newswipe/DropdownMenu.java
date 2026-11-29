@@ -510,10 +510,26 @@ final class DropdownMenu {
             Metro.swivelIn(menu);
             return;
         }
-        if (Nothing.on) {   // Nothing: 제자리에서 나타나기만 한다 (위치·크기보다 불투명도)
+        if (Nothing.on) {
+            // Nothing: 누른 줄 자리에서 위아래로 조금(94% → 100%) 펼쳐지며 나타난다 (짧은 ease-out, 되튐 없음).
+            // 창이 처음 그려지기 직전에 시작한다: 띄우자마자 시작하면 창이 뜨는 동안 움직임의 앞부분이 지나가 버려 그냥 나타난 듯 보인다.
             View frame = animTarget();
+            int pad = frame.getPaddingTop();
+            frame.setPivotX(frame.getPaddingLeft() + w / 2f);
+            frame.setPivotY(pad + pivotY);
             frame.setAlpha(0f);
-            frame.animate().alpha(1f).setDuration(150).setInterpolator(Nothing.EASE).start();
+            frame.setScaleY(0.94f);
+            frame.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+                @Override
+                public boolean onPreDraw() {
+                    if (frame.getViewTreeObserver().isAlive()) frame.getViewTreeObserver().removeOnPreDrawListener(this);
+                    if (!closing) {
+                        frame.animate().alpha(1f).scaleY(1f).setDuration(200).setInterpolator(Nothing.EASE)
+                                .withLayer().start();
+                    }
+                    return true;
+                }
+            });
             return;
         }
         View frame = animTarget();
@@ -552,8 +568,14 @@ final class DropdownMenu {
         }
         View v = animTarget();
         v.animate().cancel();
-        if (Metro.on || Nothing.on) {
+        if (Metro.on) {
             v.animate().alpha(0f).setDuration(100).withEndAction(this::dismissPopup).start();
+            return;
+        }
+        if (Nothing.on) {   // 펼친 자리로 조금 오므라들며 흐려진다
+            v.animate().alpha(0f).scaleY(0.97f).setDuration(120)
+                    .setInterpolator(new android.view.animation.AccelerateInterpolator(1.5f))
+                    .withLayer().withEndAction(this::dismissPopup).start();
             return;
         }
         // 기본: Material 메뉴처럼 제자리에서 일정한 빠르기로 흐려지기만 한다. Neumorphism: 살짝 가라앉으며 흐려진다.

@@ -132,7 +132,7 @@ public final class SettingsActivity extends Activity {
         // 모드 등을 바꾸고 돌아와 다시 만든 화면: 처음 열 때가 아니라 돌아온 화면처럼 들어온다.
         boolean asReturn = savedInstanceState != null && savedInstanceState.getBoolean(STATE_RETURN, false);
         SettingsFrame frame = sectionName == null
-                ? new SettingsFrame(this, getString(R.string.app_name), L.t("밀어서 입력하고 조작하는 한국어 입력 시스템", "Swipe to type and control, in Korean and English"))
+                ? new SettingsFrame(this, getString(R.string.app_name), L.t("밀어서 조작하는 입력 시스템", "Swipe-to-control input system"))
                         .withSearch(this::onSearchQuery)
                 : LEARNED.equals(sectionId) || BLOCKED.equals(sectionId)
                 ? new SettingsFrame(this, sectionName, getString(R.string.app_name)).withSearch(this::onWordSearch, L.t("단어 검색", "Search words"))

@@ -89,10 +89,12 @@ public final class AppDialog extends Dialog {
             w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
             w.setGravity(Gravity.CENTER);
             if (colors.nothing) {
-                // Nothing: 뒤는 검정 80% 막, 열리고 닫힐 때는 크기 변화 없이 나타나고 사라지기만 한다 (위치보다 불투명도).
+                // Nothing: 뒤는 검정 막, 창은 180ms 만에 제자리에서 나타나고(97% → 100%) 120ms 만에 사라진다. 막은 창의 움직임과
+                // 함께 깔리고 걷히므로 같은 짧은 시간을 쓴다 (토스트 움직임처럼 길면 막이 늦게 깔려 굼떠 보인다).
+                // 막의 짙기는 라이트 모드(밝은 종이)에서 화면이 갑자기 꺼진 듯하지 않게 다크보다 옅게 한다.
                 w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-                w.setDimAmount(0.8f);
-                w.setWindowAnimations(android.R.style.Animation_Toast);
+                w.setDimAmount(colors.dark ? 0.7f : 0.45f);
+                w.setWindowAnimations(R.style.Animation_NewSwipe_NothingDialog);
             }
         }
     }
