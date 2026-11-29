@@ -51,6 +51,8 @@ android {
     testOptions {
         // 화면 글은 기본 로케일로 한국어·영어를 고른다(L). 시험은 한국어 글을 보므로 한국어 로케일로 돌린다.
         unitTests.all { it.jvmArgs("-Duser.language=ko", "-Duser.country=KR") }
+        // Robolectric 테스트가 앱의 리소스·assets를 읽을 수 있게 한다.
+        unitTests.isIncludeAndroidResources = true
     }
 
     // assets의 .bin은 이미 압축했거나(dict/build/pack_assets.py, zlib) 압축이 되지 않는 것(맞는 말 필터)이라 APK에서 다시 압축하지 않는다.
@@ -64,8 +66,42 @@ android {
     }
 }
 
+// Robolectric(Android 프레임워크를 JVM에서 흉내 냄)은 필요할 때만 켠다: ./gradlew testDebugUnitTest -Probolectric
+// 켜지 않으면 Robolectric 의존성(수백 MB)을 받지도 않고, src/testRobolectric의 테스트(스크린샷 등)도 돌지 않는다.
+// Robolectric은 테스트 도중 android-all jar를 직접 내려받는데, 클라우드 세션에서는 이 단계가 자주 막힌다.
+// 그래서 jar를 Gradle 의존성으로 받아(Gradle 캐시에 남는다) 폴더에 모아 두고, Robolectric은 오프라인 모드로 그 폴더만 보게 한다.
+val robolectricEnabled = providers.gradleProperty("robolectric").isPresent
+
+val robolectricRuntime: Configuration by configurations.creating {
+    isTransitive = false
+}
+
 dependencies {
     testImplementation(libs.junit)
+    if (robolectricEnabled) {
+        testImplementation(libs.robolectric)
+        robolectricRuntime(libs.robolectric.android.all)
+    }
+}
+
+val robolectricJarDir = layout.buildDirectory.dir("robolectric-jars")
+val screenshotDir = layout.buildDirectory.dir("screenshots")
+val prepareRobolectricJars by tasks.registering(Sync::class) {
+    from(robolectricRuntime)
+    into(robolectricJarDir)
+}
+
+if (robolectricEnabled) {
+    android.sourceSets.getByName("test") {
+        java.srcDir("src/testRobolectric/java")
+        resources.srcDir("src/testRobolectric/resources")
+    }
+    tasks.withType<Test>().configureEach {
+        dependsOn(prepareRobolectricJars)
+        systemProperty("robolectric.offline", "true")
+        systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
+        systemProperty("newswipe.screenshotDir", screenshotDir.get().asFile.absolutePath)
+    }
 }
 
 // 단위 테스트가 실패하면 CI 로그에 실패한 확인 문의 메시지와 위치를 모두 보인다.

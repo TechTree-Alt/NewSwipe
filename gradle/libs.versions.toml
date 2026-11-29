@@ -1,9 +1,14 @@
 [versions]
 agp = "9.4.0"
 junit = "4.13.2"
+robolectric = "4.18"
+# Robolectric 4.18이 SDK 36(Android 16)에 쓰는 android-all. Robolectric을 올리면 함께 맞춘다 (CLAUDE.md 참고).
+robolectric-android-all = "16-robolectric-13921718-2-i7"
 
 [libraries]
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+robolectric-android-all = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectric-android-all" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
