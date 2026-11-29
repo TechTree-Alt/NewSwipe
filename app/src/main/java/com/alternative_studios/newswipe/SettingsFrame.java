@@ -508,9 +508,8 @@ final class SettingsFrame {
     }
 
     /**
-     * Nothing의 머리글: 위에 옅은 계기판 라벨(설명, Space Mono 대문자 11sp), 그 아래 화면 이름을 제목색으로 크게 쓴다 (작은 라벨과의
-     * 크기 대비가 곧 위계). 화면 이름은 메인 화면을 포함해 Old Standard TT 30sp이고, 설정에서 'Doto로 제목 쓰기'를 켜면 점 행렬
-     * 제목(Doto, 대문자, 메인 화면 40sp·다른 화면 28sp)이 된다. Doto에 없는 글자(한글 등)가 있는 제목은 켜져 있어도 Old Standard TT로 쓴다.
+     * Nothing의 머리글: 위에 옅은 계기판 라벨(설명, Space Mono 대문자 11sp), 그 아래 화면 이름. 메인 화면의 앱 이름은 화면에 한 번뿐인
+     * 점 행렬 제목(Doto, 대문자 40sp)이고, 다른 화면의 이름은 Old Standard TT 30sp 제목색으로 크게 쓴다 (작은 라벨과의 크기 대비가 곧 위계).
      * Nothing OS가 화면 제목에 쓰는 NType 82(세리프)를 라이선스 문제 없는 비슷한 세리프로 대신한 것이다.
      */
     private void nothingTitles(LinearLayout titles, TextView titleView, TextView sub) {
@@ -519,10 +518,10 @@ final class SettingsFrame {
         boolean main = activity.getString(R.string.app_name).equals(title);
         String upper = title.toUpperCase(java.util.Locale.ROOT);
         titleView.setTextColor(Nothing.display);
-        if (Nothing.dotTitles && Nothing.dotCovers(upper)) {
+        if (main && Nothing.dotCovers(upper)) {
             titleView.setText(upper);
             titleView.setTypeface(Nothing.dot(c));
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, main ? 40 : 28);
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40);
             titleView.setLetterSpacing(0f);   // 지침: Doto는 좁은 자간 (글자 사이는 글꼴의 한 점 간격 그대로)
             titleView.setContentDescription(title);
         } else {

@@ -10,7 +10,7 @@
   하지 말 것), `references/tokens.md`(글꼴·색·간격·움직임), `references/components.md`(카드·버튼·입력란·목록·분할 컨트롤·
   스위치·칸 막대·대화상자). 원칙과 수치를 옮겼고 코드나 파일은 가져오지 않았습니다.
 - 글꼴 (모두 SIL Open Font License 1.1, Google Fonts 저장소의 `ofl/spacegrotesk`, `ofl/spacemono`, `ofl/doto`, `ofl/oldstandardtt`):
-  Space Grotesk(본문·소제목), Old Standard TT(화면 제목, 고쳐 씀), Space Mono(숫자·라벨·버튼), Doto(점 행렬 제목, 설정에서 켤 때). 라이선스는 앱의 오픈소스 라이선스 화면과
+  Space Grotesk(본문·소제목), Old Standard TT(화면 제목, 고쳐 씀), Space Mono(숫자·라벨·버튼), Doto(점 행렬 제목). 라이선스는 앱의 오픈소스 라이선스 화면과
   `THIRD_PARTY_NOTICES.md`에 있습니다.
 - Nothing은 그 소유자의 상표입니다. NewSwipe는 Nothing과 관계가 없고, 이 모드는 그 디자인 언어에서 영감을 받은 것입니다.
 
@@ -27,7 +27,7 @@
 | 빨강은 신호 | `#D71921` 하나. 키보드의 엔터 키, 되돌릴 수 없는 동작(`Ui.danger`: 클립보드 모두 지우기, 학습한 단어 지우기 확인)에만 쓴다. 설정 화면의 '강조'는 제목색으로 뒤집는 것이다(`AppTheme.accent` = 제목색, `onAccent` = 그 위의 바탕색). 켜짐·고름(고정한 핀, 켜진 탭, 키보드 미리보기의 편집 표시)은 `KeyboardTheme.active`(= 제목색)를 쓴다 |
 | 고른 강조 색 | 쓰지 않지만 지우지 않는다. 테마 › 강조 색은 고르기 대신 안내만 보이고, 다른 모드로 바꾸면 고른 색이 다시 쓰인다 |
 | 글자가 위계를 만든다 | 화면의 기본 글꼴을 Space Grotesk로 (`ThemeOverlay.NewSwipe.Nothing`: textViewStyle·editTextStyle·checkboxStyle·radioButtonStyle, `AppTheme.applyFonts`·`dialogContext`). 굵은 글자는 Medium(`Ui.bold`). 글꼴에 없는 글자(한글 등)는 시스템 글꼴로 이어 쓴다 |
-| 세 층 | 화면 이름(메인 화면 포함)은 Old Standard TT 30sp 제목색(자간 -0.02em, 아래 'NType 82 대신 Old Standard TT'). 설정 › 테마 › 모드에서 Nothing 아래의 'Doto로 제목 쓰기'를 켜면 모든 화면 이름이 Doto 점 행렬 대문자(메인 화면 40sp·다른 화면 28sp, 지침대로 자간을 더하지 않는다)가 된다. Doto에 없는 글자(한글 등)가 든 제목은 켜져 있어도 Old Standard TT. 그 위에 옅은 계기판 라벨(Space Mono 대문자 11sp, 자간 0.08em) |
+| 세 층 | 메인 화면의 앱 이름만 Doto 점 행렬(대문자 40sp, 지침대로 자간을 더하지 않는다)이 화면의 한 번뿐인 '깨뜨림'이다. 다른 화면의 이름은 Old Standard TT 30sp 제목색(자간 -0.02em, 아래 'NType 82 대신 Old Standard TT'). 그 위에 옅은 계기판 라벨(Space Mono 대문자 11sp, 자간 0.08em) |
 | 계기판 라벨 | 섹션 소제목은 Space Mono 대문자 11sp 옅은 글자색, 위 28dp로 새 묶음을 연다 (`SettingsWidgets.sectionHeader`). 대문자는 보이는 모양만 바꾸므로(`setAllCaps`) 검색·접근성은 원래 글을 쓴다 |
 | 숫자는 Space Mono | 슬라이더 값, 값 줄의 지금 값(옅은 글자색, 이름과 값은 크기가 아니라 색으로 나뉜다), 버튼·분할 컨트롤·칩 글자 |
 | 카드 | 카드 면(`#1C1C1C`·`#FFFFFF`)에 모서리 16dp, 그림자 없음. 다크는 1dp 구분선 색 테두리를 더한다. 구분선은 `#2C2C2C`·`#E8E8E8` |
@@ -81,8 +81,7 @@
 ## Doto의 글자 폭
 
 Doto는 모든 글자가 같은 폭(600)인 고정폭 글꼴이라, 점 세 줄뿐인 I는 양옆에 빈 점 한 줄씩이 더 생겨 NEWSWIPE에서 I 둘레만 벌어져
-보였다. 앱에 넣은 Doto는 글자마다 폭을 '잉크 폭 + 표준 글자 사이 간격(125)'으로 바꿔(I·쌍점·온점·쉼표·대괄호가 400) 글자 사이가 고르다.
-모든 제목을 Doto로 쓸 수 있게 제목에 나오는 기호(`, & ' ! ? ( ) ·` 등)도 담았다. 글꼴은 `tools/generate_nothing_dot.py`로 다시 만든다.
+보였다. 앱에 넣은 Doto는 글자마다 폭을 '잉크 폭 + 표준 글자 사이 간격(125)'으로 바꿔(I·쌍점·온점·대괄호가 400) 글자 사이가 고르다.
 
 ## NType 82 대신 Old Standard TT
 
