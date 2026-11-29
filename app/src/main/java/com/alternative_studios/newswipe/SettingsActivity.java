@@ -3677,6 +3677,21 @@ public final class SettingsActivity extends Activity {
             tlp.topMargin = Ui.dp(this, SettingsWidgets.METRO_TOGGLE_GAP_DP - 9);   // 위 설명과 항목 사이만큼 띄운다
             box.addView(tilesToggle, tlp);
         }
+        if (current == MODE_NOTHING) {
+            View dotToggle = toggle(L.t("Doto로 제목 쓰기", "Doto titles"),
+                    L.t("화면 제목을 모두 점 행렬 글꼴(Doto) 대문자로 씁니다. 한글이 들어간 제목은 그대로 씁니다.",
+                            "Shows every screen title in the dot-matrix font (Doto), in capitals. Titles with characters Doto lacks stay as they are."),
+                    prefs.nothingDotTitles(), checked -> {
+                        prefs.raw().edit().putBoolean(Prefs.NOTHING_DOT_TITLES, checked).apply();
+                        // 이 화면의 제목도 바로 바뀌도록, 스위치가 움직인 뒤 화면을 다시 만든다
+                        list.postDelayed(() -> {
+                            if (!isFinishing() && !isDestroyed()) recreateQuietly(false);
+                        }, Nothing.TRANSITION_MS);
+                    });
+            LinearLayout.LayoutParams dlp = matchWrap();
+            dlp.topMargin = Ui.dp(this, 8);
+            box.addView(dotToggle, dlp);
+        }
     }
 
     /**

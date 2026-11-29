@@ -29,7 +29,7 @@ import com.alternative_studios.newswipe.R;
  *       (display 100% · primary 90% · secondary 60% · disabled 40%).</li>
  *   <li>빨강(#D71921)은 위계가 아니라 신호다: 키보드의 엔터 키, 되돌릴 수 없는 동작처럼 "지금 여기"에만 쓴다.</li>
  *   <li>글꼴: 본문·소제목 Space Grotesk, 화면 이름 Old Standard TT(NType 82 대신 쓰는 세리프), 숫자·라벨(대문자) Space Mono,
- *       앱 이름 같은 한 번의 큰 제목만 Doto(점 행렬).
+ *       Doto(점 행렬)는 설정에서 켰을 때 화면 제목에.
  *       글꼴에 없는 글자(한글 등)는 시스템 글꼴로 이어 쓴다.</li>
  *   <li>그림자·그라데이션·흐림·물결·스프링 없음. 움직임은 짧은 ease-out, 위치보다 불투명도.</li>
  * </ul>
@@ -42,6 +42,8 @@ public final class Nothing {
 
     /** Nothing 모드인지 (Metro 모드가 아니고 Nothing을 골랐을 때). */
     public static volatile boolean on;
+    /** 화면 제목을 모두 Doto로 쓰는지 (설정 › 테마 › 모드의 'Doto로 제목 쓰기'). 꺼져 있으면 제목은 {@link #serif}. */
+    public static volatile boolean dotTitles;
     public static boolean dark = true;
 
     /** 신호 빨강: 강조·되돌릴 수 없는 동작·오류. 두 모드에서 같다. */
@@ -145,12 +147,14 @@ public final class Nothing {
         return serif;
     }
 
-    /** Doto 글꼴에 담긴 글자만으로 된 글인지 (아니면 점 행렬 대신 Space Mono로 쓴다). */
+    /** 앱에 넣은 Doto에 담긴 기호 (대문자·숫자 말고). tools/generate_nothing_dot.py의 TEXT와 같아야 한다. */
+    static final String DOT_SYMBOLS = " %+-./:[]_!\"#&'(),;?@*·–—‘’“”…";
+
+    /** Doto 글꼴에 담긴 글자만으로 된 글인지 (아니면 점 행렬로 쓰지 않는다: 한글 등은 Doto에 없다). */
     public static boolean dotCovers(CharSequence s) {
         for (int i = 0; i < s.length(); i++) {
             char ch = s.charAt(i);
-            boolean ok = ch == ' ' || ch == '%' || ch == '+' || (ch >= '-' && ch <= ':') || (ch >= 'A' && ch <= 'Z')
-                    || ch == '[' || ch == ']' || ch == '_';
+            boolean ok = (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || DOT_SYMBOLS.indexOf(ch) >= 0;
             if (!ok) return false;
         }
         return true;

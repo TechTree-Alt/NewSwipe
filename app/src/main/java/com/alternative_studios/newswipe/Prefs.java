@@ -355,6 +355,7 @@ public final class Prefs {
     public static final String METRO = "metro_ui";   // 앱 전체를 Windows Phone의 Metro UI처럼 (실험적, Neumorphism 대신 쓰인다)
     public static final String METRO_TILES = "metro_tiles";   // Metro UI: 메인 화면의 메뉴를 목록 대신 라이브 타일로
     public static final String NOTHING = "nothing_ui";   // 앱 전체를 Nothing의 디자인 언어처럼: 단색, 타이포그래피, 점 행렬, 빨간 신호색
+    public static final String NOTHING_DOT_TITLES = "nothing_dot_titles";   // Nothing: 화면 제목을 Doto(점 행렬)로
     public static final String TOOLBAR = "toolbar";
     public static final String TOOLBAR_BOTTOM = "toolbar_bottom";   // 도구 막대를 자판 아래에 둔다
     public static final String TOOLBAR_HEIGHT = "toolbar_height";   // %, 70~150 (100 = 40dp)
@@ -886,7 +887,7 @@ public final class Prefs {
     /** 메뉴별로 키 앞부분이 같은 값들 (배열·방향·칸마다 따로 저장하는 값). */
     private static final java.util.Map<String, String[]> MENU_PREFIXES = new java.util.HashMap<>();
     static {
-        MENU_KEYS.put("theme", keys(THEME_MODE, ACCENT_MODE, ACCENT_COLOR, GRID_COLORS, NEUMORPHISM, METRO, METRO_TILES, NOTHING));
+        MENU_KEYS.put("theme", keys(THEME_MODE, ACCENT_MODE, ACCENT_COLOR, GRID_COLORS, NEUMORPHISM, METRO, METRO_TILES, NOTHING, NOTHING_DOT_TITLES));
         MENU_KEYS.put("feedback", keys(VIBRATE, VIBRATE_MS, VIBRATE_STYLE, VIBRATE_AMP, VIBRATE_PRIMITIVE, VIBRATE_PER_KEY,
                 VIBRATE_DELETE, VIBRATE_SPACE, VIBRATE_ENTER, VIBRATE_SHIFT, VIBRATE_SYMBOL, VIBRATE_LANGUAGE, VIBRATE_TOOLBAR,
                 VIBRATE_GESTURE_ON, VIBRATE_GESTURE_LEVEL, VIBRATE_GESTURE_STYLE, VIBRATE_GESTURE_PRIMITIVE, VIBRATE_GESTURE_AMP,
@@ -2181,6 +2182,8 @@ public final class Prefs {
      * 모드는 하나만 켜지지만, 예전 백업 등으로 함께 켜져 있으면 Metro가 먼저다. 켜져 있으면 Neumorphism·키 그림자는 쓰이지 않는다.
      */
     public boolean nothing() { return sp.getBoolean(NOTHING, false) && !metro(); }
+    /** Nothing 모드에서 화면 제목을 모두 Doto(점 행렬, 대문자)로 쓰는지 (Nothing이 꺼져 있으면 쓰이지 않는다). */
+    public boolean nothingDotTitles() { return sp.getBoolean(NOTHING_DOT_TITLES, false); }
     public boolean suggestWords() { return sp.getBoolean(SUGGEST_WORDS, false); }
     /** 이모지 창을 열 때 커서 앞의 글에 맞는 이모지를 최근 탭 맨 위에 추천하는지. */
     public boolean emojiSuggest() { return sp.getBoolean(EMOJI_SUGGEST, true); }

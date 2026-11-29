@@ -82,6 +82,7 @@ public final class AppTheme {
         Metro.set(metro, dark, shown, onShown);
         boolean nothing = prefs.nothing();   // Metro가 켜져 있으면 false
         Nothing.set(nothing, dark);
+        Nothing.dotTitles = nothing && prefs.nothingDotTitles();
         boolean neu = !metro && !nothing && prefs.neumorphism();
         NeuUi.set(neu, dark);
         if (nothing) {
