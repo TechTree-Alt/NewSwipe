@@ -1,7 +1,6 @@
 package com.alternative_studios.newswipe.ui;
 
 import android.content.Context;
-import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -42,8 +41,6 @@ public final class ModePreview extends View {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint glow;   // Neumorphism 그림자 (흐림 필터)
-    private final Paint innerGlow;
     private final Path path = new Path();
     private final RectF r = new RectF();
 
@@ -80,16 +77,6 @@ public final class ModePreview extends View {
         text.setTextSize(14 * dp);
         text.setColor(keys.text);
         text.setTypeface(look.nothing ? Nothing.grotesk(c) : look.metro ? Metro.regular() : Typeface.DEFAULT);
-        if (look.neu) {
-            glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-            glow.setMaskFilter(new BlurMaskFilter(1.6f * dp, BlurMaskFilter.Blur.NORMAL));
-            innerGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
-            innerGlow.setStyle(Paint.Style.STROKE);
-            innerGlow.setStrokeWidth(2.4f * dp);
-            innerGlow.setMaskFilter(new BlurMaskFilter(1.2f * dp, BlurMaskFilter.Blur.NORMAL));
-        } else {
-            glow = innerGlow = null;
-        }
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);   // 줄이 모드 이름과 설명을 읽어 준다
     }
 
@@ -113,15 +100,18 @@ public final class ModePreview extends View {
         float kx = 5 * dp, kh = Math.min(h - pad * 2 - 12 * dp, 34 * dp);
         float kl = pad + kx, kr = panelR - kx, kt = (h - kh) / 2f, kb = kt + kh;
         float radius = look.metro ? 0 : Math.max(dp, Math.min((kr - kl) / 2f, keyRadiusDp * kh / REAL_KEY_DP * 1.4f));
-        if (glow != null) {
-            float o = 1.6f * dp;
-            glow.setColor(keys.neuLight);
-            c.drawRoundRect(kl - o, kt - o, kr - o, kb - o, radius, radius, glow);
-            glow.setColor(keys.neuDark);
-            c.drawRoundRect(kl + o, kt + o, kr + o, kb + o, radius, radius, glow);
+        if (look.neu) {
+            // 키보드와 같은 그림자와 면 (Neu): 면은 왼쪽 위가 바탕색에 가까운 대각선 그라데이션이라 밝은 그림자와 윤곽이 번지지 않는다.
+            // 그림자 거리·흐림은 실제 키(높이 약 46dp)의 값을 그림의 키 크기에 맞게 줄인다.
+            float k = kh / (REAL_KEY_DP * dp), o = 2.5f * dp * k, bl = o * 1.3f;
+            Neu.drawRaised(c, kl, kt, kr, kb, radius, o, Neu.shadowBlur(keys, keys.key, bl),
+                    Neu.raisedLight(keys, keys.key, kr - kl, kh), Neu.darkShadow(keys, keys.key));
+            r.set(kl, kt, kr, kb);
+            Neu.drawFace(c, r, radius, keys.key, keys, fill);
+        } else {
+            fill.setColor(keys.key);
+            c.drawRoundRect(kl, kt, kr, kb, radius, radius, fill);
         }
-        fill.setColor(keys.key);
-        c.drawRoundRect(kl, kt, kr, kb, radius, radius, fill);
         Paint.FontMetrics fm = text.getFontMetrics();
         c.drawText(label, (kl + kr) / 2f, (kt + kb) / 2f - (fm.ascent + fm.descent) / 2f, text);
 
@@ -224,33 +214,28 @@ public final class ModePreview extends View {
         c.drawCircle(hx, cy, s(3.5f), fill);
     }
 
+    /** 설정 화면의 작은 그림자(NeuUi.SMALL: 거리 2.5dp, 흐림 3dp)를 그림 크기로 줄인 값. */
+    private float neuOffset() {
+        return s(2.5f);
+    }
+
+    private float neuBlur() {
+        return s(3f);
+    }
+
     /** 솟아오른 손잡이: 라이트 모드는 흰 그림자와 겹쳐 번지므로 어두운 그림자만 (설정 화면과 같다). */
     private void neuKnob(Canvas c, float cx, float cy, float rad) {
-        float o = 1.2f * dp;
-        if (look.dark) {
-            glow.setColor(neuLight);
-            c.drawCircle(cx - o, cy - o, rad, glow);
-        }
-        glow.setColor(neuShade);
-        c.drawCircle(cx + o, cy + o, rad, glow);
+        Neu.drawRaised(c, cx - rad, cy - rad, cx + rad, cy + rad, rad, neuOffset(), neuBlur(), look.dark ? neuLight : 0,
+                neuShade);
         fill.setColor(neuKnob);
         c.drawCircle(cx, cy, rad, fill);
     }
 
-    /** 안으로 들어간 홈: face로 칠하고 안쪽 왼쪽 위에 어두운 그림자, 오른쪽 아래에 밝은 그림자. */
+    /** 안으로 들어간 홈: face로 칠하고 안쪽 왼쪽 위에 어두운 그림자, 오른쪽 아래에 밝은 그림자 (설정 화면·키보드와 같은 방법). */
     private void neuInset(Canvas c, RectF f, float rad, int face) {
-        fill.setColor(face);
-        c.drawRoundRect(f, rad, rad, fill);
-        float o = 1.2f * dp;
-        c.save();
-        path.rewind();
-        path.addRoundRect(f, rad, rad, Path.Direction.CW);
-        c.clipPath(path);
-        innerGlow.setColor(neuShade);
-        c.drawRoundRect(f.left + o, f.top + o, f.right + o, f.bottom + o, rad, rad, innerGlow);
-        innerGlow.setColor(neuLight);
-        c.drawRoundRect(f.left - o, f.top - o, f.right - o, f.bottom - o, rad, rad, innerGlow);
-        c.restore();
+        // NeuUi.drawInset: 거리 2dp, 흐림 3dp, 바탕색 홈은 조금 어둡게 (바탕에 묻히지 않게)
+        Neu.drawInset(c, f, Math.min(rad, Math.min(f.width(), f.height()) / 2f), s(2f), s(3f),
+                face == look.bg ? neuWell : face, neuLight, neuShade, fill);
     }
 
     // ------------------------------------------------------------------ Metro (Windows Phone 8)
