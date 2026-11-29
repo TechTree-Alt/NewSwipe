@@ -6,8 +6,6 @@ import android.os.Handler;
 import android.os.Looper;
 
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -57,10 +55,9 @@ public final class EmojiRepository {
         Runnable task = () -> {
             EmojiData d = null;
             Paint paint = new Paint();
-            try (InputStreamReader r = new InputStreamReader(
-                    com.alternative_studios.newswipe.suggest.WordDictionary.open(app.getAssets().open("emoji.bin")),
-                    StandardCharsets.UTF_8)) {
-                d = EmojiData.parse(r, paint::hasGlyph);
+            try (java.io.InputStream in =
+                    com.alternative_studios.newswipe.suggest.WordDictionary.open(app.getAssets().open("emoji.bin"))) {
+                d = EmojiData.parse(in, paint::hasGlyph);
             } catch (IOException ignored) {
                 // 에셋이 없을 수 없지만, 실패해도 키보드는 계속 동작해야 한다.
             }

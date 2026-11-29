@@ -8,22 +8,20 @@ import org.junit.Test;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.nio.charset.StandardCharsets;
+import java.io.InputStream;
 import java.util.List;
 
 public class EmojiDataTest {
 
     /** 앱에 든 목록 (assets/emoji.bin: zlib으로 압축한 열 형식). */
-    static Reader asset() throws IOException {
+    static InputStream asset() throws IOException {
         File f = new File("src/main/assets/emoji.bin");
         if (!f.exists()) f = new File("app/src/main/assets/emoji.bin");
-        return new InputStreamReader(new java.util.zip.InflaterInputStream(new FileInputStream(f)), StandardCharsets.UTF_8);
+        return new java.util.zip.InflaterInputStream(new FileInputStream(f));
     }
 
     private static EmojiData load() throws IOException {
-        try (Reader r = asset()) {
+        try (InputStream r = asset()) {
             return EmojiData.parse(r, null);
         }
     }
@@ -94,7 +92,7 @@ public class EmojiDataTest {
 
     @Test
     public void glyphFilterHidesUnsupported() throws IOException {
-        try (Reader r = asset()) {
+        try (InputStream r = asset()) {
             EmojiData d = EmojiData.parse(r, e -> !e.equals("🫝"));
             assertTrue(d.search("pickle", 5).isEmpty() || !contains(d.search("pickle", 5), "🫝"));
         }

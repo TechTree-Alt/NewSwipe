@@ -1,9 +1,8 @@
 package com.alternative_studios.newswipe.emoji;
 
 import com.alternative_studios.newswipe.L;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.Reader;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -14,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 이모지 목록과 검색. 데이터는 assets/emoji.bin (tools/generate_emoji_data.py가 만들어 zlib으로 압축한 글, {@link #parse}).
+ * 이모지 목록과 검색. 데이터는 assets/emoji.bin (tools/generate_emoji_data.py가 만들어 zlib으로 압축한 것, {@link #parse}).
  * 안드로이드 의존성이 없어 단위 테스트할 수 있다.
  */
 public final class EmojiData {
@@ -108,22 +107,63 @@ public final class EmojiData {
     }
 
     /**
-     * 이모지 목록을 읽는다. 한 줄에 한 이모지(그룹 \t 이모지 \t 변형 \t 한국어 검색어 \t 영어 검색어)거나, '#columns N' 줄
-     * 다음에 열마다 N줄씩(그룹 N줄, 이모지 N줄, ...) 모은 것이다. 앱에 든 파일은 뒤의 것이다 (같은 값끼리 붙어 있어 더 잘 압축된다).
+     * 이모지 목록을 읽는다 (zlib을 푼 스트림, {@code WordDictionary.open}). 한 줄에 한 이모지(그룹 \t 이모지 \t 변형 \t
+     * 한국어 검색어 \t 영어 검색어)거나, '#columns N' 줄 다음에 열마다 모은 것이다: 그룹 N줄, 이모지 N줄, 변형 N줄 ('*'는
+     * {@link #skinTones}), 영어 N줄 (UTF-8), 그리고 한국어 N줄을 글자 번호로 담은 것({@link #rankedLines}). 앱에 든 파일은 뒤의 것이다 (같은 값끼리 붙어
+     * 있어 더 잘 압축된다, dict/build/pack_assets.py의 emoji_columns).
      */
-    public static EmojiData parse(Reader reader, GlyphFilter filter) throws IOException {
+    public static EmojiData parse(InputStream in, GlyphFilter filter) throws IOException {
         EmojiData d = new EmojiData();
-        BufferedReader br = new BufferedReader(reader, 16 * 1024);
-        String line;
-        while ((line = br.readLine()) != null) {
-            if (line.startsWith("#columns ")) {
-                for (String[] f : columns(br, line.substring(9).trim())) d.add(f, filter);
-                break;
+        d.src = in;
+        d.inBuf = new byte[16 * 1024];
+        d.lineBuf = new byte[256];
+        try {
+            String line;
+            while ((line = d.readLine()) != null) {
+                if (line.startsWith("#columns ")) {
+                    for (String[] f : d.columns(line.substring(9).trim())) d.add(f, filter);
+                    break;
+                }
+                if (line.isEmpty() || line.charAt(0) == '#') continue;
+                d.add(line.split("\t", -1), filter);
             }
-            if (line.isEmpty() || line.charAt(0) == '#') continue;
-            d.add(line.split("\t", -1), filter);
+        } finally {
+            d.src = null;
+            d.inBuf = d.lineBuf = null;
         }
         return d;
+    }
+
+    // 읽는 동안만 쓰는 것: 원본, 읽어 둔 바이트, 한 줄 버퍼.
+    private InputStream src;
+    private byte[] inBuf, lineBuf;
+    private int pos, lim;
+
+    private int read() throws IOException {
+        if (pos == lim) {
+            pos = 0;
+            lim = Math.max(src.read(inBuf, 0, inBuf.length), 0);
+            if (lim == 0) return -1;
+        }
+        return inBuf[pos++] & 0xFF;
+    }
+
+    private int readByte() throws IOException {
+        int b = read();
+        if (b < 0) throw new IOException("emoji columns cut short");
+        return b;
+    }
+
+    /** UTF-8 한 줄 (줄 끝 \n은 빼고). 끝이면 null. */
+    private String readLine() throws IOException {
+        byte[] buf = lineBuf;
+        int n = 0, b;
+        while ((b = read()) >= 0 && b != '\n') {
+            if (n == buf.length) lineBuf = buf = java.util.Arrays.copyOf(buf, n * 2);
+            buf[n++] = (byte) b;
+        }
+        if (b < 0 && n == 0) return null;
+        return new String(buf, 0, n, java.nio.charset.StandardCharsets.UTF_8);
     }
 
     /** 이모지 하나의 칸(그룹, 이모지, 변형, 한국어 검색어, 영어 검색어)을 더한다. 모르는 그룹·그릴 수 없는 이모지는 뺀다. */
@@ -133,15 +173,28 @@ public final class EmojiData {
         if (g < 0) return;
         String value = f[1];
         if (filter != null && !filter.canShow(value)) return;
-        String[] variants = f[2].isEmpty() ? new String[0] : f[2].split(" ");
+        String[] variants = f[2].isEmpty() ? new String[0] : f[2].equals("*") ? skinTones(value) : f[2].split(" ");
         if (filter != null && variants.length > 0 && !filter.canShow(variants[0])) variants = new String[0];
         Emoji e = new Emoji(value, variants, f[3], f[4]);
         groups.get(g).add(e);
         all.add(e);
     }
 
+    /**
+     * 피부색 변형 다섯 개의 흔한 꼴: 첫 코드 포인트 뒤에 피부색(U+1F3FB..U+1F3FF)을 넣는다 (바로 뒤의 U+FE0F는 뺀다).
+     * 목록의 변형 칸이 '*'면 이 꼴이다 (dict/build/pack_assets.py의 skin_tones).
+     */
+    static String[] skinTones(String emoji) {
+        int first = emoji.offsetByCodePoints(0, 1);
+        String head = emoji.substring(0, first);
+        String rest = emoji.startsWith("\uFE0F", first) ? emoji.substring(first + 1) : emoji.substring(first);
+        String[] v = new String[5];
+        for (int i = 0; i < 5; i++) v[i] = head + new String(Character.toChars(0x1F3FB + i)) + rest;
+        return v;
+    }
+
     /** '#columns N' 다음의 열 다섯 개(열마다 N줄)를 이모지마다의 칸으로 되돌린다. */
-    private static List<String[]> columns(BufferedReader br, String count) throws IOException {
+    private List<String[]> columns(String count) throws IOException {
         int n;
         try {
             n = Integer.parseInt(count);
@@ -150,14 +203,46 @@ public final class EmojiData {
         }
         if (n < 0 || n > 100_000) throw new IOException("bad emoji columns");
         String[][] f = new String[n][5];
-        for (int col = 0; col < 5; col++) {
+        for (int col : new int[]{0, 1, 2, 4}) {
             for (int i = 0; i < n; i++) {
-                String line = br.readLine();
+                String line = readLine();
                 if (line == null) throw new IOException("emoji columns cut short");
                 f[i][col] = line;
             }
         }
+        rankedLines(f, 3);
         return java.util.Arrays.asList(f);
+    }
+
+    /**
+     * 글자 번호로 담은 줄들 (pack_assets.rank_chars): u16 글자 종류 m | u8 k (0이면 256) | 글자 ×m (UTF-16LE) | u32 부호 바이트 수 |
+     * 글자마다 번호 r (r &lt; k면 한 바이트, 아니면 두 바이트 k + (r-k)/256, (r-k)%256). 줄은 '\n'으로 끝난다.
+     */
+    private void rankedLines(String[][] f, int col) throws IOException {
+        int m = readByte() | readByte() << 8;
+        int k = readByte();
+        if (k == 0) k = 256;
+        char[] table = new char[m];
+        for (int i = 0; i < m; i++) table[i] = (char) (readByte() | readByte() << 8);
+        int left = readByte() | readByte() << 8 | readByte() << 16 | readByte() << 24;
+        StringBuilder sb = new StringBuilder(64);
+        for (int i = 0; i < f.length; i++) {
+            sb.setLength(0);
+            while (true) {
+                if (--left < 0) throw new IOException("emoji columns cut short");
+                int r = readByte();
+                if (r >= k) {
+                    if (--left < 0) throw new IOException("emoji columns cut short");
+                    r = k + ((r - k) << 8) + readByte();
+                }
+                if (r >= m) throw new IOException("bad emoji columns");
+                char c = table[r];
+                if (c == '\n') break;
+                sb.append(c);
+            }
+            f[i][col] = sb.toString();
+        }
+        if (left != 0) throw new IOException("bad emoji columns");
     }
 
     private static int indexOf(String[] a, String s) {
