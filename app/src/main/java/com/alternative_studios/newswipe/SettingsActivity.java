@@ -734,9 +734,9 @@ public final class SettingsActivity extends Activity {
         switch (id) {
             case "theme":
                 return new String[][]{
-                        {L.t("모드", "Mode"), L.t("모드", "Mode")},   // 라이트/다크 모드는 Metro에서 소제목 없이 이 페이지에 붙는다
-                        {L.t("강조 색", "Accent color"), L.t("강조 색", "Accent color")},
-                        {L.t("키 색", "Key colors"), L.t("키 색", "Key colors")},
+                        {L.t("모드", "Mode"), L.t("모드", "Mode")},   // 모드 고르기만
+                        {L.t("색", "Colors"), L.t("라이트/다크 모드", "Light/dark mode"), L.t("강조 색", "Accent color"),
+                                L.t("키 색", "Key colors")},
                 };
             case "words":
                 return new String[][]{
@@ -3574,14 +3574,8 @@ public final class SettingsActivity extends Activity {
     private void buildTheme() {
         buildDesignMode();   // 화면 전체의 모양을 정하므로 맨 위에
 
-        // Metro: 라이트/다크 모드는 '모드' 페이지에 붙는 한 컨트롤이라 소제목 대신 '색 정렬'처럼 옅은 머리글을 단다.
-        LinearLayout mode;
-        if (Metro.on) {
-            mode = card();
-            widgets.fieldHeader(mode, L.t("라이트/다크 모드", "Light/dark mode"));
-        } else {
-            mode = section(L.t("라이트/다크 모드", "Light/dark mode"));
-        }
+        // Metro: 라이트/다크 모드·강조 색·키 색은 '색' 피벗 한 페이지에 묶음 머리글과 함께 모인다 (pivotPlan).
+        LinearLayout mode = section(L.t("라이트/다크 모드", "Light/dark mode"));
         String[] modeValues = {Prefs.THEME_SYSTEM, Prefs.THEME_LIGHT, Prefs.THEME_DARK};
         mode.addView(choiceRow(new String[]{L.t("시스템", "System"), L.t("라이트", "Light"), L.t("다크", "Dark")}, indexOf(modeValues, prefs.themeMode()), i -> {
             prefs.raw().edit().putString(Prefs.THEME_MODE, modeValues[i]).apply();
