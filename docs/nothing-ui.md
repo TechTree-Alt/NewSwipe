@@ -9,8 +9,8 @@
 - **Nothing Design Skill** (Dominik Martin, MIT, `github.com/dominikmartn/nothing-design-skill`): `SKILL.md`(원칙·구성 규칙·
   하지 말 것), `references/tokens.md`(글꼴·색·간격·움직임), `references/components.md`(카드·버튼·입력란·목록·분할 컨트롤·
   스위치·칸 막대·대화상자). 원칙과 수치를 옮겼고 코드나 파일은 가져오지 않았습니다.
-- 글꼴 (모두 SIL Open Font License 1.1, Google Fonts 저장소의 `ofl/spacegrotesk`, `ofl/spacemono`, `ofl/doto`, `ofl/newsreader`):
-  Space Grotesk(본문·소제목), Newsreader(화면 제목), Space Mono(숫자·라벨·버튼), Doto(점 행렬 제목). 라이선스는 앱의 오픈소스 라이선스 화면과
+- 글꼴 (모두 SIL Open Font License 1.1, Google Fonts 저장소의 `ofl/spacegrotesk`, `ofl/spacemono`, `ofl/doto`, `ofl/oldstandardtt`):
+  Space Grotesk(본문·소제목), Old Standard TT(화면 제목, 고쳐 씀), Space Mono(숫자·라벨·버튼), Doto(점 행렬 제목). 라이선스는 앱의 오픈소스 라이선스 화면과
   `THIRD_PARTY_NOTICES.md`에 있습니다.
 - Nothing은 그 소유자의 상표입니다. NewSwipe는 Nothing과 관계가 없고, 이 모드는 그 디자인 언어에서 영감을 받은 것입니다.
 
@@ -27,7 +27,7 @@
 | 빨강은 신호 | `#D71921` 하나. 키보드의 엔터 키, 되돌릴 수 없는 동작(`Ui.danger`: 클립보드 모두 지우기, 학습한 단어 지우기 확인)에만 쓴다. 설정 화면의 '강조'는 제목색으로 뒤집는 것이다(`AppTheme.accent` = 제목색, `onAccent` = 그 위의 바탕색). 켜짐·고름(고정한 핀, 켜진 탭, 키보드 미리보기의 편집 표시)은 `KeyboardTheme.active`(= 제목색)를 쓴다 |
 | 고른 강조 색 | 쓰지 않지만 지우지 않는다. 테마 › 강조 색은 고르기 대신 안내만 보이고, 다른 모드로 바꾸면 고른 색이 다시 쓰인다 |
 | 글자가 위계를 만든다 | 화면의 기본 글꼴을 Space Grotesk로 (`ThemeOverlay.NewSwipe.Nothing`: textViewStyle·editTextStyle·checkboxStyle·radioButtonStyle, `AppTheme.applyFonts`·`dialogContext`). 굵은 글자는 Medium(`Ui.bold`). 글꼴에 없는 글자(한글 등)는 시스템 글꼴로 이어 쓴다 |
-| 세 층 | 메인 화면의 앱 이름만 Doto 점 행렬(대문자 40sp, 지침대로 자간을 더하지 않는다)이 화면의 한 번뿐인 '깨뜨림'이다. 다른 화면의 이름은 Newsreader 30sp 제목색(자간 -0.02em, 아래 'NType 82 대신 Newsreader'). 그 위에 옅은 계기판 라벨(Space Mono 대문자 11sp, 자간 0.08em) |
+| 세 층 | 메인 화면의 앱 이름만 Doto 점 행렬(대문자 40sp, 지침대로 자간을 더하지 않는다)이 화면의 한 번뿐인 '깨뜨림'이다. 다른 화면의 이름은 Old Standard TT 30sp 제목색(자간 -0.02em, 아래 'NType 82 대신 Old Standard TT'). 그 위에 옅은 계기판 라벨(Space Mono 대문자 11sp, 자간 0.08em) |
 | 계기판 라벨 | 섹션 소제목은 Space Mono 대문자 11sp 옅은 글자색, 위 28dp로 새 묶음을 연다 (`SettingsWidgets.sectionHeader`). 대문자는 보이는 모양만 바꾸므로(`setAllCaps`) 검색·접근성은 원래 글을 쓴다 |
 | 숫자는 Space Mono | 슬라이더 값, 값 줄의 지금 값(옅은 글자색, 이름과 값은 크기가 아니라 색으로 나뉜다), 버튼·분할 컨트롤·칩 글자 |
 | 카드 | 카드 면(`#1C1C1C`·`#FFFFFF`)에 모서리 16dp, 그림자 없음. 다크는 1dp 구분선 색 테두리를 더한다. 구분선은 `#2C2C2C`·`#E8E8E8` |
@@ -83,16 +83,21 @@
 Doto는 모든 글자가 같은 폭(600)인 고정폭 글꼴이라, 점 세 줄뿐인 I는 양옆에 빈 점 한 줄씩이 더 생겨 NEWSWIPE에서 I 둘레만 벌어져
 보였다. 앱에 넣은 Doto는 글자마다 폭을 '잉크 폭 + 표준 글자 사이 간격(125)'으로 바꿔(I·쌍점·온점·대괄호가 400) 글자 사이가 고르다.
 
-## NType 82 대신 Newsreader
+## NType 82 대신 Old Standard TT
 
-Nothing OS·nothing.tech는 화면 제목·헤드라인에 자체 글꼴 NType 82(Olivetti Lexikon 82 타자기 활자에서 온, 대비 낮고 자간 좁은
-세리프)를 쓴다. 디자인 스킬은 이 글꼴을 다루지 않고(Doto·Space Grotesk·Space Mono만 쓴다) NType 82는 공개 라이선스가 없어
-앱에 넣을 수 없다. 그래서 OFL 세리프 여러 개(Newsreader, Source Serif 4, Literata, IBM Plex Serif, Instrument Serif, Gelasio 등)를
-같은 글자로 그려 비교했고, 광학 크기 16·굵기 400의 Newsreader에 자간 -0.02em이 글자 폭·획 대비·g 모양이 가장 가까웠다.
+Nothing OS·nothing.tech는 화면 제목·헤드라인에 자체 글꼴 NType 82(Olivetti Lexikon 82 타자기 활자에서 온 Century 계열 세리프:
+공 모양 끝, 낮은 대비, 아주 좁은 글자 사이)를 쓴다. 디자인 스킬은 이 글꼴을 다루지 않고(Doto·Space Grotesk·Space Mono만 쓴다)
+NType 82는 공개 라이선스가 없어 앱에 넣을 수 없다.
+
+Google Fonts의 세리프 371종(OFL·Apache)을 x-height를 맞춰 같은 글자로 그려 NType 82와 겹치는 정도로 순위를 매기고, 위쪽 후보와
+Century 계열(Old Standard TT, Gupter, TeX Gyre Schola 등)을 눈으로 비교했다. 글자 모양(a·g·y·R·Q·&·숫자의 공 모양 끝)은
+Old Standard TT가 가장 가깝지만 가는 획이 훨씬 가늘어 대비가 높고 글자 사이가 넓다. 그래서 `tools/generate_nothing_serif.py`로
+획을 1000분의 10 em 굵게 하고(FreeType embolden, 곡선 유지), 글자 사이를 1000분의 15 em, 공백을 0.29 → 0.18 em으로 줄였다.
+코드에서 자간 -0.02em을 더 준다. (처음에는 Newsreader를 썼으나 NType 82와 느낌이 달랐다.)
 
 ## 크기
 
-글꼴은 fontTools로 라틴 문자와 자주 쓰는 기호만 남기고(Doto는 대문자·숫자·몇 가지 기호), Space Grotesk는 400·500, Newsreader는 광학 크기 16·400, Doto는 둥근 점
+글꼴은 fontTools로 라틴 문자와 자주 쓰는 기호만 남기고(Doto는 대문자·숫자·몇 가지 기호), Space Grotesk는 400·500, Old Standard TT는 위처럼 고쳐, Doto는 둥근 점
 (ROND 100)·700 한 가지로 고정하고 힌팅을 뺐다. 네 파일이 100 KB이고, 릴리스 APK는 약 60 KB 커졌다 (1,919,170 → 1,978,730바이트,
 점 행렬 글꼴은 압축이 아주 잘 된다).
 

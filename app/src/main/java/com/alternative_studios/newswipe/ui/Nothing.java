@@ -28,7 +28,7 @@ import com.alternative_studios.newswipe.R;
  *   <li>색: 다크는 OLED 검정 바탕에 흰 글자, 라이트는 따뜻한 회백색 종이(#F5F5F5)에 검은 잉크. 회색 단계가 곧 위계다
  *       (display 100% · primary 90% · secondary 60% · disabled 40%).</li>
  *   <li>빨강(#D71921)은 위계가 아니라 신호다: 키보드의 엔터 키, 되돌릴 수 없는 동작처럼 "지금 여기"에만 쓴다.</li>
- *   <li>글꼴: 본문·소제목 Space Grotesk, 화면 이름 Newsreader(NType 82 대신 쓰는 세리프), 숫자·라벨(대문자) Space Mono,
+ *   <li>글꼴: 본문·소제목 Space Grotesk, 화면 이름 Old Standard TT(NType 82 대신 쓰는 세리프), 숫자·라벨(대문자) Space Mono,
  *       앱 이름 같은 한 번의 큰 제목만 Doto(점 행렬).
  *       글꼴에 없는 글자(한글 등)는 시스템 글꼴로 이어 쓴다.</li>
  *   <li>그림자·그라데이션·흐림·물결·스프링 없음. 움직임은 짧은 ease-out, 위치보다 불투명도.</li>
@@ -136,8 +136,9 @@ public final class Nothing {
     }
 
     /**
-     * Newsreader (광학 크기 16·굵기 400으로 고정): 설정 화면의 이름 같은 큰 제목. Nothing이 제목에 쓰는 NType 82
-     * (타자기 활자에서 온 대비 낮은 세리프, 라이선스상 앱에 넣을 수 없다)와 폭·대비가 가까운 OFL 글꼴이다.
+     * Old Standard TT (획을 조금 굵게, 글자 사이를 좁게 고친 것, tools/generate_nothing_serif.py): 설정 화면의 이름 같은
+     * 큰 제목. Nothing이 제목에 쓰는 NType 82(Century 계열 타자기 활자에서 온 세리프, 라이선스상 앱에 넣을 수 없다)와
+     * 글자 모양이 가장 가까운 OFL 글꼴이다.
      */
     public static Typeface serif(Context c) {
         if (serif == null) serif = font(c, R.font.nothing_serif, grotesk(c));
