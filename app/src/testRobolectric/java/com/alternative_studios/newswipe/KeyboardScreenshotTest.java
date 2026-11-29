@@ -1,0 +1,67 @@
+package com.alternative_studios.newswipe;
+
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.view.View;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+
+import java.io.File;
+import java.io.FileOutputStream;
+
+/**
+ * 설정 화면의 키보드 미리보기(KeyboardPreview)를 그려 PNG로 남긴다. 에뮬레이터 없이 자판 모양을 눈으로 확인할 때 쓴다.
+ * ./gradlew testDebugUnitTest -Probolectric --tests '*KeyboardScreenshotTest' → app/build/screenshots/*.png
+ * 기본 설정 그대로 그린다. 실제 키보드 창(NewSwipeIME)과 같은 그리기 코드(KeyboardView)를 쓰지만, 인셋·도구 막대 등은 다를 수 있다.
+ */
+@RunWith(RobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "ko-rKR-w411dp-h891dp-xxhdpi")
+public class KeyboardScreenshotTest {
+    private static final KeyboardPreview.Listener NO_OP = new KeyboardPreview.Listener() {
+        @Override public void onTap(KeyboardPreview.Selection s) {}
+        @Override public void onSizeChanged(String prefKey) {}
+    };
+
+    @Test
+    public void korean() throws Exception { shoot(KeyboardPreview.TAB_KOREAN, "keyboard_korean"); }
+
+    @Test
+    public void english() throws Exception { shoot(KeyboardPreview.TAB_ENGLISH, "keyboard_english"); }
+
+    @Test
+    public void symbols() throws Exception { shoot(KeyboardPreview.TAB_SYMBOLS, "keyboard_symbols"); }
+
+    private static void shoot(int tab, String name) throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        KeyboardPreview preview = new KeyboardPreview(context, new Prefs(context), NO_OP);
+        preview.setTab(tab);
+        int width = context.getResources().getDisplayMetrics().widthPixels;
+        preview.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        preview.layout(0, 0, preview.getMeasuredWidth(), preview.getMeasuredHeight());
+        assertTrue("preview has no height", preview.getMeasuredHeight() > 0);
+
+        Bitmap bitmap = Bitmap.createBitmap(preview.getMeasuredWidth(), preview.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        canvas.drawColor(Color.WHITE);
+        preview.draw(canvas);
+
+        File dir = new File(System.getProperty("newswipe.screenshotDir", "build/screenshots"));
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        File out = new File(dir, name + ".png");
+        try (FileOutputStream os = new FileOutputStream(out)) {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, os);
+        }
+        System.out.println("screenshot: " + out.getAbsolutePath());
+    }
+}

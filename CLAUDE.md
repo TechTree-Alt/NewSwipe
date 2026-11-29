@@ -9,10 +9,11 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
 
 - **Android 에뮬레이터를 설치하거나 실행하지 않는다.** `emulator`, `avdmanager`, `sdkmanager "system-images;..."`,
   `adb wait-for-device`, `connectedAndroidTest`/`connectedCheck` 같은 기기·에뮬레이터 테스트 모두 금지.
-- **Robolectric이 테스트 도중 jar를 직접 받게 하지 않는다.** Robolectric은 이미 설정되어 있다(아래 참고).
-  `robolectric.offline`을 끄거나, `@Config(sdk = ...)`로 SDK 36이 아닌 SDK를 고르거나, Robolectric 버전을 바꾸면서
-  `robolectric-android-all`을 맞추지 않는 일은 하지 않는다. 그러면 Robolectric이 jar를 직접 받으려 하고, Maven Central의
-  IP별 한도(429, 몇 시간 대기)에 걸려 멈춘다.
+- **Robolectric은 필요할 때만 쓴다.** 화면을 눈으로 봐야 하거나(스크린샷) `Context`·`View` 등 Android API가 꼭 필요한
+  테스트일 때만 `-Probolectric`을 붙인다. 평소 확인은 `-Probolectric` 없이 한다. 세션을 시작하자마자 미리 돌려 두지 않는다.
+- **Robolectric이 테스트 도중 jar를 직접 받게 하지 않는다.** `robolectric.offline`을 끄거나, `@Config(sdk = ...)`로
+  SDK 36이 아닌 SDK를 고르거나, Robolectric 버전을 바꾸면서 `robolectric-android-all`을 맞추지 않는 일은 하지 않는다.
+  그러면 Robolectric이 jar를 직접 받으려 하고, Maven Central의 IP별 한도(429, 몇 시간 대기)에 걸려 멈춘다.
 - **막힌 다운로드를 하염없이 기다리지 않는다.** Gradle·SDK·Maven 다운로드가 실패하거나 진행 없이 멈추면(프록시 403,
   429, 연결 끊김, 타임아웃) 재시도는 한 번까지만 하고, 그래도 안 되면 멈춘 뒤 무엇이 막혔는지 사용자에게 알린다.
   오래 걸리는 명령에는 `timeout`을 걸고, 백그라운드로 돌렸다면 끝없이 폴링하지 않는다.
@@ -20,21 +21,24 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
 ## 환경
 
 - 클라우드 환경의 setup script가 세션 시작 전에 Android SDK(`/opt/android-sdk`, platform 36, build-tools 36.0.0)를
-  설치하고 `local.properties`를 쓴 뒤, Gradle·의존성·Robolectric jar를 미리 받아 둔다. 그래서 보통은 바로
-  `./gradlew`를 돌릴 수 있다.
+  설치하고 `local.properties`를 쓴다. 그래서 보통은 바로 `./gradlew`를 돌릴 수 있다.
 - SDK가 없으면(`/opt/android-sdk`가 없거나 `SDK location not found`) setup script가 실패했거나 다른 환경이다.
   길게 설치를 시도하지 말고 사용자에게 알린다.
 
 ## 이렇게 확인한다
 
-1. **단위 테스트**: `./gradlew testDebugUnitTest` (`app/src/test`).
-   - Android 프레임워크에 의존하지 않는 로직(사전, 자동 수정, 한글 조합, 레이아웃 계산 등)은 순수 JUnit 테스트로 검증한다.
-     새 로직은 가능하면 Android API와 분리해 순수 JUnit으로 테스트할 수 있게 만든다.
-   - `Context`, `SharedPreferences`, assets, `View` 등 Android API가 꼭 필요한 테스트만 Robolectric
-     (`@RunWith(RobolectricTestRunner.class)`)으로 쓴다. SDK는 `app/src/test/resources/robolectric.properties`의 36으로 고정이다.
-   - Robolectric은 오프라인 모드로 `app/build/robolectric-jars`의 jar만 쓴다. 이 jar는 `prepareRobolectricJars` 작업이
-     Gradle 의존성(`org.robolectric` → Google의 Maven Central 미러, `settings.gradle.kts`)에서 받아 모은다.
-     설정이 제대로인지는 `RobolectricSetupTest`로 확인한다.
+1. **단위 테스트**: `./gradlew testDebugUnitTest` (`app/src/test`, 순수 JUnit).
+   사전, 자동 수정, 한글 조합, 레이아웃 계산 등 로직은 여기서 검증한다.
+   새 로직은 가능하면 Android API와 분리해 순수 JUnit으로 테스트할 수 있게 만든다.
 2. **빌드 확인**: `./gradlew assembleDebug`로 컴파일·리소스 오류가 없는지 본다.
-3. **실제 화면·터치 동작**(키보드 표시, 제스처, 인셋 등)은 컨테이너에서 확인할 수 없다.
+3. **화면 확인이 필요할 때만 — Robolectric 스크린샷**:
+   `./gradlew testDebugUnitTest -Probolectric --tests '*KeyboardScreenshotTest'` → `app/build/screenshots/*.png`
+   (한글·영어·기호 자판). 키 모양·배치·색처럼 그려지는 결과를 바꿨을 때 이 PNG를 열어 본다.
+   - Robolectric 테스트는 `app/src/testRobolectric`에 둔다. `-Probolectric`을 줄 때만 컴파일·실행된다.
+   - 처음 켤 때 Robolectric 의존성(수백 MB)을 받는다. Robolectric은 오프라인 모드로 `app/build/robolectric-jars`의
+     jar만 쓰고, 그 jar는 `prepareRobolectricJars` 작업이 Gradle 의존성(`org.robolectric` → Google의 Maven Central 미러,
+     `settings.gradle.kts`)에서 받아 모은다. SDK는 `app/src/testRobolectric/resources/robolectric.properties`의 36으로 고정이다.
+   - 스크린샷은 설정 화면의 키보드 미리보기(`KeyboardPreview`)를 기본 설정으로 그린 것이다. 실제 키보드와 같은
+     `KeyboardView`로 그리지만 "눌러서 … 설정" 안내 풍선이 덮여 있고, 인셋 등 키보드 창만의 동작은 반영되지 않는다.
+4. **실제 터치·입력 동작**(제스처, 입력 연결, 인셋 등)은 컨테이너에서 확인할 수 없다.
    억지로 확인하려 하지 말고, 변경 내용과 실기기에서 확인할 항목을 정리해 사용자에게 테스트를 요청한다.
