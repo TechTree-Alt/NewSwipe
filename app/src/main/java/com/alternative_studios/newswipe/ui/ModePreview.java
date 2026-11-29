@@ -128,17 +128,19 @@ public final class ModePreview extends View {
         // 오른쪽: 위에 켜진 스위치, 아래에 슬라이더
         float left = panelR + 9 * dp, right = w - pad - 2 * dp;
         float top = h * 0.34f, bottom = h * 0.71f;
+        // 스위치는 슬라이더와 가운데를 맞춘다.
+        float mid = (left + right) / 2f;
         if (look.metro) {
-            metroSwitch(c, left, top);
+            metroSwitch(c, mid, top);
             metroSlider(c, left, right, bottom);
         } else if (look.nothing) {
-            nothingSwitch(c, left, top);
+            nothingSwitch(c, mid, top);
             nothingSlider(c, left, right, bottom);
         } else if (look.neu) {
-            neuSwitch(c, left, top);
+            neuSwitch(c, mid, top);
             neuSlider(c, left, right, bottom);
         } else {
-            expressiveSwitch(c, left, top);
+            expressiveSwitch(c, mid, top);
             expressiveSlider(c, left, right, bottom);
         }
 
@@ -156,8 +158,8 @@ public final class ModePreview extends View {
 
     // ------------------------------------------------------------------ 기본 (Material 3 Expressive)
 
-    private void expressiveSwitch(Canvas c, float l, float cy) {
-        float sw = s(52), sh = s(32), knob = s(24);
+    private void expressiveSwitch(Canvas c, float mid, float cy) {
+        float sw = s(52), sh = s(32), knob = s(24), l = mid - sw / 2f;
         fill.setColor(look.accent);
         c.drawRoundRect(l, cy - sh / 2f, l + sw, cy + sh / 2f, sh / 2f, sh / 2f, fill);
         float cx = l + sw - sh / 2f;
@@ -199,8 +201,8 @@ public final class ModePreview extends View {
 
     // ------------------------------------------------------------------ Neumorphism
 
-    private void neuSwitch(Canvas c, float l, float cy) {
-        float sw = s(52), sh = s(32);
+    private void neuSwitch(Canvas c, float mid, float cy) {
+        float sw = s(52), sh = s(32), l = mid - sw / 2f;
         r.set(l, cy - sh / 2f, l + sw, cy + sh / 2f);
         neuInset(c, r, sh / 2f, Neu.blend(neuWell, look.accent, 0.9f));
         float size = sh - s(8);
@@ -258,8 +260,17 @@ public final class ModePreview extends View {
         return px * Metro.PX * dp * S;
     }
 
-    private void metroSwitch(Canvas c, float l, float cy) {
-        float sw = wp(89), sh = wp(34), st = wp(3), gap = wp(4), thumbW = wp(20), thumbH = wp(38), thumbGap = wp(4);
+    /**
+     * Metro 스위치는 실제로 다른 모드의 스위치보다 훨씬 넓어(89px ≈ 67dp) 그대로 줄이면 그림에서 혼자 커 보인다. 그래서 모양의 비율은
+     * 그대로 두고 너비만 다른 모드의 스위치(52dp)에 맞춰 줄인다.
+     */
+    private static final float METRO_SWITCH = 52f / (89f * Metro.PX);
+
+    private void metroSwitch(Canvas c, float mid, float cy) {
+        float k = METRO_SWITCH;
+        float sw = wp(89) * k, sh = wp(34) * k, st = Math.max(dp, wp(3) * k), gap = wp(4) * k, thumbW = wp(20) * k,
+                thumbH = wp(38) * k, thumbGap = wp(4) * k;
+        float l = mid - sw / 2f;
         float t = cy - sh / 2f, b = cy + sh / 2f, rt = l + sw;
         fill.setColor(look.text);
         c.drawRect(l, t, rt, b, fill);
@@ -287,8 +298,8 @@ public final class ModePreview extends View {
 
     // ------------------------------------------------------------------ Nothing
 
-    private void nothingSwitch(Canvas c, float l, float cy) {
-        float sw = s(48), sh = s(28);
+    private void nothingSwitch(Canvas c, float mid, float cy) {
+        float sw = s(48), sh = s(28), l = mid - sw / 2f;
         fill.setColor(look.accent);   // 제목색
         c.drawRoundRect(l, cy - sh / 2f, l + sw, cy + sh / 2f, sh / 2f, sh / 2f, fill);
         fill.setColor(look.onAccent);
