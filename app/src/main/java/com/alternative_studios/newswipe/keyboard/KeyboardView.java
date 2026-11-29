@@ -1355,7 +1355,9 @@ public final class KeyboardView extends View {
         boolean pressed = isPressed(k);
         int bg = faceColor(k);
         int fg = bg == theme.accent && (k.type == Key.ENTER || k.type == Key.SHIFT) ? theme.onAccent : theme.text;
-        if (theme.nothing && k.type == Key.SHIFT && shiftState == 2) fg = theme.onDisplay;
+        // Nothing: Shift 고정은 제목색 면에 뒤집힌 글자색. '색 정렬'이면 면이 글자 키 색 그대로이므로 글자색도 그대로 둔다.
+        boolean displayFace = theme.nothing && k.type == Key.SHIFT && shiftState == 2 && bg == theme.display;
+        if (displayFace) fg = theme.onDisplay;
         float cx = r.centerX(), cy = r.centerY();
         if (theme.neu) {
             boolean accent = bg == theme.accent;
@@ -1374,7 +1376,7 @@ public final class KeyboardView extends View {
             if (pressed) {
                 if (k.type == Key.ENTER) {
                     bg = blend(theme.accent, 0xFFFFFFFF, 0.18f);
-                } else if (k.type == Key.SHIFT && shiftState == 2) {
+                } else if (displayFace) {
                     bg = blend(theme.display, theme.background, 0.2f);
                 } else {
                     bg = theme.keyPressed;
