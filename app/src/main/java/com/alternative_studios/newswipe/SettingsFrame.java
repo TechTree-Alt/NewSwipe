@@ -469,7 +469,8 @@ final class SettingsFrame {
         header.setGravity(Gravity.CENTER_VERTICAL);
         int pad = Ui.dp(c, 16);
         header.setPadding(pad + Ui.dp(c, 4), Ui.dp(c, 12), pad, Ui.dp(c, 8));
-        if (Nothing.on) header.setPadding(pad + Ui.dp(c, 4), Ui.dp(c, 24), pad, Ui.dp(c, 16));   // 큰 제목 둘레를 넉넉히 비운다
+        // Nothing: 큰 제목 위를 넉넉히 비운다. 아래는 다른 모드와 같게 둬서 제목과 첫 항목 사이가 더 벌어지지 않게 한다.
+        if (Nothing.on) header.setPadding(pad + Ui.dp(c, 4), Ui.dp(c, 24), pad, Ui.dp(c, 8));
         LinearLayout titles = new LinearLayout(c);
         titles.setOrientation(LinearLayout.VERTICAL);
         TextView titleView = new TextView(c);

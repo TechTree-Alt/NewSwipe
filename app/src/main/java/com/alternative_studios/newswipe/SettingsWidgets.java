@@ -155,7 +155,8 @@ final class SettingsWidgets {
             // Nothing의 계기판 라벨: Space Mono 대문자 11sp, 넓은 자간, 옅은 글자색. 새 묶음은 넓은 간격으로 시작한다.
             h.setTextColor(hint);
             Nothing.label(h, 11, 14);
-            h.setPadding(Ui.dp(c, 4), Ui.dp(c, 28), 0, Ui.dp(c, 10));
+            // 화면의 첫 소제목은 머리글 바로 아래이므로 다른 모드와 같은 20dp만 띄운다 (넓은 간격은 묶음 사이에만).
+            h.setPadding(Ui.dp(c, 4), Ui.dp(c, parent.getChildCount() == 0 ? 20 : 28), 0, Ui.dp(c, 10));
         }
         h.setTag(SECTION_HEADER);
         parent.addView(h);
