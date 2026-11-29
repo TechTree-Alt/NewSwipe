@@ -3645,7 +3645,7 @@ public final class SettingsActivity extends Activity {
     private static final int MODE_DEFAULT = 0, MODE_NEU = 1, MODE_METRO = 2, MODE_NOTHING = 3;
 
     /**
-     * 테마 화면 맨 위의 '모드': 앱 전체의 디자인을 고른다. 모드마다 한 줄씩, 왼쪽에 그 모드의 키보드 그림(ModePreview), 오른쪽에 이름과
+     * 테마 화면 맨 위의 '모드': 앱 전체의 디자인을 고른다. 모드마다 한 줄씩, 왼쪽에 그 모드의 키·스위치·슬라이더 그림(ModePreview), 오른쪽에 이름과
      * 설명을 둔다. 고르면 화면 전체의 모양이 바뀌므로 이 화면을 새 모양으로 다시 만든다.
      */
     private void buildDesignMode() {
@@ -3655,27 +3655,24 @@ public final class SettingsActivity extends Activity {
         if (at > 0 && list.getChildAt(at - 1) instanceof TextView) markItem((TextView) list.getChildAt(at - 1), box);
         if (Metro.on) widgets.fieldHeader(box, L.t("모드", "Mode"));   // 소제목은 피벗 이름이 되므로 목록 위에 옅은 머리글
         int current = prefs.metro() ? MODE_METRO : prefs.nothing() ? MODE_NOTHING : prefs.neumorphism() ? MODE_NEU : MODE_DEFAULT;
-        // 그림은 지금 라이트/다크 설정과 고른 강조 색(키보드에 쓰는 보정 전 색)으로 그린다. Nothing은 늘 신호 빨강이다.
-        boolean dark = AppTheme.isDark(this, prefs);
-        int key = AppTheme.keyAccent(this, prefs, dark), onKey = AppTheme.onAccent(this, prefs, dark, key);
         addModeRow(box, MODE_DEFAULT, current, L.t("기본", "Default"),
                 L.t("Material 3 Expressive에서 영감을 받은 NewSwipe의 기본 디자인입니다.",
                         "NewSwipe's default design, inspired by Material 3 Expressive."),
-                KeyboardTheme.preview(dark, key, onKey, false, false, false));
+                false, false, false);
         if (SHOW_NEUMORPHISM || prefs.neumorphism()) {
             addModeRow(box, MODE_NEU, current, "Neumorphism",
                     L.t("빛의 표현으로 입체감을 살린 인터페이스입니다. 키를 누르는 감각이 좋아집니다.",
                             "An interface that brings out depth through light. Pressing keys feels better."),
-                    KeyboardTheme.preview(dark, key, onKey, true, false, false));
+                    true, false, false);
         }
         addModeRow(box, MODE_METRO, current, "Metro",
                 L.t("Windows Phone의 디자인을 아름답게 계승한 인터페이스입니다.",
                         "An interface that beautifully carries on the design of Windows Phone."),
-                KeyboardTheme.preview(dark, key, onKey, false, true, false));
+                false, true, false);
         addModeRow(box, MODE_NOTHING, current, "Nothing",
                 L.t("Nothing의 디자인 언어에서 영감을 받은 인터페이스입니다. 단색과 타이포그래피, 점 행렬로 덜어 내고, 빨강은 꼭 필요한 한 곳에만 씁니다.",
                         "An interface inspired by Nothing's design language. Monochrome, typography and dot matrix strip things back, and red appears only where it matters."),
-                KeyboardTheme.preview(dark, key, onKey, false, false, true));
+                false, false, true);
         if (current == MODE_METRO) {
             View tilesToggle = toggle(L.t("메인 화면을 타일로 보기", "Show main screen as tiles"),
                     L.t("설정 메뉴를 목록 대신 Windows Phone 시작 화면처럼 라이브 타일로 보여 줍니다.",
@@ -3697,11 +3694,11 @@ public final class SettingsActivity extends Activity {
     private boolean modeSwitching;
 
     /**
-     * 모드 목록의 한 줄: 왼쪽에 그 모드의 키보드 그림, 오른쪽에 이름과 설명. 지금 모드는 강조색을 옅게 깐 둥근 바탕(Neumorphism은 안으로
+     * 모드 목록의 한 줄: 왼쪽에 그 모드의 키·스위치·슬라이더 그림, 오른쪽에 이름과 설명. 지금 모드는 강조색을 옅게 깐 둥근 바탕(Neumorphism은 안으로
      * 들어간 면, Metro는 바탕 없이)에 강조색 이름과 ✓, 그림 테두리도 강조색이다 (기능 고르기 창의 줄과 같은 모양).
      */
     private void addModeRow(LinearLayout box, int mode, int current, String name, String desc,
-                            KeyboardTheme look) {
+                            boolean neu, boolean metro, boolean nothing) {
         boolean selected = mode == current;
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -3712,9 +3709,15 @@ public final class SettingsActivity extends Activity {
         if (NeuUi.on && selected) NeuUi.sunken(row, r);
         row.setSelected(selected);
 
-        ModePreview art = new ModePreview(this, look,
-                prefs.keyRadiusDp(), (textColor & 0x00FFFFFF) | 0x24000000, accentColor, selected);
-        row.addView(art, new LinearLayout.LayoutParams(Ui.dp(this, 88), Ui.dp(this, 60)));
+        // 그림은 지금 라이트/다크 설정과 고른 강조 색으로 그린다 (키는 키보드처럼 보정 전 색, 화면은 바탕에 맞게 보정한 색).
+        // Nothing은 화면의 강조가 제목색이고 키보드의 강조색 키는 신호 빨강이다.
+        boolean dark = AppTheme.isDark(this, prefs);
+        int key = AppTheme.keyAccent(this, prefs, dark), shown = AppTheme.accent(this, prefs, dark);
+        ModePreview art = new ModePreview(this,
+                KeyboardTheme.preview(dark, key, AppTheme.onAccent(this, prefs, dark, key), neu, metro, nothing),
+                AppTheme.preview(dark, shown, AppTheme.onAccent(this, prefs, dark, shown), neu, metro, nothing),
+                L.t("가", "A"), prefs.keyRadiusDp(), (textColor & 0x00FFFFFF) | 0x24000000, accentColor, selected);
+        row.addView(art, new LinearLayout.LayoutParams(Ui.dp(this, 96), Ui.dp(this, 64)));
 
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
