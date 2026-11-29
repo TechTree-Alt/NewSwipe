@@ -303,6 +303,18 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (Build.VERSION.SDK_INT >= 30 && getWindow() != null && getWindow().getWindow() != null) {
             getWindow().getWindow().setDecorFitsSystemWindows(false);
         }
+        // 키보드 창을 카메라 구멍처럼 잘린 화면 위까지 놓는다. 기본값이면 시스템이 가로 모드에서 창을 잘린 화면 안쪽에
+        // 놓아, 폴더블 등에서 키보드 한쪽에 앱 화면이 보이는 빈 띠가 생겼다. 잘린 화면 인셋은 applySystemInsets에서도
+        // 무시하므로 자판이 화면 가로 끝까지 펼쳐진다. Android 9~10에는 ALWAYS가 없어 SHORT_EDGES를 쓴다
+        // (가로 모드의 옆쪽처럼 짧은 변의 잘린 화면은 같게 동작한다).
+        if (getWindow() != null && getWindow().getWindow() != null) {
+            android.view.Window w = getWindow().getWindow();
+            android.view.WindowManager.LayoutParams lp = w.getAttributes();
+            lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
+                    ? android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    : android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            w.setAttributes(lp);
+        }
         prefs = new Prefs(this);
         feedback = new Feedback(this);
         inputManager = (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
