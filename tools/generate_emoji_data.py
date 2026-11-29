@@ -9,9 +9,10 @@ Usage:
   python3 tools/generate_emoji_data.py              # uses EMOJI_VERSION below
   python3 tools/generate_emoji_data.py --emoji 19.0 # when a new Emoji version ships
 
-Output format (one base emoji per line, tab separated):
-  group <TAB> emoji <TAB> skin-tone variants (space separated) <TAB> Korean keywords (|) <TAB> English keywords (|)
-The first keyword of each language is the emoji's name.
+Fields of each base emoji:
+  group, emoji, skin-tone variants (space separated), Korean keywords (|), English keywords (|)
+The first keyword of each language is the emoji's name. The file stores them column by column
+(dict/build/pack_assets.py emoji_columns: Korean keywords as character ranks, common skin-tone variants as '*').
 """
 import argparse
 import os

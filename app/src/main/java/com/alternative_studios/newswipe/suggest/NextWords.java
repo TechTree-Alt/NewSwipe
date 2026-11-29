@@ -37,7 +37,8 @@ public final class NextWords implements WordGroups {
     /**
      * NSN1 (dict/build/build_ko_model.py)과 NSN2 (dict/build/pack_assets.py, 앱에 든 사전)를 읽는다. 머리는 같고, NSN2는 같은
      * 값을 열마다 모아 둔다: 앞 단어 번호 차이 ×묶음 | 다음 단어 수 ×묶음 | λ ×묶음 | 묶음마다 첫 다음 단어 번호 ×묶음 |
-     * 나머지 다음 단어의 번호 차이 ×(쌍 - 묶음) | P ×쌍.
+     * 나머지 다음 단어의 번호 차이 ×(쌍 - 묶음) | P ×쌍. NSN3는 NSN2와 같되 묶음마다 첫 번호를 u24로 바이트 자리마다 모으고
+     * (낮은 바이트 ×묶음, 가운데 ×묶음, 높은 ×묶음), P를 묶음마다 첫 다음 단어의 P ×묶음 | 나머지의 P ×(쌍 - 묶음)으로 나눠 둔다.
      * 앱에 든 파일은 zlib으로 압축되어 있다 ({@link WordDictionary#open}).
      *
      * @param dictSize 함께 쓸 단어 사전의 단어 수. 파일이 다른 사전으로 만들어졌으면 IOException.
@@ -46,10 +47,10 @@ public final class NextWords implements WordGroups {
         DataInputStream d = new DataInputStream(WordDictionary.open(in));
         byte[] magic = new byte[4];
         d.readFully(magic);
-        if (magic[0] != 'N' || magic[1] != 'S' || magic[2] != 'N' || (magic[3] != '1' && magic[3] != '2')) {
+        if (magic[0] != 'N' || magic[1] != 'S' || magic[2] != 'N' || magic[3] < '1' || magic[3] > '3') {
             throw new IOException("bad next");
         }
-        boolean columns = magic[3] == '2';
+        boolean columns = magic[3] != '1', planes = magic[3] == '3';
         int words = Integer.reverseBytes(d.readInt());
         float top = Float.intBitsToFloat(Integer.reverseBytes(d.readInt()));
         float bottom = Float.intBitsToFloat(Integer.reverseBytes(d.readInt()));
@@ -81,8 +82,13 @@ public final class NextWords implements WordGroups {
                 start[g + 1] = k;
             }
             d.readFully(lambda);
+            if (planes) {   // 묶음마다 첫 번호: 낮은 바이트들, 가운데 바이트들, 높은 바이트들
+                for (int shift = 0; shift < 24; shift += 8) {
+                    for (int g = 0; g < groups; g++) next[start[g]] |= d.readUnsignedByte() << shift;
+                }
+            }
             for (int g = 0; g < groups; g++) {   // 묶음마다 첫 번호
-                int first = varint(d);
+                int first = planes ? next[start[g]] : varint(d);
                 if (first < 0 || first >= words) throw new IOException("bad next");
                 next[start[g]] = first;
             }
@@ -92,7 +98,12 @@ public final class NextWords implements WordGroups {
         }
         if (k != pairs) throw new IOException("bad next");
         byte[] q = new byte[pairs];
-        d.readFully(q);
+        if (planes) {   // 묶음마다 첫 다음 단어의 P들, 그다음 나머지의 P들
+            for (int g = 0; g < groups; g++) q[start[g]] = d.readByte();
+            for (int g = 0; g < groups; g++) d.readFully(q, start[g] + 1, start[g + 1] - start[g] - 1);
+        } else {
+            d.readFully(q);
+        }
         return new NextWords(prev, start, lambda, next, q, top, bottom);
     }
 

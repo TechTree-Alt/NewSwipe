@@ -110,8 +110,12 @@ public final class WordDictionary {
      * NSD1 (dict/build/build_*_dict.py, 사전 팩): "NSD1" | u32 단어 수 | u32 본문 크기 | 단어마다 (u8 앞 단어와 같은 접두사
      * 길이, u8 꼬리 길이, u8 점수, 꼬리 글자 UTF-16LE).
      * NSD2 (dict/build/pack_assets.py, 앱에 든 사전): "NSD2" | u32 단어 수 n | u32 꼬리 글자 수 c | u8 글자 배치 |
-     * 접두사 길이 ×n | 꼬리 길이 ×n | 점수 ×n | 꼬리 글자 (배치 0: UTF-16LE, 1: 낮은 바이트 c개 다음 높은 바이트 c개).
-     * 같은 값을 열마다 모아 더 잘 압축된다.
+     * 접두사 길이 ×n | 꼬리 길이 ×n | 점수 ×n | 꼬리 글자 (배치 0: UTF-16LE, 1: 낮은 바이트 c개 다음 높은 바이트 c개,
+     * 2: u16 글자 종류 m | u8 k (0이면 256) | 글자 ×m (UTF-16LE, 많이 나오는 차례) | u32 부호 바이트 수 | 글자마다 번호 r:
+     * r &lt; k면 한 바이트 r, 아니면 두 바이트 k + (r-k)/256, (r-k)%256).
+     * 배치에 0x80이 더해져 있으면 접두사 길이 ×n | 꼬리 길이 ×n 대신 u8 짝 수 p (0이면 256) | (접두사 길이, 꼬리 길이) ×p |
+     * 짝 번호 ×n 이다.
+     * 같은 값을 열마다 모아 더 잘 압축된다. 한글은 배치 2로 음절 대부분이 한 바이트가 된다.
      */
     public static WordDictionary load(InputStream in) throws IOException {
         DataInputStream d = new DataInputStream(open(in));
@@ -164,11 +168,39 @@ public final class WordDictionary {
 
     private static WordDictionary loadNsd2(DataInputStream d, int n, int chars) throws IOException {
         int layout = d.readUnsignedByte();
-        if (n < 0 || chars < 0 || chars > (8 << 20) || n > (16 << 20) / 3 || layout > 1) throw new IOException("bad dictionary");
-        byte[] common = new byte[n], tail = new byte[n], sc = new byte[n], text = new byte[2 * chars];
-        d.readFully(common);
-        d.readFully(tail);
+        boolean paired = layout >= 0x80;
+        layout &= 0x7F;
+        if (n < 0 || chars < 0 || chars > (8 << 20) || n > (16 << 20) / 3 || layout > 2) throw new IOException("bad dictionary");
+        byte[] common = new byte[n], tail = new byte[n], sc = new byte[n];
+        if (paired) {   // 짝 번호를 common에 읽어 두고 그 자리에서 두 길이로 푼다
+            int p = d.readUnsignedByte();
+            if (p == 0) p = 256;
+            byte[] pairs = new byte[2 * p];
+            d.readFully(pairs);
+            d.readFully(common);
+            for (int i = 0; i < n; i++) {
+                int at = 2 * (common[i] & 0xFF);
+                if (at >= pairs.length) throw new IOException("bad dictionary");
+                common[i] = pairs[at];
+                tail[i] = pairs[at + 1];
+            }
+        } else {
+            d.readFully(common);
+            d.readFully(tail);
+        }
         d.readFully(sc);
+        char[] table = null;   // 배치 2: 번호 → 글자
+        int k = 0;
+        if (layout == 2) {
+            int m = Short.reverseBytes(d.readShort()) & 0xFFFF;
+            k = d.readUnsignedByte();
+            if (k == 0) k = 256;
+            table = new char[m];
+            for (int i = 0; i < m; i++) table[i] = Character.reverseBytes(d.readChar());
+        }
+        int size = layout == 2 ? Integer.reverseBytes(d.readInt()) : 2 * chars;
+        if (size < 0 || size > 2 * chars) throw new IOException("bad dictionary");
+        byte[] text = new byte[size];
         d.readFully(text);
         long total = 0, tails = 0;
         for (int i = 0; i < n; i++) {
@@ -176,7 +208,7 @@ public final class WordDictionary {
             tails += tail[i] & 0xFF;
         }
         if (total > (32 << 20) || tails != chars) throw new IOException("bad dictionary");
-        // 글자 c의 낮은·높은 바이트: 배치 0은 text[2c]·text[2c+1], 배치 1은 text[c]·text[chars+c].
+        // 글자 c의 낮은·높은 바이트: 배치 0은 text[2c]·text[2c+1], 배치 1은 text[c]·text[chars+c]. 배치 2에서 c는 부호 바이트 위치다.
         int loStep = layout == 0 ? 2 : 1, hiAt = layout == 0 ? 1 : chars;
         char[] buf = new char[(int) total];
         int[] offs = new int[n + 1];
@@ -187,13 +219,27 @@ public final class WordDictionary {
             offs[i] = len;
             System.arraycopy(buf, prevStart, buf, len, same);
             len += same;
-            for (int k = tail[i] & 0xFF; k > 0; k--, c++) {
-                int at = c * loStep;
-                buf[len++] = (char) ((text[at] & 0xFF) | ((text[at + hiAt] & 0xFF) << 8));
+            if (table != null) {
+                for (int t = tail[i] & 0xFF; t > 0; t--) {
+                    if (c >= size) throw new IOException("bad dictionary");
+                    int r = text[c++] & 0xFF;
+                    if (r >= k) {
+                        if (c >= size) throw new IOException("bad dictionary");
+                        r = k + ((r - k) << 8) + (text[c++] & 0xFF);
+                    }
+                    if (r >= table.length) throw new IOException("bad dictionary");
+                    buf[len++] = table[r];
+                }
+            } else {
+                for (int t = tail[i] & 0xFF; t > 0; t--, c++) {
+                    int at = c * loStep;
+                    buf[len++] = (char) ((text[at] & 0xFF) | ((text[at + hiAt] & 0xFF) << 8));
+                }
             }
             prevStart = offs[i];
             prevLen = len - offs[i];
         }
+        if (table != null && c != size) throw new IOException("bad dictionary");
         offs[n] = len;
         return new WordDictionary(buf, offs, sc);
     }

@@ -79,7 +79,8 @@ python3 dict/build/build_known_words.py out_base/dict_ko_known.bin --counts coun
 # 지금 앱에 든 dict_ko_known.bin은 예전 블룸 필터(NSK1, 770KB)에 든 말을 말뭉치에서 되찾아 같은 말로 다시 만든 것이다:
 #   python3 dict/build/recover_known_words.py 예전_dict_ko_known.bin words.txt 말뭉치들... dict/lists/*.txt dict/eval/*.txt
 #   python3 dict/build/build_known_words.py app/src/main/assets/dict_ko_known.bin --words words.txt --fp 0.001
-# 앱에는 열마다 모아 zlib(zopfli)으로 압축한 꼴(NSD2·NSN2)로 넣는다 (pip install zopfli). 내용은 같고 APK가 100KB쯤 작다
+# 앱에는 열마다 모아 zlib(zopfli)으로 압축한 꼴(NSD2·NSN3)로 넣는다 (pip install zopfli). 내용은 같고 APK가 100KB쯤 작다.
+# 이미 담은 파일(앱의 assets)을 주면 내용은 그대로 두고 다시 담는다 (담는 방식을 바꿨을 때)
 python3 dict/build/pack_assets.py out_base/dict_ko.bin app/src/main/assets/dict_ko.bin
 python3 dict/build/pack_assets.py out_base/dict_ko_next.bin app/src/main/assets/dict_ko_next.bin
 cp out_base/dict_ko_known.bin app/src/main/assets/
