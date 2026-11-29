@@ -33,6 +33,7 @@ import android.widget.TextView;
 import com.alternative_studios.newswipe.ui.Metro;
 import com.alternative_studios.newswipe.ui.Neu;
 import com.alternative_studios.newswipe.ui.NeuUi;
+import com.alternative_studios.newswipe.ui.Nothing;
 import com.alternative_studios.newswipe.ui.Ui;
 
 import java.util.function.IntConsumer;
@@ -199,6 +200,11 @@ final class DropdownMenu {
             v.setTypeface(Metro.regular());
             v.setPadding(Metro.px(c, 8), Metro.px(c, 10), Metro.px(c, 8), Metro.px(c, 10));
             Metro.tilt(v);
+        } else if (Nothing.on) {
+            // Nothing의 드롭다운 항목: 44dp 줄, 체크 대신 고른 줄 왼쪽에 2dp 막대 (style).
+            v.setMinHeight(dp(44));
+            v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            v.setPadding(dp(16), dp(8), dp(16), dp(8));
         } else {
             v.setMinHeight(dp(48));
             v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
@@ -222,6 +228,23 @@ final class DropdownMenu {
         if (Metro.on) {
             // 펼친 ListPicker: 흰 상자 위의 PhoneTextBoxForeground 글자(다크 검정, 라이트 검정 87%), 고른 항목은 강조색 (표시 없이).
             v.setTextColor(on ? t.accent : Metro.dark ? 0xFF000000 : 0xDE000000);
+            return;
+        }
+        if (Nothing.on) {
+            // 고른 줄: 제목색 글자와 왼쪽 2dp 제목색 막대. 누르는 동안 줄을 글자색으로 옅게 덮는다 (물결 없이).
+            v.setTextColor(on ? Nothing.display : Nothing.primary);
+            Drawable bar = null;
+            if (on) {
+                GradientDrawable g = new GradientDrawable();
+                g.setColor(Nothing.display);
+                android.graphics.drawable.LayerDrawable l = new android.graphics.drawable.LayerDrawable(new Drawable[]{g});
+                l.setLayerGravity(0, Gravity.START | Gravity.FILL_VERTICAL);
+                l.setLayerWidth(0, Math.max(1, dp(2)));
+                l.setLayerInsetTop(0, dp(10));
+                l.setLayerInsetBottom(0, dp(10));
+                bar = l;
+            }
+            v.setBackground(Nothing.pressed(Nothing.pressTint(), bar, dp(4)));
             return;
         }
         v.setTextColor(on ? t.accent : t.text);
@@ -411,6 +434,12 @@ final class DropdownMenu {
         } else if (NeuUi.on) {
             radius = dp(22);
             box.setPadding(dp(8), dp(8), dp(8), dp(8));
+        } else if (Nothing.on) {
+            // Nothing: 한 단계 위 면에 1dp 보이는 테두리, 모서리 8dp. 그림자 없이 테두리로 떠 있다.
+            radius = dp(8);
+            box.setBackground(Nothing.box(Nothing.raised, Nothing.borderVisible, dp(1), radius));
+            box.setPadding(dp(4), dp(4), dp(4), dp(4));
+            box.setClipToOutline(true);
         } else {
             // M3 메뉴: 카드보다 한 단계 높은 면 (글자색을 조금 섞는다), 그림자로 뜬다.
             radius = dp(16);
@@ -481,6 +510,28 @@ final class DropdownMenu {
             Metro.swivelIn(menu);
             return;
         }
+        if (Nothing.on) {
+            // Nothing: 누른 줄 자리에서 위아래로 조금(94% → 100%) 펼쳐지며 나타난다 (짧은 ease-out, 되튐 없음).
+            // 창이 처음 그려지기 직전에 시작한다: 띄우자마자 시작하면 창이 뜨는 동안 움직임의 앞부분이 지나가 버려 그냥 나타난 듯 보인다.
+            View frame = animTarget();
+            int pad = frame.getPaddingTop();
+            frame.setPivotX(frame.getPaddingLeft() + w / 2f);
+            frame.setPivotY(pad + pivotY);
+            frame.setAlpha(0f);
+            frame.setScaleY(0.94f);
+            frame.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+                @Override
+                public boolean onPreDraw() {
+                    if (frame.getViewTreeObserver().isAlive()) frame.getViewTreeObserver().removeOnPreDrawListener(this);
+                    if (!closing) {
+                        frame.animate().alpha(1f).scaleY(1f).setDuration(200).setInterpolator(Nothing.EASE)
+                                .withLayer().start();
+                    }
+                    return true;
+                }
+            });
+            return;
+        }
         View frame = animTarget();
         int pad = frame.getPaddingLeft();
         frame.setPivotX(pad + w);
@@ -519,6 +570,12 @@ final class DropdownMenu {
         v.animate().cancel();
         if (Metro.on) {
             v.animate().alpha(0f).setDuration(100).withEndAction(this::dismissPopup).start();
+            return;
+        }
+        if (Nothing.on) {   // 펼친 자리로 조금 오므라들며 흐려진다
+            v.animate().alpha(0f).scaleY(0.97f).setDuration(120)
+                    .setInterpolator(new android.view.animation.AccelerateInterpolator(1.5f))
+                    .withLayer().withEndAction(this::dismissPopup).start();
             return;
         }
         // 기본: Material 메뉴처럼 제자리에서 일정한 빠르기로 흐려지기만 한다. Neumorphism: 살짝 가라앉으며 흐려진다.

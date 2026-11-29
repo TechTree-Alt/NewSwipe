@@ -114,7 +114,8 @@ public final class Icons {
      * @param p    색이 지정된 Paint. 선 굵기·스타일은 이 메서드가 정한다.
      */
     public static void draw(Canvas c, int icon, float cx, float cy, float size, Paint p) {
-        draw(c, icon, cx, cy, size, p, 1.9f);
+        // Nothing: 1.5칸 굵기의 가는 단선 아이콘 (Nothing 지침: 24칸에 1.5px 선, 둥근 끝).
+        draw(c, icon, cx, cy, size, p, com.alternative_studios.newswipe.ui.Nothing.on ? 1.5f : 1.9f);
     }
 
     /** @param stroke 선 굵기 (24칸짜리 아이콘 그림 기준. 기본 1.9). */

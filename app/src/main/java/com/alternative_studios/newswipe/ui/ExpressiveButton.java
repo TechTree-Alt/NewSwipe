@@ -22,6 +22,8 @@ public final class ExpressiveButton extends TextView {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final int fill, ink;
+    /** Nothing: 테두리만 있는 보조 버튼인지 (채운 색이 제목색이 아닌 버튼). */
+    private final boolean outlined;
     private final float pressedRadius;
     private float press;   // 0 = 놓음, 1 = 누름 (스프링으로 0 아래로 조금 내려갈 수 있다)
     private ValueAnimator pressAnim;
@@ -34,11 +36,13 @@ public final class ExpressiveButton extends TextView {
      */
     public ExpressiveButton(Context c, String label, int fill, int ink) {
         super(c);
-        this.fill = fill;
-        this.ink = ink;
+        this.outlined = Nothing.on && fill != Nothing.display;
+        // Nothing: 주 버튼은 제목색 알약에 뒤집힌 글자, 보조 버튼은 투명한 알약에 1dp 보이는 테두리와 본문색 글자.
+        this.fill = Nothing.on ? (outlined ? 0 : Nothing.display) : fill;
+        this.ink = Nothing.on ? (outlined ? Nothing.primary : Nothing.onDisplay()) : ink;
         this.pressedRadius = Ui.dp(c, 12);
         setText(label);
-        setTextColor(ink);
+        setTextColor(this.ink);
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         setGravity(Gravity.CENTER);
@@ -46,6 +50,13 @@ public final class ExpressiveButton extends TextView {
         setMinWidth(Ui.dp(c, 168));
         setPadding(Ui.dp(c, 36), Ui.dp(c, 18), Ui.dp(c, 36), Ui.dp(c, 18));
         if (Metro.on) setTypeface(Metro.regular());
+        if (Nothing.on) {   // 버튼 글자: Space Mono 대문자, 넓은 자간
+            setTypeface(Nothing.mono(c));
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            setAllCaps(true);
+            setLetterSpacing(0.06f);
+            setMinHeight(Ui.dp(c, 56));
+        }
         setClickable(true);
         setFocusable(true);
         if (NeuUi.on) NeuUi.unclip(this, NeuUi.SMALL);   // 솟아오른 그림자가 잘리지 않게
@@ -64,6 +75,7 @@ public final class ExpressiveButton extends TextView {
 
     private float radius(float h, float p) {
         if (Metro.on) return 0f;   // Metro: 모서리 없는 네모 (강조색 타일)
+        if (Nothing.on) return h / 2f;   // Nothing: 늘 알약
         float full = h / 2f;
         return Math.max(0f, Math.min(full, full + (pressedRadius - full) * p));
     }
@@ -88,8 +100,41 @@ public final class ExpressiveButton extends TextView {
         super.onDraw(canvas);
     }
 
+    /** Nothing: 알약 면과 테두리 (글자는 onDraw가 그 위에). 누르는 동안 같은 모양으로 글자색을 옅게 덮는다 (작아지거나 되튀지 않는다). */
+    private void drawNothing(Canvas canvas) {
+        float sx = getScrollX(), sy = getScrollY();
+        float w = getWidth(), h = getHeight();
+        float r = h / 2f;
+        float stroke = Math.max(1f, Ui.dp(getContext(), 1));
+        rect.set(sx, sy, sx + w, sy + h);
+        paint.setStyle(Paint.Style.FILL);
+        if (!outlined) {
+            paint.setColor(isEnabled() ? fill : Nothing.border);
+            canvas.drawRoundRect(rect, r, r, paint);
+        }
+        float p = Math.max(0f, Math.min(1f, press));
+        if (p > 0.01f) {
+            int tint = outlined ? Nothing.pressTint() : (Nothing.onDisplay() & 0x00FFFFFF) | 0x29000000;
+            paint.setColor((tint & 0x00FFFFFF) | (Math.round((tint >>> 24) * p) << 24));
+            canvas.drawRoundRect(rect, r, r, paint);
+        }
+        if (outlined) {
+            rect.inset(stroke / 2f, stroke / 2f);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(stroke);
+            paint.setColor(isEnabled() ? Nothing.borderVisible : Nothing.border);
+            canvas.drawRoundRect(rect, r - stroke / 2f, r - stroke / 2f, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
+        if (Nothing.on) {
+            drawNothing(canvas);   // 알약 면·테두리
+            super.onDraw(canvas);
+            return;
+        }
         if (com.alternative_studios.newswipe.ui.NeuUi.on) {
             drawNeu(canvas);
             return;
@@ -119,8 +164,9 @@ public final class ExpressiveButton extends TextView {
     private void animatePress(boolean toDown) {
         if (pressAnim != null) pressAnim.cancel();
         pressAnim = ValueAnimator.ofFloat(press, toDown ? 1f : 0f);
-        pressAnim.setDuration(toDown ? PRESS_IN_MS : Metro.on ? 100 : PRESS_OUT_MS);
-        pressAnim.setInterpolator(toDown ? new DecelerateInterpolator() : Metro.on ? Metro.LOG : Spring.BOUNCY);
+        pressAnim.setDuration(toDown ? PRESS_IN_MS : Metro.on ? 100 : Nothing.on ? 150 : PRESS_OUT_MS);
+        pressAnim.setInterpolator(toDown ? new DecelerateInterpolator() : Metro.on ? Metro.LOG
+                : Nothing.on ? Nothing.EASE : Spring.BOUNCY);
         pressAnim.addUpdateListener(a -> {
             press = (float) a.getAnimatedValue();
             invalidate();

@@ -125,10 +125,45 @@ public final class ExpressiveIconButton extends View {
         Icons.draw(canvas, icon, cx, cy, Math.min(d * 0.5f, Ui.dp(getContext(), 22)), paint);
     }
 
+    /**
+     * Nothing: 동그란 버튼. 평소에는 1dp 보이는 테두리의 동그라미에 본문색 아이콘, 켜지면(검색창·입력 시험 창이 열림, 보조 버튼)
+     * 안을 한 단계 위 면으로 채우고 아이콘을 제목색으로 밝힌다 (보조 버튼이 주 버튼보다 튀지 않게 뒤집지는 않는다).
+     * 누르는 동안 안을 글자색으로 옅게 덮는다.
+     */
+    private void drawNothing(Canvas canvas) {
+        float w = getWidth(), h = getHeight();
+        float stroke = Math.max(1f, Ui.dp(getContext(), 1));
+        float r = Math.min(w, h) / 2f - Ui.dp(getContext(), 2);
+        float cx = w / 2f, cy = h / 2f;
+        float p = Math.max(0f, Math.min(1f, press));
+        paint.setStyle(Paint.Style.FILL);
+        int ink = active ? Nothing.display : Nothing.primary;
+        if (active) {
+            paint.setColor(Nothing.raised);
+            canvas.drawCircle(cx, cy, r, paint);
+        }
+        if (p > 0.01f) {
+            int tint = Nothing.pressTint();
+            paint.setColor((tint & 0x00FFFFFF) | (Math.round((tint >>> 24) * p) << 24));
+            canvas.drawCircle(cx, cy, r, paint);
+        }
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(stroke);
+        paint.setColor(active ? Nothing.primary : Nothing.borderVisible);   // 켜지면 테두리가 밝아진다
+        canvas.drawCircle(cx, cy, r - stroke / 2f, paint);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(ink);
+        Icons.draw(canvas, icon, cx, cy, Math.min(r * 1.0f, Ui.dp(getContext(), 20)), paint);
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         if (Metro.on) {
             drawMetro(canvas);
+            return;
+        }
+        if (Nothing.on) {
+            drawNothing(canvas);
             return;
         }
         if (NeuUi.on) {
@@ -161,8 +196,8 @@ public final class ExpressiveIconButton extends View {
     private void animatePress(boolean toDown) {
         if (pressAnim != null) pressAnim.cancel();
         pressAnim = ValueAnimator.ofFloat(press, toDown ? 1f : 0f);
-        pressAnim.setDuration(toDown ? PRESS_IN_MS : PRESS_OUT_MS);
-        pressAnim.setInterpolator(toDown ? new DecelerateInterpolator() : Spring.BOUNCY);
+        pressAnim.setDuration(toDown ? PRESS_IN_MS : Nothing.on ? 150 : PRESS_OUT_MS);
+        pressAnim.setInterpolator(toDown ? new DecelerateInterpolator() : Nothing.on ? Nothing.EASE : Spring.BOUNCY);
         pressAnim.addUpdateListener(a -> {
             press = (float) a.getAnimatedValue();
             invalidate();

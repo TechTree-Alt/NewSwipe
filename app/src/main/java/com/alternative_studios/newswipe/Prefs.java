@@ -42,11 +42,11 @@ public final class Prefs {
     public static final String SOUND = "sound";   // 예전 '키 소리' 스위치. 이제 SOUND_STYLE을 고르지 않았을 때만 읽는다
     public static final String SOUND_STYLE = "sound_style";           // 키 소리 종류 (SOUND_STYLE_*)
     /**
-     * 키 소리 종류: 없음, 디자인 모드 따라가기 (Metro·Neumorphism 모드면 그 소리, 기본 모드면 NewSwipe), NewSwipe (시스템 키음),
-     * Metro (Windows Phone 키음), Neumorphism (부드럽게 눌리는 키음).
+     * 키 소리 종류: 없음, 디자인 모드 따라가기 (Metro·Neumorphism·Nothing 모드면 그 소리, 기본 모드면 NewSwipe), NewSwipe (시스템 키음),
+     * Metro (Windows Phone 키음), Neumorphism (부드럽게 눌리는 키음), Nothing (짧고 단단한 기계식 틱).
      */
     public static final int SOUND_STYLE_NONE = 0, SOUND_STYLE_FOLLOW = 1, SOUND_STYLE_NEWSWIPE = 2, SOUND_STYLE_METRO = 3,
-            SOUND_STYLE_NEU = 4;
+            SOUND_STYLE_NEU = 4, SOUND_STYLE_NOTHING = 5;
     public static final String SOUND_VOLUME = "sound_volume";         // %, 0~100
     public static final String KEY_PREVIEW = "key_preview";
     public static final String NUMBER_ROW = "number_row";
@@ -354,6 +354,7 @@ public final class Prefs {
     public static final String NEUMORPHISM = "neumorphism";   // 키·버튼을 바탕에서 솟아오른 모양으로 그리고, 누르면 안으로 들어가게
     public static final String METRO = "metro_ui";   // 앱 전체를 Windows Phone의 Metro UI처럼 (실험적, Neumorphism 대신 쓰인다)
     public static final String METRO_TILES = "metro_tiles";   // Metro UI: 메인 화면의 메뉴를 목록 대신 라이브 타일로
+    public static final String NOTHING = "nothing_ui";   // 앱 전체를 Nothing의 디자인 언어처럼: 단색, 타이포그래피, 점 행렬, 빨간 신호색
     public static final String TOOLBAR = "toolbar";
     public static final String TOOLBAR_BOTTOM = "toolbar_bottom";   // 도구 막대를 자판 아래에 둔다
     public static final String TOOLBAR_HEIGHT = "toolbar_height";   // %, 70~150 (100 = 40dp)
@@ -885,7 +886,7 @@ public final class Prefs {
     /** 메뉴별로 키 앞부분이 같은 값들 (배열·방향·칸마다 따로 저장하는 값). */
     private static final java.util.Map<String, String[]> MENU_PREFIXES = new java.util.HashMap<>();
     static {
-        MENU_KEYS.put("theme", keys(THEME_MODE, ACCENT_MODE, ACCENT_COLOR, GRID_COLORS, NEUMORPHISM, METRO, METRO_TILES));
+        MENU_KEYS.put("theme", keys(THEME_MODE, ACCENT_MODE, ACCENT_COLOR, GRID_COLORS, NEUMORPHISM, METRO, METRO_TILES, NOTHING));
         MENU_KEYS.put("feedback", keys(VIBRATE, VIBRATE_MS, VIBRATE_STYLE, VIBRATE_AMP, VIBRATE_PRIMITIVE, VIBRATE_PER_KEY,
                 VIBRATE_DELETE, VIBRATE_SPACE, VIBRATE_ENTER, VIBRATE_SHIFT, VIBRATE_SYMBOL, VIBRATE_LANGUAGE, VIBRATE_TOOLBAR,
                 VIBRATE_GESTURE_ON, VIBRATE_GESTURE_LEVEL, VIBRATE_GESTURE_STYLE, VIBRATE_GESTURE_PRIMITIVE, VIBRATE_GESTURE_AMP,
@@ -1230,7 +1231,7 @@ public final class Prefs {
     public int soundStyle() {
         int fallback = !sp.contains(SOUND) || sp.getBoolean(SOUND, false) ? SOUND_STYLE_FOLLOW : SOUND_STYLE_NONE;
         int s = sp.getInt(SOUND_STYLE, fallback);
-        return s >= SOUND_STYLE_NONE && s <= SOUND_STYLE_NEU ? s : fallback;
+        return s >= SOUND_STYLE_NONE && s <= SOUND_STYLE_NOTHING ? s : fallback;
     }
     public int soundVolume() { return sp.getInt(SOUND_VOLUME, 50); }
     public boolean keyPreview() { return sp.getBoolean(KEY_PREVIEW, true); }
@@ -2169,11 +2170,17 @@ public final class Prefs {
     public boolean keyShadow() { return sp.getBoolean(KEY_SHADOW, false); }
     public int keyRadiusDp() { return clamp(sp.getInt(KEY_RADIUS, 7), 0, 24); }
     public int keyShadowStrength() { return sp.getInt(KEY_SHADOW_STRENGTH, 50); }
-    public boolean neumorphism() { return sp.getBoolean(NEUMORPHISM, false); }
+    /** Neumorphism 모드. Nothing 모드가 켜져 있으면 쓰이지 않는다 (Metro가 켜져 있을 때는 부르는 쪽이 따로 거른다). */
+    public boolean neumorphism() { return sp.getBoolean(NEUMORPHISM, false) && !nothing(); }
     /** Metro UI 모드 (실험적). 켜져 있으면 Neumorphism·키 그림자·키 곡률은 쓰이지 않는다. */
     public boolean metro() { return sp.getBoolean(METRO, false); }
     /** Metro UI에서 메인 화면의 메뉴를 Windows Phone 시작 화면처럼 타일로 보이는지 (Metro가 꺼져 있으면 쓰이지 않는다). */
     public boolean metroTiles() { return sp.getBoolean(METRO_TILES, false); }
+    /**
+     * Nothing 모드: 단색 바탕과 글자, Space Grotesk·Space Mono·Doto 글꼴, 점 행렬, 빨간 신호색 하나 (ui.Nothing).
+     * 모드는 하나만 켜지지만, 예전 백업 등으로 함께 켜져 있으면 Metro가 먼저다. 켜져 있으면 Neumorphism·키 그림자는 쓰이지 않는다.
+     */
+    public boolean nothing() { return sp.getBoolean(NOTHING, false) && !metro(); }
     public boolean suggestWords() { return sp.getBoolean(SUGGEST_WORDS, false); }
     /** 이모지 창을 열 때 커서 앞의 글에 맞는 이모지를 최근 탭 맨 위에 추천하는지. */
     public boolean emojiSuggest() { return sp.getBoolean(EMOJI_SUGGEST, true); }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Nothing 모드의 대화상자가 열릴 때: 제자리에서 짧게 나타나며 아주 조금(97% → 100%) 커진다. 뒤의 어두운 막도
+    창과 함께 같은 시간에 깔린다 (AppDialog).
+-->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@interpolator/nothing_ease"
+    android:shareInterpolator="true">
+    <alpha
+        android:duration="180"
+        android:fromAlpha="0"
+        android:toAlpha="1" />
+    <scale
+        android:duration="180"
+        android:fromXScale="0.97"
+        android:fromYScale="0.97"
+        android:pivotX="50%"
+        android:pivotY="50%"
+        android:toXScale="1"
+        android:toYScale="1" />
+</set>

@@ -1721,7 +1721,7 @@ final class KeyboardPreview extends FrameLayout {
          */
         private void drawAreas(Canvas c, float dim) {
             Context ctx = getContext();
-            int accent = theme.accent;
+            int accent = theme.active;
             areaLabel.setTextSize(Ui.dp(ctx, 11));
             areaLabel.setTextAlign(Paint.Align.CENTER);
             areaLabel.setFakeBoldText(!Metro.on);   // Metro에는 굵은 글자가 없다
@@ -1790,9 +1790,9 @@ final class KeyboardPreview extends FrameLayout {
             float cx = r.centerX(), cy = r.centerY();
             float ph = Ui.dp(ctx, 8), pv = Ui.dp(ctx, 3);
             tmp.set(cx - tw / 2 - ph, cy - th / 2 - pv, cx + tw / 2 + ph, cy + th / 2 + pv);
-            fill.setColor(withAlpha(theme.accent, alpha));
+            fill.setColor(withAlpha(theme.active, alpha));
             Metro.roundRect(c, tmp, tmp.height() / 2, tmp.height() / 2, fill);
-            areaLabel.setColor(withAlpha(theme.onAccent, alpha));
+            areaLabel.setColor(withAlpha(theme.onActive, alpha));
             c.drawText(name, tmp.centerX(), tmp.centerY() - (fm.ascent + fm.descent) / 2, areaLabel);
         }
 
@@ -1844,7 +1844,7 @@ final class KeyboardPreview extends FrameLayout {
             if (a < 0 || alpha < 0.01f) return;
             Context ctx = getContext();
             stroke.setStrokeWidth(Ui.dp(ctx, THIN_DP));
-            stroke.setColor(withAlpha(theme.accent, 0.6f * alpha));
+            stroke.setColor(withAlpha(theme.active, 0.6f * alpha));
             if (a == AREA_TOOLBAR) {
                 if (bar.getParent() == null) return;
                 for (int i = 0; i < bar.getChildCount(); i++) {
@@ -1904,7 +1904,7 @@ final class KeyboardPreview extends FrameLayout {
             area.inset(-ex, -ey);
             outlineB.inset(-ex, -ey);
             float r = Math.max(0f, Ui.dp(ctx, prefs.keyRadiusDp()) + outlineOut(THICK_DP, Ui.dp(ctx, prefs.keyGapXDp())));
-            int color = withAlpha(theme.accent, alpha);
+            int color = withAlpha(theme.active, alpha);
             Paint p = areaOff(a) ? dashed(color, Ui.dp(ctx, THICK_DP)) : stroke;
             p.setColor(color);
             p.setStrokeWidth(Ui.dp(ctx, THICK_DP));
@@ -1938,7 +1938,7 @@ final class KeyboardPreview extends FrameLayout {
         @Override
         protected void onDraw(Canvas c) {
             Context ctx = getContext();
-            int accent = theme.accent;
+            int accent = theme.active;
             float shift = column.getTranslationY(), dim = dimNow();
             // 자판과 같은 거리만큼 내려 그린다: 아래의 모든 자리는 자판 좌표다.
             c.save();
@@ -1995,7 +1995,7 @@ final class KeyboardPreview extends FrameLayout {
                 tmp.set(cx - tw / 2 - padH, cy - th / 2 - padV, cx + tw / 2 + padH, cy + th / 2 + padV);
                 fill.setColor(accent);
                 Metro.roundRect(c, tmp, tmp.height() / 2, tmp.height() / 2, fill);
-                label.setColor(theme.onAccent);
+                label.setColor(theme.onActive);
                 c.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2, label);
             }
         }
@@ -2006,10 +2006,10 @@ final class KeyboardPreview extends FrameLayout {
             float rad = Ui.dp(ctx, on ? 14 : 12);
             stroke.setStrokeWidth(Ui.dp(ctx, 2));
             stroke.setColor(withAlpha(theme.background, alpha));
-            fill.setColor(withAlpha(theme.accent, alpha));
+            fill.setColor(withAlpha(theme.active, alpha));
             c.drawCircle(x, y, rad, fill);
             c.drawCircle(x, y, rad, stroke);
-            stroke.setColor(withAlpha(theme.onAccent, alpha));
+            stroke.setColor(withAlpha(theme.onActive, alpha));
             stroke.setStrokeCap(Paint.Cap.ROUND);
             float len = Ui.dp(ctx, 6.5f), head = Ui.dp(ctx, 3.5f);
             c.drawLine(x - len, y, x + len, y, stroke);

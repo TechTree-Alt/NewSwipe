@@ -41,6 +41,7 @@ public final class BottomKeysEditorActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        AppTheme.applyFonts(this);   // Nothing 모드: 화면의 기본 글꼴 (화면을 만들기 전에)
         prefs = new Prefs(this);
         keyboardTheme = KeyboardTheme.of(this);
         AppTheme colors = AppTheme.of(this);

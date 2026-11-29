@@ -42,7 +42,7 @@ final class Feedback {
     private boolean vibrate, sound, perKey, gesture, repeat;
     /** 직접 만든 키음을 쓸 때 그 벌 (Metro·Neumorphism). 시스템 키음이면 null. */
     private SynthSound synth;
-    private final SynthSound metroSound, neuSound;
+    private final SynthSound metroSound, neuSound, nothingSound;
     /** 마지막으로 말풍선을 연 때 (uptimeMillis). */
     private long popupAt;
     private float volume;
@@ -68,6 +68,7 @@ final class Feedback {
         audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         metroSound = new SynthSound(context, SynthSound.SET_METRO);
         neuSound = new SynthSound(context, SynthSound.SET_NEU);
+        nothingSound = new SynthSound(context, SynthSound.SET_NOTHING);
         Vibrator v;
         if (Build.VERSION.SDK_INT >= 31) {
             VibratorManager vm = (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
@@ -115,8 +116,8 @@ final class Feedback {
         int soundStyle = prefs.soundStyle();
         sound = soundStyle != Prefs.SOUND_STYLE_NONE;
         volume = prefs.soundVolume() / 100f;
-        synth = sound ? synthFor(soundStyle, prefs.metro(), prefs.neumorphism()) : null;
-        for (SynthSound s : new SynthSound[]{metroSound, neuSound}) {
+        synth = sound ? synthFor(soundStyle, prefs.metro(), prefs.neumorphism(), prefs.nothing()) : null;
+        for (SynthSound s : new SynthSound[]{metroSound, neuSound, nothingSound}) {
             if (s != synth) s.release();
             else if (eagerSounds) s.prepare();
         }
@@ -124,22 +125,24 @@ final class Feedback {
 
     /**
      * 키 소리 종류(Prefs.SOUND_STYLE_*)가 쓰는 직접 만든 키음 벌. 시스템 키음(NewSwipe)이거나 없음이면 null.
-     * 모드 따라가기는 Metro 모드면 Metro, Neumorphism 모드면 Neumorphism, 기본 모드면 NewSwipe.
+     * 모드 따라가기는 Metro 모드면 Metro, Neumorphism 모드면 Neumorphism, Nothing 모드면 Nothing, 기본 모드면 NewSwipe.
      */
-    private SynthSound synthFor(int soundStyle, boolean metroMode, boolean neuMode) {
+    private SynthSound synthFor(int soundStyle, boolean metroMode, boolean neuMode, boolean nothingMode) {
         switch (soundStyle) {
             case Prefs.SOUND_STYLE_METRO: return metroSound;
             case Prefs.SOUND_STYLE_NEU: return neuSound;
-            case Prefs.SOUND_STYLE_FOLLOW: return metroMode ? metroSound : neuMode ? neuSound : null;
+            case Prefs.SOUND_STYLE_NOTHING: return nothingSound;
+            case Prefs.SOUND_STYLE_FOLLOW:
+                return metroMode ? metroSound : nothingMode ? nothingSound : neuMode ? neuSound : null;
             default: return null;
         }
     }
 
     /** 설정 화면의 고르기 창: 키 소리 종류 soundStyle의 글자 키 소리를 지금 소리 크기로 들려준다. */
-    void previewSound(int soundStyle, boolean metroMode, boolean neuMode, int volumePct) {
+    void previewSound(int soundStyle, boolean metroMode, boolean neuMode, boolean nothingMode, int volumePct) {
         if (soundStyle == Prefs.SOUND_STYLE_NONE || volumePct <= 0) return;
         float v = volumePct / 100f;
-        SynthSound s = synthFor(soundStyle, metroMode, neuMode);
+        SynthSound s = synthFor(soundStyle, metroMode, neuMode, nothingMode);
         if (s != null) s.play(SynthSound.KEY, v);
         else if (audio != null) audio.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, v);
     }
@@ -148,12 +151,14 @@ final class Feedback {
     void prepareSynthSounds() {
         metroSound.prepare();
         neuSound.prepare();
+        nothingSound.prepare();
     }
 
     /** 키보드 서비스가 끝날 때 키음 자원을 놓는다. */
     void release() {
         metroSound.release();
         neuSound.release();
+        nothingSound.release();
     }
 
     private void set(int channel, int s, int p, int a) {

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing 모드의 대화상자가 닫힐 때: 열릴 때보다 짧게 흐려지며 사라진다. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:interpolator/accelerate_quad"
+    android:shareInterpolator="true">
+    <alpha
+        android:duration="120"
+        android:fromAlpha="1"
+        android:toAlpha="0" />
+    <scale
+        android:duration="120"
+        android:fromXScale="1"
+        android:fromYScale="1"
+        android:pivotX="50%"
+        android:pivotY="50%"
+        android:toXScale="0.98"
+        android:toYScale="0.98" />
+</set>

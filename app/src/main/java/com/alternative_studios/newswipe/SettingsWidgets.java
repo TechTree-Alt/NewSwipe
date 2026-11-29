@@ -13,6 +13,7 @@ import com.alternative_studios.newswipe.ui.Chevron;
 import com.alternative_studios.newswipe.ui.ExpressiveSlider;
 import com.alternative_studios.newswipe.ui.ExpressiveSwitch;
 import com.alternative_studios.newswipe.ui.Metro;
+import com.alternative_studios.newswipe.ui.Nothing;
 import com.alternative_studios.newswipe.ui.Ui;
 
 import java.util.function.Consumer;
@@ -24,6 +25,8 @@ import java.util.function.IntConsumer;
  * 글자 크기(항목 16sp, 소제목 14sp 강조색, 설명 13sp)는 설정 검색이 화면 글자를 모을 때 기대하는 값이라 바꾸지 않는다.
  * Metro UI 모드에서는 글자를 크고 가늘게 바꾸되 원래 크기를 글자에 남겨 검색이 그대로 찾는다 (Metro.text).
  * 카드는 바탕 없이 사라지고, 소제목은 강조색 소문자, 버튼은 테두리만 있는 네모가 된다.
+ * Nothing 모드에서는 소제목이 Space Mono 대문자의 옅은 계기판 라벨, 값은 Space Mono, 버튼은 테두리만 있는 알약,
+ * 하위 묶음의 안내선은 1dp 회색 직선이 된다 (글자 크기를 바꾼 곳은 원래 크기를 남겨 검색이 그대로 찾는다).
  */
 final class SettingsWidgets {
     /** 항목 이름 글자와 그 항목 전체 줄을 알려 받는다 (설정 검색 결과로 들어왔을 때 그 줄을 깜빡이려고). 없으면 null. */
@@ -148,6 +151,12 @@ final class SettingsWidgets {
             Metro.text(h, Metro.sp(Metro.FONT_LARGE), Metro.light(), 14);
             h.setPadding(0, Ui.dp(c, 12), 0, Ui.dp(c, 2));
         }
+        if (Nothing.on) {
+            // Nothing의 계기판 라벨: Space Mono 대문자 11sp, 넓은 자간, 옅은 글자색. 새 묶음은 넓은 간격으로 시작한다.
+            h.setTextColor(hint);
+            Nothing.label(h, 11, 14);
+            h.setPadding(Ui.dp(c, 4), Ui.dp(c, 28), 0, Ui.dp(c, 10));
+        }
         h.setTag(SECTION_HEADER);
         parent.addView(h);
         return h;
@@ -161,6 +170,8 @@ final class SettingsWidgets {
         int p = Ui.dp(c, 16);
         box.setPadding(p, Ui.dp(c, 8), p, Ui.dp(c, 8));
         if (NeuUi.on) NeuUi.card(box, Ui.dp(c, 20));   // Neumorphism: 바탕에서 부드럽게 솟아오른 카드
+        // Nothing (다크): 검정 바탕 위의 카드는 면 색만으로는 경계가 흐리므로 1dp 구분선 색 테두리를 더한다 (지침의 '1px solid --border').
+        if (Nothing.on && Nothing.dark) box.setBackground(Nothing.box(card, Nothing.border, Ui.dp(c, 1), Ui.dp(c, 16)));
         if (Metro.on) {
             // Metro에는 카드가 없다: 항목이 검정·흰 바탕 위에 바로 놓인다.
             box.setBackground(null);
@@ -351,6 +362,15 @@ final class SettingsWidgets {
         b.setSingleLine(true);
         b.setBackground(Ui.round((accent & 0x00FFFFFF) | 0x24000000, Ui.dp(c, 8)));
         b.setPadding(Ui.dp(c, 6), Ui.dp(c, 1), Ui.dp(c, 6), Ui.dp(c, 1));
+        if (Nothing.on) {   // Nothing의 태그: 채우지 않은 1dp 테두리 알약, Space Mono 대문자
+            b.setBackground(Nothing.pill(0, Nothing.borderVisible, Ui.dp(c, 1)));
+            b.setTextColor(Nothing.secondary);
+            b.setTypeface(Nothing.mono(c));
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            b.setAllCaps(true);
+            b.setLetterSpacing(0.06f);
+            b.setPadding(Ui.dp(c, 8), Ui.dp(c, 2), Ui.dp(c, 8), Ui.dp(c, 2));
+        }
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         blp.leftMargin = Ui.dp(c, 6);
         line.addView(b, blp);
@@ -432,6 +452,10 @@ final class SettingsWidgets {
             v.setTextColor(text);
             Metro.text(v, Metro.sp(Metro.FONT_NORMAL), Metro.regular(), 14);
         }
+        if (Nothing.on) {   // 숫자는 Space Mono, 본문색 (막대는 비율, 숫자는 정확한 값)
+            v.setTextColor(text);
+            Nothing.resize(v, 14, Nothing.mono(c));
+        }
         top.addView(v);
         box.addView(top);
         ExpressiveSlider bar = new ExpressiveSlider(c, accent);
@@ -459,6 +483,10 @@ final class SettingsWidgets {
         v.setGravity(Gravity.END);
         v.setMaxLines(2);
         v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (Nothing.on) {   // 값은 Space Mono, 옅은 글자색 (이름과 값은 크기가 아니라 색으로 나뉜다)
+            v.setTextColor(hint);
+            Nothing.resize(v, 14, Nothing.mono(c));
+        }
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         vlp.leftMargin = Ui.dp(c, 12);
         vlp.rightMargin = Ui.dp(c, 6);
@@ -523,10 +551,41 @@ final class SettingsWidgets {
      * Metro 모드가 아니면 아무것도 하지 않는다.
      */
     static void metroButton(View row) {
+        if (Nothing.on) {
+            nothingButton(row);
+            return;
+        }
         if (!Metro.on) return;
         row.setBackground(Metro.buttonBackground(row.getContext()));
         metroInk(row, Metro.buttonInk(), true);
         Metro.tilt(row);
+    }
+
+    /** Nothing 보조 버튼의 바탕: 투명한 알약, 1dp 보이는 테두리, 누르는 동안 같은 모양으로 옅게 덮는다. */
+    static android.graphics.drawable.Drawable nothingPill(Context c) {
+        return Nothing.pressed(Nothing.pressTint(), Nothing.pill(0, Nothing.borderVisible, Ui.dp(c, 1)), Ui.dp(c, 999));
+    }
+
+    /**
+     * Nothing: 직접 만든 실행 버튼 줄을 다른 Nothing 버튼처럼 바꾼다 (테두리 알약, Space Mono 대문자 13sp 본문색 글자).
+     * 바꾸기 전 글자 크기는 검색용으로 남긴다.
+     */
+    private static void nothingButton(View row) {
+        row.setBackground(nothingPill(row.getContext()));
+        nothingInk(row);
+    }
+
+    private static void nothingInk(View v) {
+        if (v instanceof TextView) {
+            TextView t = (TextView) v;
+            t.setTextColor(Nothing.primary);
+            Nothing.resize(t, 13, Nothing.mono(t.getContext()));
+            t.setAllCaps(true);
+            t.setLetterSpacing(0.06f);
+        } else if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) nothingInk(g.getChildAt(i));
+        }
     }
 
     private static void metroInk(View v, android.content.res.ColorStateList ink, boolean root) {
@@ -561,6 +620,12 @@ final class SettingsWidgets {
         if (Metro.on) {
             line.setBackgroundColor(Metro.subtle);
             blp = new LinearLayout.LayoutParams(Ui.dp(c, Metro.BORDER_DP), ViewGroup.LayoutParams.MATCH_PARENT);
+        } else if (Nothing.on) {
+            // Nothing: 들여쓰기가 곧 위계다. 1dp 보이는 테두리 색 직선 하나만 둔다.
+            line.setBackgroundColor(Nothing.borderVisible);
+            blp = new LinearLayout.LayoutParams(Math.max(1, Ui.dp(c, 1)), ViewGroup.LayoutParams.MATCH_PARENT);
+            blp.topMargin = Ui.dp(c, 6);
+            blp.bottomMargin = Ui.dp(c, 6);
         } else {
             line.setBackground(Ui.round((accent & 0x00FFFFFF) | 0x66000000, Ui.dp(c, 2)));
             blp = new LinearLayout.LayoutParams(Ui.dp(c, 3), ViewGroup.LayoutParams.MATCH_PARENT);
@@ -749,6 +814,15 @@ final class SettingsWidgets {
         if (NeuUi.on) {
             // Neumorphism: 솟아오른 버튼, 누르는 동안 안으로 들어간다. 그림자 자리만큼 위아래를 띄운다.
             NeuUi.button(row, NeuUi.surface, Ui.dp(c, 14));
+        }
+        if (Nothing.on) {
+            // Nothing의 보조 버튼: 투명한 알약에 1dp 보이는 테두리, Space Mono 대문자 13sp 본문색 (원래 크기 15sp는 검색용으로 남긴다).
+            row.setBackground(nothingPill(c));
+            t.setTextColor(text);
+            Nothing.text(t, 13, Nothing.mono(c), 15);
+            t.setAllCaps(true);
+            t.setLetterSpacing(0.06f);
+            row.setPadding(Ui.dp(c, 20), Ui.dp(c, 14), Ui.dp(c, 14), Ui.dp(c, 14));
         }
         mark(t, row);
         if (Metro.on) {

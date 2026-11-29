@@ -401,7 +401,7 @@ final class OneHandPreview extends FrameLayout {
             // 자판의 굵은 강조색 윤곽선 (키보드 사용자화의 고른 영역과 같다): 손잡이가 어느 변을 바꾸는지 보이게.
             outlineBounds(tmp);
             stroke.setStrokeWidth(Ui.dp(ctx, KeyboardPreview.THICK_DP));
-            stroke.setColor(theme.accent);
+            stroke.setColor(theme.active);
             // 모서리도 키 모서리를 따라 돈다.
             float rr = Math.max(0f, Ui.dp(ctx, prefs.keyRadiusDp()) + outlineOut(Ui.dp(ctx, prefs.keyGapXDp())));
             Metro.roundRect(c, tmp, rr, rr, stroke);
@@ -415,7 +415,7 @@ final class OneHandPreview extends FrameLayout {
                 stroke.setStrokeWidth(Ui.dp(ctx, 2));
                 stroke.setColor(theme.background);
                 Metro.roundRect(c, tmp, thickHalf, thickHalf, stroke);
-                fill.setColor(theme.accent);
+                fill.setColor(theme.active);
                 Metro.roundRect(c, tmp, thickHalf, thickHalf, fill);
             }
             // 끄는 동안: 무엇을 얼마로 바꾸는지 자판 가운데에 크게 보여 준다.
@@ -430,9 +430,9 @@ final class OneHandPreview extends FrameLayout {
                 float halfW = Math.min(tw / 2 + padH, getWidth() / 2f);
                 cx = Math.max(halfW, Math.min(getWidth() - halfW, cx));
                 tmp.set(cx - halfW, cy - th / 2 - padV, cx + halfW, cy + th / 2 + padV);
-                fill.setColor(theme.accent);
+                fill.setColor(theme.active);
                 Metro.roundRect(c, tmp, tmp.height() / 2, tmp.height() / 2, fill);
-                label.setColor(theme.onAccent);
+                label.setColor(theme.onActive);
                 c.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2, label);
             }
         }

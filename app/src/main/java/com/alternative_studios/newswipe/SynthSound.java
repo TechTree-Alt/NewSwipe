@@ -16,12 +16,13 @@ import java.nio.ByteOrder;
  *   <li>Metro: Windows Phone 7 키보드 소리를 본뜬 소리. 원래 소리를 분석해 얻은 감쇠 사인파(주파수·감쇠·세기·위상) 몇 개를 더한다.
  *       그래서 앱 용량은 표 몇 개(1 KB 남짓)만 늘어난다.</li>
  *   <li>Neumorphism: 말랑한 버튼을 눌러 바닥에 닿는 느낌의 부드러운 소리 ({@link NeuSound}).</li>
+ *   <li>Nothing: 짧고 단단한 기계식 틱 ({@link NothingSound}).</li>
  * </ul>
  * 시스템 키음과 같은 시스템 소리 볼륨을 따르므로 무음·진동 모드에서는 울리지 않는다.
  */
 final class SynthSound {
     /** 소리 벌. */
-    static final int SET_METRO = 0, SET_NEU = 1;
+    static final int SET_METRO = 0, SET_NEU = 1, SET_NOTHING = 2;
     /** 글자 키 / 기능 키(Shift·엔터·기호·스페이스 등) / 지우기 / 길게 눌러 여는 악센트 말풍선. */
     static final int KEY = 0, FUNCTION = 1, DELETE = 2, ACCENT = 3;
     private static final int COUNT = 4;
@@ -146,7 +147,7 @@ final class SynthSound {
 
     /** 백그라운드: 캐시의 소리 파일을 (없으면 만들어) p에 읽는다. 그사이 놓았으면 그만둔다. */
     private void load(SoundPool p) {
-        File dir = new File(context.getCacheDir(), set == SET_NEU ? "neu_sound" : "metro_sound");
+        File dir = new File(context.getCacheDir(), set == SET_NEU ? "neu_sound" : set == SET_NOTHING ? "nothing_sound" : "metro_sound");
         File[] old = dir.listFiles();
         if (old != null) {
             // 예전 판의 파일과 쓰다 만 임시 파일은 지운다. 임시 파일은 다른 곳(키보드·설정 화면)에서 지금 쓰고 있을 수 있어
@@ -164,7 +165,9 @@ final class SynthSound {
         for (int i = 0; i < COUNT; i++) {
             File f = new File(dir, "key" + i + "_v" + VERSION + ".wav");
             try {
-                if (!f.isFile() || f.length() == 0) writeWav(f, set == SET_NEU ? NeuSound.synth(i) : synth(i));
+                if (!f.isFile() || f.length() == 0) {
+                    writeWav(f, set == SET_NEU ? NeuSound.synth(i) : set == SET_NOTHING ? NothingSound.synth(i) : synth(i));
+                }
                 synchronized (this) {   // release()와 겹치지 않게: 놓은 pool에는 읽지 않는다
                     if (pool != p) return;
                     ids.set(i, p.load(f.getPath(), 1));

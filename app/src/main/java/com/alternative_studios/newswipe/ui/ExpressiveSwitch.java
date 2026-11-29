@@ -17,6 +17,9 @@ import android.view.animation.OvershootInterpolator;
  * <p>Metro UI 모드에서는 Windows Phone Toolkit의 ToggleSwitch 템플릿을 그린다: 트랙 89×34px에 3px 글자 색 테두리와 4px 바탕색 틈,
  * 그 안을 손잡이 왼쪽까지 강조색으로 채우고, 손잡이는 트랙보다 위아래로 2px씩 긴 20×38px의 글자 색 막대이며 양옆을 바탕색 4px로
  * 띄운다 (px는 {@link Metro#px}로 옮긴다). 상태가 바뀔 때는 템플릿의 VisualTransition처럼 50ms 만에 옮겨 간다.
+ *
+ * <p>Nothing 모드에서는 기계식 스위치: 48×28dp 알약 트랙에 동그란 손잡이. 꺼지면 보이는 테두리 색 트랙에 흐린 손잡이,
+ * 켜지면 제목색(흰색·검정) 트랙에 바탕색 손잡이. 200ms ease-out으로 옮겨 가고 되튀지 않는다. 누를 때 모양이 바뀌지 않는다.
  */
 public final class ExpressiveSwitch extends View {
 
@@ -42,8 +45,8 @@ public final class ExpressiveSwitch extends View {
         this.onAccent = onAccent;
         this.outline = outline;
         this.surface = surface;
-        w = Metro.on ? Metro.px(context, 89) : Ui.dp(context, 52);
-        h = Metro.on ? Metro.px(context, 34) : Ui.dp(context, 32);
+        w = Metro.on ? Metro.px(context, 89) : Nothing.on ? Ui.dp(context, 48) : Ui.dp(context, 52);
+        h = Metro.on ? Metro.px(context, 34) : Nothing.on ? Ui.dp(context, 28) : Ui.dp(context, 32);
         border = Ui.dp(context, 2);
         setClickable(true);
         setFocusable(true);
@@ -105,8 +108,8 @@ public final class ExpressiveSwitch extends View {
     private void animateProgress(float to) {
         if (progressAnim != null) progressAnim.cancel();
         progressAnim = ValueAnimator.ofFloat(progress, to);
-        progressAnim.setDuration(Metro.on ? 50 : 260);
-        progressAnim.setInterpolator(Metro.on ? METRO_EASE : new OvershootInterpolator(1.4f));
+        progressAnim.setDuration(Metro.on ? 50 : Nothing.on ? Nothing.MICRO_MS : 260);
+        progressAnim.setInterpolator(Metro.on ? METRO_EASE : Nothing.on ? Nothing.EASE : new OvershootInterpolator(1.4f));
         progressAnim.addUpdateListener(a -> {
             progress = (float) a.getAnimatedValue();
             invalidate();
@@ -117,7 +120,7 @@ public final class ExpressiveSwitch extends View {
     private static final android.view.animation.Interpolator METRO_EASE = new Metro.Exp(15, true);
 
     private void animatePress(float to) {
-        if (Metro.on) return;   // Windows Phone의 스위치는 누를 때 모양이 바뀌지 않는다
+        if (Metro.on || Nothing.on) return;   // Windows Phone·Nothing의 스위치는 누를 때 모양이 바뀌지 않는다
         if (pressAnim != null) pressAnim.cancel();
         pressAnim = ValueAnimator.ofFloat(press, to);
         pressAnim.setDuration(120);
@@ -184,10 +187,29 @@ public final class ExpressiveSwitch extends View {
         c.drawCircle(cx, cy, size / 2f, paint);
     }
 
+    /** Nothing: 알약 트랙과 동그란 손잡이 (꺼짐 보이는 테두리 색·흐린 손잡이 → 켜짐 제목색·바탕색 손잡이). */
+    private void drawNothing(Canvas c) {
+        float cy = getHeight() / 2f;
+        float t = Math.max(0f, Math.min(1f, progress));
+        rect.set(0, cy - h / 2f, w, cy + h / 2f);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(blend(Nothing.borderVisible, Nothing.display, t));
+        c.drawRoundRect(rect, h / 2f, h / 2f, paint);
+        float inset = Ui.dp(getContext(), 4);
+        float r = h / 2f - inset;
+        float cx = h / 2f + (w - h) * t;
+        paint.setColor(blend(Nothing.disabled, Nothing.onDisplay(), t));
+        c.drawCircle(cx, cy, r, paint);
+    }
+
     @Override
     protected void onDraw(Canvas c) {
         if (Metro.on) {
             drawMetro(c);
+            return;
+        }
+        if (Nothing.on) {
+            drawNothing(c);
             return;
         }
         if (NeuUi.on) {

@@ -35,6 +35,7 @@ import com.alternative_studios.newswipe.ui.IconView;
 import com.alternative_studios.newswipe.ui.IconButton;
 import com.alternative_studios.newswipe.ui.Metro;
 import com.alternative_studios.newswipe.ui.MetroTiles;
+import com.alternative_studios.newswipe.ui.Nothing;
 import com.alternative_studios.newswipe.ui.Ui;
 
 import java.io.File;
@@ -93,6 +94,7 @@ public final class SettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        AppTheme.applyFonts(this);   // Nothing 모드: 화면의 기본 글꼴 (화면을 만들기 전에)
         prefs = new Prefs(this);
         // 설정 화면은 세로로 고정이지만(매니페스트), 키보드 사용자화와 한 손 모드는 화면을 돌려 가며 그 방향의 미리보기와 설정을 볼 수 있다.
         String openId = getIntent().getStringExtra(EXTRA_SECTION);
@@ -130,7 +132,7 @@ public final class SettingsActivity extends Activity {
         // 모드 등을 바꾸고 돌아와 다시 만든 화면: 처음 열 때가 아니라 돌아온 화면처럼 들어온다.
         boolean asReturn = savedInstanceState != null && savedInstanceState.getBoolean(STATE_RETURN, false);
         SettingsFrame frame = sectionName == null
-                ? new SettingsFrame(this, getString(R.string.app_name), L.t("밀어서 입력하고 조작하는 한국어 입력 시스템", "Swipe to type and control, in Korean and English"))
+                ? new SettingsFrame(this, getString(R.string.app_name), L.t("밀어서 조작하는 입력 시스템", "Swipe-to-control input system"))
                         .withSearch(this::onSearchQuery)
                 : LEARNED.equals(sectionId) || BLOCKED.equals(sectionId)
                 ? new SettingsFrame(this, sectionName, getString(R.string.app_name)).withSearch(this::onWordSearch, L.t("단어 검색", "Search words"))
@@ -833,8 +835,8 @@ public final class SettingsActivity extends Activity {
             {KEYBOARD, L.t("기능키 순서·유무 사용자화", "Customize function keys"), L.t("맨 아래 줄 하단 키 쉼표 지구본 온점 엔터 언어 전환 키 기호 자판 이모지 키", "bottom row keys comma globe period enter language switch symbol keyboard emoji key")},
             {KEYBOARD, L.t("격자 정렬", "Grid alignment"), L.t("그리드 정렬 칸", "grid align columns")},
             // 모드·라이트/다크 모드·강조 색은 소제목뿐이라 검색 목록에 없다: 테마 화면 자체로 찾게 한다.
-            {"theme", L.t("테마", "Theme"), L.t("다크 라이트 어두운 밝은 야간 화면 모드 라이트/다크 모드 색상 컬러 포인트 강조 색 디자인 모드 뉴모피즘 Neumorphism 메트로 Metro 윈도우 폰 윈도우폰 타일 루미아",
-                    "dark light night mode theme color accent design mode neumorphism metro windows phone wp7 wp8 tiles lumia")},
+            {"theme", L.t("테마", "Theme"), L.t("다크 라이트 어두운 밝은 야간 화면 모드 라이트/다크 모드 색상 컬러 포인트 강조 색 디자인 모드 뉴모피즘 Neumorphism 메트로 Metro 윈도우 폰 윈도우폰 타일 루미아 낫싱 Nothing 점 행렬 도트 모노크롬 단색",
+                    "dark light night mode theme color accent design mode neumorphism metro windows phone wp7 wp8 tiles lumia nothing dot matrix monochrome")},
             {"theme", L.t("색 정렬", "Color alignment"), L.t("키 색", "Key colors")},
             {KEYBOARD, L.t("문자 길게 누르기 시간", "Character long-press delay"), L.t("롱프레스 길게 누르기 시간 지연 특수문자 반복 입력 연타 연속 입력", "long press delay time special characters repeat")},
             {KEYBOARD, L.t("기능키 길게 누르기 시간", "Function key long-press delay"), L.t("롱프레스 시간 길게 눌러 지우기 이모지 입력기 선택", "long press delay hold delete emoji keyboard picker")},
@@ -873,8 +875,8 @@ public final class SettingsActivity extends Activity {
             {"feedback", L.t("진동 강도", "Vibration strength"), L.t("햅틱 세기 진폭", "haptics strength amplitude")},
             {"feedback", L.t("키 종류별로 다르게", "Different for each key type"), L.t("진동 지우기 스페이스 엔터 Shift 기호 언어 전환 도구 막대 키 햅틱", "vibration delete space enter shift symbols language switch toolbar keys haptics")},
             {"feedback", L.t("밀기·길게 누르기 진동", "Swipe and long-press vibration"), L.t("햅틱 스와이프 롱프레스 틱 클릭", "haptics swipe long press tick click")},
-            {"feedback", L.t("키 소리", "Key sound"), L.t("클릭음 사운드 소리 켜기 종류 없음 모드 따라가기 NewSwipe Metro 윈도우 폰 Neumorphism 뉴모피즘",
-                    "click sound audio on type none follow mode NewSwipe Metro Windows Phone Neumorphism")},
+            {"feedback", L.t("키 소리", "Key sound"), L.t("클릭음 사운드 소리 켜기 종류 없음 모드 따라가기 NewSwipe Metro 윈도우 폰 Neumorphism 뉴모피즘 Nothing 낫싱",
+                    "click sound audio on type none follow mode NewSwipe Metro Windows Phone Neumorphism Nothing")},
             {"feedback", L.t("소리 크기", "Sound volume"), L.t("볼륨 클릭음", "volume click sound")},
             {KEYBOARD, L.t("도구 막대 표시", "Show toolbar"), L.t("툴바 켜기 끄기", "toolbar on off")},
             {KEYBOARD, L.t("도구 막대 버튼 사용자화", "Customize toolbar buttons"), L.t("툴바 버튼 순서 음성 입력 마이크 클립보드 이모지 실행 취소 텍스트 편집 커서 선택", "toolbar buttons order voice input microphone clipboard emoji undo text editing cursor select")},
@@ -2524,10 +2526,12 @@ public final class SettingsActivity extends Activity {
         look.addView(slider(L.t("키 사이 좌우 간격", "Horizontal key gap"), Prefs.KEY_GAP_X, prefs.keyGapXDp(), 0, 12, 1, "dp"));
         look.addView(slider(L.t("키 사이 상하 간격", "Vertical key gap"), Prefs.KEY_GAP_Y, prefs.keyGapYDp(), 0, 20, 1, "dp"));
         View shadowStrength = subGroup(slider(L.t("그림자 세기", "Shadow strength"), Prefs.KEY_SHADOW_STRENGTH, prefs.keyShadowStrength(), 10, 100, 5, "%"));
-        if (prefs.neumorphism() || prefs.metro()) {
-            // Neumorphism·Metro 디자인이 키 그림자 대신 쓰이므로, 저장된 값은 그대로 두고 꺼진 모양으로 흐리게 막아 둔다.
+        if (prefs.neumorphism() || prefs.metro() || prefs.nothing()) {
+            // Neumorphism·Metro 디자인이 키 그림자 대신 쓰이고 Nothing에는 그림자가 없으므로, 저장된 값은 그대로 두고 꺼진 모양으로
+            // 흐리게 막아 둔다.
             View row = toggle(L.t("키 그림자", "Key shadow"), prefs.metro()
                     ? L.t("Metro 모드에서는 사용할 수 없습니다.", "Not available in Metro mode.")
+                    : prefs.nothing() ? L.t("Nothing 모드에서는 사용할 수 없습니다.", "Not available in Nothing mode.")
                     : L.t("Neumorphism 모드에서는 사용할 수 없습니다.", "Not available in Neumorphism mode."), false, on -> { });
             disableToggle(row);
             look.addView(row);
@@ -3584,6 +3588,24 @@ public final class SettingsActivity extends Activity {
         mode.addView(note(L.t("시스템을 고르면 기기의 라이트/다크 설정을 따릅니다. 설정 화면과 키보드에 모두 적용됩니다.", "System follows your device's light/dark setting. Applies to both the settings and the keyboard.")));
 
         LinearLayout accent = section(L.t("강조 색", "Accent color"));
+        if (Nothing.on) {
+            // Nothing: 단색이 바탕이고 색은 사건이다. 고르기 대신 안내만 둔다 (고른 강조 색은 그대로 남아 다른 모드에서 다시 쓰인다).
+            accent.addView(note(L.t("Nothing 모드는 흰색·검정과 회색 단계로 그리고, 키보드의 엔터 키와 되돌릴 수 없는 동작에만 "
+                            + "신호 빨강(#D71921)을 씁니다. 고른 강조 색은 다른 모드로 바꾸면 다시 쓰입니다.",
+                    "Nothing mode draws in white, black and shades of gray, and uses signal red (#D71921) only for the "
+                            + "keyboard's enter key and actions that can't be undone. Your accent color comes back when you switch to another mode.")));
+        } else {
+            buildAccentChoices(accent);
+        }
+
+        LinearLayout keyColors = section(L.t("키 색", "Key colors"));
+        keyColors.addView(toggle(L.t("색 정렬", "Color alignment"),
+                L.t("Shift 키와 ⌫를 글자 키 색으로, 스페이스바는 다른 기능키 색으로 바꿉니다.", "Gives Shift and ⌫ the letter key color, and the space bar the other function key color."),
+                Prefs.GRID_COLORS, prefs.gridColors()));
+    }
+
+    /** 강조 색 고르기: 시스템·지정 색상, 색 동그라미(Metro는 타일), 색 코드 입력. */
+    private void buildAccentChoices(LinearLayout accent) {
         String[] accentValues = {Prefs.ACCENT_SYSTEM, Prefs.ACCENT_CUSTOM};
         accent.addView(choiceRow(new String[]{L.t("시스템", "System"), L.t("지정 색상", "Custom color")}, indexOf(accentValues, prefs.accentMode()), i -> {
             prefs.raw().edit().putString(Prefs.ACCENT_MODE, accentValues[i]).apply();
@@ -3612,15 +3634,13 @@ public final class SettingsActivity extends Activity {
             accent.addView(note(L.t("시인성 문제로 색이 조정되어 보일 수 있습니다. 실제 키보드 강조 색 키에는 조정된 색이 아닌 원본 색으로 보입니다.",
                     "The color may look adjusted here for visibility. Accent keys on the keyboard use your original color, not the adjusted one.")));
         }
-
-        LinearLayout keyColors = section(L.t("키 색", "Key colors"));
-        keyColors.addView(toggle(L.t("색 정렬", "Color alignment"),
-                L.t("Shift 키와 ⌫를 글자 키 색으로, 스페이스바는 다른 기능키 색으로 바꿉니다.", "Gives Shift and ⌫ the letter key color, and the space bar the other function key color."),
-                Prefs.GRID_COLORS, prefs.gridColors()));
     }
 
-    /** 디자인 모드: 기본, Neumorphism, Metro. 값은 예전처럼 두 스위치(NEUMORPHISM, METRO)에 저장하되 하나만 켜진다. */
-    private static final int MODE_DEFAULT = 0, MODE_NEU = 1, MODE_METRO = 2;
+    /**
+     * 디자인 모드: 기본, Neumorphism, Metro, Nothing. 값은 예전처럼 모드마다 스위치(NEUMORPHISM, METRO, NOTHING)에 저장하되 하나만
+     * 켜진다 (예전 백업은 NOTHING 없이도 그대로 읽힌다).
+     */
+    private static final int MODE_DEFAULT = 0, MODE_NEU = 1, MODE_METRO = 2, MODE_NOTHING = 3;
 
     /**
      * 테마 화면 맨 위의 '모드': 앱 전체의 디자인을 고른다. 고르면 화면 전체의 모양이 바뀌므로 이 화면을 새 모양으로 다시 만든다.
@@ -3642,10 +3662,13 @@ public final class SettingsActivity extends Activity {
         }
         labels.add("Metro");
         modes.add(MODE_METRO);
-        int current = prefs.metro() ? MODE_METRO : prefs.neumorphism() ? MODE_NEU : MODE_DEFAULT;
+        labels.add("Nothing");
+        modes.add(MODE_NOTHING);
+        int current = prefs.metro() ? MODE_METRO : prefs.nothing() ? MODE_NOTHING : prefs.neumorphism() ? MODE_NEU : MODE_DEFAULT;
         box.addView(choiceRow(labels.toArray(new String[0]), Math.max(0, modes.indexOf(current)), i -> {
             int mode = modes.get(i);
-            prefs.raw().edit().putBoolean(Prefs.NEUMORPHISM, mode == MODE_NEU).putBoolean(Prefs.METRO, mode == MODE_METRO).apply();
+            prefs.raw().edit().putBoolean(Prefs.NEUMORPHISM, mode == MODE_NEU).putBoolean(Prefs.METRO, mode == MODE_METRO)
+                    .putBoolean(Prefs.NOTHING, mode == MODE_NOTHING).apply();
             recreateQuietly(false);
         }));
         String desc;
@@ -3655,6 +3678,9 @@ public final class SettingsActivity extends Activity {
         } else if (current == MODE_METRO) {
             desc = L.t("Windows Phone의 디자인을 아름답게 계승한 인터페이스입니다.",
                     "An interface that beautifully carries on the design of Windows Phone.");
+        } else if (current == MODE_NOTHING) {
+            desc = L.t("Nothing의 디자인 언어에서 영감을 받은 인터페이스입니다. 단색과 타이포그래피, 점 행렬로 덜어 내고, 빨강은 꼭 필요한 한 곳에만 씁니다.",
+                    "An interface inspired by Nothing's design language. Monochrome, typography and dot matrix strip things back, and red appears only where it matters.");
         } else {
             desc = L.t("Material 3 Expressive에서 영감을 받은 NewSwipe의 기본 디자인입니다.",
                     "NewSwipe's default design, inspired by Material 3 Expressive.");
@@ -4532,7 +4558,7 @@ public final class SettingsActivity extends Activity {
     /** 키 소리 종류의 이름 (Prefs.SOUND_STYLE_* 차례). */
     private static String[] soundStyleLabels() {
         return new String[]{L.t("없음", "None"), L.t("모드 따라가기", "Follow design mode"),
-                "NewSwipe", "Metro", "Neumorphism"};
+                "NewSwipe", "Metro", "Neumorphism", "Nothing"};
     }
 
     /** 미리 들려준 키음을 놓는 작업 (소리가 끝까지 나도록 목록이 닫히고 조금 뒤에 부른다). */
@@ -4546,7 +4572,7 @@ public final class SettingsActivity extends Activity {
         anchor.removeCallbacks(releaseSoundPreview);   // 놓기 전에 다시 열었으면 놓지 않는다
         preview.prepareSynthSounds();
         DropdownMenu.of(anchor, soundStyleLabels(), prefs.soundStyle()).defaultIndex(Prefs.SOUND_STYLE_FOLLOW)
-                .preview((view, which) -> preview.previewSound(which, prefs.metro(), prefs.neumorphism(), prefs.soundVolume()))
+                .preview((view, which) -> preview.previewSound(which, prefs.metro(), prefs.neumorphism(), prefs.nothing(), prefs.soundVolume()))
                 // 다 들었으면 읽어 둔 소리를 놓는다 (닫히자마자 놓으면 방금 고른 소리가 끊긴다).
                 .onDismiss(() -> anchor.postDelayed(releaseSoundPreview, 1500))
                 .show(onPick);
@@ -4678,7 +4704,7 @@ public final class SettingsActivity extends Activity {
         name.setText(R.string.app_name);
         name.setTextColor(textColor);
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        name.setTypeface(Ui.bold(this));
         if (Metro.on) Metro.text(name, 30, Metro.light(), 22);   // Metro: 굵기 대신 크고 가는 글자
         head.addView(name);
         TextView version = new TextView(this);
@@ -4746,7 +4772,7 @@ public final class SettingsActivity extends Activity {
     private View hallOfFameButton() {
         View row = button(L.t("명예의 전당", "Hall of fame"), v -> openSection(HALL_OF_FAME));
         TextView t = (TextView) ((ViewGroup) row).getChildAt(0);
-        t.setTypeface(Metro.on ? Metro.semibold() : android.graphics.Typeface.DEFAULT_BOLD);
+        t.setTypeface(Metro.on ? Metro.semibold() : Ui.bold(this));
         float w = t.getPaint().measureText(t.getText().toString());
         t.getPaint().setShader(new android.graphics.LinearGradient(0, 0, w, 0, RAINBOW_TEXT, null,
                 android.graphics.Shader.TileMode.CLAMP));
@@ -5163,7 +5189,7 @@ public final class SettingsActivity extends Activity {
 
     private View divider() {
         View v = new View(this);
-        v.setBackgroundColor(hintColor & 0x00FFFFFF | 0x26000000);
+        v.setBackgroundColor(Nothing.on ? Nothing.border : hintColor & 0x00FFFFFF | 0x26000000);   // Nothing: 구분선 토큰
         if (Metro.on) v.setVisibility(View.GONE);   // Metro의 목록에는 구분선이 없다
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
         lp.leftMargin = Ui.dp(this, 16);

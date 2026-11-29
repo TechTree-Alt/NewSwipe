@@ -16,6 +16,7 @@ import com.alternative_studios.newswipe.keyboard.Icons;
 import com.alternative_studios.newswipe.ui.NeuUi;
 import com.alternative_studios.newswipe.ui.ExpressiveIconButton;
 import com.alternative_studios.newswipe.ui.Metro;
+import com.alternative_studios.newswipe.ui.Nothing;
 import com.alternative_studios.newswipe.ui.Ui;
 
 /**
@@ -468,19 +469,21 @@ final class SettingsFrame {
         header.setGravity(Gravity.CENTER_VERTICAL);
         int pad = Ui.dp(c, 16);
         header.setPadding(pad + Ui.dp(c, 4), Ui.dp(c, 12), pad, Ui.dp(c, 8));
+        if (Nothing.on) header.setPadding(pad + Ui.dp(c, 4), Ui.dp(c, 24), pad, Ui.dp(c, 16));   // 큰 제목 둘레를 넉넉히 비운다
         LinearLayout titles = new LinearLayout(c);
         titles.setOrientation(LinearLayout.VERTICAL);
         TextView titleView = new TextView(c);
         titleView.setText(title);
         titleView.setTextColor(colors.text);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
-        titleView.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        titleView.setTypeface(Ui.bold(c));
         titles.addView(titleView);
         TextView sub = new TextView(c);
         sub.setText(subtitle);
         sub.setTextColor(colors.hint);
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         titles.addView(sub);
+        if (Nothing.on) nothingTitles(titles, titleView, sub);
         header.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         int size = Ui.dp(c, 44);
@@ -502,6 +505,36 @@ final class SettingsFrame {
         testButton = circleButton(c, Icons.MENU_KEYBOARD, L.t("키보드 열기", "Open keyboard"), v -> toggleTestKeyboard());
         header.addView(testButton, new LinearLayout.LayoutParams(size, size));
         return header;
+    }
+
+    /**
+     * Nothing의 머리글: 위에 옅은 계기판 라벨(설명, Space Mono 대문자 11sp), 그 아래 화면 이름. 메인 화면의 앱 이름은 화면에 한 번뿐인
+     * 점 행렬 제목(Doto, 대문자 40sp)이고, 다른 화면의 이름은 Space Grotesk 30sp 제목색으로 크게 쓴다 (작은 라벨과의 크기 대비가 곧 위계).
+     */
+    private void nothingTitles(LinearLayout titles, TextView titleView, TextView sub) {
+        Context c = activity;
+        if (title == null) return;
+        boolean main = activity.getString(R.string.app_name).equals(title);
+        String upper = title.toUpperCase(java.util.Locale.ROOT);
+        titleView.setTextColor(Nothing.display);
+        if (main && Nothing.dotCovers(upper)) {
+            titleView.setText(upper);
+            titleView.setTypeface(Nothing.dot(c));
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40);
+            titleView.setLetterSpacing(0f);   // 지침: Doto는 좁은 자간 (글자 사이는 글꼴의 한 점 간격 그대로)
+            titleView.setContentDescription(title);
+        } else {
+            titleView.setTypeface(Nothing.grotesk(c));
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
+            titleView.setLetterSpacing(-0.02f);
+        }
+        titleView.setIncludeFontPadding(false);
+        sub.setTextColor(Nothing.secondary);
+        Nothing.label(sub, 11, 0);
+        sub.setPadding(0, 0, 0, Ui.dp(c, 6));
+        // 라벨이 위, 제목이 아래 (계기판의 이름표처럼)
+        titles.removeView(sub);
+        titles.addView(sub, 0);
     }
 
     /**
@@ -611,7 +644,7 @@ final class SettingsFrame {
         searchBar = new LinearLayout(c);
         searchBar.setVisibility(View.GONE);
         int pad = Metro.pagePad(c, 16);
-        searchBar.setPadding(pad, 0, pad, Ui.dp(c, 8));
+        searchBar.setPadding(Nothing.on ? pad + Ui.dp(c, 4) : pad, 0, pad, Ui.dp(c, 8));   // Nothing: 머리글 글자와 같은 선
         searchInput = new EditText(c);
         searchInput.setHint(searchName);
         searchInput.setTextColor(colors.text);
@@ -623,6 +656,7 @@ final class SettingsFrame {
         if (NeuUi.on) NeuUi.sunken(searchInput, Ui.dp(c, 12));   // Neumorphism: 안으로 들어간 입력란
         searchInput.setPadding(Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 14), Ui.dp(c, 10));
         if (Metro.on) Metro.textBox(searchInput);
+        if (Nothing.on) Nothing.textField(searchInput);   // 밑줄 하나의 입력란
         searchInput.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int n) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int n) { }
@@ -673,7 +707,7 @@ final class SettingsFrame {
         testBar = new LinearLayout(c);
         testBar.setVisibility(View.GONE);
         int pad = Metro.pagePad(c, 16);
-        testBar.setPadding(pad, 0, pad, Ui.dp(c, 8));
+        testBar.setPadding(Nothing.on ? pad + Ui.dp(c, 4) : pad, 0, pad, Ui.dp(c, 8));
         testInput = new EditText(c);
         testInput.setHint(L.t("여기에 입력해 보세요", "Type here"));
         testInput.setTextColor(colors.text);
@@ -684,6 +718,7 @@ final class SettingsFrame {
         if (NeuUi.on) NeuUi.sunken(testInput, Ui.dp(c, 12));   // Neumorphism: 안으로 들어간 입력란
         testInput.setPadding(Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 14), Ui.dp(c, 10));
         if (Metro.on) Metro.textBox(testInput);
+        if (Nothing.on) Nothing.textField(testInput);
         testBar.addView(testInput, matchWrap());
         updateTestButton();
     }

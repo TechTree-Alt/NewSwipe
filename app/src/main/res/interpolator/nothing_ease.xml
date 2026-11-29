@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing 모드의 움직임 곡선: cubic-bezier(0.25, 0.1, 0.25, 1), 가벼운 ease-out (ui/Nothing.EASE와 같다). -->
+<pathInterpolator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:controlX1="0.25"
+    android:controlY1="0.1"
+    android:controlX2="0.25"
+    android:controlY2="1" />

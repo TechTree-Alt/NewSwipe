@@ -25,6 +25,7 @@ public final class IconButton extends View {
         super(context);
         this.icon = icon;
         this.iconSize = Ui.dp(context, 22);
+        if (Nothing.on) stroke = 1.5f;   // Nothing: 가는 단선 아이콘
         paint.setColor(color);
         setClickable(true);
         setFocusable(true);
@@ -43,6 +44,12 @@ public final class IconButton extends View {
         if (Metro.on) {
             // Metro: 둥근 칩 대신 네모, 물결 대신 누르는 동안 단색으로 덮는다.
             setBackground(new InsetDrawable(Ui.metroPressed(pressed, fill == 0 ? null : Ui.round(fill, 0)),
+                    insetH, insetV, insetH, insetV));
+            return;
+        }
+        if (Nothing.on) {
+            // Nothing: 물결 없이 같은 모양으로 바로 덮는다.
+            setBackground(new InsetDrawable(Nothing.pressed(pressed, fill == 0 ? null : Ui.round(fill, radius), radius),
                     insetH, insetV, insetH, insetV));
             return;
         }
@@ -69,6 +76,12 @@ public final class IconButton extends View {
             // Windows Phone 키보드의 위쪽 줄처럼 바탕 없는 아이콘 (고정 핀처럼 따로 칠한 칩만 바탕을 남긴다).
             // 누르는 동안은 키처럼 강조색으로 빛난다.
             setChip(fill == theme.functionKey ? 0 : fill, theme.keyPressed, Ui.dp(c, 2), insetV, 0);
+            return;
+        }
+        if (theme.nothing) {
+            // Nothing: 덜어 낸다. 도구 막대 버튼은 바탕 없는 가는 아이콘이고 (고정 핀처럼 따로 칠한 칩만 바탕을 남긴다),
+            // 누르는 동안 알약 모양으로 옅게 덮는다.
+            setChip(fill == theme.functionKey ? 0 : fill, Ui.tint(iconColor), Ui.dp(c, 2), insetV, Ui.chipRadius(c));
             return;
         }
         setChip(fill, Ui.tint(iconColor), Ui.dp(c, 2), insetV, Ui.chipRadius(c));

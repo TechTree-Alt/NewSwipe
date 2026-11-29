@@ -265,10 +265,10 @@ public final class TextEditPanel extends LinearLayout {
 
     private void styleKey(PadKey k) {
         boolean on = k == select && selecting;
-        int fill = on ? theme.accent : k.function ? theme.functionKey : theme.key;
-        k.setBackground(Ui.keyPress(on ? Ui.tint(theme.onAccent) : theme.keyPressed, Ui.round(fill, radius), radius));
+        int fill = on ? theme.active : k.function ? theme.functionKey : theme.key;
+        k.setBackground(Ui.keyPress(on ? Ui.tint(theme.onActive) : theme.keyPressed, Ui.round(fill, radius), radius));
         Neu.apply(k, theme, fill, radius);
-        k.setColor(on ? theme.onAccent : theme.text);
+        k.setColor(on ? theme.onActive : theme.text);
     }
 
     // ---------------------------------------------------------------- 격자

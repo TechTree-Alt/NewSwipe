@@ -24,7 +24,7 @@ public final class EditChip extends View {
     public EditChip(Context c, int icon, String label, int color, int fill, int pressed) {
         super(c);
         this.icon = icon;
-        this.label = label;
+        this.label = Nothing.on ? label.toUpperCase(java.util.Locale.ROOT) : label;   // Nothing: 대문자 라벨 (읽어 주는 이름은 그대로)
         iconPaint.setColor(color);
         textPaint.setColor(color);
         textPaint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14,
@@ -37,6 +37,12 @@ public final class EditChip extends View {
             // Metro: 도구 막대 버튼처럼 바탕 없이 글자·아이콘만, 누르는 동안 강조색으로 채운다 (pressed는 Metro에서 강조색).
             setBackground(Ui.metroPressed(pressed, null));
             textPaint.setTypeface(Metro.regular());
+        } else if (Nothing.on) {
+            // Nothing의 칩: 채우지 않은 1dp 테두리 알약, 누르는 동안 같은 모양으로 옅게 덮는다.
+            textPaint.setTypeface(Nothing.mono(c));
+            textPaint.setLetterSpacing(0.06f);
+            textPaint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12, c.getResources().getDisplayMetrics()));
+            setBackground(Nothing.pressed(pressed, Nothing.pill(0, Nothing.borderVisible, Ui.dp(c, 1)), r));
         } else {
             setBackground(Ui.ripple(pressed, Ui.round(fill, r), r));
         }

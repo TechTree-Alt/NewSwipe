@@ -47,6 +47,7 @@ final class ResetDialog {
             Metro.buttonPadding(reset);
             Metro.tilt(reset);
         }
+        if (com.alternative_studios.newswipe.ui.Nothing.on) SettingsWidgets.metroButton(reset);   // Nothing: 다른 버튼처럼 테두리 알약
         reset.setOnClickListener(v -> confirm(activity, name, onReset));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Metro.on ? ViewGroup.LayoutParams.WRAP_CONTENT
                 : ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

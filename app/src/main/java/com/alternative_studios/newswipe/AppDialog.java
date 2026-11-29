@@ -25,6 +25,7 @@ import android.widget.TextView;
 
 import com.alternative_studios.newswipe.ui.Metro;
 import com.alternative_studios.newswipe.ui.NeuUi;
+import com.alternative_studios.newswipe.ui.Nothing;
 import com.alternative_studios.newswipe.ui.Ui;
 
 /**
@@ -87,6 +88,14 @@ public final class AppDialog extends Dialog {
             int width = Math.min(m.widthPixels - Ui.dp(ui, 40), Ui.dp(ui, 560));
             w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
             w.setGravity(Gravity.CENTER);
+            if (colors.nothing) {
+                // Nothing: 뒤는 검정 막, 창은 180ms 만에 제자리에서 나타나고(97% → 100%) 120ms 만에 사라진다. 막은 창의 움직임과
+                // 함께 깔리고 걷히므로 같은 짧은 시간을 쓴다 (토스트 움직임처럼 길면 막이 늦게 깔려 굼떠 보인다).
+                // 막의 짙기는 라이트 모드(밝은 종이)에서 화면이 갑자기 꺼진 듯하지 않게 다크보다 옅게 한다.
+                w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+                w.setDimAmount(colors.dark ? 0.7f : 0.45f);
+                w.setWindowAnimations(R.style.Animation_NewSwipe_NothingDialog);
+            }
         }
     }
 
@@ -102,11 +111,14 @@ public final class AppDialog extends Dialog {
         root.setOrientation(LinearLayout.VERTICAL);
         int surface = colors.neu ? NeuUi.surface : colors.dark ? 0xFF26272C : 0xFFFFFFFF;
         root.setBackground(Ui.round(surface, Ui.dp(ui, 28)));
+        // Nothing: 카드 면에 1dp 보이는 테두리, 모서리 16dp. 그림자 없이 테두리와 바탕의 차이로만 떠 있다.
+        if (colors.nothing) root.setBackground(Nothing.box(Nothing.surface, Nothing.borderVisible, Ui.dp(ui, 1), Ui.dp(ui, 16)));
         root.setPadding(0, Ui.dp(ui, 24), 0, Ui.dp(ui, 16));
         int side = Ui.dp(ui, 24);
         if (b.title != null) {
-            TextView t = text(b.title, 22, colors.text);
+            TextView t = text(b.title, 22, colors.nothing ? Nothing.display : colors.text);
             t.setPadding(side, 0, side, Ui.dp(ui, b.message != null ? 12 : 16));
+            if (colors.nothing) t.setLetterSpacing(-0.01f);
             root.addView(t);
         }
         if (b.message != null) {
@@ -284,6 +296,23 @@ public final class AppDialog extends Dialog {
             lp.leftMargin = lp.rightMargin = Metro.px(ui, 12);
             bar.addView(b, lp);
             Metro.tilt(b);
+        } else if (colors.nothing) {
+            // Nothing: Space Mono 대문자 13sp. 확인은 제목색 알약(뒤집힌 글자), 취소·중립은 바탕 없이 옅은 글자 (고스트 버튼).
+            boolean primary = which == BUTTON_POSITIVE;
+            b.setTypeface(Nothing.mono(ui));
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            b.setAllCaps(true);
+            b.setLetterSpacing(0.06f);
+            b.setTextColor(primary ? Nothing.onDisplay() : Nothing.secondary);
+            int h = Ui.dp(ui, 18);
+            b.setPadding(h, 0, h, 0);
+            b.setMinWidth(Ui.dp(ui, 64));
+            float r = Ui.dp(ui, 22);
+            b.setBackground(Nothing.pressed(primary ? (Nothing.onDisplay() & 0x00FFFFFF) | 0x29000000 : Nothing.pressTint(),
+                    primary ? Nothing.pill(Nothing.display, 0, 0) : null, r));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(ui, 44));
+            lp.leftMargin = Ui.dp(ui, 8);
+            bar.addView(b, lp);
         } else {
             b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
@@ -368,6 +397,7 @@ public final class AppDialog extends Dialog {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path check = new Path();
         private final android.graphics.RectF tmp = new android.graphics.RectF();
+        private Nothing.Check nothingMark;
         boolean checked;
 
         Mark(Context c, boolean metroLook) {
@@ -397,6 +427,14 @@ public final class AppDialog extends Dialog {
             if (square) {   // Windows Phone 체크 상자: 꽉 찬 상자에 표시
                 Metro.Check.paint(c, cx, cy, Math.min(w, h) / 2f, Ui.dp(getContext(), Metro.BORDER_DP), false, checked,
                         isPressed(), isEnabled(), p, check);
+                return;
+            }
+            if (Nothing.on) {   // Nothing: 1.5dp 테두리 상자, 고르면 제목색으로 채운 상자에 바탕색 체크
+                if (nothingMark == null) nothingMark = new Nothing.Check(getContext(), false);
+                nothingMark.setBounds(0, 0, Math.round(w), Math.round(h));
+                nothingMark.setState(checked ? new int[]{android.R.attr.state_checked, android.R.attr.state_enabled}
+                        : new int[]{android.R.attr.state_enabled});
+                nothingMark.draw(c);
                 return;
             }
             p.setStrokeCap(Paint.Cap.ROUND);

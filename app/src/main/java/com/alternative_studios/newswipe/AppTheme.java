@@ -7,6 +7,7 @@ import android.os.Build;
 
 import com.alternative_studios.newswipe.ui.Metro;
 import com.alternative_studios.newswipe.ui.NeuUi;
+import com.alternative_studios.newswipe.ui.Nothing;
 import com.alternative_studios.newswipe.ui.Ui;
 
 /**
@@ -21,6 +22,11 @@ public final class AppTheme {
     public final boolean metro;
     /** Neumorphism 모드 (Metro가 아닐 때만): 바탕과 카드가 같은 색이고, 그림자로 솟아오르거나 들어간 모양을 그린다 (ui.NeuUi). */
     public final boolean neu;
+    /**
+     * Nothing 모드 (Metro가 아닐 때만): OLED 검정·회백색 바탕, 회색 단계의 글자, 강조색 대신 제목색(흰색·검정)으로 뒤집는 고르기,
+     * 키보드의 신호색은 빨강 (ui.Nothing).
+     */
+    public final boolean nothing;
     public final int bg, card, text, hint, accent, onAccent;
     /**
      * 키보드의 강조색 키에 쓰는 색. 설정 화면의 {@link #accent}는 바탕에 묻히지 않게 보정될 수 있지만,
@@ -28,10 +34,12 @@ public final class AppTheme {
      */
     public final int keyAccent, keyOnAccent;
 
-    private AppTheme(boolean dark, boolean metro, boolean neu, int accent, int onAccent, int keyAccent, int keyOnAccent) {
+    private AppTheme(boolean dark, boolean metro, boolean neu, boolean nothing, int accent, int onAccent, int keyAccent,
+                     int keyOnAccent) {
         this.dark = dark;
         this.metro = metro;
         this.neu = neu;
+        this.nothing = nothing;
         this.accent = accent;
         this.onAccent = onAccent;
         this.keyAccent = keyAccent;
@@ -41,6 +49,13 @@ public final class AppTheme {
             card = dark ? Metro.DARK_CHROME : Metro.LIGHT_CHROME;
             text = dark ? Metro.DARK_FG : Metro.LIGHT_FG;
             hint = Metro.SUBTLE;
+            return;
+        }
+        if (nothing) {
+            bg = dark ? Nothing.DARK_BLACK : Nothing.LIGHT_BLACK;
+            card = dark ? Nothing.DARK_SURFACE : Nothing.LIGHT_SURFACE;
+            text = dark ? Nothing.DARK_PRIMARY : Nothing.LIGHT_PRIMARY;
+            hint = dark ? Nothing.DARK_SECONDARY : Nothing.LIGHT_SECONDARY;
             return;
         }
         if (neu) {
@@ -65,10 +80,27 @@ public final class AppTheme {
         int onShown = metro ? metroInk(shown, onAccent(context, prefs, dark, shown)) : onAccent(context, prefs, dark, shown);
         // 설정 화면과 키보드가 함께 쓰는 Metro 상태·색 (Ui.round 등 Context 없이 부르는 곳이 읽는다).
         Metro.set(metro, dark, shown, onShown);
-        boolean neu = !metro && prefs.neumorphism();
+        boolean nothing = prefs.nothing();   // Metro가 켜져 있으면 false
+        Nothing.set(nothing, dark);
+        boolean neu = !metro && !nothing && prefs.neumorphism();
         NeuUi.set(neu, dark);
+        if (nothing) {
+            // Nothing: 단색이 바탕이고 색은 사건이다. 설정 화면의 '강조'는 제목색(다크 흰색·라이트 검정)으로 뒤집는 것이고,
+            // 키보드의 강조색 키(엔터·Shift 고정)는 신호 빨강 하나다. 고른 강조 색(설정값)은 그대로 두어 모드를 바꾸면 돌아온다.
+            int display = dark ? Nothing.DARK_DISPLAY : Nothing.LIGHT_DISPLAY;
+            int onDisplay = dark ? 0xFF000000 : 0xFFFFFFFF;
+            return new AppTheme(dark, false, false, true, display, onDisplay, Nothing.RED, 0xFFFFFFFF);
+        }
         int onKey = onAccent(context, prefs, dark, key);
-        return new AppTheme(dark, metro, neu, shown, onShown, key, metro ? metroInk(key, onKey) : onKey);
+        return new AppTheme(dark, metro, neu, false, shown, onShown, key, metro ? metroInk(key, onKey) : onKey);
+    }
+
+    /**
+     * Nothing 모드면 이 화면의 테마에 Nothing 글꼴(Space Grotesk)을 덧입힌다. 화면을 만들기 전(onCreate에서 setContentView 앞)에
+     * 부른다. 모드를 바꾸면 화면을 다시 만들므로(recreate) 새 테마에서 다시 정해진다.
+     */
+    public static void applyFonts(android.app.Activity a) {
+        if (new Prefs(a).nothing()) a.getTheme().applyStyle(R.style.ThemeOverlay_NewSwipe_Nothing, true);
     }
 
     /**
@@ -181,10 +213,14 @@ public final class AppTheme {
 
     /** 키보드와 같은 모양(둥근 모서리의 시스템 대화상자)으로 보이게 하는 대화상자용 컨텍스트. */
     public static Context dialogContext(Context context) {
-        boolean dark = isDark(context, new Prefs(context));
-        return new android.view.ContextThemeWrapper(context, dark
+        Prefs prefs = new Prefs(context);
+        boolean dark = isDark(context, prefs);
+        android.view.ContextThemeWrapper w = new android.view.ContextThemeWrapper(context, dark
                 ? android.R.style.Theme_DeviceDefault_Dialog_Alert
                 : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert);
+        // Nothing: 대화상자 안의 글자·입력란·체크 상자도 Nothing 글꼴로 (이 감싼 테마는 대화상자마다 새로 만든다).
+        if (prefs.nothing()) w.getTheme().applyStyle(R.style.ThemeOverlay_NewSwipe_Nothing, true);
+        return w;
     }
 
     /**
@@ -220,7 +256,24 @@ public final class AppTheme {
         }
         android.content.res.ColorStateList states = new android.content.res.ColorStateList(
                 new int[][]{{android.R.attr.state_checked}, {}}, new int[]{accent, hint});
-        if (NeuUi.on && v instanceof android.widget.CheckedTextView) {
+        if (Nothing.on && v instanceof android.widget.CheckedTextView) {
+            android.widget.CheckedTextView ct = (android.widget.CheckedTextView) v;
+            android.graphics.drawable.Drawable was = ct.getCheckMarkDrawable();
+            if (was != null && !(was instanceof Nothing.Check)) {
+                ct.setCheckMarkTintList(null);
+                ct.setCheckMarkDrawable(new Nothing.Check(v.getContext(), isRadioMark(ct)));
+            }
+        } else if (Nothing.on && (v instanceof android.widget.CheckBox || v instanceof android.widget.RadioButton)) {
+            // Nothing: 1.5dp 테두리 상자·동그라미, 고르면 제목색으로 채운다 (물결 없이)
+            android.widget.CompoundButton cb = (android.widget.CompoundButton) v;
+            cb.setButtonTintList(null);
+            if (!(cb.getButtonDrawable() instanceof Nothing.Check)) {
+                cb.setButtonDrawable(new Nothing.Check(v.getContext(), v instanceof android.widget.RadioButton));
+                cb.setBackground(null);
+                int gap = Ui.dp(v.getContext(), 10);
+                if (cb.getPaddingStart() < gap) cb.setPaddingRelative(gap, cb.getPaddingTop(), cb.getPaddingEnd(), cb.getPaddingBottom());
+            }
+        } else if (NeuUi.on && v instanceof android.widget.CheckedTextView) {
             android.widget.CheckedTextView ct = (android.widget.CheckedTextView) v;
             android.graphics.drawable.Drawable was = ct.getCheckMarkDrawable();
             if (was != null && !(was instanceof NeuUi.Check)) {   // 표시가 없는 칸은 그대로, 이미 바꾼 칸은 다시 만들지 않는다
@@ -257,6 +310,9 @@ public final class AppTheme {
             android.widget.EditText e = (android.widget.EditText) v;
             if (Metro.on && !(e.getBackground() instanceof android.graphics.drawable.GradientDrawable)) {
                 Metro.textBox(e);   // Windows Phone의 TextBox (부른 쪽이 직접 칠한 바탕은 그대로 둔다)
+            } else if (Nothing.on && !(e.getBackground() instanceof android.graphics.drawable.GradientDrawable)
+                    && !(e.getBackground() instanceof android.graphics.drawable.StateListDrawable)) {
+                Nothing.textField(e);   // 밑줄 하나의 입력란 (부른 쪽이 직접 칠한 바탕은 그대로 둔다)
             } else {
                 e.setBackgroundTintList(android.content.res.ColorStateList.valueOf(accent));
                 e.setHighlightColor((accent & 0x00FFFFFF) | 0x55000000);
@@ -289,6 +345,7 @@ public final class AppTheme {
     public static String signature(Context context) {
         Prefs p = new Prefs(context);
         return p.themeMode() + "/" + p.accentMode() + "/" + p.accentColor() + "/" + p.metro() + "/" + p.neumorphism()
+                + "/" + p.nothing()
                 + "/" + L.ko();   // 앱 언어가 바뀌어도 뒤에 쌓인 화면을 다시 그린다
     }
 
