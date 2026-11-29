@@ -521,7 +521,7 @@ final class SettingsFrame {
             titleView.setText(upper);
             titleView.setTypeface(Nothing.dot(c));
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40);
-            titleView.setLetterSpacing(0.04f);
+            titleView.setLetterSpacing(0f);   // 지침: Doto는 좁은 자간 (글자 사이는 글꼴의 한 점 간격 그대로)
             titleView.setContentDescription(title);
         } else {
             titleView.setTypeface(Nothing.grotesk(c));

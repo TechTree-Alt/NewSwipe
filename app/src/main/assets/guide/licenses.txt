@@ -339,7 +339,7 @@ Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankars
 Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)
 Copyright 2024 The Doto Project Authors (https://github.com/oliverlalan/Doto)
 
-변경 사항: 라틴 문자와 자주 쓰는 기호만 남기고(Doto는 대문자·숫자·몇 가지 기호), Space Grotesk는 굵기 300~500만, Doto는 둥근 점·굵기 700 한 가지만 남겨 크기를 줄였습니다. 글꼴 이름은 바꾸지 않았습니다(예약된 글꼴 이름이 없는 글꼴입니다).
+변경 사항: 라틴 문자와 자주 쓰는 기호만 남기고(Doto는 대문자·숫자·몇 가지 기호), Space Grotesk는 굵기 300~500만, Doto는 둥근 점·굵기 700 한 가지만 남겨 크기를 줄였습니다. Doto는 좁은 글자(I, 쌍점, 온점, 대괄호)의 폭을 줄여 글자 사이 간격이 고르게 했습니다. 글꼴 이름은 바꾸지 않았습니다(예약된 글꼴 이름이 없는 글꼴입니다).
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -775,7 +775,7 @@ Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankars
 Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)
 Copyright 2024 The Doto Project Authors (https://github.com/oliverlalan/Doto)
 
-Changes: subset to Latin letters and common symbols (Doto: capitals, digits and a few symbols), Space Grotesk limited to weights 300–500, and Doto fixed to round dots at weight 700, to reduce size. Font names are unchanged (none of these fonts declares a Reserved Font Name).
+Changes: subset to Latin letters and common symbols (Doto: capitals, digits and a few symbols), Space Grotesk limited to weights 300–500, and Doto fixed to round dots at weight 700, to reduce size. Narrow Doto glyphs (I, colon, period, brackets) were given narrower widths so letters are evenly spaced. Font names are unchanged (none of these fonts declares a Reserved Font Name).
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
