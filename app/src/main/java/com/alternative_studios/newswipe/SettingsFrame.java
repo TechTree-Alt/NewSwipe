@@ -509,7 +509,8 @@ final class SettingsFrame {
 
     /**
      * Nothing의 머리글: 위에 옅은 계기판 라벨(설명, Space Mono 대문자 11sp), 그 아래 화면 이름. 메인 화면의 앱 이름은 화면에 한 번뿐인
-     * 점 행렬 제목(Doto, 대문자 40sp)이고, 다른 화면의 이름은 Space Grotesk 30sp 제목색으로 크게 쓴다 (작은 라벨과의 크기 대비가 곧 위계).
+     * 점 행렬 제목(Doto, 대문자 40sp)이고, 다른 화면의 이름은 Old Standard TT 30sp 제목색으로 크게 쓴다 (작은 라벨과의 크기 대비가 곧 위계).
+     * Nothing OS가 화면 제목에 쓰는 NType 82(세리프)를 라이선스 문제 없는 비슷한 세리프로 대신한 것이다.
      */
     private void nothingTitles(LinearLayout titles, TextView titleView, TextView sub) {
         Context c = activity;
@@ -524,7 +525,7 @@ final class SettingsFrame {
             titleView.setLetterSpacing(0f);   // 지침: Doto는 좁은 자간 (글자 사이는 글꼴의 한 점 간격 그대로)
             titleView.setContentDescription(title);
         } else {
-            titleView.setTypeface(Nothing.grotesk(c));
+            titleView.setTypeface(Nothing.serif(c));
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
             titleView.setLetterSpacing(-0.02f);
         }
