@@ -3644,6 +3644,7 @@ public final class SettingsActivity extends Activity {
      */
     private void buildDesignMode() {
         LinearLayout box = section(L.t("모드", "Mode"));
+        box.setClipToPadding(false);   // 고른 줄의 바탕은 카드 안쪽 여백까지 넓게 깔리므로 여백에서 잘리지 않게
         // '키 소리'의 '모드' 링크로 들어오면 머리글만이 아니라 목록을 함께 깜빡인다.
         int at = list.indexOfChild(box);
         if (at > 0 && list.getChildAt(at - 1) instanceof TextView) markItem((TextView) list.getChildAt(at - 1), box);
@@ -3655,13 +3656,13 @@ public final class SettingsActivity extends Activity {
                 false, false, false);
         if (SHOW_NEUMORPHISM || prefs.neumorphism()) {
             addModeRow(box, MODE_NEU, current, "Neumorphism",
-                    L.t("빛의 표현으로 입체감을 살린 인터페이스입니다. 키를 누르는 감각이 좋아집니다.",
-                            "An interface that brings out depth through light. Pressing keys feels better."),
+                    L.t("빛의 표현으로 입체감을 살린 모드입니다. 키를 누르는 감각이 좋아집니다.",
+                            "A mode that brings out depth through light. Pressing keys feels better."),
                     true, false, false);
         }
         addModeRow(box, MODE_METRO, current, "Metro",
-                L.t("Windows Phone의 디자인을 아름답게 계승한 인터페이스입니다.",
-                        "An interface that beautifully carries on the design of Windows Phone."),
+                L.t("Windows Phone의 디자인을 아름답게 계승한 모드입니다.",
+                        "A mode that beautifully carries on the design of Windows Phone."),
                 false, true, false);
         addModeRow(box, MODE_NOTHING, current, "Nothing",
                 L.t("Nothing의 디자인을 기반으로 한 모드입니다. 깔끔한 단색과 독특한 타이포그래피가 특징입니다.",
