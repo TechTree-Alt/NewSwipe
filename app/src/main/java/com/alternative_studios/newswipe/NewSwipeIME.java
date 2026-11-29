@@ -296,12 +296,24 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         setTheme(R.style.Theme_NewSwipe_Ime);   // super.onCreate()보다 먼저 지정해야 키보드 창에 적용된다.
         super.onCreate();
         L.init(this);   // 앱 언어 (Android 12 이하)
-        // 키보드 창의 창 장식(decor)이 시스템 바 높이만큼 스스로 안쪽 여백을 두지 않게 한다. 하단 바·잘린 화면 자리는
+        // 키보드 창의 창 장식(decor)이 시스템 바 높이만큼 스스로 안쪽 여백을 두지 않게 한다. 하단 바 자리는
         // 입력 뷰의 root만 비운다 (applySystemInsets). Android 15 이상에서 edge-to-edge가 강제되면 시스템이 이미 이렇게 하므로
         // 이 호출은 아무 일도 하지 않지만, 강제되지 않는 경우(제조사 설정 등)에도 두 겹으로 비우지 않게 모든 버전에서 부른다.
         // Android 9~10에는 이 메서드가 없어 applyNavigationBarStyle의 배치 플래그가 같은 일을 한다.
         if (Build.VERSION.SDK_INT >= 30 && getWindow() != null && getWindow().getWindow() != null) {
             getWindow().getWindow().setDecorFitsSystemWindows(false);
+        }
+        // 키보드 창을 카메라 구멍처럼 잘린 화면 위까지 놓는다. 기본값이면 시스템이 가로 모드에서 창을 잘린 화면 안쪽에
+        // 놓아, 폴더블 등에서 키보드 한쪽에 앱 화면이 보이는 빈 띠가 생겼다. 잘린 화면 인셋은 applySystemInsets에서도
+        // 무시하므로 자판이 화면 가로 끝까지 펼쳐진다. Android 9~10에는 ALWAYS가 없어 SHORT_EDGES를 쓴다
+        // (가로 모드의 옆쪽처럼 짧은 변의 잘린 화면은 같게 동작한다).
+        if (getWindow() != null && getWindow().getWindow() != null) {
+            android.view.Window w = getWindow().getWindow();
+            android.view.WindowManager.LayoutParams lp = w.getAttributes();
+            lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
+                    ? android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    : android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            w.setAttributes(lp);
         }
         prefs = new Prefs(this);
         feedback = new Feedback(this);
@@ -844,7 +856,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     /**
-     * 키보드 창에서 시스템이 가리는 아래쪽(과 가로 모드의 잘린 화면 옆쪽)만큼 root에 안쪽 여백을 두어, 키를 그 위·안쪽에 놓는다.
+     * 키보드 창에서 시스템이 가리는 아래쪽(과 옆쪽)만큼 root에 안쪽 여백을 두어, 키를 그 위·안쪽에 놓는다.
      * Gboard·삼성 키보드처럼 키보드 창 자신이 받은 인셋만 기준으로 삼는다:
      * 1) 키보드 창은 시스템이 늘 화면 아래 끝까지 놓는다 (InputMethodService가 창의 아래쪽을 시스템 바에 맞추지 않는다).
      *    그 창이 받은 인셋에는 아래를 가리는 것이 모두 들어 있다: 버튼 탐색의 내비게이션 바, 제스처 탐색의 제스처 핸들,
@@ -862,8 +874,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      *    탐색 방법(제스처인지)을 견주어, 다르면 키보드 창 인셋의 내비게이션 바 높이 대신 창 관리자 값을 쓴다.
      *    키보드 창이 직접 정하는 키보드 내비게이션 바(captionBar)는 그대로 쓰고, 옛 인셋으로 높이를 정한
      *    NavigationBarFrame은 이때 보지 않는다. 높이를 바꾸면 창 크기가 바뀌어 키보드 창도 새 인셋을 받아 다시 맞는다.
-     * 옆쪽: 버튼 탐색의 가로 모드에서 옆에 붙은 내비게이션 바는 시스템이 창을 그 안쪽에 놓아 인셋이 0이고,
-     * 카메라 구멍처럼 잘린 화면·휘어진 가장자리(waterfall)는 창이 그 위까지 놓일 수 있어 그만큼 안쪽으로 들인다.
+     * 옆쪽: 버튼 탐색의 가로 모드에서 옆에 붙은 내비게이션 바는 시스템이 창을 그 안쪽에 놓아 인셋이 0이다.
+     * 카메라 구멍처럼 잘린 화면(displayCutout)은 보지 않는다: 폴더블 등에서 가로 모드의 잘린 화면 인셋이 크게 와
+     * 키보드 한쪽에 넓은 빈 띠가 생겼다. 원래처럼 잘린 화면은 무시한다.
      * 부르는 때: 인셋이 올 때, 레이아웃이 끝날 때(값이 바뀐 경우만 다시 놓는다), 키보드가 올라올 때와 그 뒤 잠시 동안,
      * 화면 설정이 바뀔 때와 그 뒤 잠시 동안 (recheckSystemInsets).
      */
@@ -876,25 +889,18 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         boolean stale = false;
         if (Build.VERSION.SDK_INT >= 30) {
             android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
-                    | WindowInsets.Type.tappableElement() | WindowInsets.Type.displayCutout());
+                    | WindowInsets.Type.tappableElement());
             left = bars.left;
             right = bars.right;
             bottom = bars.bottom;
             stale = serverNavBottom >= 0 && serverGesture != gestureNavigation(insets);
             if (stale) {
-                bottom = Math.max(serverNavBottom, Math.max(insets.getInsets(WindowInsets.Type.captionBar()).bottom,
-                        insets.getInsets(WindowInsets.Type.displayCutout()).bottom));
+                bottom = Math.max(serverNavBottom, insets.getInsets(WindowInsets.Type.captionBar()).bottom);
             }
         } else {
             left = insets.getSystemWindowInsetLeft();
             right = insets.getSystemWindowInsetRight();
             bottom = insets.getSystemWindowInsetBottom();
-            android.view.DisplayCutout cutout = insets.getDisplayCutout();
-            if (cutout != null) {
-                left = Math.max(left, cutout.getSafeInsetLeft());
-                right = Math.max(right, cutout.getSafeInsetRight());
-                bottom = Math.max(bottom, cutout.getSafeInsetBottom());
-            }
         }
         View decor = getWindow() != null && getWindow().getWindow() != null
                 ? getWindow().getWindow().peekDecorView() : null;
@@ -1012,7 +1018,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     public void onConfigurationChanged(android.content.res.Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         floatWindowPx = -1;   // 화면 크기·방향이 바뀌었을 수 있다
-        recheckSystemInsets();   // 폴더블을 접고 펴거나 화면을 돌리거나 탐색 방법을 바꾸면 하단 바·잘린 화면 자리가 달라진다
+        recheckSystemInsets();   // 폴더블을 접고 펴거나 화면을 돌리거나 탐색 방법을 바꾸면 하단 바 자리가 달라진다
         hwKeyboardConnected = findHwKeyboard();   // 외장 키보드를 연결하거나 뺐다
         if (!hwKeyboardConnected) hwTyping = false;
         updateInputViewShown();
