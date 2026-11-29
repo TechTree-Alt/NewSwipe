@@ -44,6 +44,7 @@ public final class ToolbarButtonsEditorActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        AppTheme.applyFonts(this);   // Nothing 모드: 화면의 기본 글꼴 (화면을 만들기 전에)
         prefs = new Prefs(this);
         keyboardTheme = KeyboardTheme.of(this);
         AppTheme colors = AppTheme.of(this);
@@ -147,7 +148,7 @@ public final class ToolbarButtonsEditorActivity extends Activity {
             box.addView(line, llp);
         }
         TextView t = text(label, 13, accentColor);
-        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setTypeface(Ui.bold(this));
         t.setPadding(Ui.dp(this, 10), Ui.dp(this, divided ? 10 : 8), Ui.dp(this, 10), Ui.dp(this, 4));
         box.addView(t);
         box.setBackgroundColor(card);   // 끌던 줄이 지나갈 때 아래 줄이 비치지 않게

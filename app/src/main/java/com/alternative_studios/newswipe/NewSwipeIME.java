@@ -4951,7 +4951,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             TextView t = suggestViews[i];
             CharSequence text = i >= found.length ? "" : whole ? "[" + found[i] + "]" : found[i];
             if (!TextUtils.equals(t.getText(), text)) t.setText(text);
-            Typeface face = i == correction ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT;
+            Typeface face = i == correction ? Ui.bold(this) : Ui.regular(this);   // Nothing: Space Grotesk (수정 후보는 Medium)
             if (t.getTypeface() != face) t.setTypeface(face);
             t.setEnabled(i < found.length);
         }

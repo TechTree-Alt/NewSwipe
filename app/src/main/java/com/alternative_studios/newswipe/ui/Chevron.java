@@ -23,6 +23,10 @@ public final class Chevron extends View {
         boxH = Ui.dp(context, 24);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         if (Metro.on) setVisibility(GONE);   // Windows Phone의 목록에는 화살표가 없다
+        if (Nothing.on) {   // Nothing: 옅은 글자색의 가는 선 (메타 정보처럼 물러나 있다)
+            paint.setColor(Nothing.secondary);
+            paint.setStrokeWidth(Ui.dp(context, 1.5f));
+        }
     }
 
     @Override

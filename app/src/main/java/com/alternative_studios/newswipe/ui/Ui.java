@@ -58,6 +58,12 @@ public final class Ui {
         float r = chipRadius(c);
         b.setBackground(keyPress(tint(textColor), round(fill, r), r));
         if (Metro.on) b.setTypeface(Metro.regular());
+        if (Nothing.on) {   // Nothing: 버튼 글자는 Space Mono 대문자
+            b.setTypeface(Nothing.mono(c));
+            b.setAllCaps(true);
+            b.setLetterSpacing(0.06f);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        }
         android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT, chipHeight(c, barHeight));
         lp.leftMargin = dp(c, 2);
@@ -74,8 +80,19 @@ public final class Ui {
         if (Metro.on) chip.setBackground(metroPressed(pressColor, null));
     }
 
+    /** 굵은 글자: 보통은 시스템 굵은 글꼴, Nothing에서는 Space Grotesk Medium (Nothing은 Bold를 거의 쓰지 않는다). */
+    public static android.graphics.Typeface bold(Context c) {
+        return Nothing.on ? Nothing.medium(c) : android.graphics.Typeface.DEFAULT_BOLD;
+    }
+
+    /** 보통 글자: 보통은 시스템 글꼴, Nothing에서는 Space Grotesk. */
+    public static android.graphics.Typeface regular(Context c) {
+        return Nothing.on ? Nothing.grotesk(c) : android.graphics.Typeface.DEFAULT;
+    }
+
     /** 삭제처럼 되돌릴 수 없는 동작에 쓰는 붉은색 (어두운 테마에서는 배경에 묻히지 않게 밝게). */
     public static int danger(boolean dark) {
+        if (Nothing.on) return Nothing.RED;   // Nothing: 오류·되돌릴 수 없는 동작은 신호 빨강 하나
         return dark ? 0xFFF28B82 : 0xFFD93025;
     }
 
@@ -91,6 +108,7 @@ public final class Ui {
      */
     public static Drawable ripple(int pressColor, Drawable content, float radiusPx) {
         if (Metro.on) return content;
+        if (Nothing.on) return Nothing.pressed(pressColor, content, radiusPx);   // 물결 없이 같은 모양으로 바로 덮는다
         GradientDrawable mask = round(0xFFFFFFFF, radiusPx);
         return new RippleDrawable(ColorStateList.valueOf(pressColor), content, mask);
     }
@@ -101,6 +119,7 @@ public final class Ui {
      */
     public static Drawable keyPress(int pressColor, Drawable content, float radiusPx) {
         if (Metro.on) return metroPressed(pressColor, content);
+        if (Nothing.on) return Nothing.pressed(pressColor, content, radiusPx);
         return ripple(pressColor, content, radiusPx);
     }
 
@@ -147,8 +166,8 @@ public final class Ui {
         android.widget.LinearLayout row = new android.widget.LinearLayout(c);
         android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-        rlp.topMargin = dp(c, NeuUi.on ? 10 : 6);   // Neumorphism: 칸의 그림자 자리
-        rlp.bottomMargin = dp(c, NeuUi.on ? 10 : 4);
+        rlp.topMargin = dp(c, NeuUi.on ? 10 : Nothing.on ? 8 : 6);   // Neumorphism: 칸의 그림자 자리
+        rlp.bottomMargin = dp(c, NeuUi.on ? 10 : Nothing.on ? 8 : 4);
         row.setLayoutParams(rlp);
         row.setBaselineAligned(false);   // 칸마다 글자 줄 수가 달라도 위아래로 어긋나지 않게
         row.setClipChildren(false);   // 눌렀을 때 옆 칸 쪽으로 늘어난 모양이 잘리지 않게
@@ -190,7 +209,8 @@ public final class Ui {
             android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
                     0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1f);   // 한 칸이 두 줄이어도 높이를 맞춘다
             // Metro: 타일처럼 칸 사이를 조금 더 띄운다.
-            int gap = NeuUi.on ? 5 : Metro.on ? 2 : 1;   // Neumorphism은 칸마다 그림자가 있어 더 띄운다
+            // Nothing: 칸들이 한 테두리 안의 분할 컨트롤이 되도록 붙인다 (칸이 테두리를 나눠 그린다).
+            int gap = NeuUi.on ? 5 : Metro.on ? 2 : Nothing.on ? 0 : 1;   // Neumorphism은 칸마다 그림자가 있어 더 띄운다
             lp.setMargins(dp(c, gap), 0, dp(c, gap), 0);
             row.addView(t, lp);
         }
@@ -389,8 +409,9 @@ public final class Ui {
         final float toAlpha = show ? 1f : 0f;
         final android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, 1f);
         // Metro: Windows Phone처럼 빠르게 펼쳐져 부드럽게 멈춘다 (ExponentialEase EaseOut).
-        a.setDuration(Metro.on ? 250 : 200);
-        a.setInterpolator(Metro.on ? Metro.EASE_OUT : new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f));
+        a.setDuration(Metro.on ? 250 : Nothing.on ? 250 : 200);
+        a.setInterpolator(Metro.on ? Metro.EASE_OUT : Nothing.on ? Nothing.EASE
+                : new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f));
         // 펼치고 접는 동안은 이 뷰 자신을 지금 높이로 자른다: Neumorphism에서는 그림자 때문에 부모들의 자르기를 꺼 두어,
         // 자르지 않으면 접히는 내용이 아래 줄 위로 삐져나온다.
         final android.graphics.Rect clip = new android.graphics.Rect();

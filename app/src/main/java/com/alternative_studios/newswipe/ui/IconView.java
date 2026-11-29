@@ -31,6 +31,11 @@ public final class IconView extends View {
             setBackground(Ui.round(color, 0));
             paint.setColor(Metro.onAccent);
         }
+        if (Nothing.on) {
+            // Nothing: 상자 없이 가는 단선 아이콘만, 본문색 (덜어 낸다).
+            setBackground(null);
+            paint.setColor(Nothing.primary);
+        }
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 

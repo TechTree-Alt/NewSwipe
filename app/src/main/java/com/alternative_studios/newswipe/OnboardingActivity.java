@@ -105,6 +105,7 @@ public final class OnboardingActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        AppTheme.applyFonts(this);   // Nothing 모드: 화면의 기본 글꼴 (화면을 만들기 전에)
         prefs = new Prefs(this);
         colors = AppTheme.of(this);
         keys = KeyboardTheme.of(this);
@@ -560,6 +561,7 @@ public final class OnboardingActivity extends Activity {
             if (NeuUi.on) NeuUi.sunken(input, Ui.dp(c, 16));   // Neumorphism: 안으로 들어간 입력란
             input.setPadding(Ui.dp(c, 16), Ui.dp(c, 14), Ui.dp(c, 16), Ui.dp(c, 14));
             tintCursor(input);
+            if (com.alternative_studios.newswipe.ui.Nothing.on) com.alternative_studios.newswipe.ui.Nothing.textField(input);
             input.addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
@@ -950,7 +952,7 @@ public final class OnboardingActivity extends Activity {
         t.setText(s);
         t.setTextColor(color);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        if (bold) t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        if (bold) t.setTypeface(Ui.bold(t.getContext()));
         return t;
     }
 

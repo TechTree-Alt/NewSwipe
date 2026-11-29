@@ -41,6 +41,7 @@ public final class ShortcutEditorActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        AppTheme.applyFonts(this);   // Nothing 모드: 화면의 기본 글꼴 (화면을 만들기 전에)
         prefs = new Prefs(this);
         AppTheme colors = AppTheme.of(this);
         themeSignature = AppTheme.signature(this);
@@ -181,7 +182,7 @@ public final class ShortcutEditorActivity extends Activity {
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         TextView k = text(key, 16, accentColor);
-        k.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        k.setTypeface(Ui.bold(this));
         texts.addView(k);
         TextView p = text(phrase, 14, textColor);
         p.setMaxLines(2);

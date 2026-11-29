@@ -18,6 +18,9 @@ import android.widget.TextView;
  * 고른 칸은 알약 모양 강조색, 나머지는 옅은 면에 안쪽 모서리만 작게 둥글고 (줄 양 끝의 바깥 모서리는 알약처럼 둥글다),
  * 고르면 모서리가 스프링으로 늘어나며 색이 바뀌고, 누르는 동안 모서리가 각지면서 살짝 눌린다.
  * 그림은 직접 그려 프레임마다 Path 하나만 다시 만든다.
+ *
+ * <p>Nothing 모드에서는 분할 컨트롤의 한 칸: 칸들이 틈 없이 붙어 1dp 보이는 테두리의 알약 하나를 이루고(칸 사이는 같은 선),
+ * 고른 칸은 제목색으로 채워 글자를 뒤집는다. 글자는 Space Mono 대문자. 늘어나거나 눌리지 않고 색만 200ms ease-out으로 바뀐다.
  */
 public final class ExpressiveChoiceButton extends TextView {
     private static final long SELECT_MS = 450, PRESS_IN_MS = 90, PRESS_OUT_MS = 420;
@@ -41,7 +44,9 @@ public final class ExpressiveChoiceButton extends TextView {
     private CharSequence subShown;     // 칸 폭에 맞춰 줄인 보조 글자 (폭이 바뀔 때만 다시 계산)
     private float subShownRoom = -1f;
     private ExpressiveChoiceButton prev, next;
-    private float extL, extR;   // 누르거나 고를 때 옆 칸 쪽으로 늘어난 폭 (px). 옆 칸은 그만큼 마주 보는 가장자리가 줄어든다.
+    private float extL, extR;
+    /** 따로 떨어진 칸(키 편집의 네 방향 판처럼 바탕색을 정해 준 칸)인지. Nothing에서는 분할 컨트롤 대신 네모 타일로 그린다. */
+    private boolean tile;   // 누르거나 고를 때 옆 칸 쪽으로 늘어난 폭 (px). 옆 칸은 그만큼 마주 보는 가장자리가 줄어든다.
 
     public ExpressiveChoiceButton(Context c, String label, boolean selected, boolean first, boolean last,
                                   int accent, int onAccent, int text, int hint) {
@@ -64,6 +69,13 @@ public final class ExpressiveChoiceButton extends TextView {
         setTypeface(android.graphics.Typeface.DEFAULT_BOLD);   // 나열 버튼의 글자는 늘 굵게
         setPadding(Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12));
         if (Metro.on) setTypeface(Metro.semibold());   // PhoneButtonBase: PhoneFontFamilySemiBold
+        if (Nothing.on) {
+            // 분할 컨트롤의 글자: Space Mono, 대문자 라벨 크기, 넓은 자간 (보이는 모양만 대문자로 바꾼다)
+            setTypeface(Nothing.mono(c));
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            setAllCaps(true);
+            setLetterSpacing(0.03f);   // 고정폭 글꼴이라 긴 낱말(NEUMORPHISM)도 네 칸 줄에 들어가게 자간은 조금만
+        }
         setClickable(true);
         setFocusable(true);
         sel = selected ? 1f : 0f;
@@ -76,6 +88,8 @@ public final class ExpressiveChoiceButton extends TextView {
     public void setIdleColors(int idle, int overlay) {
         this.idle = idle;
         this.overlay = overlay;
+        tile = true;
+        applyTextColor();
         invalidate();
     }
 
@@ -130,7 +144,7 @@ public final class ExpressiveChoiceButton extends TextView {
             if (getTextSize() != baseSize) getPaint().setTextSize(baseSize);
             String want = wrap(label, room);
             float widest = 0;
-            for (String line : want.split("\n")) widest = Math.max(widest, getPaint().measureText(line));
+            for (String line : want.split("\n")) widest = Math.max(widest, getPaint().measureText(shown(line)));
             float size = widest > room && room > 0 ? Math.max(baseSize * 0.7f, baseSize * room / widest) : baseSize;
             if (Math.abs(getTextSize() - size) > 0.5f || getPaint().getTextSize() != size) setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
             if (!want.contentEquals(getText())) setText(want);
@@ -138,13 +152,18 @@ public final class ExpressiveChoiceButton extends TextView {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
+    /** 보이는 모양의 글 (Nothing은 대문자로 보이므로 폭도 대문자로 잰다). */
+    private String shown(String t) {
+        return Nothing.on ? t.toUpperCase(java.util.Locale.ROOT) : t;
+    }
+
     private String wrap(String text, int room) {
-        if (getPaint().measureText(text) <= room) return text;
+        if (getPaint().measureText(shown(text)) <= room) return text;
         String best = text;
         float bestWidth = Float.MAX_VALUE;
         for (int i = text.indexOf(' '); i >= 0; i = text.indexOf(' ', i + 1)) {
             String left = text.substring(0, i), right = text.substring(i + 1);
-            float width = Math.max(getPaint().measureText(left), getPaint().measureText(right));
+            float width = Math.max(getPaint().measureText(shown(left)), getPaint().measureText(shown(right)));
             if (width <= bestWidth) {   // 같으면 뒤쪽 자리 (앞줄이 길다)
                 bestWidth = width;
                 best = left + "\n" + right;
@@ -158,7 +177,7 @@ public final class ExpressiveChoiceButton extends TextView {
      * 늘었다가 제자리로 돌아온다 (목표를 넘으면 살짝 줄었다 돌아온다). 해제되는 칸은 모양과 색만 바뀐다. 늘어난 폭은 옆 칸 쪽으로 나누고 옆 칸은 그만큼 줄어든다.
      */
     private void updateStretch() {
-        if (Metro.on || NeuUi.on) {   // Metro: 칸은 늘어나지 않는다 (색만 바뀌고, 누르면 기울어진다)
+        if (Metro.on || NeuUi.on || Nothing.on) {   // Metro: 칸은 늘어나지 않는다 (색만 바뀌고, 누르면 기울어진다)
             extL = extR = 0f;
             invalidate();
             return;
@@ -191,8 +210,8 @@ public final class ExpressiveChoiceButton extends TextView {
             return;
         }
         selAnim = ValueAnimator.ofFloat(sel, to);
-        selAnim.setDuration(Metro.on ? 150 : SELECT_MS);
-        selAnim.setInterpolator(Metro.on ? Metro.EASE_OUT : Spring.BOUNCY);
+        selAnim.setDuration(Metro.on ? 150 : Nothing.on ? Nothing.MICRO_MS : SELECT_MS);
+        selAnim.setInterpolator(Metro.on ? Metro.EASE_OUT : Nothing.on ? Nothing.EASE : Spring.BOUNCY);
         selAnim.addUpdateListener(a -> {
             sel = (float) a.getAnimatedValue();
             applyTextColor();
@@ -204,8 +223,8 @@ public final class ExpressiveChoiceButton extends TextView {
     private void animatePress(boolean toDown) {
         if (pressAnim != null) pressAnim.cancel();
         pressAnim = ValueAnimator.ofFloat(press, toDown ? 1f : 0f);
-        pressAnim.setDuration(toDown ? PRESS_IN_MS : PRESS_OUT_MS);
-        pressAnim.setInterpolator(toDown ? new DecelerateInterpolator() : Spring.BOUNCY);
+        pressAnim.setDuration(toDown ? PRESS_IN_MS : Nothing.on ? 150 : PRESS_OUT_MS);
+        pressAnim.setInterpolator(toDown ? new DecelerateInterpolator() : Nothing.on ? Nothing.EASE : Spring.BOUNCY);
         pressAnim.addUpdateListener(a -> {
             press = (float) a.getAnimatedValue();
             updateStretch();
@@ -214,7 +233,9 @@ public final class ExpressiveChoiceButton extends TextView {
     }
 
     private void applyTextColor() {
-        setTextColor(blend(text, onAccent, clamp01(sel)));
+        // Nothing: 고르지 않은 칸의 글자는 옅은 글자색 (분할 컨트롤의 꺼진 칸)
+        if (Nothing.on) setTextColor(blend(tile ? text : hint, Nothing.onDisplay(), clamp01(sel)));
+        else setTextColor(blend(text, onAccent, clamp01(sel)));
     }
 
     /**
@@ -282,10 +303,123 @@ public final class ExpressiveChoiceButton extends TextView {
         }
     }
 
+    /**
+     * Nothing: 붙어 있는 칸들이 한 알약 테두리를 나눠 그린다. 줄의 첫 칸은 왼쪽 반원, 마지막 칸은 오른쪽 반원을 갖고, 칸마다 위·아래
+     * 선과 오른쪽 선(다음 칸과의 경계, 마지막 칸은 바깥 선)을 긋는다. 첫 칸만 왼쪽 선을 긋는다. 고른 칸은 같은 모양으로 제목색을 채운다.
+     */
+    private void drawNothing(Canvas canvas) {
+        if (tile) {
+            drawNothingTile(canvas);
+            return;
+        }
+        float w = getWidth(), h = getHeight();
+        float t = clamp01(sel);
+        float stroke = Math.max(1f, Ui.dp(getContext(), 1));
+        float half = stroke / 2f;
+        float rl = first ? h / 2f : 0f, rr = last ? h / 2f : 0f;
+        radii[0] = radii[1] = radii[6] = radii[7] = rl;
+        radii[2] = radii[3] = radii[4] = radii[5] = rr;
+        paint.setStyle(Paint.Style.FILL);
+        if (t > 0f) {
+            rect.set(0, 0, w, h);
+            path.rewind();
+            path.addRoundRect(rect, radii, Path.Direction.CW);
+            paint.setColor(withAlpha(Nothing.display, Math.round(255 * t)));
+            canvas.drawPath(path, paint);
+        }
+        if (press > 0.01f && t < 1f) {   // 누르는 동안 (고르지 않은 칸): 글자색을 옅게 덮는다
+            rect.set(0, 0, w, h);
+            path.rewind();
+            path.addRoundRect(rect, radii, Path.Direction.CW);
+            int tint = Nothing.pressTint();
+            paint.setColor(withAlpha(tint, Math.round((tint >>> 24) * clamp01(press) * (1f - t))));
+            canvas.drawPath(path, paint);
+        }
+        // 테두리: 왼쪽 선은 첫 칸만, 칸 사이 선은 왼쪽 칸이 긋는다 (두 겹이 되지 않게).
+        float l = half, top = half, r = w - half, b = h - half;
+        float arcL = Math.max(0f, rl - half), arcR = Math.max(0f, rr - half);
+        path.rewind();
+        if (first) {
+            path.moveTo(l + arcL, b);
+            if (arcL > 0) rect.set(l, top, l + arcL * 2, b);
+            if (arcL > 0) path.arcTo(rect, 90, 180, false);
+            else {
+                path.lineTo(l, b);
+                path.lineTo(l, top);
+            }
+        } else {
+            path.moveTo(0, top);
+        }
+        path.lineTo(r - arcR, top);
+        if (arcR > 0) {
+            rect.set(r - arcR * 2, top, r, b);
+            path.arcTo(rect, -90, 180, false);
+        } else {
+            path.lineTo(r, top);
+            path.lineTo(r, b);
+        }
+        path.lineTo(first ? l + arcL : 0, b);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(stroke);
+        paint.setColor(isEnabled() ? Nothing.borderVisible : Nothing.border);
+        canvas.drawPath(path, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    /** Nothing: 글자 아래의 보조 글자 (기본 글자는 onDraw가 그린 뒤). */
+    private void drawNothingSub(Canvas canvas) {
+        if (sub == null) return;
+        float w = getWidth(), h = getHeight();
+        float room = w - 2 * Ui.dp(getContext(), 6);
+        if (subShown == null || subShownRoom != room) {
+            subShown = android.text.TextUtils.ellipsize(sub, subPaint, Math.max(room, 1f),
+                    android.text.TextUtils.TruncateAt.END);
+            subShownRoom = room;
+        }
+        subPaint.setColor(blend(hint, withAlpha(Nothing.onDisplay(), 0xB3), clamp01(sel)));
+        canvas.drawText(subShown, 0, subShown.length(), w / 2f, h - Ui.dp(getContext(), 10), subPaint);
+    }
+
+    /**
+     * Nothing: 따로 떨어진 칸. 정해 준 바탕색의 네모(모서리 8dp, 기술적인 버튼), 고른 칸은 제목색으로 뒤집고, 누를 수 없는 칸(가운데)은
+     * 바탕 없이 보이는 테두리만. 누르는 동안 글자색을 옅게 덮는다.
+     */
+    private void drawNothingTile(Canvas canvas) {
+        float w = getWidth(), h = getHeight();
+        float t = clamp01(sel);
+        float r = Ui.dp(getContext(), 8);
+        rect.set(0, 0, w, h);
+        paint.setStyle(Paint.Style.FILL);
+        if (!isClickable()) {
+            float stroke = Math.max(1f, Ui.dp(getContext(), 1));
+            rect.inset(stroke / 2f, stroke / 2f);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(stroke);
+            paint.setColor(Nothing.borderVisible);
+            canvas.drawRoundRect(rect, r, r, paint);
+            paint.setStyle(Paint.Style.FILL);
+        } else {
+            paint.setColor(blend(idle, Nothing.display, t));
+            canvas.drawRoundRect(rect, r, r, paint);
+            float pr = clamp01(press);
+            if (pr > 0.01f) {
+                int tint = Nothing.pressTint();
+                paint.setColor(withAlpha(tint, Math.round((tint >>> 24) * pr)));
+                canvas.drawRoundRect(rect, r, r, paint);
+            }
+        }
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         if (Metro.on) {
             drawMetro(canvas);
+            return;
+        }
+        if (Nothing.on) {
+            drawNothing(canvas);   // 면과 테두리
+            super.onDraw(canvas);
+            drawNothingSub(canvas);
             return;
         }
         if (NeuUi.on) {

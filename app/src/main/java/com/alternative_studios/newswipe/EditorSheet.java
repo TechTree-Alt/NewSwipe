@@ -144,7 +144,7 @@ final class EditorSheet {
             title.setIncludeFontPadding(false);   // 큰 글자가 X 버튼 줄보다 높아지지 않게
         } else {
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-            title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            title.setTypeface(Ui.bold(c));
         }
         title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         title.setSingleLine(true);
@@ -170,6 +170,7 @@ final class EditorSheet {
         testInput.setBackground(Ui.round(colors.card, Ui.dp(c, 12)));
         if (NeuUi.on) NeuUi.sunken(testInput, Ui.dp(c, 12));   // Neumorphism: 안으로 들어간 입력란
         testInput.setPadding(Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 14), Ui.dp(c, 10));
+        if (com.alternative_studios.newswipe.ui.Nothing.on) com.alternative_studios.newswipe.ui.Nothing.textField(testInput);
         testRow.addView(testInput, SettingsWidgets.matchWrap());
         sheet.addView(testRow, SettingsWidgets.matchWrap());
 

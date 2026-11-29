@@ -1056,7 +1056,7 @@ public final class KeyboardView extends View {
         // 조이스틱이 있으면 키 면에서 조이스틱 자리를 둥글게 오려 낸다. 바탕색으로 덮어 파내면 그 자리에 깔린 이웃 키의
         // 그림자(Neumorphism)까지 지워지므로, 그림자는 그대로 두고 면만 오린다. 조이스틱이 없으면 아무것도 하지 않는다.
         boolean holes = !joys.isEmpty();
-        if (holes && keyShadow && !theme.neu && !theme.metro) {
+        if (holes && keyShadow && !theme.neu && !theme.metro && !theme.nothing) {
             // 기본 모드의 키 그림자: 조이스틱에 파인 키는 파인 모양 그대로 그림자를 드리운다 (면을 오리기 전에 그려, 파인 가장자리
             // 아래 조이스틱 둘레에도 그림자가 보이게). 네모 그림자는 drawKey가 그리지 않는다.
             for (int i = 0; i < notchList.size(); i++) {
@@ -1085,6 +1085,16 @@ public final class KeyboardView extends View {
             }
         }
         if (popupItems != null) drawPopup(c);
+    }
+
+    /** 키 글자의 글꼴: Nothing은 Space Grotesk (라틴 문자·숫자·기호, 한글은 시스템 글꼴로 이어 쓴다). */
+    private Typeface charFace() {
+        return theme.nothing ? com.alternative_studios.newswipe.ui.Nothing.grotesk(getContext()) : Typeface.DEFAULT;
+    }
+
+    /** 힌트·기능키 이름의 글꼴: Nothing은 계기판 라벨처럼 Space Mono. */
+    private Typeface monoFace() {
+        return theme.nothing ? com.alternative_studios.newswipe.ui.Nothing.mono(getContext()) : Typeface.DEFAULT;
     }
 
     private boolean isPressed(Key k) {
@@ -1139,7 +1149,8 @@ public final class KeyboardView extends View {
             fill.setColor(pressed ? theme.accent : theme.functionKey);
             c.drawCircle(cx, cy, r, fill);
         } else {
-            if (keyShadow && !pressed) drawCircleShadow(c, cx, cy, r);   // '키 그림자'를 켜면 다른 키처럼 아래에 그림자
+            // '키 그림자'를 켜면 다른 키처럼 아래에 그림자 (Nothing에는 그림자가 없다)
+            if (keyShadow && !pressed && !theme.nothing) drawCircleShadow(c, cx, cy, r);
             fill.setColor(pressed ? theme.keyPressed : theme.functionKey);
             c.drawCircle(cx, cy, r, fill);
         }
@@ -1149,7 +1160,8 @@ public final class KeyboardView extends View {
             dotX += dotDx;
             dotY += dotDy;
         }
-        fill.setColor(theme.metro && pressed ? theme.onAccent : theme.accent);
+        // Nothing: 빨강은 엔터 키 하나에만 쓰고, 조이스틱의 점은 제목색
+        fill.setColor(theme.metro && pressed ? theme.onAccent : theme.nothing ? theme.display : theme.accent);
         c.drawCircle(dotX, dotY, Math.max(dp(3), r * 0.3f), fill);
     }
 
@@ -1331,7 +1343,7 @@ public final class KeyboardView extends View {
         } else if (gridColors && k.type == Key.SPACE) {
             return theme.functionKey;   // 스페이스바는 맨 아래 줄의 다른 기능키 색
         } else if (k.type == Key.SHIFT && shiftState == 2) {
-            return theme.accent;
+            return theme.nothing ? theme.display : theme.accent;   // Nothing: Shift 고정은 빨강 대신 뒤집힌 제목색
         } else {
             return k.isFunctional() ? theme.functionKey : theme.key;
         }
@@ -1343,6 +1355,7 @@ public final class KeyboardView extends View {
         boolean pressed = isPressed(k);
         int bg = faceColor(k);
         int fg = bg == theme.accent && (k.type == Key.ENTER || k.type == Key.SHIFT) ? theme.onAccent : theme.text;
+        if (theme.nothing && k.type == Key.SHIFT && shiftState == 2) fg = theme.onDisplay;
         float cx = r.centerX(), cy = r.centerY();
         if (theme.neu) {
             boolean accent = bg == theme.accent;
@@ -1356,6 +1369,19 @@ public final class KeyboardView extends View {
                 Neu.drawFace(c, r, radius, bg, theme, fill);
                 if (!notches.isEmpty()) drawNotchEdgeShades(c, notches.get(k), bg);
             }
+        } else if (theme.nothing) {
+            // Nothing: 그림자 없는 평평한 면. 누른 키는 밝아진다(보이는 테두리 색). 엔터(빨강)는 조금 밝은 빨강.
+            if (pressed) {
+                if (k.type == Key.ENTER) {
+                    bg = blend(theme.accent, 0xFFFFFFFF, 0.18f);
+                } else if (k.type == Key.SHIFT && shiftState == 2) {
+                    bg = blend(theme.display, theme.background, 0.2f);
+                } else {
+                    bg = theme.keyPressed;
+                }
+            }
+            fill.setColor(bg);
+            c.drawRoundRect(r, radius, radius, fill);
         } else if (theme.metro) {
             // Windows Phone 키보드: 모서리 없는 네모 키, 그림자 없음. 누른 키는 강조색으로 빛나고 글자는 그 위의 색이 된다.
             if (pressed) {
@@ -1391,7 +1417,7 @@ public final class KeyboardView extends View {
             case Key.LANGUAGE:
                 if (languageKeyMark && layout.kind == KeyboardLayout.JAPANESE) {   // 조합 중인 일본어 12키: ゛゜小 키
                     text.setColor(fg);
-                    text.setTypeface(Typeface.DEFAULT);
+                    text.setTypeface(charFace());
                     text.setTextSize(Math.min(spHint * 1.4f, r.width() * 0.26f));
                     drawCentered(c, "゛゜小", cx, cy);
                     return;
@@ -1417,9 +1443,16 @@ public final class KeyboardView extends View {
                 if (layout.kind != KeyboardLayout.NUMBER && !layout.flickSpace()) {
                     if (spaceLabel != null && layout.isLetters() && r.width() > dp(48)) {
                         text.setColor(theme.hint);
-                        text.setTypeface(Typeface.DEFAULT);
+                        text.setTypeface(monoFace());
                         text.setTextSize(spHint * 1.15f);
-                        drawCentered(c, spaceLabel, cx, cy);
+                        if (theme.nothing) {
+                            // Nothing: 스페이스바의 언어 이름은 계기판 라벨 (Space Mono 대문자, 넓은 자간)
+                            text.setLetterSpacing(com.alternative_studios.newswipe.ui.Nothing.LABEL_TRACKING);
+                            drawCentered(c, spaceLabel.toUpperCase(Locale.ROOT), cx, cy);
+                            text.setLetterSpacing(0f);
+                        } else {
+                            drawCentered(c, spaceLabel, cx, cy);
+                        }
                     }
                     return;
                 }
@@ -1437,7 +1470,9 @@ public final class KeyboardView extends View {
         text.setColor(dim ? theme.hint : fg);
         // 기능 키(?123, ABC, 가 등)의 글자는 글자 수와 상관없이 같은 크기로 그린다.
         boolean longLabel = !label.isEmpty() && k.type != Key.CHAR;
-        text.setTypeface(longLabel && !theme.metro ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);   // Metro에는 굵은 글자가 없다
+        // Metro에는 굵은 글자가 없다. Nothing은 기능키 이름(?123·ABC)을 Space Mono로, 글자는 Space Grotesk로 쓴다.
+        text.setTypeface(theme.nothing ? (longLabel ? monoFace() : charFace())
+                : longLabel && !theme.metro ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         text.setTextSize(longLabel ? spLabel : layout.kind == KeyboardLayout.NUMBER ? spNumber : spChar);
         drawCentered(c, label, cx, cy);
 
@@ -1451,7 +1486,7 @@ public final class KeyboardView extends View {
                 && !(numberHintHidden && KeyboardLayout.isDigit(k.label))) {
             boolean letter = isLetterKey(k);
             text.setColor(letter && hintKeyColor ? fg : theme.hint);
-            text.setTypeface(Typeface.DEFAULT);
+            text.setTypeface(monoFace());
             text.setTextSize(letter && hintLarge ? Math.min(spHint * 1.35f, r.width() * 0.3f) : spHint);
             text.getFontMetrics(fm);
             drawHintAt(c, hint, letter ? hintPosition : 2, r, cx, cy);
@@ -1459,7 +1494,7 @@ public final class KeyboardView extends View {
         String jamo = dubeolsikHint(k);
         if (jamo != null) {
             text.setColor(dubeolsikKeyColor ? fg : theme.hint);
-            text.setTypeface(Typeface.DEFAULT);
+            text.setTypeface(monoFace());
             text.setTextSize(dubeolsikLarge ? Math.min(spHint * 1.35f, r.width() * 0.3f) : spHint);
             int pos = dubeolsikHintPosition;
             if (showHints && pos == hintPosition) pos = (pos + 4) % 8;   // 길게 누르기 힌트와 겹치지 않게
@@ -1541,7 +1576,7 @@ public final class KeyboardView extends View {
     /** 12키 플릭 키: 밀면 들어갈 글자를 키의 네 가장자리에 작게 그린다 (왼쪽·위·오른쪽·아래). */
     private void drawFlickHints(Canvas c, Key k, RectF r, float cx, float cy) {
         text.setColor(theme.hint);
-        text.setTypeface(Typeface.DEFAULT);
+        text.setTypeface(monoFace());
         text.setTextSize(spHint);
         float inset = Math.min(r.width(), r.height()) * 0.17f;
         if (k.swipeLeft != null) drawCentered(c, k.swipeLeft, r.left + inset, cy);
@@ -1603,14 +1638,26 @@ public final class KeyboardView extends View {
         float left = Math.max(0, Math.min(getWidth() - w, k.rect.centerX() - w / 2));
         float top = Math.max(-overflowTop, k.rect.top + gapY / 2 - h - dp(4));
         tmp.set(left, top, left + w, top + h);
-        fill.setColor(theme.divider);
-        tmp.offset(0, dp(1));
-        c.drawRoundRect(tmp, radius, radius, fill);
-        tmp.offset(0, -dp(1));
-        fill.setColor(theme.popup);
-        c.drawRoundRect(tmp, radius, radius, fill);
+        if (theme.nothing) {
+            // Nothing: 그림자 대신 1dp 보이는 테두리
+            float b = Math.max(1f, dp(1));
+            fill.setColor(theme.divider);
+            c.drawRoundRect(tmp, radius, radius, fill);
+            tmp.inset(b, b);
+            fill.setColor(theme.popup);
+            float ir = Math.max(0f, radius - b);
+            c.drawRoundRect(tmp, ir, ir, fill);
+            tmp.inset(-b, -b);
+        } else {
+            fill.setColor(theme.divider);
+            tmp.offset(0, dp(1));
+            c.drawRoundRect(tmp, radius, radius, fill);
+            tmp.offset(0, -dp(1));
+            fill.setColor(theme.popup);
+            c.drawRoundRect(tmp, radius, radius, fill);
+        }
         text.setColor(theme.text);
-        text.setTypeface(Typeface.DEFAULT);
+        text.setTypeface(charFace());
         text.setTextSize(spPreview);
         drawCentered(c, label, tmp.centerX(), tmp.centerY());
     }
@@ -1626,7 +1673,7 @@ public final class KeyboardView extends View {
         tmp.inset(border, border);
         fill.setColor(theme.popup);
         c.drawRoundRect(tmp, rad, rad, fill);
-        text.setTypeface(Typeface.DEFAULT);
+        text.setTypeface(charFace());
         text.setTextSize(spChar * popupTextScale);
         for (int i = 0; i < popupItems.length; i++) {
             float l = popupLeft + (i % popupCols) * popupCellW;
@@ -1635,7 +1682,7 @@ public final class KeyboardView extends View {
             if (i == popupSelected) {
                 fill.setColor(theme.popupSelected);
                 c.drawRoundRect(tmp, rad, rad, fill);
-                text.setColor(theme.onAccent);
+                text.setColor(theme.onPopupSelected());
             } else {
                 text.setColor(theme.text);
             }
@@ -2315,7 +2362,7 @@ public final class KeyboardView extends View {
         popupCellW = Math.max(dp(40), Math.min(p.key.rect.width(), dp(52)));
         popupCellH = Math.min(p.key.rect.height(), dp(54));
         // 여러 글자로 된 항목(.com, .co.kr 등)은 칸을 조금 넓히고, 그래도 넘치면 글자를 줄여 칸 안에 넣는다.
-        text.setTypeface(Typeface.DEFAULT);
+        text.setTypeface(charFace());
         text.setTextSize(spChar);
         float widest = 0f;
         for (String item : items) widest = Math.max(widest, text.measureText(item));

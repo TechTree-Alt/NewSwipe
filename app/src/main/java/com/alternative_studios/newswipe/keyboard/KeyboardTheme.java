@@ -32,6 +32,18 @@ public final class KeyboardTheme {
      */
     public final boolean metro;
     /**
+     * Nothing 모드: OLED 검정(다크)·회백색(라이트) 바탕에 그림자 없는 면, 글자 키는 한 단계 밝은 면, 기능키는 바탕에 가까운 면.
+     * 누른 키는 밝아지고(테두리 색), 강조색 키(엔터)는 신호 빨강 하나다 (accent가 빨강). Shift 고정은 빨강 대신 제목색으로 뒤집는다.
+     */
+    public final boolean nothing;
+    /** Nothing: 제목색(다크 흰색·라이트 검정)과 그 위의 글자색 (Shift 고정·고른 말풍선 칸). */
+    public final int display, onDisplay;
+    /**
+     * 켜짐·고름을 나타내는 색과 그 위의 글자색 (고정한 핀, 켜진 탭, 선택 모드 키, 설정 화면 미리보기의 편집 표시).
+     * 보통은 강조색이고, Nothing은 빨강을 엔터·되돌릴 수 없는 동작에만 쓰므로 제목색이다.
+     */
+    public final int active, onActive;
+    /**
      * 글자 키(라이트 모드는 흰색)·기능키(회색) 면 그라데이션을 맞추는 값 (% 단위, 인덱스는 T_*).
      * 모드마다 고정이다 ({@link #LIGHT_TUNE}, {@link #DARK_TUNE}).
      */
@@ -71,11 +83,14 @@ public final class KeyboardTheme {
     /** 강조색 키 면의 그림자. */
     public final int neuLightAccent, neuDarkAccent;
 
-    private KeyboardTheme(boolean dark, int accentColor, int onAccentColor, boolean neu, boolean metro, int[] tune,
-                          int[] shadows) {
+    private KeyboardTheme(boolean dark, int accentColor, int onAccentColor, boolean neu, boolean metro, boolean nothing,
+                          int[] tune, int[] shadows) {
         this.dark = dark;
-        this.neu = neu && !metro;
+        this.nothing = nothing && !metro;
+        this.neu = neu && !metro && !this.nothing;
         this.metro = metro;
+        display = dark ? 0xFFFFFFFF : 0xFF000000;
+        onDisplay = dark ? 0xFF000000 : 0xFFFFFFFF;
         neuTune = tune;
         neuShadow = shadows;
         neuEdgeDp = EDGE_DP;
@@ -90,7 +105,30 @@ public final class KeyboardTheme {
         neuPressedAccent = alpha(shadows[6]) | 0xFFFFFF;
         neuPressedAccentDark = alpha(shadows[7]);   // 눌린 강조색 면의 안쪽 그림자는 모드와 상관없이 검은색
         neuDarkAccent = alpha(shadows[5]) | lo;
-        if (metro && dark) {
+        if (this.nothing && dark) {
+            // Nothing (다크, 어두운 방의 계기판): OLED 검정 바탕, 글자 키는 한 단계 위 면(#1A1A1A), 기능키는 카드 면(#111111),
+            // 누르면 보이는 테두리 색(#333333)으로 밝아진다. 말풍선은 한 단계 위 면에 보이는 테두리.
+            background = 0xFF000000;
+            key = 0xFF1A1A1A;
+            keyPressed = 0xFF333333;
+            functionKey = 0xFF111111;
+            text = 0xFFE8E8E8;
+            hint = 0xFF999999;
+            popup = 0xFF1A1A1A;
+            divider = 0xFF333333;
+            lift = 0xFFFFFFFF;
+        } else if (this.nothing) {
+            // Nothing (라이트, 인쇄된 설명서): 회백색 종이 바탕, 흰 글자 키, 옅은 회색 기능키, 검은 잉크 글자.
+            background = 0xFFF5F5F5;
+            key = 0xFFFFFFFF;
+            keyPressed = 0xFFCCCCCC;
+            functionKey = 0xFFE8E8E8;
+            text = 0xFF1A1A1A;
+            hint = 0xFF666666;
+            popup = 0xFFFFFFFF;
+            divider = 0xFFCCCCCC;
+            lift = 0xFFF5F5F5;
+        } else if (metro && dark) {
             // Windows Phone 키보드 (다크): 크롬 색 바탕, 짙은 회색 글자 키, 밝은 회색 기능키(Shift·⌫·&123·엔터).
             background = 0xFF1F1F1F;
             key = 0xFF333333;
@@ -135,7 +173,14 @@ public final class KeyboardTheme {
         }
         accent = accentColor;
         onAccent = onAccentColor;
-        popupSelected = accentColor;
+        popupSelected = this.nothing ? display : accentColor;   // Nothing: 고른 칸은 빨강이 아니라 뒤집힌 제목색
+        active = this.nothing ? display : accentColor;
+        onActive = this.nothing ? onDisplay : onAccentColor;
+    }
+
+    /** popupSelected 위의 글자색. */
+    public int onPopupSelected() {
+        return nothing ? onDisplay : onAccent;
     }
 
     /** 강도 %를 색의 알파(맨 앞 바이트)로. */
@@ -151,13 +196,15 @@ public final class KeyboardTheme {
         Prefs prefs = new Prefs(context);
         boolean neu = prefs.neumorphism();
         boolean metro = t.metro;
+        boolean nothing = t.nothing;
         int[] tune = t.dark ? DARK_TUNE : LIGHT_TUNE;
         int[] shadows = t.dark ? DARK_SHADOW : LIGHT_SHADOW;
         // 키보드의 강조색 키는 설정 화면용으로 보정한 색이 아니라 고른 색 그대로 쓴다.
         if (cached == null || cached.dark != t.dark || cached.accent != t.keyAccent || cached.onAccent != t.keyOnAccent
-                || cached.neu != (neu && !metro) || cached.metro != metro || !java.util.Arrays.equals(cached.neuTune, tune)
+                || cached.neu != (neu && !metro && !nothing) || cached.metro != metro || cached.nothing != nothing
+                || !java.util.Arrays.equals(cached.neuTune, tune)
                 || !java.util.Arrays.equals(cached.neuShadow, shadows)) {
-            cached = new KeyboardTheme(t.dark, t.keyAccent, t.keyOnAccent, neu, metro, tune, shadows);
+            cached = new KeyboardTheme(t.dark, t.keyAccent, t.keyOnAccent, neu, metro, nothing, tune, shadows);
         }
         return cached;
     }

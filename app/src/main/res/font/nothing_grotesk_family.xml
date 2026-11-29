@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing 모드의 본문 글꼴 (Space Grotesk, OFL 1.1). 굵은 글자(textStyle bold)는 Medium으로 쓴다. -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android">
+    <font android:fontStyle="normal" android:fontWeight="400" android:font="@font/nothing_grotesk" />
+    <font android:fontStyle="normal" android:fontWeight="500" android:font="@font/nothing_grotesk_medium" />
+</font-family>

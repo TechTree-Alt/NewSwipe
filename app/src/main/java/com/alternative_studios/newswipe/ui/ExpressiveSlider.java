@@ -2,6 +2,7 @@ package com.alternative_studios.newswipe.ui;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -12,6 +13,10 @@ import android.view.ViewConfiguration;
 /**
  * Material 3 Expressive 스타일 슬라이더. 두꺼운 둥근 트랙을 손잡이(세로 막대)가 둘로 나누고,
  * 손잡이 양옆에 틈이 있다. 오른쪽 끝에는 작은 정지점이 있다.
+ *
+ * <p>Nothing 모드에서는 Nothing의 대표 시각화인 칸 막대: 2dp 틈으로 나뉜 모서리 없는 칸들 가운데 지금 값까지 제목색으로 채우고,
+ * 빈 칸은 옅은 색이다. 지금 값 자리에는 바탕색 틈으로 띄운 가는 세로 손잡이를 세운다 (계기의 바늘). 칸 수는 단계 수(최대 40)이고,
+ * 단계가 더 많으면 칸 하나가 3dp보다 좁아지지 않는 만큼만 둔다.
  */
 public final class ExpressiveSlider extends View {
 
@@ -68,7 +73,57 @@ public final class ExpressiveSlider extends View {
 
     /** 홈의 양끝: Neumorphism은 끝에 선 손잡이(반지름 11dp)와 그 그림자가 뷰 밖으로 잘리지 않게 더 띄운다. */
     private float edge() {
-        return NeuUi.on ? Ui.dp(getContext(), 20) : side;
+        return NeuUi.on ? Ui.dp(getContext(), 20) : Nothing.on ? Ui.dp(getContext(), 3) : side;
+    }
+
+    /** Nothing: 칸 막대의 칸 수. */
+    private int segments(float width) {
+        float gapPx = Ui.dp(getContext(), 2), minSeg = Ui.dp(getContext(), 3);
+        int fit = Math.max(1, (int) ((width + gapPx) / (minSeg + gapPx)));
+        return Math.max(1, Math.min(Math.min(max, 40), fit));
+    }
+
+    /**
+     * Nothing: 칸 막대 (높이 8dp, 칸 사이 2dp, 모서리 없음). 지금 값까지의 칸은 제목색, 나머지는 빈 칸 색이고, 지금 값 자리에 가는
+     * 손잡이(2dp × 20dp, 누르는 동안 24dp)를 바탕색 2dp 틈으로 띄워 세운다.
+     */
+    private void drawNothing(Canvas c) {
+        Context ctx = getContext();
+        float cy = getHeight() / 2f;
+        float th = Ui.dp(ctx, 8), gapPx = Ui.dp(ctx, 2);
+        float left = trackLeft(), right = trackRight(), hx = handleX();
+        float width = right - left;
+        if (width <= 0) return;
+        int n = segments(width);
+        float seg = (width - gapPx * (n - 1)) / n;
+        int filled = Math.round(n * (float) progress / max);
+        paint.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < n; i++) {
+            float l = left + i * (seg + gapPx);
+            paint.setColor(i < filled ? accent : Nothing.segmentEmpty());
+            c.drawRect(l, cy - th / 2f, l + seg, cy + th / 2f, paint);
+        }
+        float hw = Ui.dp(ctx, 2), hh = Ui.dp(ctx, pressed ? 24 : 20), ring = Ui.dp(ctx, 2);
+        float x = Math.max(left, Math.min(right, hx));
+        paint.setColor(bgBehind());
+        c.drawRect(x - hw / 2f - ring, cy - hh / 2f, x + hw / 2f + ring, cy + hh / 2f, paint);
+        paint.setColor(accent);
+        c.drawRect(x - hw / 2f, cy - hh / 2f, x + hw / 2f, cy + hh / 2f, paint);
+    }
+
+    /** 이 막대 뒤의 바탕색 (손잡이를 띄우는 틈의 색): 위로 올라가며 처음 만나는 단색 바탕, 없으면 Nothing 바탕색. */
+    private int bgBehind() {
+        android.view.ViewParent p = getParent();
+        while (p instanceof View) {
+            android.graphics.drawable.Drawable d = ((View) p).getBackground();
+            if (d instanceof android.graphics.drawable.ColorDrawable) return ((android.graphics.drawable.ColorDrawable) d).getColor();
+            if (d instanceof android.graphics.drawable.GradientDrawable) {
+                android.content.res.ColorStateList cs = ((android.graphics.drawable.GradientDrawable) d).getColor();
+                if (cs != null && Color.alpha(cs.getDefaultColor()) == 255) return cs.getDefaultColor();
+            }
+            p = p.getParent();
+        }
+        return Nothing.black;
     }
 
     private float trackLeft() {
@@ -131,6 +186,10 @@ public final class ExpressiveSlider extends View {
     protected void onDraw(Canvas c) {
         if (Metro.on) {
             drawMetro(c);
+            return;
+        }
+        if (Nothing.on) {
+            drawNothing(c);
             return;
         }
         if (NeuUi.on) {

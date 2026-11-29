@@ -39,6 +39,7 @@ public final class LanguageOrderEditorActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        AppTheme.applyFonts(this);   // Nothing 모드: 화면의 기본 글꼴 (화면을 만들기 전에)
         AppTheme colors = AppTheme.of(this);
         themeSignature = AppTheme.signature(this);
         ScrollView scroll = new ScrollView(this);

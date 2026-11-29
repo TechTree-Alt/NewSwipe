@@ -223,14 +223,14 @@ final class ActionPicker {
         label.setText(pickerLabel(id));
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         label.setTextColor(selected ? colors.accent : colors.text);
-        if (selected && !Metro.on) label.setTypeface(Typeface.DEFAULT_BOLD);   // Metro: 고른 줄은 굵기 대신 강조색만
+        if (selected && !Metro.on) label.setTypeface(Ui.bold(label.getContext()));   // Metro: 고른 줄은 굵기 대신 강조색만
         Metro.tilt(row);   // Metro: 목록 줄은 누르면 기울어진다
         row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (selected) {
             TextView check = new TextView(c);
             check.setText("✓");
             check.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-            check.setTypeface(Metro.on ? Typeface.DEFAULT : Typeface.DEFAULT_BOLD);
+            check.setTypeface(Metro.on ? Typeface.DEFAULT : Ui.bold(check.getContext()));
             check.setTextColor(colors.accent);
             check.setPadding(Ui.dp(c, 8), 0, 0, 0);
             check.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -259,7 +259,7 @@ final class ActionPicker {
         float r = Ui.chipRadius(c);
         int fill = on ? colors.accent : Ui.tint(colors.text);
         chip.setTextColor(on ? colors.onAccent : colors.text);
-        chip.setTypeface(on && !Metro.on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        chip.setTypeface(on && !Metro.on ? Ui.bold(chip.getContext()) : Ui.regular(chip.getContext()));
         chip.setBackground(Ui.ripple(Ui.tint(on ? colors.onAccent : colors.text), Ui.round(fill, r), r));
         if (NeuUi.on) {
             // Neumorphism: 갈래 칩은 솟아오르고, 지금 갈래는 안으로 들어가 강조색 글씨

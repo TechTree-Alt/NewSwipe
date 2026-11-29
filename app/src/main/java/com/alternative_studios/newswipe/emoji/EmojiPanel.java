@@ -746,7 +746,7 @@ public final class EmojiPanel extends LinearLayout {
 
         EmojiCell(Context context) {
             super(context);
-            pinPaint.setColor(theme.accent);
+            pinPaint.setColor(theme.active);
         }
 
         void setPinned(boolean on) {

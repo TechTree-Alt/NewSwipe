@@ -229,7 +229,7 @@ public final class ClipboardPanel extends LinearLayout {
     }
 
     private void styleTab(IconButton t, boolean on) {
-        if (on) t.setToolbarStyle(theme, barHeight, theme.accent, theme.onAccent);
+        if (on) t.setToolbarStyle(theme, barHeight, theme.active, theme.onActive);
         else t.setToolbarStyle(theme, barHeight);
     }
 
@@ -648,7 +648,7 @@ public final class ClipboardPanel extends LinearLayout {
             barLp.rightMargin = -Ui.dp(c, 6);   // 버튼 안쪽 여백만큼 카드 오른쪽 끝에 붙인다
             card.addView(bar, barLp);
             // 고정 / 삭제 버튼 (고정된 항목의 핀은 강조색)
-            IconButton pin = new IconButton(c, item.pinned ? Icons.PIN_FILLED : Icons.PIN, theme.accent, theme.keyPressed,
+            IconButton pin = new IconButton(c, item.pinned ? Icons.PIN_FILLED : Icons.PIN, theme.active, theme.keyPressed,
                     item.pinned ? L.t("고정 해제", "Unpin") : L.t("고정", "Pin"));
             pin.setOnClickListener(v -> {
                 animateNext = true;

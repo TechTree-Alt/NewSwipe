@@ -33,6 +33,7 @@ import android.widget.TextView;
 import com.alternative_studios.newswipe.ui.Metro;
 import com.alternative_studios.newswipe.ui.Neu;
 import com.alternative_studios.newswipe.ui.NeuUi;
+import com.alternative_studios.newswipe.ui.Nothing;
 import com.alternative_studios.newswipe.ui.Ui;
 
 import java.util.function.IntConsumer;
@@ -199,6 +200,11 @@ final class DropdownMenu {
             v.setTypeface(Metro.regular());
             v.setPadding(Metro.px(c, 8), Metro.px(c, 10), Metro.px(c, 8), Metro.px(c, 10));
             Metro.tilt(v);
+        } else if (Nothing.on) {
+            // Nothing의 드롭다운 항목: 44dp 줄, 체크 대신 고른 줄 왼쪽에 2dp 막대 (style).
+            v.setMinHeight(dp(44));
+            v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            v.setPadding(dp(16), dp(8), dp(16), dp(8));
         } else {
             v.setMinHeight(dp(48));
             v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
@@ -222,6 +228,23 @@ final class DropdownMenu {
         if (Metro.on) {
             // 펼친 ListPicker: 흰 상자 위의 PhoneTextBoxForeground 글자(다크 검정, 라이트 검정 87%), 고른 항목은 강조색 (표시 없이).
             v.setTextColor(on ? t.accent : Metro.dark ? 0xFF000000 : 0xDE000000);
+            return;
+        }
+        if (Nothing.on) {
+            // 고른 줄: 제목색 글자와 왼쪽 2dp 제목색 막대. 누르는 동안 줄을 글자색으로 옅게 덮는다 (물결 없이).
+            v.setTextColor(on ? Nothing.display : Nothing.primary);
+            Drawable bar = null;
+            if (on) {
+                GradientDrawable g = new GradientDrawable();
+                g.setColor(Nothing.display);
+                android.graphics.drawable.LayerDrawable l = new android.graphics.drawable.LayerDrawable(new Drawable[]{g});
+                l.setLayerGravity(0, Gravity.START | Gravity.FILL_VERTICAL);
+                l.setLayerWidth(0, Math.max(1, dp(2)));
+                l.setLayerInsetTop(0, dp(10));
+                l.setLayerInsetBottom(0, dp(10));
+                bar = l;
+            }
+            v.setBackground(Nothing.pressed(Nothing.pressTint(), bar, dp(4)));
             return;
         }
         v.setTextColor(on ? t.accent : t.text);
@@ -411,6 +434,12 @@ final class DropdownMenu {
         } else if (NeuUi.on) {
             radius = dp(22);
             box.setPadding(dp(8), dp(8), dp(8), dp(8));
+        } else if (Nothing.on) {
+            // Nothing: 한 단계 위 면에 1dp 보이는 테두리, 모서리 8dp. 그림자 없이 테두리로 떠 있다.
+            radius = dp(8);
+            box.setBackground(Nothing.box(Nothing.raised, Nothing.borderVisible, dp(1), radius));
+            box.setPadding(dp(4), dp(4), dp(4), dp(4));
+            box.setClipToOutline(true);
         } else {
             // M3 메뉴: 카드보다 한 단계 높은 면 (글자색을 조금 섞는다), 그림자로 뜬다.
             radius = dp(16);
@@ -481,6 +510,12 @@ final class DropdownMenu {
             Metro.swivelIn(menu);
             return;
         }
+        if (Nothing.on) {   // Nothing: 제자리에서 나타나기만 한다 (위치·크기보다 불투명도)
+            View frame = animTarget();
+            frame.setAlpha(0f);
+            frame.animate().alpha(1f).setDuration(150).setInterpolator(Nothing.EASE).start();
+            return;
+        }
         View frame = animTarget();
         int pad = frame.getPaddingLeft();
         frame.setPivotX(pad + w);
@@ -517,7 +552,7 @@ final class DropdownMenu {
         }
         View v = animTarget();
         v.animate().cancel();
-        if (Metro.on) {
+        if (Metro.on || Nothing.on) {
             v.animate().alpha(0f).setDuration(100).withEndAction(this::dismissPopup).start();
             return;
         }
