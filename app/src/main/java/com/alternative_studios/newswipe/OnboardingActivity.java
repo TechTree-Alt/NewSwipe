@@ -228,7 +228,7 @@ public final class OnboardingActivity extends Activity {
         root.addView(title, tlp);
         welcomeTitle = title;
 
-        TextView sub = text(L.t("밀어서 입력하고 조작하는 한국어 입력 시스템", "Swipe to type and control, all in your way"), 15, colors.hint, false);
+        TextView sub = text(L.t("밀어서 조작하는 입력 시스템", "Swipe-to-control input system"), 15, colors.hint, false);
         sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp = wrap();
         slp.topMargin = Ui.dp(this, 8);
