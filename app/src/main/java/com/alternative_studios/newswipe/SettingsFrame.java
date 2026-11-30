@@ -103,24 +103,42 @@ final class SettingsFrame {
         }
     }
 
-    /** 머리글 오른쪽 '키보드 열기' 버튼 앞에 놓는 버튼 (없으면 null): 아이콘, 설명, 눌렀을 때. */
-    private int actionIcon;
-    private String actionDescription;
-    private View.OnClickListener actionListener;
-    private ExpressiveIconButton actionButton;
+    /** 머리글 오른쪽 '키보드 열기' 버튼 앞에 놓는 버튼: 아이콘, 설명, Metro 앱 바에서 버튼 아래에 보이는 짧은 이름, 눌렀을 때. */
+    private static final class Action {
+        final int icon;
+        final String description, hint;
+        final View.OnClickListener listener;
+        /** 켜고 끄는 버튼: '키보드 열기'처럼 평소에는 강조색 면, 켠 동안만 옅은 바탕 (부른 쪽이 setActive로 켠다). */
+        final boolean toggle;
+        ExpressiveIconButton button;
 
-    /** Metro 앱 바에서 그 버튼 아래에 보이는 짧은 이름. */
-    private String actionHint;
+        Action(int icon, String description, String hint, View.OnClickListener listener, boolean toggle) {
+            this.icon = icon;
+            this.description = description;
+            this.hint = hint;
+            this.listener = listener;
+            this.toggle = toggle;
+        }
+    }
+
+    /** withAction으로 더한 버튼들 (더한 차례대로 왼쪽부터). */
+    private final java.util.List<Action> actions = new java.util.ArrayList<>();
 
     /**
-     * 머리글의 '키보드 열기' 버튼 왼쪽에 버튼 하나를 더 둔다 (옅은 바탕에 강조색 아이콘). Metro는 앱 바의 버튼이 되고,
-     * hint가 펼친 앱 바에서 버튼 아래에 보인다.
+     * 머리글의 '키보드 열기' 버튼 왼쪽에 버튼을 하나 더 둔다 (옅은 바탕에 강조색 아이콘). 여러 번 부르면 더한 차례대로 왼쪽부터 놓는다.
+     * Metro는 앱 바의 버튼이 되고, hint가 펼친 앱 바에서 버튼 아래에 보인다.
      */
     SettingsFrame withAction(int icon, String description, String hint, View.OnClickListener l) {
-        actionIcon = icon;
-        actionDescription = description;
-        actionHint = hint;
-        actionListener = l;
+        actions.add(new Action(icon, description, hint, l, false));
+        return this;
+    }
+
+    /**
+     * withAction과 같되 '키보드 열기'처럼 켜고 끄는 버튼: 모양과 켰을 때의 변화가 '키보드 열기'와 같다
+     * (모드마다 그 모드의 모양, 켜기는 부른 쪽이 actionButton(index).setActive로 한다).
+     */
+    SettingsFrame withToggleAction(int icon, String description, String hint, View.OnClickListener l) {
+        actions.add(new Action(icon, description, hint, l, true));
         return this;
     }
 
@@ -150,9 +168,17 @@ final class SettingsFrame {
     /** 앱 바를 펼친 동안 화면 위에 깔아 바깥을 누르면 접히게 하는 막. */
     private View appBarScrim;
 
-    /** withAction으로 더한 버튼 (wrap 뒤에만 있다). */
-    ExpressiveIconButton actionButton() {
-        return actionButton;
+    /** withAction으로 index번째에 더한 버튼 (wrap 뒤에만 있다, 없으면 null). */
+    ExpressiveIconButton actionButton(int index) {
+        return index < actions.size() ? actions.get(index).button : null;
+    }
+
+    /** withAction으로 더한 버튼을 보이거나 숨긴다 (Metro는 앱 바에서 버튼 아래의 이름까지 함께). */
+    void setActionShown(View button, boolean shown) {
+        if (button == null) return;
+        View v = Metro.on && button.getParent() instanceof View ? (View) button.getParent() : button;
+        int want = shown ? View.VISIBLE : View.GONE;
+        if (v.getVisibility() != want) v.setVisibility(want);
     }
 
     /** 키보드 열기 대신 검색 버튼과 검색창을 둔다. 검색창을 닫으면 빈 검색어로 알린다. */
@@ -455,8 +481,79 @@ final class SettingsFrame {
         fullHost.setBackgroundColor(colors.bg);
         fullHost.addView(root, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
-        Ui.padForSystemBars(fullHost, !keyboardOverlays);
+        padAroundPreview(fullHost, upper);
         return fullHost;
+    }
+
+    /** 미리보기가 있는 화면에서 화면 내용이 옆쪽으로 더 피하는 잘린 화면(카메라 구멍) 폭 {왼쪽, 오른쪽} (px). */
+    private final int[] sideCutout = new int[2];
+    /** Metro 앱 바 왼쪽을 더 비우는 폭: 화면을 좌우로 나눠 설정 창이 왼쪽을 덮는 동안 그만큼 (버튼이 보이는 오른쪽에 모이게). */
+    private int appBarStart;
+
+    /**
+     * Metro: 앱 바의 왼쪽을 px만큼 더 비운다 (잘린 화면 여백에 더해). 화면을 좌우로 나눈 동안 왼쪽 설정 창에 가리지 않게
+     * 버튼들을 오른쪽 부분의 가운데에 모은다. Metro가 아니면 아무 일도 하지 않는다.
+     */
+    void setAppBarStart(int px) {
+        if (appBar == null || appBarStart == px) return;
+        appBarStart = px;
+        applyAppBarPadding();
+    }
+
+    private void applyAppBarPadding() {
+        if (appBar == null) return;
+        appBar.setPadding(sideCutout[0] + appBarStart, appBar.getPaddingTop(), sideCutout[1], appBar.getPaddingBottom());
+    }
+
+    /**
+     * 미리보기가 있는 화면에서 틀(fullHost) 안쪽에 겹쳐 띄우는 것(설정 창)이 옆쪽으로 더 비울 폭 {왼쪽, 오른쪽}: 잘린 화면만큼.
+     * 틀은 옆쪽으로 잘린 화면을 피하지 않으므로 (미리보기가 화면 끝까지 닿게), 위에 띄우는 것은 이만큼 안쪽에 둔다.
+     */
+    int[] sideCutout() {
+        return sideCutout.clone();
+    }
+
+    /**
+     * 미리보기가 있는 화면의 여백. 미리보기는 실제 키보드처럼 잘린 화면(카메라 구멍)을 무시하고 시스템 바·누를 수 있는
+     * 시스템 영역만 피한다 (NewSwipeIME.applySystemInsets와 같은 기준). 그래서 틀(host)은 옆쪽·아래쪽을 그 기준으로만 비우고,
+     * 위쪽은 잘린 화면까지 피한다. 옆쪽의 잘린 화면은 위쪽 내용(upper)과 Metro 앱 바가 따로 안쪽 여백으로 피한다.
+     * 미리보기를 틀 밖으로 넘겨 그리지 않으므로 어떤 부모도 미리보기를 자르지 않고, 바탕은 잘린 화면 자리까지 칠해진다.
+     */
+    @SuppressWarnings("deprecation")   // Android 9~10에는 WindowInsets.Type이 없다
+    private void padAroundPreview(android.widget.FrameLayout host, View upper) {
+        final boolean ime = !keyboardOverlays;
+        host.setOnApplyWindowInsetsListener((view, insets) -> {
+            int l, t, r, b;          // 화면 내용: 바(+키보드)와 잘린 화면을 모두 피한다
+            int kl, kr, kb;          // 미리보기: 실제 키보드처럼 바·누를 수 있는 시스템 영역만 피한다
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                int bars = android.view.WindowInsets.Type.systemBars() | (ime ? android.view.WindowInsets.Type.ime() : 0);
+                android.graphics.Insets all = insets.getInsets(bars | android.view.WindowInsets.Type.displayCutout());
+                android.graphics.Insets kbd = insets.getInsets(bars | android.view.WindowInsets.Type.tappableElement());
+                l = all.left; t = all.top; r = all.right; b = all.bottom;
+                kl = kbd.left; kr = kbd.right; kb = kbd.bottom;
+            } else {
+                kl = ime ? insets.getSystemWindowInsetLeft() : insets.getStableInsetLeft();
+                t = ime ? insets.getSystemWindowInsetTop() : insets.getStableInsetTop();
+                kr = ime ? insets.getSystemWindowInsetRight() : insets.getStableInsetRight();
+                kb = ime ? insets.getSystemWindowInsetBottom() : insets.getStableInsetBottom();
+                l = kl; r = kr; b = kb;
+                android.view.DisplayCutout cut = insets.getDisplayCutout();
+                if (cut != null) {
+                    l = Math.max(l, cut.getSafeInsetLeft());
+                    t = Math.max(t, cut.getSafeInsetTop());
+                    r = Math.max(r, cut.getSafeInsetRight());
+                    b = Math.max(b, cut.getSafeInsetBottom());
+                }
+            }
+            sideCutout[0] = Math.max(0, l - kl);
+            sideCutout[1] = Math.max(0, r - kr);
+            // 아래쪽: 키보드를 피하는 화면이면 화면 내용 기준, 키보드가 덮는 화면(키보드 사용자화·한 손 모드)이면 실제 키보드처럼 바만.
+            view.setPadding(kl, t, kr, ime ? b : kb);
+            upper.setPadding(sideCutout[0], upper.getPaddingTop(), sideCutout[1], upper.getPaddingBottom());
+            applyAppBarPadding();
+            return android.os.Build.VERSION.SDK_INT >= 30 ? android.view.WindowInsets.CONSUMED
+                    : insets.consumeSystemWindowInsets().consumeStableInsets().consumeDisplayCutout();
+        });
     }
 
     private static LinearLayout.LayoutParams matchWrap() {
@@ -492,18 +589,21 @@ final class SettingsFrame {
             // 강조색 동그라미 안에 검색 아이콘
             testButton = null;
             searchButton = circleButton(c, Icons.SEARCH, searchName, v -> toggleSearch());
+            searchButton.setInvertedLook(true);   // 기본 모드: 평소 옅은 네모, 검색창이 열린 동안 강조색 동그라미
             header.addView(searchButton, new LinearLayout.LayoutParams(size, size));
             return header;
         }
-        if (actionListener != null) {
-            actionButton = circleButton(c, actionIcon, actionDescription, actionListener);
-            actionButton.setActive(true);   // 옅은 바탕: 키보드 열기와 구분되는 보조 버튼
+        for (Action a : actions) {
+            a.button = circleButton(c, a.icon, a.description, a.listener);
+            if (a.toggle) a.button.setInvertedLook(true);   // 키보드 열기와 같이: 평소 옅은 네모, 켠 동안 강조색 동그라미
+            else a.button.setActive(true);   // 옅은 바탕: 키보드 열기와 구분되는 보조 버튼
             LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(size, size);
             alp.rightMargin = Ui.dp(c, 8);
-            header.addView(actionButton, alp);
+            header.addView(a.button, alp);
         }
         // 강조색 동그라미 안에 키보드 아이콘. 입력 시험 창이 열려 있으면 색을 뒤집어 알린다.
         testButton = circleButton(c, Icons.MENU_KEYBOARD, L.t("키보드 열기", "Open keyboard"), v -> toggleTestKeyboard());
+        testButton.setInvertedLook(true);   // 기본 모드: 평소 옅은 네모, 입력 시험 창이 열린 동안 강조색 동그라미
         header.addView(testButton, new LinearLayout.LayoutParams(size, size));
         return header;
     }
@@ -603,12 +703,12 @@ final class SettingsFrame {
             });
             bar.addButton(searchButton, L.t("검색", "search"));
         } else {
-            if (actionListener != null) {
-                actionButton = circleButton(c, actionIcon, actionDescription, v -> {
+            for (Action a : actions) {
+                a.button = circleButton(c, a.icon, a.description, v -> {
                     bar.setOpen(false);
-                    actionListener.onClick(v);
+                    a.listener.onClick(v);
                 });
-                bar.addButton(actionButton, actionHint != null ? actionHint : actionDescription);
+                bar.addButton(a.button, a.hint != null ? a.hint : a.description);
             }
             testButton = circleButton(c, Icons.MENU_KEYBOARD, L.t("키보드 열기", "Open keyboard"), v -> {
                 bar.setOpen(false);

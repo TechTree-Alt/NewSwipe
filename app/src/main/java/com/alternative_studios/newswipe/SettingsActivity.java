@@ -148,7 +148,10 @@ public final class SettingsActivity extends Activity {
             return true;
         });
         pivotStart = savedInstanceState == null ? 0 : savedInstanceState.getInt(STATE_PIVOT, 0);
-        if (KEYBOARD.equals(sectionId)) frame.withAction(Icons.UNDO, L.t("마지막 변경 되돌리기", "Undo last change"), L.t("되돌리기", "undo"), v -> undoLast()).keyboardOverlays();
+        // 키보드 사용자화: 되돌리기 앞에 '키보드 숨기기'를 둔다. 미리보기가 커서 설정 창을 열면 화면을 좌우로 나눌 때만 보인다
+        // (updatePreviewHideButton): 미리보기를 치워 위 목록(키 모양·키보드 여백 등)을 넉넉히 볼 수 있게 한다.
+        if (KEYBOARD.equals(sectionId)) frame.withToggleAction(Icons.KEYBOARD_HIDE, L.t("키보드 숨기기", "Hide keyboard"), L.t("숨기기", "hide"), v -> setPreviewHidden(!previewHidden))
+                .withAction(Icons.UNDO, L.t("마지막 변경 되돌리기", "Undo last change"), L.t("되돌리기", "undo"), v -> undoLast()).keyboardOverlays();
         // Metro: '기본값으로 되돌리기'는 목록 맨 아래 버튼 대신 앱 바 메뉴 항목 (자주 쓰지 않는 동작).
         if (sectionId != null && hasReset(sectionId) && !KEYBOARD.equals(sectionId)) {
             String resetName = sectionTitle(sectionId);
@@ -181,7 +184,19 @@ public final class SettingsActivity extends Activity {
         setContentView(frame.wrap(content, pinnedBottom));
         overlayHost = frame.overlayHost();
         fullHost = frame.fullHost();
-        undoButton = frame.actionButton();
+        if (KEYBOARD.equals(sectionId)) {
+            previewHideButton = frame.actionButton(0);
+            undoButton = frame.actionButton(1);
+            frame.setActionShown(previewHideButton, false);
+            // 화면 크기나 미리보기 높이(키보드 높이 슬라이더 등)가 바뀌면 버튼을 보일지 다시 정한다.
+            View.OnLayoutChangeListener relayout = (v, l, t, r, b, ol, ot, or, ob) -> {
+                if (r - l != or - ol || b - t != ob - ot) v.post(this::updatePreviewHideButton);
+            };
+            fullHost.addOnLayoutChangeListener(relayout);
+            pinnedBottom.addOnLayoutChangeListener(relayout);
+        } else {
+            undoButton = frame.actionButton(0);
+        }
         build();
         installSectionPivot(sectionId);
         // 검색 결과에서 들어왔으면 그 항목까지 스크롤하고 깜빡여 알려 준다.
@@ -2023,6 +2038,7 @@ public final class SettingsActivity extends Activity {
     private void buildSheet() {
         sheet = new EditorSheet(this, overlayHost, this::closeKeyPanel, v -> undoLast());
         sheet.setSplitHost(fullHost);
+        sheet.setSideInsets(metroFrame::sideCutout);   // 틀이 카메라 구멍 자리까지 닿으므로 창은 그만큼 안쪽에
         // 창을 왼쪽 절반에 띄운 채 미리보기 높이가 바뀌면(키보드 높이 슬라이더 등) 줄인 자리를 다시 맞춘다.
         pinnedBottom.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (previewSplit > 0f && (r - l != or - ol || b - t != ob - ot)) v.post(this::applyPreviewSplit);
@@ -2040,6 +2056,7 @@ public final class SettingsActivity extends Activity {
     }
 
     private void openSheet() {
+        if (previewHidden) setPreviewHidden(false);
         boolean half = previewTooTall();
         sheet.open(half);
         setPreviewSplit(half);
@@ -2048,11 +2065,105 @@ public final class SettingsActivity extends Activity {
 
     // ---- 큰 미리보기 (바형 폰의 가로 키보드 등): 설정 창을 왼쪽 절반에, 미리보기를 오른쪽 절반으로 줄인다
 
+    /** 머리글의 '키보드 숨기기' (키보드 사용자화에만 있다, 아니면 null). */
+    private View previewHideButton;
+    /** 머리글의 '키보드 숨기기'로 미리보기를 치웠는지. */
+    private boolean previewHidden;
+    private android.animation.ValueAnimator previewHideAnim;
+
+    /**
+     * 머리글의 '키보드 숨기기'는 설정 창을 열면 화면을 좌우로 나눌 만큼 공간이 좁을 때만 보인다 (previewTooTall).
+     * 미리보기를 숨긴 동안에는 다시 보일 수 있게 늘 보인다.
+     */
+    private void updatePreviewHideButton() {
+        if (previewHideButton == null || isFinishing() || isDestroyed()) return;
+        boolean shown = previewHidden || previewTooTall();
+        if (metroFrame != null) metroFrame.setActionShown(previewHideButton, shown);
+    }
+
+    /**
+     * 머리글의 '키보드 숨기기'·'키보드 보이기': 미리보기를 화면 아래로 밀어 내며 위 목록을 그 자리까지 늘리거나, 되돌린다.
+     * 숨기는 동안은 미리보기의 아래 여백을 음수로 키워 목록이 함께 자라게 하고, 다 숨기면 미리보기를 없앤다.
+     */
+    private void setPreviewHidden(boolean hide) {
+        if (pinnedBottom == null || previewHidden == hide) return;
+        previewHidden = hide;
+        if (previewHideButton instanceof com.alternative_studios.newswipe.ui.ExpressiveIconButton) {
+            com.alternative_studios.newswipe.ui.ExpressiveIconButton b = (com.alternative_studios.newswipe.ui.ExpressiveIconButton) previewHideButton;
+            b.setIcon(hide ? Icons.KEYBOARD_SHOW : Icons.KEYBOARD_HIDE);
+            b.setActive(hide);   // '키보드 열기'처럼: 숨긴 동안은 켜진 모양 (기본 모드는 옅은 네모)
+        }
+        previewHideButton.setContentDescription(hide ? L.t("키보드 보이기", "Show keyboard") : L.t("키보드 숨기기", "Hide keyboard"));
+        if (previewHideAnim != null) previewHideAnim.cancel();
+        previewHideAnim = null;
+        View p = pinnedBottom;
+        if (!(p.getLayoutParams() instanceof LinearLayout.LayoutParams)) {
+            p.setVisibility(hide ? View.GONE : View.VISIBLE);
+            updatePreviewHideButton();
+            return;
+        }
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) p.getLayoutParams();
+        if (!hide && p.getVisibility() != View.VISIBLE) {
+            // 없앴던 미리보기를 화면 아래에 숨긴 채로 되살려 위로 올린다: 먼저 높이를 재어 그만큼 아래로 밀어 둔다.
+            p.setAlpha(0f);
+            p.setVisibility(View.VISIBLE);
+            p.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, ((View) p.getParent()).getWidth()), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            lp.bottomMargin = -p.getMeasuredHeight();
+            p.setLayoutParams(lp);
+        }
+        int h = p.getVisibility() == View.VISIBLE && p.getHeight() > 0 ? p.getHeight() : p.getMeasuredHeight();
+        float from = h > 0 ? Math.min(1f, -lp.bottomMargin / (float) h) : (hide ? 0f : 1f);
+        float to = hide ? 1f : 0f;
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(from, to);
+        a.setDuration(hide ? 300 : 250);
+        a.setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f));
+        a.addUpdateListener(an -> {
+            float t = (float) an.getAnimatedValue();
+            int height = p.getHeight() > 0 ? p.getHeight() : p.getMeasuredHeight();
+            lp.bottomMargin = -Math.round(height * t);
+            p.setLayoutParams(lp);
+            p.setAlpha(1f - t);
+        });
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean cancelled;
+
+            @Override
+            public void onAnimationCancel(android.animation.Animator animation) {
+                cancelled = true;
+            }
+
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                if (cancelled) return;
+                previewHideAnim = null;
+                if (hide) {
+                    p.setVisibility(View.GONE);   // 목록이 화면 맨 아래까지 온전히 쓴다
+                }
+                lp.bottomMargin = 0;
+                p.setLayoutParams(lp);
+                p.setAlpha(1f);
+                updatePreviewHideButton();
+            }
+        });
+        previewHideAnim = a;
+        a.start();
+    }
+
     /** 미리보기를 줄인 정도: 0 = 실제 크기, 1 = 화면 오른쪽 절반에 맞춘 크기 (그 사이는 움직이는 중). */
     private float previewSplit;
     private android.animation.ValueAnimator previewSplitAnim;
-    /** 오른쪽 절반에 맞춘 미리보기 배율: 폭이 화면의 절반이 된다. */
-    private static final float SPLIT_SCALE = 0.5f;
+    /**
+     * 오른쪽에 맞춘 미리보기 배율. 왼쪽 설정 창은 왼쪽 카메라 구멍(잘린 화면) 폭만큼 비운 뒤 남은 폭의 절반을 쓰고
+     * (EditorSheet.place), 미리보기는 나머지 절반에 맞춘다. 미리보기는 실제 키보드처럼 잘린 화면 자리까지 닿는 폭 그대로 줄인다.
+     * 잘린 화면이 없으면 0.5.
+     */
+    private float splitScale() {
+        int width = pinnedBottom != null ? pinnedBottom.getWidth() : 0;
+        if (width <= 0) return 0.5f;
+        int cutLeft = metroFrame != null ? metroFrame.sideCutout()[0] : 0;
+        return Math.max(0.1f, (width - cutLeft) / (2f * width));
+    }
 
     /** 설정 창을 보통처럼 미리보기 위에 띄울 때 보이는 높이가 이보다 낮으면 화면을 좌우로 나눈다. */
     private static final int SPLIT_MAX_ROOM_DP = 250;
@@ -2099,7 +2210,7 @@ public final class SettingsActivity extends Activity {
      */
     private void applyPreviewSplit() {
         if (pinnedBottom == null) return;
-        float scale = 1f - previewSplit * (1f - SPLIT_SCALE);
+        float scale = 1f - previewSplit * (1f - splitScale());
         View p = pinnedBottom;
         p.setPivotX(p.getWidth());
         p.setPivotY(p.getHeight());
@@ -2115,6 +2226,12 @@ public final class SettingsActivity extends Activity {
             }
         }
         if (editorPreview != null) editorPreview.setTouchScale(scale);
+        // Metro: 앱 바 버튼이 왼쪽 설정 창에 가리지 않게 오른쪽 부분(미리보기 위)의 가운데로 옮긴다. 설정 창은 왼쪽 잘린 화면을
+        // 비운 나머지 폭의 절반을 쓴다 (EditorSheet.place). 앱 바는 잘린 화면 여백을 이미 두므로 그 절반만큼 더 비운다.
+        if (metroFrame != null) {
+            int cutLeft = metroFrame.sideCutout()[0];
+            metroFrame.setAppBarStart(Math.round(previewSplit * Math.max(0, p.getWidth() - cutLeft) / 2f));
+        }
     }
 
     /** 지금 설정 창이 보여 주는 것 (창이 닫혀 있으면 null). */

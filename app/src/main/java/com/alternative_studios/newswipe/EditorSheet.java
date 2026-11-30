@@ -51,6 +51,8 @@ final class EditorSheet {
     private FrameLayout splitHost;
     /** 지금 왼쪽 절반(splitHost)에 놓여 있는지. */
     private boolean split;
+    /** 창이 옆쪽으로 비울 폭 {왼쪽, 오른쪽}: 놓는 틀이 카메라 구멍(잘린 화면) 자리까지 닿을 때 그만큼 (없으면 0). */
+    private java.util.function.Supplier<int[]> sideInsets;
     /** 스프링이 넘칠 때를 위해 창 아래로 더 둔 길이. */
     private final int overshoot;
     /** 뒤의 목록이 조금 보이게 창 위에 두는 틈. */
@@ -127,6 +129,7 @@ final class EditorSheet {
         }
         if (!Metro.on) {
             keyboardButton = new ExpressiveIconButton(c, Icons.MENU_KEYBOARD, colors.accent, colors.onAccent, L.t("키보드 열기", "Open keyboard"));
+            keyboardButton.setInvertedLook(true);   // 머리글의 키보드 열기와 같이: 평소 옅은 네모, 열린 동안 강조색 동그라미
             keyboardButton.setOnClickListener(v -> toggleTestInput());
             actions.addView(keyboardButton, new LinearLayout.LayoutParams(size, size));
             actionsWidth += size;
@@ -196,13 +199,23 @@ final class EditorSheet {
         ViewGroup now = (ViewGroup) sheet.getParent();
         if (now != null) now.removeView(sheet);
         FrameLayout host = half ? splitHost : parent;
+        int[] side = sideInsets != null ? sideInsets.get() : null;
+        int sl = side != null ? side[0] : 0, sr = side != null ? side[1] : 0;
         int width = ViewGroup.LayoutParams.MATCH_PARENT;
-        if (half) width = Math.max(0, host.getWidth() - host.getPaddingLeft() - host.getPaddingRight()) / 2;
+        // 왼쪽 절반: 왼쪽 잘린 화면만큼 비운 뒤 남은 폭의 절반. 나머지 절반(오른쪽 잘린 화면 자리 포함)에는 줄인 미리보기가 놓인다.
+        if (half) width = Math.max(0, host.getWidth() - host.getPaddingLeft() - host.getPaddingRight() - sl) / 2;
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.START | Gravity.TOP);
+        lp.leftMargin = sl;
+        if (!half) lp.rightMargin = sr;
         lp.topMargin = topGap;
         lp.bottomMargin = -overshoot;
         host.addView(sheet, lp);
+    }
+
+    /** 창이 옆쪽으로 비울 폭 {왼쪽, 오른쪽}을 알려 줄 곳 (열 때마다 묻는다). 틀이 카메라 구멍 자리까지 닿는 화면에서 쓴다. */
+    void setSideInsets(java.util.function.Supplier<int[]> insets) {
+        sideInsets = insets;
     }
 
     /** 창을 화면 왼쪽 절반에 띄울 수 있게 화면 전체를 덮는 틀을 준다 (open(true)에 쓴다). */
@@ -327,8 +340,8 @@ final class EditorSheet {
         closing = false;
         cancelMotion();
         if (half && (splitHost == null || splitHost.getWidth() == 0)) half = false;
-        if (half != split) {
-            place(half);
+        if (half != split || sheet.getVisibility() != View.VISIBLE) {
+            place(half);   // 숨어 있었으면 지금 옆 여백(잘린 화면)으로 다시 놓는다
             sheet.setVisibility(View.GONE);   // 다른 틀로 옮겼으면 아래에서 새로 올린다
         }
         if (sheet.getVisibility() != View.VISIBLE) sheet.setTranslationY(hiddenY());
