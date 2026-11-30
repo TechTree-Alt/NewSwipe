@@ -108,13 +108,16 @@ final class SettingsFrame {
         final int icon;
         final String description, hint;
         final View.OnClickListener listener;
+        /** 켜고 끄는 버튼: '키보드 열기'처럼 평소에는 강조색 면, 켠 동안만 옅은 바탕 (부른 쪽이 setActive로 켠다). */
+        final boolean toggle;
         ExpressiveIconButton button;
 
-        Action(int icon, String description, String hint, View.OnClickListener listener) {
+        Action(int icon, String description, String hint, View.OnClickListener listener, boolean toggle) {
             this.icon = icon;
             this.description = description;
             this.hint = hint;
             this.listener = listener;
+            this.toggle = toggle;
         }
     }
 
@@ -126,7 +129,16 @@ final class SettingsFrame {
      * Metro는 앱 바의 버튼이 되고, hint가 펼친 앱 바에서 버튼 아래에 보인다.
      */
     SettingsFrame withAction(int icon, String description, String hint, View.OnClickListener l) {
-        actions.add(new Action(icon, description, hint, l));
+        actions.add(new Action(icon, description, hint, l, false));
+        return this;
+    }
+
+    /**
+     * withAction과 같되 '키보드 열기'처럼 켜고 끄는 버튼: 모양과 켰을 때의 변화가 '키보드 열기'와 같다
+     * (모드마다 그 모드의 모양, 켜기는 부른 쪽이 actionButton(index).setActive로 한다).
+     */
+    SettingsFrame withToggleAction(int icon, String description, String hint, View.OnClickListener l) {
+        actions.add(new Action(icon, description, hint, l, true));
         return this;
     }
 
@@ -582,7 +594,7 @@ final class SettingsFrame {
         }
         for (Action a : actions) {
             a.button = circleButton(c, a.icon, a.description, a.listener);
-            a.button.setActive(true);   // 옅은 바탕: 키보드 열기와 구분되는 보조 버튼
+            if (!a.toggle) a.button.setActive(true);   // 옅은 바탕: 키보드 열기와 구분되는 보조 버튼
             LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(size, size);
             alp.rightMargin = Ui.dp(c, 8);
             header.addView(a.button, alp);
