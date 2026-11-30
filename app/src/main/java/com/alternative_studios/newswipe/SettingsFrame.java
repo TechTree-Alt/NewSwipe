@@ -475,6 +475,23 @@ final class SettingsFrame {
 
     /** 미리보기가 있는 화면에서 화면 내용이 옆쪽으로 더 피하는 잘린 화면(카메라 구멍) 폭 {왼쪽, 오른쪽} (px). */
     private final int[] sideCutout = new int[2];
+    /** Metro 앱 바 왼쪽을 더 비우는 폭: 화면을 좌우로 나눠 설정 창이 왼쪽을 덮는 동안 그만큼 (버튼이 보이는 오른쪽에 모이게). */
+    private int appBarStart;
+
+    /**
+     * Metro: 앱 바의 왼쪽을 px만큼 더 비운다 (잘린 화면 여백에 더해). 화면을 좌우로 나눈 동안 왼쪽 설정 창에 가리지 않게
+     * 버튼들을 오른쪽 부분의 가운데에 모은다. Metro가 아니면 아무 일도 하지 않는다.
+     */
+    void setAppBarStart(int px) {
+        if (appBar == null || appBarStart == px) return;
+        appBarStart = px;
+        applyAppBarPadding();
+    }
+
+    private void applyAppBarPadding() {
+        if (appBar == null) return;
+        appBar.setPadding(sideCutout[0] + appBarStart, appBar.getPaddingTop(), sideCutout[1], appBar.getPaddingBottom());
+    }
 
     /**
      * 미리보기가 있는 화면에서 틀(fullHost) 안쪽에 겹쳐 띄우는 것(설정 창)이 옆쪽으로 더 비울 폭 {왼쪽, 오른쪽}: 잘린 화면만큼.
@@ -521,7 +538,7 @@ final class SettingsFrame {
             // 아래쪽: 키보드를 피하는 화면이면 화면 내용 기준, 키보드가 덮는 화면(키보드 사용자화·한 손 모드)이면 실제 키보드처럼 바만.
             view.setPadding(kl, t, kr, ime ? b : kb);
             upper.setPadding(sideCutout[0], upper.getPaddingTop(), sideCutout[1], upper.getPaddingBottom());
-            if (appBar != null) appBar.setPadding(sideCutout[0], appBar.getPaddingTop(), sideCutout[1], appBar.getPaddingBottom());
+            applyAppBarPadding();
             return android.os.Build.VERSION.SDK_INT >= 30 ? android.view.WindowInsets.CONSUMED
                     : insets.consumeSystemWindowInsets().consumeStableInsets().consumeDisplayCutout();
         });

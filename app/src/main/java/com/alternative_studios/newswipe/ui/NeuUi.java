@@ -288,7 +288,15 @@ public final class NeuUi {
             if (!(p instanceof android.view.ViewGroup)) return;
             android.view.ViewGroup g = (android.view.ViewGroup) p;
             if (scrolls(g)) return;   // 스크롤 틀은 그대로 자른다 (그 안의 목록까지는 이미 껐다)
-            if (g.getClipChildren()) g.setClipChildren(false);
+            if (g.getClipChildren()) {
+                g.setClipChildren(false);
+                // 스크롤 틀이 틀 밖으로 스크롤한 내용을 감추는 것은 부모가 그 틀을 틀의 영역으로 잘라 주기 때문이다. 부모의 자르기를
+                // 끄면 스크롤해 올린 항목이 틀 위(설정 창 헤더 등)에 그려지므로, 그런 자식 스크롤 틀은 스스로 제 영역으로 자르게 한다.
+                for (int i = 0; i < g.getChildCount(); i++) {
+                    View child = g.getChildAt(i);
+                    if (scrolls(child)) clipToOwnBounds(child);
+                }
+            }
             // 여백 자르기(clipToPadding)도 끈다: 자식 자르기와 따로 동작해, 켜져 있으면 부모의 안쪽 여백 선에서 그림자가 잘린다
             // (설정 목록은 좌우 여백만 있어 카드의 좌우가, 카드는 여백이 있어 그 안의 버튼 좌우가 잘렸다).
             if (g.getClipToPadding()) g.setClipToPadding(false);
@@ -301,6 +309,13 @@ public final class NeuUi {
             bottom += dy;
             node = g;
         }
+    }
+
+    /** v가 그리는 것(자식 포함)을 v의 영역으로 자른다: 부모가 자르지 않아도 스크롤한 내용이 밖으로 나오지 않게. */
+    private static void clipToOwnBounds(View v) {
+        if (v.getClipToOutline() && v.getOutlineProvider() == android.view.ViewOutlineProvider.BOUNDS) return;
+        v.setOutlineProvider(android.view.ViewOutlineProvider.BOUNDS);
+        v.setClipToOutline(true);
     }
 
     private static boolean scrolls(View v) {

@@ -2224,6 +2224,12 @@ public final class SettingsActivity extends Activity {
             }
         }
         if (editorPreview != null) editorPreview.setTouchScale(scale);
+        // Metro: 앱 바 버튼이 왼쪽 설정 창에 가리지 않게 오른쪽 부분(미리보기 위)의 가운데로 옮긴다. 설정 창은 왼쪽 잘린 화면을
+        // 비운 나머지 폭의 절반을 쓴다 (EditorSheet.place). 앱 바는 잘린 화면 여백을 이미 두므로 그 절반만큼 더 비운다.
+        if (metroFrame != null) {
+            int cutLeft = metroFrame.sideCutout()[0];
+            metroFrame.setAppBarStart(Math.round(previewSplit * Math.max(0, p.getWidth() - cutLeft) / 2f));
+        }
     }
 
     /** 지금 설정 창이 보여 주는 것 (창이 닫혀 있으면 null). */
