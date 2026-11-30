@@ -103,24 +103,30 @@ final class SettingsFrame {
         }
     }
 
-    /** 머리글 오른쪽 '키보드 열기' 버튼 앞에 놓는 버튼 (없으면 null): 아이콘, 설명, 눌렀을 때. */
-    private int actionIcon;
-    private String actionDescription;
-    private View.OnClickListener actionListener;
-    private ExpressiveIconButton actionButton;
+    /** 머리글 오른쪽 '키보드 열기' 버튼 앞에 놓는 버튼: 아이콘, 설명, Metro 앱 바에서 버튼 아래에 보이는 짧은 이름, 눌렀을 때. */
+    private static final class Action {
+        final int icon;
+        final String description, hint;
+        final View.OnClickListener listener;
+        ExpressiveIconButton button;
 
-    /** Metro 앱 바에서 그 버튼 아래에 보이는 짧은 이름. */
-    private String actionHint;
+        Action(int icon, String description, String hint, View.OnClickListener listener) {
+            this.icon = icon;
+            this.description = description;
+            this.hint = hint;
+            this.listener = listener;
+        }
+    }
+
+    /** withAction으로 더한 버튼들 (더한 차례대로 왼쪽부터). */
+    private final java.util.List<Action> actions = new java.util.ArrayList<>();
 
     /**
-     * 머리글의 '키보드 열기' 버튼 왼쪽에 버튼 하나를 더 둔다 (옅은 바탕에 강조색 아이콘). Metro는 앱 바의 버튼이 되고,
-     * hint가 펼친 앱 바에서 버튼 아래에 보인다.
+     * 머리글의 '키보드 열기' 버튼 왼쪽에 버튼을 하나 더 둔다 (옅은 바탕에 강조색 아이콘). 여러 번 부르면 더한 차례대로 왼쪽부터 놓는다.
+     * Metro는 앱 바의 버튼이 되고, hint가 펼친 앱 바에서 버튼 아래에 보인다.
      */
     SettingsFrame withAction(int icon, String description, String hint, View.OnClickListener l) {
-        actionIcon = icon;
-        actionDescription = description;
-        actionHint = hint;
-        actionListener = l;
+        actions.add(new Action(icon, description, hint, l));
         return this;
     }
 
@@ -150,9 +156,17 @@ final class SettingsFrame {
     /** 앱 바를 펼친 동안 화면 위에 깔아 바깥을 누르면 접히게 하는 막. */
     private View appBarScrim;
 
-    /** withAction으로 더한 버튼 (wrap 뒤에만 있다). */
-    ExpressiveIconButton actionButton() {
-        return actionButton;
+    /** withAction으로 index번째에 더한 버튼 (wrap 뒤에만 있다, 없으면 null). */
+    ExpressiveIconButton actionButton(int index) {
+        return index < actions.size() ? actions.get(index).button : null;
+    }
+
+    /** withAction으로 더한 버튼을 보이거나 숨긴다 (Metro는 앱 바에서 버튼 아래의 이름까지 함께). */
+    void setActionShown(View button, boolean shown) {
+        if (button == null) return;
+        View v = Metro.on && button.getParent() instanceof View ? (View) button.getParent() : button;
+        int want = shown ? View.VISIBLE : View.GONE;
+        if (v.getVisibility() != want) v.setVisibility(want);
     }
 
     /** 키보드 열기 대신 검색 버튼과 검색창을 둔다. 검색창을 닫으면 빈 검색어로 알린다. */
@@ -495,12 +509,12 @@ final class SettingsFrame {
             header.addView(searchButton, new LinearLayout.LayoutParams(size, size));
             return header;
         }
-        if (actionListener != null) {
-            actionButton = circleButton(c, actionIcon, actionDescription, actionListener);
-            actionButton.setActive(true);   // 옅은 바탕: 키보드 열기와 구분되는 보조 버튼
+        for (Action a : actions) {
+            a.button = circleButton(c, a.icon, a.description, a.listener);
+            a.button.setActive(true);   // 옅은 바탕: 키보드 열기와 구분되는 보조 버튼
             LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(size, size);
             alp.rightMargin = Ui.dp(c, 8);
-            header.addView(actionButton, alp);
+            header.addView(a.button, alp);
         }
         // 강조색 동그라미 안에 키보드 아이콘. 입력 시험 창이 열려 있으면 색을 뒤집어 알린다.
         testButton = circleButton(c, Icons.MENU_KEYBOARD, L.t("키보드 열기", "Open keyboard"), v -> toggleTestKeyboard());
@@ -603,12 +617,12 @@ final class SettingsFrame {
             });
             bar.addButton(searchButton, L.t("검색", "search"));
         } else {
-            if (actionListener != null) {
-                actionButton = circleButton(c, actionIcon, actionDescription, v -> {
+            for (Action a : actions) {
+                a.button = circleButton(c, a.icon, a.description, v -> {
                     bar.setOpen(false);
-                    actionListener.onClick(v);
+                    a.listener.onClick(v);
                 });
-                bar.addButton(actionButton, actionHint != null ? actionHint : actionDescription);
+                bar.addButton(a.button, a.hint != null ? a.hint : a.description);
             }
             testButton = circleButton(c, Icons.MENU_KEYBOARD, L.t("키보드 열기", "Open keyboard"), v -> {
                 bar.setOpen(false);

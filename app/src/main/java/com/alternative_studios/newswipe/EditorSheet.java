@@ -51,17 +51,6 @@ final class EditorSheet {
     private FrameLayout splitHost;
     /** 지금 왼쪽 절반(splitHost)에 놓여 있는지. */
     private boolean split;
-    /** 왼쪽에 놓였을 때 화면 폭에서 창이 차지하는 몫: 보통 절반, 미리보기를 숨기면 1까지 넓힌다. */
-    private float splitFraction = 0.5f;
-    /**
-     * 헤더 오른쪽 맨 앞: 미리보기 숨기기·보이기. 미리보기를 치워 그 자리까지 창을 넓힌다 (왼쪽 절반이면 화면 전체 폭으로,
-     * 보통이면 미리보기 자리까지 아래로). 공간이 아주 좁아도 키 크기·여백 같은 설정을 볼 수 있게 한다.
-     * 누르면 onPreviewToggle을 부른다.
-     */
-    private final ExpressiveIconButton previewButton;
-    private Runnable onPreviewToggle;
-    /** 보통 자리(parent)에서 미리보기 자리까지 늘린 창: 화면 전체 틀(splitHost)에 옮겨 놓은 동안의 위 여백과 늘릴 길이. */
-    private int coverTop, coverGrow;
     /** 스프링이 넘칠 때를 위해 창 아래로 더 둔 길이. */
     private final int overshoot;
     /** 뒤의 목록이 조금 보이게 창 위에 두는 틈. */
@@ -127,16 +116,6 @@ final class EditorSheet {
         actions.setGravity(Gravity.CENTER_VERTICAL);
         int gap = Ui.dp(c, 8);
         int actionsWidth = 0;
-        // 미리보기 숨기기: 창을 왼쪽 절반에 띄웠을 때만 보인다 (place). Metro에서도 앱 바에 없는 동작이므로 여기에 둔다.
-        previewButton = new ExpressiveIconButton(c, Icons.HIDE, colors.accent, colors.onAccent, L.t("키보드 숨기기", "Hide keyboard"));
-        previewButton.setActive(true);   // 옅은 바탕: 보조 버튼
-        previewButton.setOnClickListener(v -> {
-            if (onPreviewToggle != null) onPreviewToggle.run();
-        });
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(size, size);
-        plp.rightMargin = gap;
-        actions.addView(previewButton, plp);
-        actionsWidth += size + gap;
         if (onUndo != null && !Metro.on) {
             undoButton = new ExpressiveIconButton(c, Icons.UNDO, colors.accent, colors.onAccent, L.t("마지막 변경 되돌리기", "Undo last change"));
             undoButton.setActive(true);   // 옅은 바탕: 키보드 열기와 구분되는 보조 버튼
@@ -217,84 +196,13 @@ final class EditorSheet {
         ViewGroup now = (ViewGroup) sheet.getParent();
         if (now != null) now.removeView(sheet);
         FrameLayout host = half ? splitHost : parent;
-        splitFraction = 0.5f;
-        int width = half ? splitWidth(host) : ViewGroup.LayoutParams.MATCH_PARENT;
+        int width = ViewGroup.LayoutParams.MATCH_PARENT;
+        if (half) width = Math.max(0, host.getWidth() - host.getPaddingLeft() - host.getPaddingRight()) / 2;
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.START | Gravity.TOP);
         lp.topMargin = topGap;
         lp.bottomMargin = -overshoot;
         host.addView(sheet, lp);
-    }
-
-    private int splitWidth(FrameLayout host) {
-        int full = Math.max(0, host.getWidth() - host.getPaddingLeft() - host.getPaddingRight());
-        return Math.round(full * splitFraction);
-    }
-
-    /** 헤더의 미리보기 숨기기·보이기 버튼을 눌렀을 때 부를 일. */
-    void setPreviewToggle(Runnable toggle) {
-        onPreviewToggle = toggle;
-    }
-
-    /** 미리보기 숨기기 버튼의 모양: 숨겼으면 위 꺾쇠(키보드 보이기), 아니면 아래 꺾쇠(키보드 숨기기). */
-    void setPreviewHidden(boolean hidden) {
-        previewButton.setIcon(hidden ? Icons.CHEVRON_UP : Icons.HIDE);
-        previewButton.setContentDescription(hidden ? L.t("키보드 보이기", "Show keyboard") : L.t("키보드 숨기기", "Hide keyboard"));
-    }
-
-    /** 지금 왼쪽 절반에 띄웠는지 (미리보기를 옆으로 치울지 아래로 치울지). */
-    boolean isSplit() {
-        return split;
-    }
-
-    /**
-     * 미리보기를 숨긴 정도(0~1)만큼 창을 미리보기 자리까지 넓힌다. 왼쪽 절반이면 폭을 절반에서 화면 전체로,
-     * 보통이면 아래 끝을 미리보기 위에서 화면 맨 아래로 늘린다 (그동안은 화면 전체 틀에 옮겨 놓는다).
-     * 창이 닫히는 중이면 그대로 둔다 (다 닫히면 제자리로 돌아간다).
-     */
-    void setPreviewHide(float t) {
-        if (closing || sheet.getVisibility() != View.VISIBLE || splitHost == null) return;
-        if (split) {
-            setSplitFraction(0.5f + 0.5f * t);
-            return;
-        }
-        if (t <= 0f) {
-            if (sheet.getParent() != parent) place(false);
-            return;
-        }
-        if (sheet.getParent() != splitHost) {
-            int[] a = new int[2], b = new int[2];
-            parent.getLocationInWindow(a);
-            splitHost.getLocationInWindow(b);
-            int innerTop = b[1] + splitHost.getPaddingTop();
-            int innerBottom = b[1] + splitHost.getHeight() - splitHost.getPaddingBottom();
-            coverTop = a[1] - innerTop + topGap;
-            coverGrow = Math.max(0, innerBottom - (a[1] + parent.getHeight()));
-            ViewGroup now = (ViewGroup) sheet.getParent();
-            if (now != null) now.removeView(sheet);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START | Gravity.TOP);
-            lp.topMargin = coverTop;
-            lp.bottomMargin = coverGrow - overshoot;
-            splitHost.addView(sheet, lp);
-        }
-        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) sheet.getLayoutParams();
-        int bottom = Math.round(coverGrow * (1f - t)) - overshoot;
-        if (lp.bottomMargin != bottom) {
-            lp.bottomMargin = bottom;
-            sheet.setLayoutParams(lp);
-        }
-    }
-
-    /** 왼쪽에 띄운 창의 폭을 화면 폭의 몫으로 정한다 (0.5 = 절반, 1 = 전체). */
-    private void setSplitFraction(float fraction) {
-        splitFraction = fraction;
-        ViewGroup.LayoutParams lp = sheet.getLayoutParams();
-        int width = splitWidth(splitHost);
-        if (lp != null && lp.width != width) {
-            lp.width = width;
-            sheet.setLayoutParams(lp);
-        }
     }
 
     /** 창을 화면 왼쪽 절반에 띄울 수 있게 화면 전체를 덮는 틀을 준다 (open(true)에 쓴다). */
@@ -471,8 +379,7 @@ final class EditorSheet {
                         closing = false;
                         sheet.setVisibility(View.GONE);
                         scrim.setVisibility(View.GONE);
-                        // 다음에 보통처럼 열 수 있게 제자리로 돌려 둔다 (왼쪽 절반이었거나 미리보기 자리까지 늘렸다)
-                        if (split || sheet.getParent() != parent) place(false);
+                        if (split) place(false);   // 다음에 보통처럼 열 수 있게 제자리로 돌려 둔다
                         if (onHidden != null) onHidden.run();
                     }
                 }).start();
