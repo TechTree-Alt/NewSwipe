@@ -23,7 +23,7 @@ public final class ExpressiveIconButton extends View {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
-    private final int icon;
+    private int icon;
     private final int accent, onAccent;
     private final float pressedRadius, activeRadius, activePressedRadius;
     private boolean active;
@@ -49,6 +49,13 @@ public final class ExpressiveIconButton extends View {
         setClickable(true);
         setFocusable(true);
         if (NeuUi.on) NeuUi.unclip(this, NeuUi.SMALL);   // 솟아오른 그림자가 잘리지 않게
+    }
+
+    /** 아이콘을 바꾼다. */
+    public void setIcon(int icon) {
+        if (this.icon == icon) return;
+        this.icon = icon;
+        invalidate();
     }
 
     /** 켜짐 상태: 옅은 바탕에 강조색 아이콘. */

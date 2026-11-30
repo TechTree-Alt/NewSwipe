@@ -2023,6 +2023,7 @@ public final class SettingsActivity extends Activity {
     private void buildSheet() {
         sheet = new EditorSheet(this, overlayHost, this::closeKeyPanel, v -> undoLast());
         sheet.setSplitHost(fullHost);
+        sheet.setPreviewToggle(() -> setPreviewHidden(!previewHidden));
         // 창을 왼쪽 절반에 띄운 채 미리보기 높이가 바뀌면(키보드 높이 슬라이더 등) 줄인 자리를 다시 맞춘다.
         pinnedBottom.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (previewSplit > 0f && (r - l != or - ol || b - t != ob - ot)) v.post(this::applyPreviewSplit);
@@ -2115,6 +2116,52 @@ public final class SettingsActivity extends Activity {
             }
         }
         if (editorPreview != null) editorPreview.setTouchScale(scale);
+    }
+
+    /** 좌우로 나눈 화면에서 미리보기를 숨긴 정도: 0 = 오른쪽 절반에 보임, 1 = 오른쪽 밖으로 치우고 창이 화면 전체 폭. */
+    private float previewHide;
+    private boolean previewHidden;
+    private android.animation.ValueAnimator previewHideAnim;
+
+    /**
+     * 좌우로 나눈 화면에서 설정 창 헤더의 '키보드 숨기기'·'키보드 보이기': 줄인 미리보기를 오른쪽 밖으로 밀어 내고
+     * 설정 창을 화면 전체 폭으로 넓히거나, 되돌린다.
+     */
+    private void setPreviewHidden(boolean hide) {
+        previewHidden = hide;
+        if (sheet != null) sheet.setPreviewHidden(hide);
+        float target = hide ? 1f : 0f;
+        if (previewHideAnim != null) previewHideAnim.cancel();
+        previewHideAnim = null;
+        if (previewHide == target) {
+            applyPreviewHide();
+            return;
+        }
+        if (pinnedBottom != null) pinnedBottom.setVisibility(View.VISIBLE);
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(previewHide, target);
+        a.setDuration(hide ? 300 : 250);
+        a.setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f));
+        a.addUpdateListener(an -> {
+            previewHide = (float) an.getAnimatedValue();
+            applyPreviewHide();
+        });
+        previewHideAnim = a;
+        a.start();
+    }
+
+    /** 숨긴 정도대로 미리보기를 오른쪽으로 밀고 흐리게 하며, 왼쪽 설정 창을 그만큼 넓힌다. 다 숨기면 미리보기를 안 보이게 한다. */
+    private void applyPreviewHide() {
+        if (pinnedBottom == null) return;
+        View p = pinnedBottom;
+        float scale = p.getScaleX();
+        p.setTranslationX(previewHide * p.getWidth() * scale);
+        p.setAlpha(1f - previewHide);
+        if (previewHide >= 1f) {
+            if (p.getVisibility() == View.VISIBLE) p.setVisibility(View.INVISIBLE);   // 자리는 그대로 두고 누를 수 없게
+        } else if (p.getVisibility() == View.INVISIBLE) {
+            p.setVisibility(View.VISIBLE);
+        }
+        if (sheet != null) sheet.setSplitFraction(0.5f + 0.5f * previewHide);
     }
 
     /** 지금 설정 창이 보여 주는 것 (창이 닫혀 있으면 null). */
@@ -2446,6 +2493,7 @@ public final class SettingsActivity extends Activity {
         shownSelection = null;
         if (!panelOpen()) return;
         setPanelBack(false);
+        setPreviewHidden(false);   // 숨긴 미리보기는 다시 들어오며
         setPreviewSplit(false);   // 창이 내려가는 동안 미리보기도 실제 크기로 돌아간다
         sheet.close(this::rebuildOverviewIfStale);
     }
