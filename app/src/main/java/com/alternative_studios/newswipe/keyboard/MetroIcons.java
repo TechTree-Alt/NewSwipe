@@ -234,6 +234,28 @@ final class MetroIcons {
                 p.setStyle(Paint.Style.STROKE);
                 c.drawLine(8, 15.5f, 16, 15.5f, p);
                 break;
+            case Icons.KEYBOARD_HIDE:
+            case Icons.KEYBOARD_SHOW:
+                // 각진 자판을 위로 줄여 올리고, 아래에 꺾쇠.
+                c.drawRect(2, 2.5f, 22, 14, p);
+                p.setStyle(Paint.Style.FILL);
+                for (int i = 0; i < 5; i++) c.drawRect(4.7f + i * 3.25f, 4.8f, 6.3f + i * 3.25f, 6.4f, p);
+                for (int i = 0; i < 4; i++) c.drawRect(6.3f + i * 3.25f, 7.5f, 7.9f + i * 3.25f, 9.1f, p);
+                p.setStyle(Paint.Style.STROKE);
+                c.drawLine(8, 11.4f, 16, 11.4f, p);
+                path.reset();
+                if (icon == Icons.KEYBOARD_HIDE) {
+                    path.moveTo(7.5f, 17);
+                    path.lineTo(12, 21.5f);
+                    path.lineTo(16.5f, 17);
+                } else {
+                    path.moveTo(7.5f, 21.5f);
+                    path.lineTo(12, 17);
+                    path.lineTo(16.5f, 21.5f);
+                }
+                c.drawPath(path, p);
+                path.reset();
+                break;
             case Icons.ONE_HAND:
                 // 휴대폰 아래 왼쪽에 몰린 자판 (네모 키 넷).
                 c.drawRect(5, 2.5f, 19, 21.5f, p);

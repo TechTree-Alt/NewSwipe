@@ -150,7 +150,7 @@ public final class SettingsActivity extends Activity {
         pivotStart = savedInstanceState == null ? 0 : savedInstanceState.getInt(STATE_PIVOT, 0);
         // 키보드 사용자화: 되돌리기 앞에 '키보드 숨기기'를 둔다. 미리보기가 커서 설정 창을 열면 화면을 좌우로 나눌 때만 보인다
         // (updatePreviewHideButton): 미리보기를 치워 위 목록(키 모양·키보드 여백 등)을 넉넉히 볼 수 있게 한다.
-        if (KEYBOARD.equals(sectionId)) frame.withAction(Icons.HIDE, L.t("키보드 숨기기", "Hide keyboard"), L.t("숨기기", "hide"), v -> setPreviewHidden(!previewHidden))
+        if (KEYBOARD.equals(sectionId)) frame.withAction(Icons.KEYBOARD_HIDE, L.t("키보드 숨기기", "Hide keyboard"), L.t("숨기기", "hide"), v -> setPreviewHidden(!previewHidden))
                 .withAction(Icons.UNDO, L.t("마지막 변경 되돌리기", "Undo last change"), L.t("되돌리기", "undo"), v -> undoLast()).keyboardOverlays();
         // Metro: '기본값으로 되돌리기'는 목록 맨 아래 버튼 대신 앱 바 메뉴 항목 (자주 쓰지 않는 동작).
         if (sectionId != null && hasReset(sectionId) && !KEYBOARD.equals(sectionId)) {
@@ -2088,7 +2088,7 @@ public final class SettingsActivity extends Activity {
         if (pinnedBottom == null || previewHidden == hide) return;
         previewHidden = hide;
         if (previewHideButton instanceof com.alternative_studios.newswipe.ui.ExpressiveIconButton) {
-            ((com.alternative_studios.newswipe.ui.ExpressiveIconButton) previewHideButton).setIcon(hide ? Icons.CHEVRON_UP : Icons.HIDE);
+            ((com.alternative_studios.newswipe.ui.ExpressiveIconButton) previewHideButton).setIcon(hide ? Icons.KEYBOARD_SHOW : Icons.KEYBOARD_HIDE);
         }
         previewHideButton.setContentDescription(hide ? L.t("키보드 보이기", "Show keyboard") : L.t("키보드 숨기기", "Hide keyboard"));
         if (previewHideAnim != null) previewHideAnim.cancel();

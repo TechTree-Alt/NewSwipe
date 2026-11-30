@@ -66,6 +66,8 @@ public final class Icons {
     public static final int REDO = 62;
     /** 탭 (막대를 향한 화살표 →|). */
     public static final int TAB = 63;
+    /** 키보드 미리보기 숨기기·보이기: 위에 작은 자판, 아래에 아래(숨기기)·위(보이기) 꺾쇠. */
+    public static final int KEYBOARD_HIDE = 64, KEYBOARD_SHOW = 65;
     /** 위쪽을 향한 겹친 꺾쇠 (돌리기 전의 모양). 패키지 밖에서 쓰지 않는다 (MetroIcons도 그린다). */
     static final int WORD_UP = 1001;
 
@@ -329,6 +331,28 @@ public final class Icons {
                 for (int i = 0; i < 4; i++) c.drawCircle(7.1f + i * 3.25f, 12, 0.9f, p);     // 가운뎃줄 키 (반 칸 어긋나게)
                 p.setStyle(Paint.Style.STROKE);
                 c.drawLine(8, 15.3f, 16, 15.3f, p);                                          // 스페이스바
+                break;
+            case KEYBOARD_HIDE:
+            case KEYBOARD_SHOW:
+                // MENU_KEYBOARD를 위로 줄여 올리고, 아래에 꺾쇠.
+                oval.set(2, 2.5f, 22, 14);
+                c.drawRoundRect(oval, 2.3f, 2.3f, p);
+                p.setStyle(Paint.Style.FILL);
+                for (int i = 0; i < 5; i++) c.drawCircle(5.5f + i * 3.25f, 5.6f, 0.85f, p);
+                for (int i = 0; i < 4; i++) c.drawCircle(7.1f + i * 3.25f, 8.3f, 0.85f, p);
+                p.setStyle(Paint.Style.STROKE);
+                c.drawLine(8, 11.2f, 16, 11.2f, p);
+                path.reset();
+                if (base == KEYBOARD_HIDE) {
+                    path.moveTo(8, 17.3f);
+                    path.lineTo(12, 21.3f);
+                    path.lineTo(16, 17.3f);
+                } else {
+                    path.moveTo(8, 21.3f);
+                    path.lineTo(12, 17.3f);
+                    path.lineTo(16, 21.3f);
+                }
+                c.drawPath(path, p);
                 break;
             case ONE_HAND:
                 // 휴대폰 화면 아래 왼쪽에 작게 몰린 자판(점 네 개)과, 오른쪽의 빈 곳.
