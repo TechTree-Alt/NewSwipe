@@ -42,3 +42,10 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
      `KeyboardView`로 그리지만 "눌러서 … 설정" 안내 풍선이 덮여 있고, 인셋 등 키보드 창만의 동작은 반영되지 않는다.
 4. **실제 터치·입력 동작**(제스처, 입력 연결, 인셋 등)은 컨테이너에서 확인할 수 없다.
    억지로 확인하려 하지 말고, 변경 내용과 실기기에서 확인할 항목을 정리해 사용자에게 테스트를 요청한다.
+
+## 커밋하면 바로 푸시하고 빌드한다
+
+- 커밋을 만들면 곧바로 작업 브랜치에 `git push` 한다.
+- `.claude/settings.json`의 PostToolUse 훅(`.claude/hooks/dispatch-build.sh`)이 `git push`가 끝나면
+  GitHub Actions의 Build 워크플로(`build.yml`)를 그 브랜치에서 `workflow_dispatch`로 실행한다. 직접 다시 실행하지 않는다.
+- 훅이 알려 준 실행 결과(성공/실패)를 사용자에게 전한다.
