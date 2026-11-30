@@ -2118,18 +2118,22 @@ public final class SettingsActivity extends Activity {
         if (editorPreview != null) editorPreview.setTouchScale(scale);
     }
 
-    /** 좌우로 나눈 화면에서 미리보기를 숨긴 정도: 0 = 오른쪽 절반에 보임, 1 = 오른쪽 밖으로 치우고 창이 화면 전체 폭. */
+    /** 설정 창 헤더의 '키보드 숨기기'로 미리보기를 숨긴 정도: 0 = 보임, 1 = 화면 밖으로 치우고 창이 그 자리까지 넓어짐. */
     private float previewHide;
     private boolean previewHidden;
+    /** 미리보기를 옆(오른쪽)으로 치우는지, 아래로 치우는지: 숨기기 시작할 때 정한다 (창이 닫히며 자리가 바뀌어도 그대로). */
+    private boolean previewHideSide;
     private android.animation.ValueAnimator previewHideAnim;
 
     /**
-     * 좌우로 나눈 화면에서 설정 창 헤더의 '키보드 숨기기'·'키보드 보이기': 줄인 미리보기를 오른쪽 밖으로 밀어 내고
-     * 설정 창을 화면 전체 폭으로 넓히거나, 되돌린다.
+     * 설정 창 헤더의 '키보드 숨기기'·'키보드 보이기': 미리보기를 화면 밖으로 밀어 내고 설정 창을 그 자리까지 넓히거나
+     * 되돌린다. 좌우로 나눈 화면이면 오른쪽으로 밀고 창을 화면 전체 폭으로, 보통이면 아래로 밀고 창을 화면 맨 아래까지
+     * 늘린다. 공간이 아주 좁아도 키 크기·여백 같은 설정을 넉넉히 볼 수 있게 한다.
      */
     private void setPreviewHidden(boolean hide) {
         previewHidden = hide;
         if (sheet != null) sheet.setPreviewHidden(hide);
+        if (hide && previewHide == 0f) previewHideSide = sheet != null && sheet.isSplit();
         float target = hide ? 1f : 0f;
         if (previewHideAnim != null) previewHideAnim.cancel();
         previewHideAnim = null;
@@ -2149,19 +2153,21 @@ public final class SettingsActivity extends Activity {
         a.start();
     }
 
-    /** 숨긴 정도대로 미리보기를 오른쪽으로 밀고 흐리게 하며, 왼쪽 설정 창을 그만큼 넓힌다. 다 숨기면 미리보기를 안 보이게 한다. */
+    /** 숨긴 정도대로 미리보기를 밀어 내고 흐리게 하며, 설정 창을 그만큼 넓힌다. 다 숨기면 미리보기를 안 보이게 한다. */
     private void applyPreviewHide() {
         if (pinnedBottom == null) return;
         View p = pinnedBottom;
         float scale = p.getScaleX();
-        p.setTranslationX(previewHide * p.getWidth() * scale);
+        boolean side = previewHideSide;
+        p.setTranslationX(side ? previewHide * p.getWidth() * scale : 0f);
+        p.setTranslationY(side ? 0f : previewHide * p.getHeight());
         p.setAlpha(1f - previewHide);
         if (previewHide >= 1f) {
             if (p.getVisibility() == View.VISIBLE) p.setVisibility(View.INVISIBLE);   // 자리는 그대로 두고 누를 수 없게
         } else if (p.getVisibility() == View.INVISIBLE) {
             p.setVisibility(View.VISIBLE);
         }
-        if (sheet != null) sheet.setSplitFraction(0.5f + 0.5f * previewHide);
+        if (sheet != null) sheet.setPreviewHide(previewHide);
     }
 
     /** 지금 설정 창이 보여 주는 것 (창이 닫혀 있으면 null). */
