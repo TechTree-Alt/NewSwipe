@@ -469,8 +469,64 @@ final class SettingsFrame {
         fullHost.setBackgroundColor(colors.bg);
         fullHost.addView(root, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
-        Ui.padForSystemBars(fullHost, !keyboardOverlays);
+        padAroundPreview(fullHost, root, bottom);
         return fullHost;
+    }
+
+    /**
+     * 미리보기가 있는 화면의 여백: 화면 내용은 시스템 바·키보드·잘린 화면(카메라 구멍)을 피하지만, 미리보기는 실제 키보드처럼
+     * 잘린 화면을 무시하고 시스템 바·누를 수 있는 시스템 영역만 피한다 (NewSwipeIME.applySystemInsets와 같은 기준).
+     * 창을 잘린 화면 위까지 놓게 하고(키보드 창과 같은 layoutInDisplayCutoutMode), 틀에는 잘린 화면까지 피한 여백을 두되
+     * 아래쪽은 키보드처럼 바만 피한다. 미리보기는 옆쪽 여백 가운데 잘린 화면만큼을 음수 바깥 여백으로 넘어가 화면 끝까지 닿는다.
+     */
+    @SuppressWarnings("deprecation")   // Android 9~10에는 WindowInsets.Type이 없다
+    private void padAroundPreview(android.widget.FrameLayout host, LinearLayout root, View preview) {
+        android.view.WindowManager.LayoutParams wlp = activity.getWindow().getAttributes();
+        wlp.layoutInDisplayCutoutMode = android.os.Build.VERSION.SDK_INT >= 30
+                ? android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                : android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        activity.getWindow().setAttributes(wlp);
+        host.setClipToPadding(false);   // 미리보기가 틀의 옆 여백(잘린 화면 자리)까지 그려지게
+        root.setClipChildren(false);
+        final boolean ime = !keyboardOverlays;
+        host.setOnApplyWindowInsetsListener((view, insets) -> {
+            int l, t, r, b;          // 화면 내용: 바(+키보드)와 잘린 화면을 모두 피한다
+            int kl, kr, kb;          // 미리보기: 실제 키보드처럼 바·누를 수 있는 시스템 영역만 피한다
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                int bars = android.view.WindowInsets.Type.systemBars() | (ime ? android.view.WindowInsets.Type.ime() : 0);
+                android.graphics.Insets all = insets.getInsets(bars | android.view.WindowInsets.Type.displayCutout());
+                android.graphics.Insets kbd = insets.getInsets(bars | android.view.WindowInsets.Type.tappableElement());
+                l = all.left; t = all.top; r = all.right; b = all.bottom;
+                kl = kbd.left; kr = kbd.right; kb = kbd.bottom;
+            } else {
+                kl = ime ? insets.getSystemWindowInsetLeft() : insets.getStableInsetLeft();
+                t = ime ? insets.getSystemWindowInsetTop() : insets.getStableInsetTop();
+                kr = ime ? insets.getSystemWindowInsetRight() : insets.getStableInsetRight();
+                kb = ime ? insets.getSystemWindowInsetBottom() : insets.getStableInsetBottom();
+                l = kl; r = kr; b = kb;
+                android.view.DisplayCutout cut = insets.getDisplayCutout();
+                if (cut != null) {
+                    l = Math.max(l, cut.getSafeInsetLeft());
+                    t = Math.max(t, cut.getSafeInsetTop());
+                    r = Math.max(r, cut.getSafeInsetRight());
+                    b = Math.max(b, cut.getSafeInsetBottom());
+                }
+            }
+            // 아래쪽: 키보드를 피하는 화면이면 화면 내용 기준, 키보드가 덮는 화면(키보드 사용자화·한 손 모드)이면 실제 키보드처럼 바만.
+            view.setPadding(l, t, r, ime ? b : Math.max(kb, 0));
+            ViewGroup.LayoutParams raw = preview.getLayoutParams();
+            if (raw instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) raw;
+                int ml = -Math.max(0, l - kl), mr = -Math.max(0, r - kr);
+                if (m.leftMargin != ml || m.rightMargin != mr) {
+                    m.leftMargin = ml;
+                    m.rightMargin = mr;
+                    preview.setLayoutParams(m);
+                }
+            }
+            return android.os.Build.VERSION.SDK_INT >= 30 ? android.view.WindowInsets.CONSUMED
+                    : insets.consumeSystemWindowInsets().consumeStableInsets().consumeDisplayCutout();
+        });
     }
 
     private static LinearLayout.LayoutParams matchWrap() {
