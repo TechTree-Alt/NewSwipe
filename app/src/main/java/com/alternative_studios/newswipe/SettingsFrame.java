@@ -469,25 +469,29 @@ final class SettingsFrame {
         fullHost.setBackgroundColor(colors.bg);
         fullHost.addView(root, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
-        padAroundPreview(fullHost, root, bottom);
+        padAroundPreview(fullHost, upper);
         return fullHost;
     }
 
+    /** 미리보기가 있는 화면에서 화면 내용이 옆쪽으로 더 피하는 잘린 화면(카메라 구멍) 폭 {왼쪽, 오른쪽} (px). */
+    private final int[] sideCutout = new int[2];
+
     /**
-     * 미리보기가 있는 화면의 여백: 화면 내용은 시스템 바·키보드·잘린 화면(카메라 구멍)을 피하지만, 미리보기는 실제 키보드처럼
-     * 잘린 화면을 무시하고 시스템 바·누를 수 있는 시스템 영역만 피한다 (NewSwipeIME.applySystemInsets와 같은 기준).
-     * 창을 잘린 화면 위까지 놓게 하고(키보드 창과 같은 layoutInDisplayCutoutMode), 틀에는 잘린 화면까지 피한 여백을 두되
-     * 아래쪽은 키보드처럼 바만 피한다. 미리보기는 옆쪽 여백 가운데 잘린 화면만큼을 음수 바깥 여백으로 넘어가 화면 끝까지 닿는다.
+     * 미리보기가 있는 화면에서 틀(fullHost) 안쪽에 겹쳐 띄우는 것(설정 창)이 옆쪽으로 더 비울 폭 {왼쪽, 오른쪽}: 잘린 화면만큼.
+     * 틀은 옆쪽으로 잘린 화면을 피하지 않으므로 (미리보기가 화면 끝까지 닿게), 위에 띄우는 것은 이만큼 안쪽에 둔다.
+     */
+    int[] sideCutout() {
+        return sideCutout.clone();
+    }
+
+    /**
+     * 미리보기가 있는 화면의 여백. 미리보기는 실제 키보드처럼 잘린 화면(카메라 구멍)을 무시하고 시스템 바·누를 수 있는
+     * 시스템 영역만 피한다 (NewSwipeIME.applySystemInsets와 같은 기준). 그래서 틀(host)은 옆쪽·아래쪽을 그 기준으로만 비우고,
+     * 위쪽은 잘린 화면까지 피한다. 옆쪽의 잘린 화면은 위쪽 내용(upper)과 Metro 앱 바가 따로 안쪽 여백으로 피한다.
+     * 미리보기를 틀 밖으로 넘겨 그리지 않으므로 어떤 부모도 미리보기를 자르지 않고, 바탕은 잘린 화면 자리까지 칠해진다.
      */
     @SuppressWarnings("deprecation")   // Android 9~10에는 WindowInsets.Type이 없다
-    private void padAroundPreview(android.widget.FrameLayout host, LinearLayout root, View preview) {
-        android.view.WindowManager.LayoutParams wlp = activity.getWindow().getAttributes();
-        wlp.layoutInDisplayCutoutMode = android.os.Build.VERSION.SDK_INT >= 30
-                ? android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                : android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-        activity.getWindow().setAttributes(wlp);
-        host.setClipToPadding(false);   // 미리보기가 틀의 옆 여백(잘린 화면 자리)까지 그려지게
-        root.setClipChildren(false);
+    private void padAroundPreview(android.widget.FrameLayout host, View upper) {
         final boolean ime = !keyboardOverlays;
         host.setOnApplyWindowInsetsListener((view, insets) -> {
             int l, t, r, b;          // 화면 내용: 바(+키보드)와 잘린 화면을 모두 피한다
@@ -512,18 +516,12 @@ final class SettingsFrame {
                     b = Math.max(b, cut.getSafeInsetBottom());
                 }
             }
+            sideCutout[0] = Math.max(0, l - kl);
+            sideCutout[1] = Math.max(0, r - kr);
             // 아래쪽: 키보드를 피하는 화면이면 화면 내용 기준, 키보드가 덮는 화면(키보드 사용자화·한 손 모드)이면 실제 키보드처럼 바만.
-            view.setPadding(l, t, r, ime ? b : Math.max(kb, 0));
-            ViewGroup.LayoutParams raw = preview.getLayoutParams();
-            if (raw instanceof ViewGroup.MarginLayoutParams) {
-                ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) raw;
-                int ml = -Math.max(0, l - kl), mr = -Math.max(0, r - kr);
-                if (m.leftMargin != ml || m.rightMargin != mr) {
-                    m.leftMargin = ml;
-                    m.rightMargin = mr;
-                    preview.setLayoutParams(m);
-                }
-            }
+            view.setPadding(kl, t, kr, ime ? b : kb);
+            upper.setPadding(sideCutout[0], upper.getPaddingTop(), sideCutout[1], upper.getPaddingBottom());
+            if (appBar != null) appBar.setPadding(sideCutout[0], appBar.getPaddingTop(), sideCutout[1], appBar.getPaddingBottom());
             return android.os.Build.VERSION.SDK_INT >= 30 ? android.view.WindowInsets.CONSUMED
                     : insets.consumeSystemWindowInsets().consumeStableInsets().consumeDisplayCutout();
         });

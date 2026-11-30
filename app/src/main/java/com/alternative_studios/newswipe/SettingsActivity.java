@@ -2038,6 +2038,7 @@ public final class SettingsActivity extends Activity {
     private void buildSheet() {
         sheet = new EditorSheet(this, overlayHost, this::closeKeyPanel, v -> undoLast());
         sheet.setSplitHost(fullHost);
+        sheet.setSideInsets(metroFrame::sideCutout);   // 틀이 카메라 구멍 자리까지 닿으므로 창은 그만큼 안쪽에
         // 창을 왼쪽 절반에 띄운 채 미리보기 높이가 바뀌면(키보드 높이 슬라이더 등) 줄인 자리를 다시 맞춘다.
         pinnedBottom.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (previewSplit > 0f && (r - l != or - ol || b - t != ob - ot)) v.post(this::applyPreviewSplit);

@@ -236,6 +236,16 @@ public final class Ui {
     @SuppressWarnings("deprecation")   // Android 9~10에는 setDecorFitsSystemWindows·WindowInsetsController가 없다
     public static void edgeToEdge(android.view.Window w, boolean dark) {
         android.view.View decor = w.getDecorView();
+        // 창을 카메라 구멍(잘린 화면) 자리까지 놓아 바탕이 그 자리까지 칠해지게 한다 (키보드 창과 같은 값).
+        // 글자·버튼은 padForSystemBars가 잘린 화면만큼 안쪽에 둔다. Android 15 이상(targetSdk 35+)은 시스템이 이미 이렇게 한다.
+        android.view.WindowManager.LayoutParams wlp = w.getAttributes();
+        int cutoutMode = android.os.Build.VERSION.SDK_INT >= 30
+                ? android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                : android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        if (wlp.layoutInDisplayCutoutMode != cutoutMode) {
+            wlp.layoutInDisplayCutoutMode = cutoutMode;
+            w.setAttributes(wlp);
+        }
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             w.setDecorFitsSystemWindows(false);
             android.view.WindowInsetsController c = w.getInsetsController();
