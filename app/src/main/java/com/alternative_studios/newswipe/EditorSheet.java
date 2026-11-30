@@ -201,7 +201,8 @@ final class EditorSheet {
         int[] side = sideInsets != null ? sideInsets.get() : null;
         int sl = side != null ? side[0] : 0, sr = side != null ? side[1] : 0;
         int width = ViewGroup.LayoutParams.MATCH_PARENT;
-        if (half) width = Math.max(0, host.getWidth() - host.getPaddingLeft() - host.getPaddingRight() - sl - sr) / 2;
+        // 왼쪽 절반: 왼쪽 잘린 화면만큼 비운 뒤 남은 폭의 절반. 나머지 절반(오른쪽 잘린 화면 자리 포함)에는 줄인 미리보기가 놓인다.
+        if (half) width = Math.max(0, host.getWidth() - host.getPaddingLeft() - host.getPaddingRight() - sl) / 2;
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.START | Gravity.TOP);
         lp.leftMargin = sl;

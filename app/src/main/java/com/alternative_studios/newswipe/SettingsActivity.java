@@ -2151,8 +2151,17 @@ public final class SettingsActivity extends Activity {
     /** 미리보기를 줄인 정도: 0 = 실제 크기, 1 = 화면 오른쪽 절반에 맞춘 크기 (그 사이는 움직이는 중). */
     private float previewSplit;
     private android.animation.ValueAnimator previewSplitAnim;
-    /** 오른쪽 절반에 맞춘 미리보기 배율: 폭이 화면의 절반이 된다. */
-    private static final float SPLIT_SCALE = 0.5f;
+    /**
+     * 오른쪽에 맞춘 미리보기 배율. 왼쪽 설정 창은 왼쪽 카메라 구멍(잘린 화면) 폭만큼 비운 뒤 남은 폭의 절반을 쓰고
+     * (EditorSheet.place), 미리보기는 나머지 절반에 맞춘다. 미리보기는 실제 키보드처럼 잘린 화면 자리까지 닿는 폭 그대로 줄인다.
+     * 잘린 화면이 없으면 0.5.
+     */
+    private float splitScale() {
+        int width = pinnedBottom != null ? pinnedBottom.getWidth() : 0;
+        if (width <= 0) return 0.5f;
+        int cutLeft = metroFrame != null ? metroFrame.sideCutout()[0] : 0;
+        return Math.max(0.1f, (width - cutLeft) / (2f * width));
+    }
 
     /** 설정 창을 보통처럼 미리보기 위에 띄울 때 보이는 높이가 이보다 낮으면 화면을 좌우로 나눈다. */
     private static final int SPLIT_MAX_ROOM_DP = 250;
@@ -2199,7 +2208,7 @@ public final class SettingsActivity extends Activity {
      */
     private void applyPreviewSplit() {
         if (pinnedBottom == null) return;
-        float scale = 1f - previewSplit * (1f - SPLIT_SCALE);
+        float scale = 1f - previewSplit * (1f - splitScale());
         View p = pinnedBottom;
         p.setPivotX(p.getWidth());
         p.setPivotY(p.getHeight());
