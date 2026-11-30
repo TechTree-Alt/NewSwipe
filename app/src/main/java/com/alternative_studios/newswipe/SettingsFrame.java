@@ -589,18 +589,21 @@ final class SettingsFrame {
             // 강조색 동그라미 안에 검색 아이콘
             testButton = null;
             searchButton = circleButton(c, Icons.SEARCH, searchName, v -> toggleSearch());
+            searchButton.setInvertedLook(true);   // 기본 모드: 평소 옅은 네모, 검색창이 열린 동안 강조색 동그라미
             header.addView(searchButton, new LinearLayout.LayoutParams(size, size));
             return header;
         }
         for (Action a : actions) {
             a.button = circleButton(c, a.icon, a.description, a.listener);
-            if (!a.toggle) a.button.setActive(true);   // 옅은 바탕: 키보드 열기와 구분되는 보조 버튼
+            if (a.toggle) a.button.setInvertedLook(true);   // 키보드 열기와 같이: 평소 옅은 네모, 켠 동안 강조색 동그라미
+            else a.button.setActive(true);   // 옅은 바탕: 키보드 열기와 구분되는 보조 버튼
             LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(size, size);
             alp.rightMargin = Ui.dp(c, 8);
             header.addView(a.button, alp);
         }
         // 강조색 동그라미 안에 키보드 아이콘. 입력 시험 창이 열려 있으면 색을 뒤집어 알린다.
         testButton = circleButton(c, Icons.MENU_KEYBOARD, L.t("키보드 열기", "Open keyboard"), v -> toggleTestKeyboard());
+        testButton.setInvertedLook(true);   // 기본 모드: 평소 옅은 네모, 입력 시험 창이 열린 동안 강조색 동그라미
         header.addView(testButton, new LinearLayout.LayoutParams(size, size));
         return header;
     }

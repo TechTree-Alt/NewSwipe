@@ -27,6 +27,8 @@ public final class ExpressiveIconButton extends View {
     private final int accent, onAccent;
     private final float pressedRadius, activeRadius, activePressedRadius;
     private boolean active;
+    /** 기본 모드에서 켜짐·꺼짐 모양을 뒤바꾼다: 꺼짐이 옅은 네모, 켜짐이 강조색 동그라미 (setInvertedLook). */
+    private boolean inverted;
     private float shape;   // 0 = 동그라미, 1 = 모서리가 둥근 네모 (켜짐). 스프링으로 오가므로 조금 넘을 수 있다
     private ValueAnimator shapeAnim;
     private float press;   // 0 = 놓음, 1 = 누름 (스프링으로 0 아래로 조금 내려갈 수 있다)
@@ -58,12 +60,29 @@ public final class ExpressiveIconButton extends View {
         invalidate();
     }
 
-    /** 켜짐 상태: 옅은 바탕에 강조색 아이콘. */
+    /**
+     * 기본 모드(Metro·Neumorphism·Nothing이 아닐 때)에서 켜짐·꺼짐의 모양을 뒤바꾼다: 꺼짐은 옅은 바탕의 둥근 네모,
+     * 켜짐은 강조색 동그라미. 검색·키보드 열기처럼 '켜면 무언가가 펼쳐지는' 버튼에 쓴다. 다른 모드는 그대로다.
+     */
+    public void setInvertedLook(boolean on) {
+        if (inverted == on) return;
+        inverted = on;
+        if (shapeAnim != null) shapeAnim.cancel();
+        shape = look() ? 1f : 0f;
+        invalidate();
+    }
+
+    /** 기본 모드에서 옅은 둥근 네모로 그릴지 (켜짐, 뒤바꾼 버튼은 꺼짐). */
+    private boolean look() {
+        return active != inverted;
+    }
+
+    /** 켜짐 상태: 옅은 바탕에 강조색 아이콘 (setInvertedLook이면 기본 모드에서는 강조색 동그라미). */
     public void setActive(boolean on) {
         if (active == on) return;
         active = on;
         if (shapeAnim != null) shapeAnim.cancel();
-        shapeAnim = ValueAnimator.ofFloat(shape, on ? 1f : 0f);
+        shapeAnim = ValueAnimator.ofFloat(shape, look() ? 1f : 0f);
         shapeAnim.setDuration(PRESS_OUT_MS);
         shapeAnim.setInterpolator(Spring.BOUNCY);
         shapeAnim.addUpdateListener(a -> {
@@ -187,9 +206,10 @@ public final class ExpressiveIconButton extends View {
         // 누르면 모양이 가운데로 살짝 줄어든다 (놓을 때는 스프링으로 원래 크기를 조금 넘었다 돌아온다).
         float inset = Math.min(w, h) * 0.06f * p;
         rect.set(inset, inset, w - inset, h - inset);
-        int ink = active ? accent : onAccent;
+        boolean light = look();
+        int ink = light ? accent : onAccent;
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(active ? (accent & 0x00FFFFFF) | 0x33000000 : accent);
+        paint.setColor(light ? (accent & 0x00FFFFFF) | 0x33000000 : accent);
         canvas.drawRoundRect(rect, radius, radius, paint);
         if (p > 0.01f) {   // 누른 느낌: 면 위에 아이콘 색을 옅게 얹는다
             paint.setColor((ink & 0x00FFFFFF) | (Math.round(0x29 * Math.min(1f, p)) << 24));

@@ -129,6 +129,7 @@ final class EditorSheet {
         }
         if (!Metro.on) {
             keyboardButton = new ExpressiveIconButton(c, Icons.MENU_KEYBOARD, colors.accent, colors.onAccent, L.t("키보드 열기", "Open keyboard"));
+            keyboardButton.setInvertedLook(true);   // 머리글의 키보드 열기와 같이: 평소 옅은 네모, 열린 동안 강조색 동그라미
             keyboardButton.setOnClickListener(v -> toggleTestInput());
             actions.addView(keyboardButton, new LinearLayout.LayoutParams(size, size));
             actionsWidth += size;
