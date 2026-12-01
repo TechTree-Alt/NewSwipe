@@ -121,8 +121,8 @@ public final class Icons {
         c.drawLine(14, 17.5f, 19, 17.5f, p);
     }
 
-    /** 이미지 검색 아이콘: 둥근 사진 틀, 그 안의 산 두 봉우리와 해. Metro 아이콘도 같은 모양을 쓴다. */
-    static void drawImage(Canvas c, Paint p, Path path) {
+    /** 이미지 검색 아이콘: 둥근 사진 틀, 그 안의 산 두 봉우리와 해. (Metro는 각진 모양을 따로 그린다: MetroIcons) */
+    private static void drawImage(Canvas c, Paint p, Path path) {
         oval.set(3.5f, 5, 20.5f, 19);
         c.drawRoundRect(oval, 2.5f, 2.5f, p);
         path.moveTo(3.5f, 16.5f);
