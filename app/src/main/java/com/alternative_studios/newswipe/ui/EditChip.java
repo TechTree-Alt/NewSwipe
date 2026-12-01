@@ -73,6 +73,11 @@ public final class EditChip extends View {
         return Metro.on && pressedInk != 0 && isPressed() ? pressedInk : normal;
     }
 
+    /** 아이콘과 이름이 다 들어가는 폭 (줄을 나눠 쓰지 않고 혼자 놓일 때): 양옆에 여백을 조금 더 둔다. */
+    public int wrapWidth() {
+        return (int) Math.ceil(2 * padH + iconSize + gap + textPaint.measureText(label)) + Ui.dp(getContext(), 12);
+    }
+
     /** 이 칩의 폭에 아이콘과 이름이 다 들어가는지. */
     private boolean fits() {
         return 2 * padH + iconSize + gap + textPaint.measureText(label) <= getWidth();

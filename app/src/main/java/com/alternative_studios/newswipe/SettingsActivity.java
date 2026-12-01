@@ -4957,9 +4957,9 @@ public final class SettingsActivity extends Activity {
         String engine = prefs.translateEngine();
         LinearLayout t = section(L.t("번역", "Translation"));
         t.addView(note(L.t("도구 막대의 번역 버튼을 누르면 자판 위에 번역 줄이 열립니다. 글을 친 뒤 엔터를 누르면 번역해 입력란에 넣습니다 "
-                        + "(원문이 빈 상태에서 엔터를 누르면 원래 엔터). 번역에는 고른 번역 엔진의 본인 API 키가 필요합니다.",
+                        + "(원문이 빈 상태에서 엔터를 누르면 원래 엔터). 원문 아래의 칩을 누르면 가장 최근에 복사한 글이나 입력란에서 선택한 글을 바로 번역합니다. 번역에는 고른 번역 엔진의 본인 API 키가 필요합니다.",
                 "Tap the translate button on the toolbar to open the translation bar above the keys. Type, then press Enter to "
-                        + "translate it and put it into the field (Enter with nothing typed works as a normal Enter). Translation needs your own "
+                        + "translate it and put it into the field (Enter with nothing typed works as a normal Enter). The chips below the source text translate the text you copied last or the text selected in the field right away. Translation needs your own "
                         + "API key for the engine you choose.")));
         String[] engines = TranslateEngines.ALL;
         String[] engineNames = new String[engines.length];
@@ -4987,11 +4987,11 @@ public final class SettingsActivity extends Activity {
         t.addView(translateLanguageRow(L.t("내 언어", "My language"), true));
         t.addView(translateLanguageRow(L.t("번역할 언어", "Translate into"), false));
         t.addView(note(L.t("방향 버튼(KO ⇄ EN)을 누르면 자동 → 내 언어에서 → 번역할 언어에서 순서로 바뀝니다. 자동은 번역할 언어로 쓴 글이면 "
-                        + "내 언어로, 그 밖에는 번역할 언어로 옮깁니다. 번역할 때는 번역 줄에 친 글만 번역 엔진으로 보내며, 비밀번호 입력란에서는 "
+                        + "내 언어로, 그 밖에는 번역할 언어로 옮깁니다. 번역할 때는 번역 줄의 원문(직접 친 글, 또는 원문 아래 칩으로 넣은 복사한 글·선택한 글)만 번역 엔진으로 보내며, 비밀번호 입력란에서는 "
                         + "번역을 쓸 수 없습니다. " + privacyNote(engine),
                 "The direction button (KO ⇄ EN) cycles through auto → from my language → into my language. Auto translates text written "
-                        + "in the target language into your language, and everything else into the target language. Only the text you type "
-                        + "in the translation bar is sent to the engine, and translation isn't available in password fields. "
+                        + "in the target language into your language, and everything else into the target language. Only the source text in "
+                        + "the translation bar (what you type, or copied or selected text added with the chips below it) is sent to the engine, and translation isn't available in password fields. "
                         + privacyNote(engine))));
     }
 

@@ -760,7 +760,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         searchBar.setVisibility(View.GONE);
         topSlot.addView(searchBar);
         translateBar = null;   // 번역 줄은 처음 열 때 만든다 (ensureTranslateBar)
-        translateStatus = null;
+        translateChips = null;
         translateText = null;
         forgetBar = null;   // 도구 막대의 확인 줄은 필요할 때 만든다 (새 화면에는 아직 없다)
         column.addView(topSlot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, toolbarHeight));
@@ -1802,6 +1802,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         if (translateBar != null && (translateBar.getPaddingLeft() != barL || translateBar.getPaddingRight() != barR)) {
             translateBar.setPadding(barL, 0, barR, 0);
+            translateChips.setPadding(barL, 0, barR, 0);
         }
     }
 
@@ -2706,6 +2707,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (panel == PANEL_SEARCH) return;
         if (panel == PANEL_TRANSLATE) {
             onTranslateSelection(newSelStart, newSelEnd, candidatesEnd);
+            updateTranslateChips();   // 글자를 선택하거나 풀면 '선택 내용 번역' 칩을 띄우거나 감춘다
             return;
         }
         if (textEditPanel != null && panel == PANEL_TEXT_EDIT) updateEditSelectionCount();
@@ -2926,7 +2928,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (p == PANEL_TRANSLATE && was != PANEL_TRANSLATE) openTranslate();
         if (translateBar != null) {
             translateBar.setVisibility(p == PANEL_TRANSLATE ? View.VISIBLE : View.GONE);
-            translateStatus.setVisibility(p == PANEL_TRANSLATE ? View.VISIBLE : View.GONE);
+            translateChips.setVisibility(p == PANEL_TRANSLATE ? View.VISIBLE : View.GONE);
         }
         if (p != PANEL_KEYBOARD) clearSuggestions();
         else scheduleSuggest();
@@ -2979,6 +2981,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             EditorInfo ei = getCurrentInputEditorInfo();
             if (ei != null) keyboard.setEnterIcon(enterIcon(ei));
             updateTranslate();
+            updateTranslateChips();
         } else {
             if (cjkLang != null && layoutKind == KeyboardLayout.ENGLISH) setLayoutKind(lettersKind());   // 검색에서 돌아왔다
             EditorInfo ei = getCurrentInputEditorInfo();
@@ -3765,10 +3768,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void finishComposingOnLeave() {
         if (panel == PANEL_TRANSLATE) {   // 넣어 둔 번역문을 확정하고 원문을 버린다 (번역 줄은 다음에 올라올 때 닫힌다)
             closeTranslate();
-            if (translateText != null) {
-                showTranslateSource("");
-                showTranslateStatus(null, false);
-            }
+            showTranslateSource("");
             return;
         }
         if (cjkComposing() && panel != PANEL_SEARCH) {
@@ -6405,7 +6405,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     // ---------------------------------------------------------------- 번역 (온라인 기능)
 
     /*
-     * 번역 줄 (Gboard의 번역처럼): 도구 막대 자리에 [뒤로][원문][방향] 줄이, 그 아래에 상태 줄(번역문 미리보기·오류)이 뜬다.
+     * 번역 줄 (Gboard의 번역처럼): 도구 막대 자리에 [뒤로][원문][방향] 줄이, 그 아래에 칩 줄(가장 최근 복사한 글, 선택 내용 번역)이 뜬다.
+     * 칩을 누르면 그 글을 원문에 넣고 바로 번역한다. 오류·키 없음 같은 안내는 토스트로 보인다.
      * 번역 엔진은 설정에서 고른다 (TranslateEngines: Microsoft Translator 기본, DeepL).
      * 자판으로 친 글은 입력란이 아니라 번역 줄의 원문에 쌓이고 (이모지 검색과 같은 버퍼: search·searchComposing),
      * 엔터를 누를 때만 번역 엔진에 보내 번역문을 입력란에 넣고 확정한다 (글자를 칠 때마다 보내지 않아 엔진의 한도를 아낀다).
@@ -6420,7 +6421,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private LinearLayout translateBar;
     private IconButton translateBack;
     private LinearLayout translatePill;
-    private TextView translateText, translateDir, translateStatus;
+    private TextView translateText, translateDir;
+    /** 원문 줄 아래의 칩 줄: 가장 최근에 복사한 글 칩과, 글자를 선택했을 때의 '선택 내용 번역' 칩. */
+    private LinearLayout translateChips;
+    private ClipChip translateClipChip;
+    private EditChip translateSelChip;
+    /** 복사한 글 칩이 붙여 넣을 글 (칩이 없으면 null). */
+    private String translateClipText;
     private IconButton translateButton;
     private final TranslateSession translateSession = new TranslateSession();
     /** 번역 줄을 열 때 정한 번역 엔진 (그 엔진의 API 키가 없거나 맞지 않는 형식이면 null). */
@@ -6522,30 +6529,15 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateCommitPending = false;   // 엔터 뒤에 글을 더 쳤으면 기다리던 확정은 취소한다
         TranslateSession.Request r = translateSession.prepare(src);
         translateLatest = r != null ? r.seq : 0;
-        if (r == null) {
-            setTranslation("");
-            showTranslateStatus(null, false);
-            return;
-        }
-        if (translator == null) {
-            showTranslateStatus(null, false);
-            return;
-        }
-        if (TranslateSession.tooLong(r)) {
-            showTranslateStatus(L.t("글이 너무 길어 번역하지 않습니다 (" + TranslateSession.MAX_CHARS + "자까지)",
-                    "Too long to translate (up to " + TranslateSession.MAX_CHARS + " characters)"), true);
-            return;
-        }
-        String target = TranslateLanguages.name(r.target);
-        showTranslateStatus(L.t("엔터를 누르면 번역해 넣습니다 → " + target, "Press Enter to translate and insert → " + target), false);
-        translateStatus.setTextColor(theme.hint);   // 안내라 번역문보다 옅게
+        setTranslating(false);   // 기다리던 번역은 버렸다
+        if (r == null) setTranslation("");
     }
 
     /** 번역 엔진에 요청을 맡긴다. 그사이 글이 바뀌었으면 보내지 않는다. */
     private void sendTranslation(TranslateSession.Request r) {
         final Translator t = translator;
         if (t == null || translateIo.isShutdown()) return;
-        showTranslateStatus(L.t("번역 중…", "Translating…"), false);
+        setTranslating(true);
         try {
             translateIo.execute(() -> {
                 if (r.seq != translateLatest) return;   // 그사이 글을 더 쳤다: 보내지 않는다 (한도를 아낀다)
@@ -6570,16 +6562,17 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             else sendTranslation(o.retry);
             return;
         }
+        setTranslating(false);
         String src = search + searchComposing;
         setTranslation(TranslateSession.output(src, o.text));
-        showTranslateStatus(o.text, false);
         if (translateCommitPending) commitTranslation();
     }
 
     private void onTranslateFailed(TranslateSession.Request r, Translator.Failure f) {
         if (panel != PANEL_TRANSLATE || !translateSession.isCurrent(r)) return;
         translateCommitPending = false;
-        showTranslateStatus(f.getMessage(), true);
+        setTranslating(false);
+        translateNotice(f.getMessage());
     }
 
     /** 입력란의 번역문(조합 글자)을 바꾼다. 빈 글이면 넣어 둔 번역문을 지운다. */
@@ -6612,7 +6605,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         resetTranslateBuffer();
         showTranslateSource("");
-        showTranslateStatus(null, false);
     }
 
     /**
@@ -6628,10 +6620,14 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         TranslateSession.Request r = translateSession.prepare(src);
         translateLatest = r.seq;
         if (translator == null) {
-            showTranslateStatus(null, false);
+            translateNotice(noKeyText());
             return true;
         }
-        if (TranslateSession.tooLong(r)) return true;
+        if (TranslateSession.tooLong(r)) {
+            translateNotice(L.t("글이 너무 길어 번역하지 않습니다 (" + TranslateSession.MAX_CHARS + "자까지)",
+                    "Too long to translate (up to " + TranslateSession.MAX_CHARS + " characters)"));
+            return true;
+        }
         translateCommitPending = true;
         if (translateSession.isShown(r)) {
             setTranslation(TranslateSession.output(src, translateSession.shownText()));
@@ -6659,7 +6655,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateComposing = false;
         resetTranslateBuffer();
         showTranslateSource("");
-        showTranslateStatus(null, false);
     }
 
     /** 방향 버튼: 자동 → 내 언어에서 → 번역할 언어에서 → 자동. 고른 방향은 기억한다. */
@@ -6674,8 +6669,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void showTranslateSource(String src) {
         if (translateText == null) return;
         if (src.isEmpty()) {
-            translateText.setText(L.t("번역할 내용 입력", "Type to translate"));
-            translateText.setTextColor(theme.hint);
+            // 키가 없으면 원문 자리에 설정 안내를 보인다 (누르면 설정을 연다).
+            translateText.setText(translator == null ? noKeyText() : L.t("번역할 내용 입력", "Type to translate"));
+            translateText.setTextColor(translator == null ? theme.accent : theme.hint);
         } else {
             translateText.setText(src);
             translateText.setTextColor(theme.text);
@@ -6683,40 +6679,92 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateDir.setText(TranslateDirection.label(translateSession.mine(), translateSession.theirs(), translateSession.mode()));
     }
 
-    /**
-     * 상태 줄. text가 null이면 안내를 보인다: 키가 없으면 설정 안내 (누르면 설정을 연다), 있으면 지금 방향.
-     * 번역문은 '→ ' 뒤에 보이고 (입력란이 화면 밖이어도 볼 수 있게), 오류는 강조색으로 보인다.
-     */
-    private void showTranslateStatus(String text, boolean error) {
-        if (translateStatus == null) return;
-        boolean noKey = translator == null;
-        translateStatus.setClickable(noKey);
-        if (text == null) {
-            String engine = TranslateEngines.name(translateEngine);
-            if (noKey) {
-                text = L.t("설정에서 " + engine + " API 키를 넣어 주세요 (누르면 설정을 엽니다)",
-                        "Add your " + engine + " API key in settings (tap to open settings)");
-            } else {
-                String mine = TranslateLanguages.name(translateSession.mine()), theirs = TranslateLanguages.name(translateSession.theirs());
-                switch (translateSession.mode()) {
-                    case TranslateDirection.FORWARD: text = mine + " → " + theirs; break;
-                    case TranslateDirection.REVERSE: text = theirs + " → " + mine; break;
-                    default: text = L.t("자동: ", "Auto: ") + mine + " ⇄ " + theirs; break;
-                }
-                text = engine + " · " + text;
-            }
-            translateStatus.setTextColor(noKey ? theme.accent : theme.hint);
-        } else if (error) {
-            translateStatus.setTextColor(theme.accent);
-        } else {
-            translateStatus.setTextColor(theme.text);
-        }
-        translateStatus.setText(text);
+    /** 키가 없을 때의 안내. */
+    private String noKeyText() {
+        String engine = TranslateEngines.name(translateEngine);
+        return L.t("설정에서 " + engine + " API 키를 넣어 주세요", "Add your " + engine + " API key in settings");
     }
 
-    /** 번역 상태 줄 높이. */
+    /** 짧게 알린다 (오류, 키 없음, 너무 긴 글). 원문 아래 줄은 칩만 두므로 글은 토스트로 보인다. */
+    private void translateNotice(String message) {
+        if (message == null || message.isEmpty()) return;
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    }
+
+    /** 번역을 기다리는 동안 원문을 옅게 보인다. */
+    private void setTranslating(boolean on) {
+        if (translateText != null) translateText.setAlpha(on ? 0.45f : 1f);
+    }
+
+    /** 원문 아래 칩 줄의 높이: 도구 막대와 같다 (칩도 도구 막대 칩과 같은 크기). */
     private int translateStripHeight() {
-        return Ui.dp(this, 34);
+        return toolbarHeight;
+    }
+
+    /**
+     * 칩 줄을 지금 상태에 맞춘다: 클립보드의 가장 최근 글(민감한 정보로 표시된 복사와 이미지는 빼고)이 있으면 복사한 글 칩,
+     * 입력란에서 글자를 선택해 두었으면 '선택 내용 번역' 칩. 키가 없으면 칩을 보이지 않는다.
+     */
+    private void updateTranslateChips() {
+        if (translateChips == null) return;
+        String clip = translator != null ? clipboardText() : null;
+        translateClipText = clip;
+        if (clip != null) {
+            String preview = clip.replaceAll("\\s+", " ").trim();
+            if (preview.length() > 60) preview = preview.substring(0, 60);
+            translateClipChip.setLabel(preview);
+            translateClipChip.setContentDescription(L.t("복사한 내용 번역: ", "Translate copied text: ") + preview);
+        }
+        translateClipChip.setVisibility(clip != null ? View.VISIBLE : View.GONE);
+        boolean sel = translator != null && selStart >= 0 && selEnd >= 0 && selStart != selEnd;
+        translateSelChip.setVisibility(sel ? View.VISIBLE : View.GONE);
+    }
+
+    /** 클립보드의 가장 최근 글. 없거나, 이미지이거나, 민감한 정보로 표시된 복사(비밀번호 등)면 null. 아주 긴 글은 앞부분만. */
+    private String clipboardText() {
+        if (clipboard == null) return null;
+        try {
+            ClipData clip = clipboard.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) return null;
+            ClipDescription desc = clip.getDescription();
+            PersistableBundle extras = desc != null ? desc.getExtras() : null;
+            if (extras != null && extras.getBoolean(SENSITIVE_EXTRA, false)) return null;
+            ClipData.Item first = clip.getItemAt(0);
+            if (first.getUri() != null || first.getText() == null) return null;
+            CharSequence text = first.getText();
+            // 번역 한도보다 조금 더 가져온다 (넘치면 번역할 때 너무 길다고 알린다).
+            int max = TranslateSession.MAX_CHARS * 2 + 1;
+            String t = (text.length() > max ? text.subSequence(0, max) : text).toString();
+            return t.strip().isEmpty() ? null : t;
+        } catch (RuntimeException e) {
+            return null;   // 클립보드를 읽지 못했다
+        }
+    }
+
+    /**
+     * 칩을 눌렀다: 글을 원문 칸에 넣고 바로 번역한다 (엔터를 누른 것과 같다). 복사한 글은 지금 원문 뒤에 붙이고,
+     * 선택한 글은 원문을 바꾼다. 선택한 글의 번역문은 입력란의 선택 영역을 바꿔 들어간다.
+     */
+    private void translateFrom(String text, boolean replace) {
+        if (text == null || text.isEmpty() || panel != PANEL_TRANSLATE) return;
+        if (replace) {
+            composer.reset();
+            search.setLength(0);
+            searchComposing = "";
+        } else {
+            commitComposing();   // 조합 중인 글자를 원문에 확정한다
+        }
+        search.append(text);
+        updateTranslate();
+        translateEnter();
+    }
+
+    /** '선택 내용 번역' 칩: 입력란에서 선택한 글. */
+    private void translateSelection() {
+        InputConnection ic = getCurrentInputConnection();
+        CharSequence sel = ic != null ? ic.getSelectedText(0) : null;
+        if (sel == null || sel.length() == 0) return;
+        translateFrom(sel.toString(), true);
     }
 
     /** 번역 줄을 만든다 (처음 열 때. 쓰지 않는 사람은 뷰를 만들지 않는다). */
@@ -6737,6 +6785,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translatePill.setBackground(Ui.round(theme.functionKey, Ui.chipRadius(this)));
         Neu.apply(translatePill, theme, theme.functionKey, Ui.chipRadius(this));
         translatePill.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 6), 0);
+        translatePill.setOnClickListener(v -> {   // 키가 없을 때만: 설정을 연다
+            if (translator == null) openSettings(SettingsActivity.SECTION_TRANSLATE);
+        });
         IconButton icon = new IconButton(this, Icons.TRANSLATE, theme.hint, theme.keyPressed, null);
         icon.setClickable(false);
         translatePill.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 28), ViewGroup.LayoutParams.MATCH_PARENT));
@@ -6769,18 +6820,50 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         topSlot.addView(bar);
         translateBar = bar;
 
-        translateStatus = new TextView(this);
-        translateStatus.setSingleLine(true);
-        translateStatus.setEllipsize(TextUtils.TruncateAt.START);
-        translateStatus.setGravity(Gravity.CENTER_VERTICAL);
-        translateStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        translateStatus.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
-        translateStatus.setVisibility(View.GONE);
-        translateStatus.setOnClickListener(v -> {
-            if (translator != null) return;
-            openSettings(SettingsActivity.SECTION_TRANSLATE);
+        // 원문 아래 줄: 복사한 글 칩과 '선택 내용 번역' 칩 (방금 복사한 내용 칩과 같은 모양). 글은 두지 않는다.
+        translateClipChip = new ClipChip(this, theme.text, theme.hint, theme.key, theme.keyPressed);
+        Neu.apply(translateClipChip, theme, theme.key, Ui.chipRadius(this));
+        if (theme.metro) translateClipChip.setPressedInk(theme.onAccent);
+        translateClipChip.setOnClickListener(v -> {
+            feedback.onToolbar();
+            translateFrom(translateClipText, false);
         });
-        column.addView(translateStatus, column.indexOfChild(resultScroll) + 1,
+        translateSelChip = new EditChip(this, Icons.TRANSLATE, L.t("선택 내용 번역", "Translate selection"),
+                theme.text, theme.key, theme.keyPressed);
+        Neu.apply(translateSelChip, theme, theme.key, Ui.chipRadius(this));
+        if (theme.metro) translateSelChip.setPressedInk(theme.onAccent);
+        translateSelChip.setOnClickListener(v -> {
+            feedback.onToolbar();
+            translateSelection();
+        });
+        translateChips = new LinearLayout(this) {
+            @Override
+            protected void onMeasure(int widthSpec, int heightSpec) {
+                // '선택 내용 번역' 칩 자리를 먼저 남기고, 복사한 글 칩은 남은 폭 안에서 내용만큼만 (길면 …로 줄인다).
+                int room = MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight();
+                if (translateSelChip.getVisibility() != GONE) {
+                    LinearLayout.LayoutParams sl = (LinearLayout.LayoutParams) translateSelChip.getLayoutParams();
+                    room -= sl.width + sl.leftMargin + sl.rightMargin;
+                }
+                LinearLayout.LayoutParams cl = (LinearLayout.LayoutParams) translateClipChip.getLayoutParams();
+                room = Math.max(0, room - cl.leftMargin - cl.rightMargin);
+                translateClipChip.measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST),
+                        MeasureSpec.makeMeasureSpec(Math.max(0, cl.height), MeasureSpec.EXACTLY));
+                cl.width = translateClipChip.getMeasuredWidth();
+                super.onMeasure(widthSpec, heightSpec);
+            }
+        };
+        translateChips.setGravity(Gravity.CENTER);
+        translateChips.setPadding(toolbar.getPaddingLeft(), 0, toolbar.getPaddingRight(), 0);
+        translateChips.setVisibility(View.GONE);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, toolbarHeight);
+        clp.leftMargin = clp.rightMargin = Ui.dp(this, 2);
+        translateChips.addView(translateClipChip, clp);
+        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(translateSelChip.wrapWidth(),
+                Ui.chipHeight(this, toolbarHeight));
+        elp.leftMargin = elp.rightMargin = Ui.dp(this, 2);
+        translateChips.addView(translateSelChip, elp);
+        column.addView(translateChips, column.indexOfChild(resultScroll) + 1,
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, translateStripHeight()));
         sizeTranslateBar();
     }
@@ -6795,12 +6878,16 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             lp.height = chipH;
             translatePill.setLayoutParams(lp);
         }
+        setHeight(translateChips, translateStripHeight());
+        setHeight(translateClipChip, toolbarHeight);
+        setHeight(translateSelChip, chipH);
     }
 
     // ---------------------------------------------------------------- 클립보드
 
     @Override
     public void onPrimaryClipChanged() {
+        if (panel == PANEL_TRANSLATE) updateTranslateChips();   // 번역 줄의 복사한 글 칩
         if (copyPending) {
             // 비밀번호 입력란에서 요청한 복사가 실제로 됐다.
             copyPending = false;
