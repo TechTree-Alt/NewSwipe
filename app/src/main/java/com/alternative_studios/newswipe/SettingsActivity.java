@@ -3199,6 +3199,26 @@ public final class SettingsActivity extends Activity {
             if (installed++ > 0) box.addView(languageDivider());
             addCjkLanguage(box, lang, info);
         }
+        Online online = Edition.online(prefs);
+        if (online != null) {
+            // NewSwipe+: 설치하지 않은 언어만 골라 받는다 (받으면 바로 설치되고 자판이 켜진다). 설치한 언어는 언어마다 '업데이트 확인'.
+            java.util.List<String> missing = new java.util.ArrayList<>();
+            for (String lang : langs) {
+                if (com.alternative_studios.newswipe.cjk.CjkPack.installed(getFilesDir(), lang) == null) missing.add(lang);
+            }
+            if (missing.isEmpty()) return;   // 모두 설치했다: 언어마다 '업데이트 확인'만 있다
+            if (installed > 0) box.addView(languageDivider());
+            box.addView(note(installed == 0
+                    ? L.t("언어 팩을 받으면 다른 언어를 입력할 수 있습니다. 현재 일본어와 중국어 입력을 실험적으로 지원합니다.",
+                    "Get a language pack to type in other languages. Japanese and Chinese input are currently supported experimentally.")
+                    : L.t("다른 언어 팩을 추가로 받을 수 있습니다.", "You can get packs for other languages too.")));
+            box.addView(button(L.t("언어 팩 받기", "Get language packs"), v -> {
+                String[] names = new String[missing.size()];
+                for (int i = 0; i < names.length; i++) names[i] = com.alternative_studios.newswipe.cjk.CjkPack.languageName(missing.get(i));
+                DropdownMenu.of(v, names, -1).show(i -> getLanguagePack(online, missing.get(i), null));
+            }));
+            return;
+        }
         if (installed > 0) box.addView(languageDivider());
         if (installed < langs.length) {
             box.addView(note(installed == 0
@@ -3210,26 +3230,21 @@ public final class SettingsActivity extends Activity {
             box.addView(note(L.t("업데이트된 언어 팩을 설치하면 자동으로 해당 언어가 새 팩으로 바뀝니다.",
                     "Installing an updated language pack automatically replaces that language's pack.")));
         }
-        Online online = Edition.online(prefs);
-        if (online != null) {
-            // NewSwipe+: 받을 언어를 고르면 그 언어의 최신 팩을 GitHub에서 받아 설치하고 자판을 켠다.
-            box.addView(button(L.t("언어 팩 받기", "Get language packs"), v -> {
-                String[] names = new String[langs.length];
-                for (int i = 0; i < langs.length; i++) {
-                    names[i] = com.alternative_studios.newswipe.cjk.CjkPack.languageName(langs[i])
-                            + (com.alternative_studios.newswipe.cjk.CjkPack.installed(getFilesDir(), langs[i]) != null
-                            ? L.t(" (설치됨, 최신 팩으로 바꾸기)", " (installed, update to latest)") : "");
-                }
-                DropdownMenu.of(v, names, -1).show(i -> online.downloadPack(this, com.alternative_studios.newswipe.cjk.CjkPack.releaseName(langs[i]),
-                        L.t(com.alternative_studios.newswipe.cjk.CjkPack.languageName(langs[i]) + " 언어 팩 받기",
-                                "Get " + com.alternative_studios.newswipe.cjk.CjkPack.languageName(langs[i]) + " language pack"),
-                        in -> installLanguagePack(in, langs[i]), this::onLanguagePackInstalled));
-            }));
-        } else {
-            box.addView(button(L.t("언어 팩 받기", "Get language packs"),
-                    v -> openUrl(SOURCE_URL + "/releases?q=ja-standard&expanded=true")));   // 일본어·중국어 팩이 함께 든 릴리스
-        }
+        box.addView(button(L.t("언어 팩 받기", "Get language packs"),
+                v -> openUrl(SOURCE_URL + "/releases?q=ja-standard&expanded=true")));   // 일본어·중국어 팩이 함께 든 릴리스
         box.addView(iconButton(L.t("언어 팩 설치하기", "Install language pack"), Icons.IMPORT, v -> SettingsImport.pick(this, REQ_LANG_PACK)));
+    }
+
+    /**
+     * NewSwipe+: 그 언어의 최신 팩을 GitHub에서 찾아 받는다 (설치했으면 새 팩이 있는지 확인하고 업데이트한다).
+     * 받으면 설치하고 그 언어의 자판을 켠다.
+     *
+     * @param installedVersion 설치한 팩의 버전 (설치하지 않았으면 null)
+     */
+    private void getLanguagePack(Online online, String lang, String installedVersion) {
+        online.getPack(this, com.alternative_studios.newswipe.cjk.CjkPack.releaseName(lang),
+                com.alternative_studios.newswipe.cjk.CjkPack.languageName(lang) + L.t(" 언어 팩", " language pack"), installedVersion,
+                in -> installLanguagePack(in, lang), this::onLanguagePackInstalled);
     }
 
     /** '추가 언어 입력'에서 설치된 언어 하나(ja·zh)의 스위치·설정·팩 정보·지우기. */
@@ -3267,6 +3282,10 @@ public final class SettingsActivity extends Activity {
             if (!info.license.isEmpty()) b.append(" (").append(info.license).append(")");
         }
         box.addView(note(b.toString()));
+        Online online = Edition.online(prefs);
+        if (online != null) {
+            box.addView(button(L.t("업데이트 확인", "Check for updates"), v -> getLanguagePack(online, lang, info.version)));
+        }
         if (!info.licenseText.isEmpty()) {
             box.addView(button(L.t("언어 팩의 라이선스 보기", "View language pack license"), v -> AppTheme.dialogBuilder(this)
                     .setTitle(info.name)
@@ -4151,12 +4170,14 @@ public final class SettingsActivity extends Activity {
         }
         Online online = Edition.online(prefs);
         if (online != null) {
-            dict.addView(button(L.t("사전 팩 받기", "Get dictionary pack"), v -> online.downloadPack(this, DictionaryPack.RELEASE_NAME,
-                    L.t("사전 팩 받기", "Get dictionary pack"), this::installDictionaryPack, this::onDictionaryPackInstalled)));
+            // NewSwipe+: 받으면 바로 설치되므로 파일로 가져오기는 두지 않는다. 설치했으면 같은 자리에서 새 팩이 있는지 확인한다.
+            dict.addView(button(info == null ? L.t("사전 팩 받기", "Get dictionary pack") : L.t("업데이트 확인", "Check for updates"),
+                    v -> online.getPack(this, DictionaryPack.RELEASE_NAME, L.t("사전 팩", "dictionary pack"), info == null ? null : info.version,
+                            this::installDictionaryPack, this::onDictionaryPackInstalled)));
         } else {
             dict.addView(button(L.t("사전 팩 받는 곳", "Get dictionary packs"), v -> openUrl(SOURCE_URL + "/releases?q=ko-standard&expanded=true")));   // 사전 팩 릴리스만 (검색은 태그가 아니라 제목·설명에서 찾는다)
+            dict.addView(iconButton(L.t("사전 팩 가져오기", "Import dictionary pack"), Icons.IMPORT, v -> SettingsImport.pick(this, REQ_DICT)));
         }
-        dict.addView(iconButton(L.t("사전 팩 가져오기", "Import dictionary pack"), Icons.IMPORT, v -> SettingsImport.pick(this, REQ_DICT)));
         if (info != null) {
             if (!info.licenseText.isEmpty()) {
                 dict.addView(button(L.t("사전 팩의 라이선스 보기", "View dictionary pack license"), v -> AppTheme.dialogBuilder(this)

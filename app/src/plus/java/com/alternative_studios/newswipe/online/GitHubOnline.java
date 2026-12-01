@@ -155,19 +155,72 @@ public final class GitHubOnline implements Online {
     // ---------------------------------------------------------------- 사전·언어 팩
 
     @Override
-    public <T> void downloadPack(Activity activity, String assetPrefix, String title,
-                                 Function<InputStream, T> install, Consumer<T> done) {
+    public <T> void getPack(Activity activity, String assetPrefix, String packName, String installedVersion,
+                            Function<InputStream, T> install, Consumer<T> done) {
+        String title = installedVersion == null ? L.t(packName + " 받기", "Get " + packName) : L.t(packName + " 업데이트 확인", "Check " + packName + " for updates");
         ProgressBox box = new ProgressBox(activity, title, L.t("GitHub에서 최신 팩을 찾는 중입니다…", "Looking for the latest pack on GitHub…"));
         background(() -> {
             try {
                 Releases.Pick pick = Releases.latestPack(GitHub.recent(), assetPrefix);
                 if (pick == null) throw new IOException(L.t("GitHub 릴리스에서 팩을 찾지 못했습니다", "No pack found in the GitHub releases"));
-                if (box.cancelled()) return;
-                box.status(pick.asset.name);
+                activity.runOnUiThread(() -> {
+                    if (box.cancelled() || !box.alive()) return;
+                    box.finish();
+                    confirmPack(activity, pick, assetPrefix, packName, installedVersion, title, install, done);
+                });
+            } catch (IOException e) {
+                fail(activity, box, e);
+            }
+        });
+    }
+
+    /** 찾은 팩을 받을지 묻는다. 설치한 팩이 이미 최신이면 그렇다고 알린다. */
+    private <T> void confirmPack(Activity activity, Releases.Pick pick, String assetPrefix, String packName, String installedVersion,
+                                 String title, Function<InputStream, T> install, Consumer<T> done) {
+        String version = Releases.packVersion(pick.asset.name, assetPrefix);
+        String size = pick.asset.size > 0 ? String.format(Locale.ROOT, "%.1fMB", pick.asset.size / 1048576.0) : "";
+        if (installedVersion != null && !installedVersion.isEmpty() && Releases.compareVersions(version, installedVersion) <= 0) {
+            AppTheme.dialogBuilder(activity)
+                    .setTitle(L.t("이미 최신 버전입니다.", "You're up to date."))
+                    .setMessage(L.t("이미 최신 버전의 " + packName + "을 사용 중입니다. (" + installedVersion + ")",
+                            "You're already using the latest " + packName + ". (" + installedVersion + ")"))
+                    .setPositiveButton(L.t("확인", "OK"), null)
+                    .show();
+            return;
+        }
+        String sizeNote = size.isEmpty() ? "" : " (" + size + ")";
+        String message;
+        String action;
+        if (installedVersion != null) {
+            message = L.t(packName + "에 업데이트가 있습니다." + sizeNote + " 업데이트하시겠습니까?",
+                    "An update is available for the " + packName + "." + sizeNote + " Update now?")
+                    + "\n\n" + L.t("지금 버전 ", "Current version ") + (installedVersion.isEmpty() ? "?" : installedVersion)
+                    + L.t(" → 새 버전 ", " → New version ") + version;
+            action = L.t("업데이트", "Update");
+        } else {
+            message = L.t("버전 ", "Version ") + version + sizeNote + "\n\n"
+                    + L.t(packName + "을 받아서 설치하시겠습니까?", "Download and install the " + packName + "?");
+            action = L.t("받기", "Download");
+        }
+        AppTheme.dialogBuilder(activity)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton(action, (d, w) -> downloadPack(activity, pick, title, install, done))
+                .setNegativeButton(L.t("취소", "Cancel"), null)
+                .show();
+    }
+
+    /** 팩을 받으면서 설치한다 (팩 검사에 실패하거나 취소하면 지금 팩은 그대로 남는다). */
+    private <T> void downloadPack(Activity activity, Releases.Pick pick, String title,
+                                  Function<InputStream, T> install, Consumer<T> done) {
+        ProgressBox box = new ProgressBox(activity, title, pick.asset.name);
+        box.status(pick.asset.name);
+        background(() -> {
+            try {
                 T result;
                 try (GitHub.Download in = GitHub.download(pick.asset)) {
                     box.track(in);
-                    result = install.apply(in);   // 받으면서 설치한다 (팩 검사에 실패하면 지금 팩은 그대로 남는다)
+                    result = install.apply(in);
                 }
                 activity.runOnUiThread(() -> {
                     if (box.cancelled()) {

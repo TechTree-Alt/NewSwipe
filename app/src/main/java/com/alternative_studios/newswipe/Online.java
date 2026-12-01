@@ -24,14 +24,19 @@ public interface Online {
     void checkForUpdate(Activity activity);
 
     /**
-     * 이름이 {@code assetPrefix-<버전>.zip}인 최신 팩을 GitHub 릴리스에서 찾아 받으면서 install에 흘려 넣는다.
+     * 이름이 {@code assetPrefix-<버전>.zip}인 최신 팩을 GitHub 릴리스에서 찾아, 확인 창을 거쳐 받으면서 install에 흘려 넣는다.
+     * <ul>
+     *   <li>설치하지 않았으면 (installedVersion이 null): 버전과 크기를 보이고 받을지 묻는다.</li>
+     *   <li>설치했으면: 더 새 팩이 없으면 '이미 최신 버전입니다.'를, 있으면 크기와 함께 업데이트할지 묻는다.</li>
+     * </ul>
      * install은 백그라운드 스레드에서 불리며 예외를 던지지 않고 결과를 돌려준다. done은 UI 스레드에서 그 결과로 불린다.
      * 팩을 찾지 못했거나 연결이 실패했거나 사용자가 취소하면 done은 불리지 않고 직접 알린다.
      *
-     * @param title 받는 동안 띄우는 창의 제목 (예: "사전 팩 받기")
+     * @param packName         창에 쓰는 팩 이름 (예: "사전 팩", "일본어 언어 팩")
+     * @param installedVersion 설치한 팩의 버전 (설치하지 않았으면 null)
      */
-    <T> void downloadPack(Activity activity, String assetPrefix, String title,
-                          Function<InputStream, T> install, Consumer<T> done);
+    <T> void getPack(Activity activity, String assetPrefix, String packName, String installedVersion,
+                     Function<InputStream, T> install, Consumer<T> done);
 
     /** 설정 화면이 다시 보일 때 (예: 시스템 설정에서 앱 설치를 허용하고 돌아왔을 때 받아 둔 업데이트를 이어서 설치한다). */
     default void onResume(Activity activity) {
