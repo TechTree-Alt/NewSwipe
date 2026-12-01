@@ -3200,9 +3200,11 @@ public final class SettingsActivity extends Activity {
             box.addView(note(installed == 0
                     ? L.t("언어 팩을 설치하면 다른 언어를 입력할 수 있습니다. 현재 일본어와 중국어 입력을 실험적으로 지원합니다.",
                     "Install a language pack to type in other languages. Japanese and Chinese input are currently supported experimentally.")
-                    : L.t("다른 언어의 언어 팩도 설치할 수 있습니다.", "You can install language packs for other languages too.")));
+                    : L.t("다른 언어 팩을 추가로 설치할 수 있습니다. 업데이트된 언어 팩을 설치하면 자동으로 해당 언어가 새 팩으로 바뀝니다.",
+                    "You can install packs for other languages too. Installing an updated language pack automatically replaces that language's pack.")));
         } else {
-            box.addView(note(L.t("같은 언어의 팩을 다시 설치하면 새 팩으로 바뀝니다.", "Installing a pack for the same language replaces the current one.")));
+            box.addView(note(L.t("업데이트된 언어 팩을 설치하면 자동으로 해당 언어가 새 팩으로 바뀝니다.",
+                    "Installing an updated language pack automatically replaces that language's pack.")));
         }
         box.addView(button(L.t("언어 팩 받기", "Get language packs"),
                 v -> openUrl(SOURCE_URL + "/releases?q=ja-standard&expanded=true")));   // 일본어·중국어 팩이 함께 든 릴리스
