@@ -295,7 +295,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     public void onCreate() {
         setTheme(R.style.Theme_NewSwipe_Ime);   // super.onCreate()보다 먼저 지정해야 키보드 창에 적용된다.
         super.onCreate();
-        L.init(this);   // 앱 언어 (Android 12 이하)
+        L.init(this);   // 앱 언어
         // 키보드 창의 창 장식(decor)이 시스템 바 높이만큼 스스로 안쪽 여백을 두지 않게 한다. 하단 바 자리는
         // 입력 뷰의 root만 비운다 (applySystemInsets). Android 15 이상에서 edge-to-edge가 강제되면 시스템이 이미 이렇게 하므로
         // 이 호출은 아무 일도 하지 않지만, 강제되지 않는 경우(제조사 설정 등)에도 두 겹으로 비우지 않게 모든 버전에서 부른다.
@@ -1017,6 +1017,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     @Override
     public void onConfigurationChanged(android.content.res.Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        L.init(this);   // 기기 언어나 앱별 언어가 바뀌었을 수 있다
         floatWindowPx = -1;   // 화면 크기·방향이 바뀌었을 수 있다
         recheckSystemInsets();   // 폴더블을 접고 펴거나 화면을 돌리거나 탐색 방법을 바꾸면 하단 바 자리가 달라진다
         hwKeyboardConnected = findHwKeyboard();   // 외장 키보드를 연결하거나 뺐다

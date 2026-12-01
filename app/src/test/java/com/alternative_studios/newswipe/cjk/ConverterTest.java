@@ -277,6 +277,35 @@ public class ConverterTest {
         }
     }
 
+    @Test
+    public void packLanguageIsReadFromManifest() throws IOException {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("cjkpack").toFile();
+        try {
+            // 언어를 정하지 않고 설치하면 팩에 적힌 언어로 들어간다
+            CjkPack.Info info = CjkPack.install(new ByteArrayInputStream(zip("ja", CjkTestData.bytes(CjkTestData.JA))), dir, null);
+            assertEquals("ja", info.lang);
+            assertTrue(CjkPack.installed(dir, CjkComposer.JA) != null);
+            // 한국어 사전 팩(convert.bin 없음)은 설치하지 않고, 부른 쪽이 안내할 수 있게 언어를 알린다
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(b)) {
+                z.putNextEntry(new java.util.zip.ZipEntry("manifest.properties"));
+                z.write("format=1\nlang=ko\nname=ko\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                z.putNextEntry(new java.util.zip.ZipEntry("words.bin"));
+                z.write(1);
+            }
+            try {
+                CjkPack.install(new ByteArrayInputStream(b.toByteArray()), dir, null);
+                fail();
+            } catch (CjkPack.OtherLanguageException expected) {
+                assertEquals("ko", expected.lang);
+            }
+            assertTrue(CjkPack.installed(dir, CjkComposer.JA) != null);   // 실패해도 설치된 팩은 그대로
+        } finally {
+            for (java.io.File f : java.nio.file.Files.walk(dir.toPath()).sorted(java.util.Comparator.reverseOrder())
+                    .map(java.nio.file.Path::toFile).toArray(java.io.File[]::new)) f.delete();
+        }
+    }
+
     private static byte[] zip(String lang, byte[] dict) throws IOException {
         java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
         try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(b)) {

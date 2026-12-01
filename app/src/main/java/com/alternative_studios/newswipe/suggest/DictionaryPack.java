@@ -147,7 +147,7 @@ public final class DictionaryPack {
         Properties p = readProperties(new File(into, MANIFEST));
         String lang = p.getProperty("lang");
         if ("ja".equals(lang) || "zh".equals(lang)) {
-            throw new InvalidPackException(L.t("일본어·중국어 사전 팩입니다. 설정 › 실험실의 일본어·중국어 자판에서 가져와 주세요", "This is a Japanese/Chinese dictionary pack. Import it from the Japanese or Chinese keyboard in Settings › Labs"));
+            throw new InvalidPackException(L.t("일본어·중국어 언어 팩입니다. 설정 › 실험실 › 추가 언어 입력의 '언어 팩 설치하기'로 설치해 주세요", "This is a Japanese/Chinese language pack. Install it with 'Install language pack' in Settings › Labs › Additional languages"));
         }
         if (!dict) throw new InvalidPackException(L.t("단어 사전(" + DICT + ")이 없습니다", "Missing word dictionary (" + DICT + ")"));
 
