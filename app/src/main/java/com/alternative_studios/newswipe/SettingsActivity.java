@@ -52,8 +52,8 @@ public final class SettingsActivity extends Activity {
 
     /** 하위 메뉴를 열 때 넘기는 값. 없으면 첫 화면이다. */
     static final String EXTRA_SECTION = "section";
-    /** 번역 설정이 있는 메뉴 (키보드의 번역 줄에서 키가 없을 때 연다). */
-    static final String SECTION_TRANSLATE = "clipemoji";
+    /** 번역 메뉴 (키보드의 번역 줄에서 키가 없을 때 연다). 온라인 기능이라 쓸 수 있을 때만 메뉴에 보인다. */
+    static final String SECTION_TRANSLATE = "translate";
     /** 검색 결과로 열 때 스크롤해서 깜빡일 항목의 이름 (화면에 보이는 글자). */
     static final String EXTRA_HIGHLIGHT = "highlight";
     /** 키보드 사용자화에서 열 영역·키 (검색 결과에서 들어올 때): EDITOR_PART로 시작하는 검색 화면 id. */
@@ -105,6 +105,7 @@ public final class SettingsActivity extends Activity {
         super.onCreate(savedInstanceState);
         AppTheme.applyFonts(this);   // Nothing 모드: 화면의 기본 글꼴 (화면을 만들기 전에)
         prefs = new Prefs(this);
+        translateMenu = Edition.online(prefs) != null;
         // 설정 화면은 세로로 고정이지만(매니페스트), 키보드 사용자화와 한 손 모드는 화면을 돌려 가며 그 방향의 미리보기와 설정을 볼 수 있다.
         String openId = getIntent().getStringExtra(EXTRA_SECTION);
         if (KEYBOARD.equals(openId) || "onehand".equals(openId)) {
@@ -292,7 +293,21 @@ public final class SettingsActivity extends Activity {
     static final String LANGUAGES = "languages";
 
     /** 하위 메뉴 정의: {id, 제목, 설명}. */
+    /**
+     * 번역 메뉴를 보일지: 온라인 기능이라 {@link Edition#online}이 있을 때만 (화면을 만들 때마다 정한다. 인터넷 연결 권한을 바꾸면
+     * 화면을 다시 만든다).
+     */
+    private static boolean translateMenu;
+
     private static String[][] sections() {
+        String[][] all = sectionsAll();
+        if (translateMenu) return all;
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        for (String[] s : all) if (!SECTION_TRANSLATE.equals(s[0])) out.add(s);
+        return out.toArray(new String[0][]);
+    }
+
+    private static String[][] sectionsAll() {
         return new String[][]{
             {LANGUAGES, L.t("언어", "Languages"), L.t("입력 언어, 앱 언어", "Input languages, app language")},
             {KEYBOARD, L.t("키보드 사용자화", "Customize keyboard"), L.t("자판 배열, 모양, 입력, 길게 누르기, 밀기", "Layout, look, input, long press, swipe")},
@@ -300,6 +315,7 @@ public final class SettingsActivity extends Activity {
             {"feedback", L.t("소리 및 진동", "Sound & vibration"), L.t("키를 누를 때의 진동과 소리", "Vibration and sound when you press keys")},
             {"words", L.t("추천, 학습 및 완성", "Suggestions, learning & autofill"), L.t("단어 추천, 학습, 단축어, 자동 완성", "Word suggestions, learning, text shortcuts, autofill")},
             {"clipemoji", L.t("클립보드 및 이모지", "Clipboard & emoji"), L.t("클립보드 기록, 편집 버튼, 이모지 크기·추천", "Clipboard history, edit buttons, emoji size and suggestions")},
+            {SECTION_TRANSLATE, L.t("번역", "Translation"), L.t("번역 엔진, API 키, 언어", "Translation engine, API key, languages")},
             {"onehand", L.t("한 손 모드", "One-handed mode"), L.t("자판 폭·키 높이, 아래쪽 여백", "Keyboard width, key height, bottom padding")},
             {"backup", L.t("백업 및 복원", "Backup & restore"), L.t("모든 설정을 파일로 저장하거나 불러오기", "Save all settings to a file or load them")},
             {"lab", L.t("실험실", "Labs"), L.t("추가 언어 입력, 외장 키보드, 떠 있는 키보드", "Additional languages, physical keyboard, floating keyboard")},
@@ -352,6 +368,7 @@ public final class SettingsActivity extends Activity {
             case "theme": buildTheme(); break;
             case "words": buildWords(); break;
             case "clipemoji": buildTools(); break;
+            case SECTION_TRANSLATE: buildTranslate(); break;
             case LEARNED: buildLearned(); break;
             case BLOCKED: buildBlocked(); break;
             case "feedback": buildFeedback(); break;
@@ -583,6 +600,7 @@ public final class SettingsActivity extends Activity {
             case "feedback": return L.t("소리 & 진동", "sound");
             case "words": return L.t("추천", "suggestions");
             case "clipemoji": return L.t("클립보드", "clipboard");
+            case SECTION_TRANSLATE: return L.t("번역", "translation");
             case "onehand": return L.t("한 손 모드", "one-handed mode");
             case "backup": return L.t("백업 및 복원", "backup & restore");
             case "lab": return L.t("실험실", "labs");
@@ -4941,25 +4959,24 @@ public final class SettingsActivity extends Activity {
         LinearLayout emoji = section(L.t("이모지", "Emoji"));
         emoji.addView(emojiSizeRow());
         emoji.addView(toggle(L.t("이모지 추천", "Emoji suggestions"), L.t("이모지 창을 열면 커서 앞 12단어와 뒤 6단어에 맞는 이모지를 보여 줍니다.", "When you open the emoji panel, shows emoji that match the text around the cursor (12 words before, 6 after)."), Prefs.EMOJI_SUGGEST, prefs.emojiSuggest()));
-        addTranslateSection();
     }
 
     // ---------------------------------------------------------------- 번역 (온라인 기능)
 
     /**
-     * '클립보드 및 이모지'의 번역 섹션. 온라인 기능이라 {@link Edition#online}이 null이면(오프라인 판, 인터넷 연결을 끔) 보이지 않는다.
+     * 번역 메뉴. 온라인 기능이라 {@link Edition#online}이 null이면(오프라인 판, 인터넷 연결을 끔) 메뉴에 없고, 열려도 비어 있다.
      * 번역 엔진(Microsoft Translator 기본, DeepL)을 고르고, 고른 엔진의 키(와 Microsoft는 지역)를 넣는다. 키는 엔진마다
      * 설정 파일과 따로 저장한다 ({@link TranslateKey}: 내보내기·되돌리기에 섞이지 않게).
      */
-    private void addTranslateSection() {
+    private void buildTranslate() {
         Online online = Edition.online(prefs);
         if (online == null) return;
         String engine = prefs.translateEngine();
-        LinearLayout t = section(L.t("번역", "Translation"));
+        LinearLayout t = section(L.t("번역 엔진", "Translation engine"));
         t.addView(note(L.t("도구 막대의 번역 버튼을 누르면 자판 위에 번역 줄이 열립니다. 글을 친 뒤 엔터를 누르면 번역해 입력란에 넣습니다 "
-                        + "(원문이 빈 상태에서 엔터를 누르면 원래 엔터). 원문 아래의 칩을 누르면 가장 최근에 복사한 글이나 입력란에서 선택한 글을 바로 번역합니다. 번역에는 고른 번역 엔진의 본인 API 키가 필요합니다.",
+                        + "(원문이 빈 상태에서 엔터를 누르면 원래 엔터). 원문 아래의 칩으로 클립보드에서 골라, 또는 가장 최근에 복사한 글이나 입력란에서 선택한 글을 바로 번역하고, 방금 넣은 번역을 되돌릴 수 있습니다. 번역에는 고른 번역 엔진의 본인 API 키가 필요합니다.",
                 "Tap the translate button on the toolbar to open the translation bar above the keys. Type, then press Enter to "
-                        + "translate it and put it into the field (Enter with nothing typed works as a normal Enter). The chips below the source text translate the text you copied last or the text selected in the field right away. Translation needs your own "
+                        + "translate it and put it into the field (Enter with nothing typed works as a normal Enter). With the chips below the source text you can translate something from the clipboard, the text you copied last or the text selected in the field right away, and undo the last translation. Translation needs your own "
                         + "API key for the engine you choose.")));
         String[] engines = TranslateEngines.ALL;
         String[] engineNames = new String[engines.length];
@@ -4984,6 +5001,7 @@ public final class SettingsActivity extends Activity {
         if (TranslateEngines.DEEPL.equals(engine)) {
             t.addView(button(L.t("사용량 확인", "Check usage"), v -> checkTranslateKey(online, engine)));
         }
+        t = section(L.t("언어", "Languages"));
         t.addView(translateLanguageRow(L.t("내 언어", "My language"), true));
         t.addView(translateLanguageRow(L.t("번역할 언어", "Translate into"), false));
         t.addView(note(L.t("방향 버튼(KO ⇄ EN)을 누르면 자동 → 내 언어에서 → 번역할 언어에서 순서로 바뀝니다. 자동은 번역할 언어로 쓴 글이면 "
@@ -5786,6 +5804,7 @@ public final class SettingsActivity extends Activity {
             case "theme": return Icons.MENU_THEME;
             case "words": return Icons.MENU_WORDS;
             case "clipemoji": return Icons.CLIPBOARD;
+            case SECTION_TRANSLATE: return Icons.TRANSLATE;
             case "feedback": return Icons.MENU_SOUND;
             case "backup": return Icons.MENU_BACKUP;
             case "lab": return Icons.MENU_LAB;

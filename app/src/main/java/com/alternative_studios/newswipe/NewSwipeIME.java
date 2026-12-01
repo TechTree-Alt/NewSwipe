@@ -388,13 +388,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                     emojiPanel.setPinned(EmojiRepository.parseRecent(prefs.pinnedEmoji()));
                 }
                 // '고정 항목 분리'는 키보드를 다시 만들 필요는 없고, 떠 있는 클립보드 창만 바로 다시 그린다.
-                if (Prefs.CLIPBOARD_SPLIT_PINNED.equals(key) && clipPanel != null && panel == PANEL_CLIPBOARD) {
+                if (Prefs.CLIPBOARD_SPLIT_PINNED.equals(key) && clipPanel != null && clipShown()) {
                     refreshClipboard();
                 }
                 // 클립보드 고급 설정(개수·시간 한도)이 바뀌면 기록에 적용하고, 떠 있는 클립보드 창을 다시 그린다.
                 if ((key == null || Prefs.isClipboardLimitKey(key)) && clipHistory != null) {
                     prefs.applyClipboardLimits(clipHistory);
-                    if (clipPanel != null && panel == PANEL_CLIPBOARD) refreshClipboard();
+                    if (clipPanel != null && clipShown()) refreshClipboard();
                 }
                 if (key == null || Prefs.HW_TOOLBAR.equals(key)) {
                     updateInputViewShown();
@@ -450,7 +450,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 suggester.release();
                 warmingKo = warmingEn = false;
                 runIo(this::releaseLearned);
-                if (panel != PANEL_CLIPBOARD) runIo(clipHistory::release);
+                if (!clipShown()) runIo(clipHistory::release);
             }
         }
     }
@@ -761,6 +761,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         topSlot.addView(searchBar);
         translateBar = null;   // 번역 줄은 처음 열 때 만든다 (ensureTranslateBar)
         translateChips = null;
+        translateClipOpen = false;   // 클립보드 창도 새로 만든다
         translateText = null;
         forgetBar = null;   // 도구 막대의 확인 줄은 필요할 때 만든다 (새 화면에는 아직 없다)
         column.addView(topSlot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, toolbarHeight));
@@ -2905,6 +2906,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     private void showPanel(int p) {
         final int was = panel;
+        translateClipOpen = false;   // 번역 줄 아래의 클립보드 창은 다른 창으로 가면 닫힌다 (아래에서 창 보이기를 다시 정한다)
         dismissForgetDialog();   // 삭제 확인 줄이 다른 화면(검색창 등) 위에 남지 않게
         if (p != PANEL_SEARCH && panel == PANEL_SEARCH) {
             composer.reset();
@@ -3053,7 +3055,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         boolean full = fullPanel(panel);
         // 외장 키보드로 도구 막대만 보일 때는 자판 자리를 비운다. 이모지·클립보드 창은 그때도 원래 크기로 연다.
         boolean barOnly = toolbarOnlyNow();
-        keyboard.setVisibility(full || barOnly ? View.GONE : View.VISIBLE);
+        // 번역 줄 아래에 클립보드 창을 열었으면 자판과 칩 줄 자리를 클립보드 창이 쓴다 (전체 높이는 그대로).
+        boolean translateClip = translateClipOpen && panel == PANEL_TRANSLATE;
+        keyboard.setVisibility(full || barOnly || translateClip ? View.GONE : View.VISIBLE);
         // '자판 아래에 두기'에서는 도구 막대를 맨 아래 키 줄 바로 밑에 붙이고, 자판의 아래쪽 여백은 도구 막대 밑으로 옮긴다
         // (전체 높이는 그대로다). 도구 막대가 안 보이거나 자판이 없으면 여백은 자판에 그대로 둔다.
         int padB = Ui.dp(this, padPrefs().padBottomDp());
@@ -3078,14 +3082,16 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 topSlot.setLayoutParams(slp);
             }
         }
-        int h = barOnly ? 0 : (full ? keyboardHeight : kbH) - gap - gapTop + (full ? barSlotHeight() : 0);
+        int h = barOnly ? 0 : (full ? keyboardHeight : kbH) - gap - gapTop + (full ? barSlotHeight() : 0)
+                + (translateClip ? translateStripHeight() : 0);
         ViewGroup.LayoutParams lp = content.getLayoutParams();
         if (lp != null && lp.height != h) {
             lp.height = h;
             content.setLayoutParams(lp);
         }
         if (emojiPanel != null) setHeight(emojiPanel, keyboardHeight + barSlotHeight());
-        if (clipPanel != null) setHeight(clipPanel, keyboardHeight + barSlotHeight());
+        if (clipPanel != null) setHeight(clipPanel, translateClip ? h : keyboardHeight + barSlotHeight());
+        if (translateChips != null && panel == PANEL_TRANSLATE) translateChips.setVisibility(translateClip ? View.GONE : View.VISIBLE);
         if (textEditPanel != null) setHeight(textEditPanel, keyboardHeight + barSlotHeight());
         // 자판 위에 도구 막대가 있으면 키 미리보기가 그 위까지 올라갈 수 있다 (아래에 두었거나 껐으면 자판 안에서 멈춘다).
         keyboard.setOverflowTop(panel == PANEL_SEARCH ? toolbarHeight + resultStripHeight()
@@ -3115,7 +3121,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             if (content != null) content.removeView(emojiPanel);
             emojiPanel = null;
         }
-        if (clipPanel != null && clipPanelTop != toolbarHeight && panel != PANEL_CLIPBOARD) releaseClipboard();
+        if (clipPanel != null && clipPanelTop != toolbarHeight && !clipShown()) releaseClipboard();
         if (textEditPanel != null && textEditPanelTop != toolbarHeight && panel != PANEL_TEXT_EDIT) releaseTextEdit();
     }
 
@@ -6434,6 +6440,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private TextView translateNote;
     /** 되돌리기 칩 (원문 아래 줄 오른쪽 끝)과, 칩 양옆의 빈 자리 (복사한 글·선택 칩을 가운데에 모은다). */
     private EditChip translateUndoChip;
+    /** 클립보드 칩 (원문 아래 줄 왼쪽 끝): 번역 줄은 그대로 두고 그 아래에 클립보드 창을 연다. */
+    private EditChip translateClipboardChip;
+    /** 번역 줄 아래에 클립보드 창을 열어 두었는지 (창은 그대로 PANEL_TRANSLATE). 항목을 누르면 그 글을 바로 번역한다. */
+    private boolean translateClipOpen;
     private View translateChipGapL, translateChipGapR;
     /** 방금 넣은 번역 {넣은 글, 원문, 그 번역문이 바꾼 선택한 글("" = 없음)}. 되돌릴 것이 없으면 null. */
     private String[] translateUndo;
@@ -6798,6 +6808,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateClipChip.setVisibility(!note && translateClipText != null ? View.VISIBLE : View.GONE);
         translateSelChip.setVisibility(!note && translateSelectionShown ? View.VISIBLE : View.GONE);
         translateUndoChip.setVisibility(!note && translateUndo != null ? View.VISIBLE : View.GONE);
+        translateClipboardChip.setVisibility(note ? View.GONE : View.VISIBLE);
         translateChipGapL.setVisibility(note ? View.GONE : View.VISIBLE);
         translateChipGapR.setVisibility(note ? View.GONE : View.VISIBLE);
     }
@@ -6944,7 +6955,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 // '선택 내용 번역' 칩 자리를 먼저 남기고, 복사한 글 칩은 남은 폭 안에서 내용만큼만 (길면 …로 줄인다).
                 int full = MeasureSpec.getSize(widthSpec);
                 int room = full - getPaddingLeft() - getPaddingRight();
-                for (View fixed : new View[]{translateSelChip, translateUndoChip}) {
+                for (View fixed : new View[]{translateClipboardChip, translateSelChip, translateUndoChip}) {
                     if (fixed.getVisibility() == GONE) continue;
                     LinearLayout.LayoutParams sl = (LinearLayout.LayoutParams) fixed.getLayoutParams();
                     room -= sl.width + sl.leftMargin + sl.rightMargin;
@@ -6961,7 +6972,21 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateChips.setGravity(Gravity.CENTER);
         translateChips.setPadding(toolbar.getPaddingLeft(), 0, toolbar.getPaddingRight(), 0);
         translateChips.setVisibility(View.GONE);
-        // [빈 자리][복사한 글][선택 내용 번역][빈 자리][되돌리기]: 앞의 두 칩은 남는 자리 가운데에, 되돌리기는 오른쪽 끝.
+        // [클립보드][빈 자리][복사한 글][선택 내용 번역][빈 자리][되돌리기]: 클립보드는 왼쪽 끝, 되돌리기는 오른쪽 끝,
+        // 가운데 두 칩은 남는 자리의 가운데에.
+        translateClipboardChip = new EditChip(this, Icons.CLIPBOARD, L.t("클립보드", "Clipboard"),
+                theme.text, theme.key, theme.keyPressed);
+        Neu.apply(translateClipboardChip, theme, theme.key, Ui.chipRadius(this));
+        if (theme.metro) translateClipboardChip.setPressedInk(theme.onAccent);
+        translateClipboardChip.setContentDescription(L.t("클립보드에서 골라 번역", "Pick from the clipboard to translate"));
+        translateClipboardChip.setOnClickListener(v -> {
+            feedback.onToolbar();
+            openTranslateClipboard();
+        });
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(translateClipboardChip.wrapWidth(),
+                Ui.chipHeight(this, toolbarHeight));
+        blp.leftMargin = blp.rightMargin = Ui.dp(this, 2);
+        translateChips.addView(translateClipboardChip, blp);
         translateChipGapL = new View(this);
         translateChips.addView(translateChipGapL, new LinearLayout.LayoutParams(0, 1, 1f));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, toolbarHeight);
@@ -7016,6 +7041,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         setHeight(translateClipChip, toolbarHeight);
         setHeight(translateSelChip, chipH);
         setHeight(translateUndoChip, chipH);
+        setHeight(translateClipboardChip, chipH);
     }
 
     // ---------------------------------------------------------------- 클립보드
@@ -7068,7 +7094,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         runIo(() -> {
             clipHistory.add(s, now);
             main.post(() -> {
-                if (panel == PANEL_CLIPBOARD) refreshClipboard();
+                if (clipShown()) refreshClipboard();
             });
         });
     }
@@ -7099,7 +7125,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             if (id == null) return;
             clipHistory.addImage(id, mime, now);
             main.post(() -> {
-                if (panel == PANEL_CLIPBOARD) refreshClipboard();
+                if (clipShown()) refreshClipboard();
             });
         });
     }
@@ -7140,6 +7166,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     @Override
     public void onClipPaste(String text) {
         feedback.onKey(null);
+        if (translateClipOpen) {   // 번역 줄의 클립보드: 닫고 그 글을 원문에 넣어 바로 번역한다
+            closeTranslateClipboard();
+            translateFrom(text, false);
+            return;
+        }
         pasteText(text);
         closeClipboardAfterUse();
     }
@@ -7147,6 +7178,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     @Override
     public void onClipPasteImage(ClipboardHistory.Item item) {
         feedback.onKey(null);
+        if (translateClipOpen) {
+            closeTranslateClipboard();
+            translateNotice(L.t("이미지는 번역할 수 없습니다", "Images can't be translated"));
+            return;
+        }
         pasteImage(item);
         closeClipboardAfterUse();
     }
@@ -7231,7 +7267,39 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     @Override
     public void onClipBack() {
+        if (translateClipOpen) {
+            closeTranslateClipboard();
+            return;
+        }
         showPanel(clipReturnPanel);
+    }
+
+    /** 클립보드 창이 보이는지 (클립보드 창, 또는 번역 줄 아래에 연 클립보드). */
+    private boolean clipShown() {
+        return panel == PANEL_CLIPBOARD || (translateClipOpen && panel == PANEL_TRANSLATE);
+    }
+
+    /** 번역 줄의 클립보드 칩: 번역 줄은 그대로 두고 그 아래(자판과 칩 줄 자리)에 클립보드 창을 연다. */
+    private void openTranslateClipboard() {
+        if (panel != PANEL_TRANSLATE || content == null) return;
+        commitComposing();   // 조합 중인 글자는 원문에 확정해 둔다
+        ensureClipPanel();
+        translateClipOpen = true;
+        keyboard.cancelAll();
+        clipPanel.setVisibility(View.VISIBLE);
+        refreshClipboard();
+        updatePanelSizes();
+    }
+
+    private void closeTranslateClipboard() {
+        if (!translateClipOpen) return;
+        translateClipOpen = false;
+        if (clipPanel != null) {
+            clipPanel.dismissDialog();
+            clipPanel.setVisibility(View.GONE);
+        }
+        updatePanelSizes();
+        updateTranslateChips();
     }
 
     // ---------------------------------------------------------------- 텍스트 편집 창

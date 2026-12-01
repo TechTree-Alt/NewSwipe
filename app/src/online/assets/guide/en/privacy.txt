@@ -9,7 +9,7 @@ For keyboard features, the information below is kept in on-device storage that o
 · Recent and pinned emoji
 · Installed language packs: Japanese and Chinese language packs installed in 'Additional languages' (the file you chose, or the pack downloaded from GitHub with 'Get language packs')
 · Imported Korean dictionary pack: the dictionary data from the file you chose in 'Korean dictionary > Import dictionary pack' (the file you chose, or the pack downloaded from GitHub with 'Get dictionary pack')
-· Translation engine API key: the key you entered in 'Clipboard & emoji > Translation' (and the resource's region for Microsoft Translator). It is stored apart from the settings file, so it is not included in settings export files, and you can remove it on the same screen.
+· Translation engine API key: the key you entered in 'Translation' (and the resource's region for Microsoft Translator). It is stored apart from the settings file, so it is not included in settings export files, and you can remove it on the same screen.
 · Clipboard history: when 'Save clipboard history' is on, up to {CLIP_MAX} recently copied or cut texts and images (up to {CLIP_IMAGES} images when 'Save images' is on, each kept as the original and a small preview). Unpinned items, including image files, are deleted after {CLIP_HOURS} hours, and copies marked as sensitive, such as passwords, are not saved.
 
 System app data backup (cloud backup) is also turned off, so this information never leaves through backups.
@@ -27,7 +27,7 @@ On password and email fields, word suggestions, autocorrect and word learning ar
 ## Deleting it yourself
 · Learned words: one by one in 'Suggestions, learning & autofill > View learned words', or all at once with 'Delete all learned words' (Korean typing history is deleted too). You can also long-press a word on the suggestion bar to delete it.
 · Clipboard history: 'Clipboard & emoji > Delete all clipboard history'
-· Translation engine API key: 'Remove' in 'Clipboard & emoji > Translation > API key'
+· Translation engine API key: 'Remove' in 'Translation > API key'
 · All information: System settings > Apps > NewSwipe > Storage > Clear data
 
 ## Backup files
