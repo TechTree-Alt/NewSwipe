@@ -4761,11 +4761,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         showNotice(text, KeyboardNotice.TOAST_MS, true);
     }
 
-    /** 토스트 대신 쓰는 알림 (longer면 토스트의 긴 시간). */
-    private void notice(CharSequence text, boolean longer) {
-        showNotice(text, longer ? KeyboardNotice.TOAST_LONG_MS : KeyboardNotice.TOAST_MS, true);
-    }
-
     private void showNotice(CharSequence text, long showMs, boolean speak) {
         android.view.Window w = getWindow() != null ? getWindow().getWindow() : null;
         android.os.IBinder token = w != null ? w.getAttributes().token : null;
@@ -4781,7 +4776,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (notice == null) notice = new KeyboardNotice(this);
         if (notice.show(w != null ? w.getWindowManager() : null, token, text, bottom, showMs, speak)) return;
         // 창을 붙이지 못한 기기에서만
-        Toast.makeText(this, text, showMs > KeyboardNotice.TOAST_MS ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
     }
 
     private int dpToPx(int dp) {
@@ -5333,7 +5328,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (!acceptsContent(getCurrentInputEditorInfo(), mime)) {
             commitComposing();
             if (!ic.performContextMenuAction(android.R.id.paste)) {
-                notice(L.t("이 입력란에는 이미지를 붙여 넣을 수 없습니다", "Images can't be pasted into this field"));
+                notice(L.t("여기에는 이미지를 붙여넣을 수 없습니다", "Can't paste images here"));
             }
             return;
         }
@@ -5347,7 +5342,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 if (item != null) {
                     pasteImage(item);
                 } else {
-                    notice(L.t("이미지를 붙여 넣지 못했습니다", "Couldn't paste the image"));
+                    notice(L.t("이미지 붙여넣기 실패", "Couldn't paste image"));
                 }
             });
         });
@@ -5458,8 +5453,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                     usageHistory.remove(word);
                     userWords.block(word, lang);
                     main.post(() -> {
-                        notice(L.t("'" + word + "'의 입력 기록을 지웠습니다. 다시 학습하지 않습니다",
-                                "Deleted the typing history of '" + word + "'. It won't be learned again"));
+                        notice(L.t("'" + word + "' 기록을 지웠습니다 (다시 학습 안 함)", "Cleared '" + word + "' (won't relearn)"));
                         updateSuggestions();
                     });
                 });
@@ -5469,7 +5463,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 }
                 return true;
             }
-            notice(L.t("기본 사전의 단어라 지울 수 없습니다", "This word is in the built-in dictionary and can't be deleted"));
+            notice(L.t("기본 사전 단어는 지울 수 없습니다", "Built-in words can't be deleted"));
             return true;
         }
         feedback.onKey(null);
@@ -5477,8 +5471,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             userWords.forget(word, lang);
             if (lang) usageHistory.remove(word);
             main.post(() -> {
-                notice(L.t("'" + word + "'" + WordSuggester.objectParticle(word) + " 지웠습니다. 다시 학습하지 않습니다",
-                        "Deleted '" + word + "'. It won't be learned again"));
+                notice(L.t("'" + word + "'" + WordSuggester.objectParticle(word) + " 지웠습니다 (다시 학습 안 함)", "Deleted '" + word + "' (won't relearn)"));
                 updateSuggestions();
             });
         });
@@ -5857,7 +5850,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void insertLastEmoji() {
         List<String> recent = EmojiRepository.parseRecent(prefs.recentEmoji());
         if (recent.isEmpty()) {
-            notice(L.t("최근 사용한 이모지가 없습니다", "No recent emoji"));
+            notice(L.t("최근 이모지 없음", "No recent emoji"));
             return;
         }
         onEmoji(recent.get(0));
@@ -5867,7 +5860,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void insertFirstPinnedEmoji() {
         List<String> pinned = EmojiRepository.parseRecent(prefs.pinnedEmoji());
         if (pinned.isEmpty()) {
-            notice(L.t("고정한 이모지가 없습니다", "No pinned emoji"));
+            notice(L.t("고정한 이모지 없음", "No pinned emoji"));
             return;
         }
         onEmoji(pinned.get(0));
@@ -5879,7 +5872,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             ClipboardHistory.Item pinned = clipHistory.firstPinned(System.currentTimeMillis());
             main.post(() -> {
                 if (pinned != null && pinned.isImage()) pasteImage(pinned);
-                else pasteClipOrNotify(pinned == null ? null : pinned.text, L.t("고정한 클립보드 항목이 없습니다", "No pinned clipboard items"));
+                else pasteClipOrNotify(pinned == null ? null : pinned.text, L.t("고정한 클립보드 항목 없음", "No pinned clips"));
             });
         });
     }
@@ -6269,9 +6262,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         // 켜 둔 음성 입력기가 없다: Google 음성 입력(음성 인식 및 합성 앱)을 설치하거나 켜도록 안내한다.
         if (!installed(GOOGLE_SPEECH)) {
-            askOnBar(L.t("음성 입력 앱을 설치할까요?", "Install a voice input app?"), this::openSpeechAppStore);
+            askOnBar(L.t("음성 입력 앱을 설치할까요?", "Install a voice input app?"),
+                    L.t("음성 입력 앱을 설치해 주세요", "Install a voice input app"), this::openSpeechAppStore);
         } else {
-            askOnBar(L.t("Google 음성 입력을 활성화해주세요", "Please turn on Google voice typing"), this::openInputMethodSettings);
+            askOnBar(L.t("Google 음성 입력을 활성화해주세요", "Please turn on Google voice typing"),
+                    L.t("Google 음성 입력을 켜 주세요", "Turn on Google voice typing"), this::openInputMethodSettings);
         }
     }
 
@@ -6287,10 +6282,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** Google 음성 입력을 제공하는 '음성 인식 및 합성(Speech Recognition & Synthesis)' 앱. */
     private static final String GOOGLE_SPEECH = "com.google.android.tts";
 
-    /** 도구 막대에 묻고 확인을 누르면 action을 실행한다. 도구 막대 자리가 가려져 있으면 알림만 띄우고 바로 실행한다. */
-    private void askOnBar(String message, Runnable action) {
-        if (confirmOnBar(message, L.t("확인", "OK"), TextUtils.TruncateAt.END, action)) return;
-        notice(message, true);
+    /**
+     * 도구 막대에 묻고(question) 확인을 누르면 action을 실행한다. 도구 막대 자리가 가려져 있으면 묻지 않고
+     * 짧은 안내(instead: 질문이 아닌 글)만 띄우고 바로 실행한다.
+     */
+    private void askOnBar(String question, String instead, Runnable action) {
+        if (confirmOnBar(question, L.t("확인", "OK"), TextUtils.TruncateAt.END, action)) return;
+        notice(instead);
         action.run();
     }
 
@@ -6686,11 +6684,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void pickImage(ImageSearch.Result r, boolean save) {
         ImageSearch s = imageSearch;
         if (s == null || imagePanel == null) return;
-        if (save && android.os.Build.VERSION.SDK_INT < 29) {
-            // Android 9는 사진 폴더에 쓰려면 저장소 권한이 필요한데, 키보드에서는 권한을 물을 수 없다.
-            notice(L.t("이미지 저장은 Android 10 이상에서 쓸 수 있습니다", "Saving images needs Android 10 or later"));
-            return;
-        }
+        // Android 9는 사진 폴더에 쓰려면 저장소 권한이 필요한데, 키보드에서는 권한을 물을 수 없다: 길게 눌러도 저장하지 않는다.
+        if (save && android.os.Build.VERSION.SDK_INT < 29) return;
         final EditorInfo ei = getCurrentInputEditorInfo();
         final int seq = ++imagePickSeq;
         imagePanel.setBusy(r, save);
@@ -6757,10 +6752,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             }
             // 저장은 결과 창을 닫았어도 끝난 대로 알린다.
             if (name != null) {
-                notice(L.t("기기에 저장했습니다 (Pictures/" + ImageFiles.GALLERY_FOLDER + ")",
-                        "Saved to your device (Pictures/" + ImageFiles.GALLERY_FOLDER + ")"));
+                notice(L.t("Pictures/" + ImageFiles.GALLERY_FOLDER + "에 저장했습니다", "Saved to Pictures/" + ImageFiles.GALLERY_FOLDER));
             } else if (current) {
-                notice(L.t("이미지를 저장하지 못했습니다", "Couldn't save the image"));
+                notice(L.t("저장하지 못했습니다", "Couldn't save image"));
             }
             return;
         }
@@ -6774,7 +6768,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         imagePickFile = null;
         if (file == null) {
             imagePanel.setBusy(null);
-            notice(L.t("이미지를 받지 못했습니다. 다른 이미지를 골라 보세요.", "Couldn't download the image. Try another one."));
+            notice(L.t("이미지를 받지 못했습니다", "Couldn't download image"));
             return;
         }
         pasteImageUri(ClipImageProvider.uri(this, file, mime), mime);
@@ -6942,7 +6936,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         if (Edition.online(prefs) == null) return;   // 버튼이 보이지 않지만 만일을 위해
         if (!translateAllowed()) {
-            notice(L.t("이 입력란에서는 번역을 쓸 수 없습니다", "Translation isn't available in this field"));
+            notice(L.t("여기서는 번역할 수 없습니다", "Can't translate here"));
             return;
         }
         showPanel(PANEL_TRANSLATE);
@@ -7620,7 +7614,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      */
     private void pasteImage(ClipboardHistory.Item item) {
         if (!ClipboardHistory.original(clipHistory.imageDir(), item.text).isFile()) {
-            notice(L.t("이미지 파일을 찾을 수 없습니다", "Image file not found"));
+            notice(L.t("이미지 파일이 없습니다", "Image file missing"));
             refreshClipboard();
             return;
         }
@@ -7644,13 +7638,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (clipboard != null) {
             try {
                 clipboard.setPrimaryClip(ClipData.newUri(getContentResolver(), L.t("이미지", "Image"), uri));
-                notice(L.t("이 입력란은 이미지를 바로 받지 않아 클립보드에 담았습니다. 앱의 붙여넣기 메뉴로 넣어 보세요.", "This field doesn't accept images directly, so the image was copied to the clipboard. Try pasting it from the app's paste menu."), true);
+                notice(L.t("여기에는 이미지를 바로 붙여넣을 수 없어 클립보드에 담았습니다.", "Can't paste images directly here, so it was copied to the clipboard."));
                 return false;
             } catch (RuntimeException ignored) {
                 // 클립보드에 넣지 못하면 아래 안내
             }
         }
-        notice(L.t("이 입력란에는 이미지를 붙여 넣을 수 없습니다", "Images can't be pasted into this field"));
+        notice(L.t("여기에는 이미지를 붙여넣을 수 없습니다", "Can't paste images here"));
         return false;
     }
 
@@ -8024,8 +8018,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             main.post(() -> {
                 if (!ok) {
                     int max = clipHistory.maxPinned();
-                    notice(L.t("클립보드 항목은 " + max + "개까지 고정할 수 있습니다",
-                    "You can pin up to " + max + " clipboard items"));
+                    notice(L.t("최대 " + max + "개까지 고정할 수 있습니다", "Up to " + max + " pins"));
                 }
                 refreshClipboard();
             });

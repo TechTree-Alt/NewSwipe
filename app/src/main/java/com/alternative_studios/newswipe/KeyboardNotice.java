@@ -25,8 +25,8 @@ import android.widget.TextView;
 final class KeyboardNotice {
     /** 한·영 전환 알림처럼 아주 짧은 것. */
     static final long SHORT_MS = 1200;
-    /** 시스템 토스트의 짧은·긴 시간과 같다. */
-    static final long TOAST_MS = 2000, TOAST_LONG_MS = 3500;
+    /** 시스템 토스트의 짧은 시간과 같다 (알림은 짧은 글만 띄운다). */
+    static final long TOAST_MS = 2000;
     private static final long FADE_MS = 150;
 
     private final Context context;
@@ -45,7 +45,7 @@ final class KeyboardNotice {
      *
      * @param token   키보드 창의 토큰 (없으면 띄울 수 없다)
      * @param bottomY 화면 아래 끝에서 알림 아래 끝까지의 거리 (px)
-     * @param showMs  보이는 시간 (SHORT_MS, TOAST_MS, TOAST_LONG_MS)
+     * @param showMs  보이는 시간 (SHORT_MS, TOAST_MS)
      * @param speak   화면 읽기(TalkBack)가 읽어 줄지 (토스트처럼). 한·영 전환처럼 바로 들리는 것은 false.
      * @return 띄웠으면 true. 창을 붙이지 못했으면 false (호출한 쪽이 다른 방법으로 알린다)
      */
