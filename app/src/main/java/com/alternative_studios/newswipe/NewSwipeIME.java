@@ -6432,6 +6432,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private boolean translateSelectionShown;
     /** 칩 자리에 뜨는 안내 (키 없음, 번역 중, 오류). */
     private TextView translateNote;
+    /** 되돌리기 칩 (원문 아래 줄 오른쪽 끝)과, 칩 양옆의 빈 자리 (복사한 글·선택 칩을 가운데에 모은다). */
+    private EditChip translateUndoChip;
+    private View translateChipGapL, translateChipGapR;
+    /** 방금 넣은 번역 {넣은 글, 원문, 그 번역문이 바꾼 선택한 글("" = 없음)}. 되돌릴 것이 없으면 null. */
+    private String[] translateUndo;
     private IconButton translateButton;
     private final TranslateSession translateSession = new TranslateSession();
     /** 번역 줄을 열 때 정한 번역 엔진 (그 엔진의 API 키가 없거나 맞지 않는 형식이면 null). */
@@ -6512,6 +6517,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             mirror.forget();
         }
         resetTranslateBuffer();
+        translateUndo = null;
         clearTranslateNotices();
     }
 
@@ -6530,6 +6536,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void updateTranslate() {
         if (translateBar == null) return;
         String src = search + searchComposing;
+        if (!src.isEmpty() && translateUndo != null) {   // 새 글을 치기 시작했다: 지난 번역은 되돌리지 않는다
+            translateUndo = null;
+            applyTranslateStrip();
+        }
         showTranslateSource(src);
         translateCommitPending = false;   // 엔터 뒤에 글을 더 쳤으면 기다리던 확정은 취소한다
         TranslateSession.Request r = translateSession.prepare(src);
@@ -6568,9 +6578,56 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             return;
         }
         setTranslating(false);
-        String src = search + searchComposing;
-        setTranslation(TranslateSession.output(src, o.text));
-        if (translateCommitPending) commitTranslation();
+        insertTranslation(search + searchComposing, o.text);
+    }
+
+    /**
+     * 번역문을 입력란에 넣는다 (엔터를 눌렀으면 확정하고, 되돌리기 칩으로 되돌릴 수 있게 기억해 둔다). 입력란에 선택한 글이 있으면
+     * 번역문이 그 자리를 바꾸므로 그 글도 기억한다.
+     */
+    private void insertTranslation(String src, String translated) {
+        String output = TranslateSession.output(src, translated);
+        InputConnection ic = getCurrentInputConnection();
+        CharSequence replaced = !translateComposing && ic != null ? ic.getSelectedText(0) : null;
+        setTranslation(output);
+        if (!translateCommitPending) return;
+        commitTranslation();
+        translateUndo = new String[]{output, src, replaced == null ? "" : replaced.toString()};
+        applyTranslateStrip();
+    }
+
+    /**
+     * 되돌리기 칩: 방금 넣은 번역문을 지우고 (선택한 글을 번역했으면 그 글을 다시 넣어 선택해 두고) 원문을 번역 줄에 되돌린다.
+     * 그사이 입력란이 바뀌어 커서 앞이 그 번역문이 아니면 손대지 않고 알린다.
+     */
+    private void undoTranslation() {
+        String[] u = translateUndo;
+        translateUndo = null;
+        InputConnection ic = getCurrentInputConnection();
+        if (u == null || ic == null) return;
+        String inserted = u[0], src = u[1], replaced = u[2];
+        CharSequence before = ic.getTextBeforeCursor(inserted.length(), 0);
+        if (before == null || !inserted.contentEquals(before) || (selStart >= 0 && selStart != selEnd)) {
+            translateNotice(L.t("입력란이 바뀌어 되돌릴 수 없습니다", "The field has changed, so it can't be undone"));
+            return;
+        }
+        ic.beginBatchEdit();
+        ic.deleteSurroundingText(inserted.length(), 0);
+        if (!replaced.isEmpty()) {
+            ic.commitText(replaced, 1);
+            if (selStart >= 0) {   // 원래처럼 선택해 둔다 (다시 '선택 내용 번역'을 누를 수 있게)
+                int at = selStart - inserted.length();
+                ic.setSelection(at, at + replaced.length());
+            }
+        }
+        ic.endBatchEdit();
+        mirror.forget();
+        composer.reset();
+        search.setLength(0);
+        searchComposing = "";
+        search.append(src);
+        updateTranslate();
+        applyTranslateStrip();
     }
 
     private void onTranslateFailed(TranslateSession.Request r, Translator.Failure f) {
@@ -6632,8 +6689,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         translateCommitPending = true;
         if (translateSession.isShown(r)) {
-            setTranslation(TranslateSession.output(src, translateSession.shownText()));
-            commitTranslation();
+            insertTranslation(src, translateSession.shownText());
             return true;
         }
         Translator.Result hit = translateSession.cached(r);
@@ -6691,11 +6747,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         applyTranslateStrip();
     };
 
-    /** 키가 없을 때의 안내 (원문 아래에 계속 떠 있고, 누르면 설정을 연다). */
-    private String noKeyText() {
-        String engine = TranslateEngines.name(translateEngine);
-        return L.t("설정에서 " + engine + " API 키를 넣어 주세요 (누르면 설정을 엽니다)",
-                "Add your " + engine + " API key in settings (tap to open settings)");
+    /** 키가 없을 때의 안내 (엔진과 상관없이 같다. 원문 아래에 계속 떠 있고, 누르면 설정을 연다). */
+    private static String noKeyText() {
+        return L.t("API 키를 넣어 주세요. (눌러서 설정 열기)", "Add an API key. (Tap to open settings)");
     }
 
     /** 오류·너무 긴 글: 원문 아래에 2초 동안 띄운다 (그동안 칩은 잠시 사라진다). */
@@ -6743,6 +6797,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateNote.setClickable(noKey);
         translateClipChip.setVisibility(!note && translateClipText != null ? View.VISIBLE : View.GONE);
         translateSelChip.setVisibility(!note && translateSelectionShown ? View.VISIBLE : View.GONE);
+        translateUndoChip.setVisibility(!note && translateUndo != null ? View.VISIBLE : View.GONE);
+        translateChipGapL.setVisibility(note ? View.GONE : View.VISIBLE);
+        translateChipGapR.setVisibility(note ? View.GONE : View.VISIBLE);
     }
 
     /** 원문 아래 칩 줄의 높이: 도구 막대와 같다 (칩도 도구 막대 칩과 같은 크기). */
@@ -6887,8 +6944,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 // '선택 내용 번역' 칩 자리를 먼저 남기고, 복사한 글 칩은 남은 폭 안에서 내용만큼만 (길면 …로 줄인다).
                 int full = MeasureSpec.getSize(widthSpec);
                 int room = full - getPaddingLeft() - getPaddingRight();
-                if (translateSelChip.getVisibility() != GONE) {
-                    LinearLayout.LayoutParams sl = (LinearLayout.LayoutParams) translateSelChip.getLayoutParams();
+                for (View fixed : new View[]{translateSelChip, translateUndoChip}) {
+                    if (fixed.getVisibility() == GONE) continue;
+                    LinearLayout.LayoutParams sl = (LinearLayout.LayoutParams) fixed.getLayoutParams();
                     room -= sl.width + sl.leftMargin + sl.rightMargin;
                 }
                 LinearLayout.LayoutParams cl = (LinearLayout.LayoutParams) translateClipChip.getLayoutParams();
@@ -6903,6 +6961,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateChips.setGravity(Gravity.CENTER);
         translateChips.setPadding(toolbar.getPaddingLeft(), 0, toolbar.getPaddingRight(), 0);
         translateChips.setVisibility(View.GONE);
+        // [빈 자리][복사한 글][선택 내용 번역][빈 자리][되돌리기]: 앞의 두 칩은 남는 자리 가운데에, 되돌리기는 오른쪽 끝.
+        translateChipGapL = new View(this);
+        translateChips.addView(translateChipGapL, new LinearLayout.LayoutParams(0, 1, 1f));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, toolbarHeight);
         clp.leftMargin = clp.rightMargin = Ui.dp(this, 2);
         translateChips.addView(translateClipChip, clp);
@@ -6910,6 +6971,21 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 Ui.chipHeight(this, toolbarHeight));
         elp.leftMargin = elp.rightMargin = Ui.dp(this, 2);
         translateChips.addView(translateSelChip, elp);
+        translateChipGapR = new View(this);
+        translateChips.addView(translateChipGapR, new LinearLayout.LayoutParams(0, 1, 1f));
+        translateUndoChip = new EditChip(this, Icons.UNDO, L.t("되돌리기", "Undo"), theme.text, theme.key, theme.keyPressed);
+        Neu.apply(translateUndoChip, theme, theme.key, Ui.chipRadius(this));
+        if (theme.metro) translateUndoChip.setPressedInk(theme.onAccent);
+        translateUndoChip.setContentDescription(L.t("방금 넣은 번역 되돌리기", "Undo the last translation"));
+        translateUndoChip.setVisibility(View.GONE);
+        translateUndoChip.setOnClickListener(v -> {
+            feedback.onToolbar();
+            undoTranslation();
+        });
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(translateUndoChip.wrapWidth(),
+                Ui.chipHeight(this, toolbarHeight));
+        ulp.leftMargin = ulp.rightMargin = Ui.dp(this, 2);
+        translateChips.addView(translateUndoChip, ulp);
         translateNote = new TextView(this);
         translateNote.setSingleLine(true);
         translateNote.setEllipsize(TextUtils.TruncateAt.END);
@@ -6939,6 +7015,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         setHeight(translateChips, translateStripHeight());
         setHeight(translateClipChip, toolbarHeight);
         setHeight(translateSelChip, chipH);
+        setHeight(translateUndoChip, chipH);
     }
 
     // ---------------------------------------------------------------- 클립보드
