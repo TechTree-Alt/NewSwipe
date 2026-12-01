@@ -357,7 +357,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (clipboard != null) clipboard.addPrimaryClipChangedListener(this);
         pruneClipboard();
         prefs.raw().registerOnSharedPreferenceChangeListener(prefListener);
+        getApplication().registerActivityLifecycleCallbacks(activities);
     }
+
+    /** 뒤로 간 채 오래 남은 설정 화면 등을 닫는다 (키보드 프로세스는 끝나지 않아 그 화면의 메모리가 계속 남는다). 닫은 뒤 메모리를 거둔다. */
+    private final BackgroundActivities activities = new BackgroundActivities(main, () -> runIo(NewSwipeIME::reclaimHeap));
 
     private final Runnable applyPrefsRunnable = () -> {
         if (keyboard == null) return;
@@ -425,6 +429,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (clipboard != null) clipboard.removePrimaryClipChangedListener(this);
         if (inputManager != null) inputManager.unregisterInputDeviceListener(inputDeviceListener);
         prefs.raw().unregisterOnSharedPreferenceChangeListener(prefListener);
+        getApplication().unregisterActivityLifecycleCallbacks(activities);
         // 백그라운드 작업이 보내 둔 화면 갱신도 모두 버린다 (끝난 서비스를 붙잡거나, 닫힌 작업 줄에 다시 일을 맡기지 않게).
         main.removeCallbacksAndMessages(null);
         dismissForgetDialog();
@@ -467,6 +472,34 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     private final Runnable releaseWhileHidden = () -> {
         if (isInputViewShown()) return;
+        // 놓기 전에 한 번 재어 둔다 (정보 › 메모리 사용량). 재는 일은 백그라운드에서 하고, 다 재면 놓는다.
+        String held = heldParts();
+        runIo(() -> {
+            MemoryReport.record(getFilesDir(), MemoryReport.measure(
+                    L.t("키보드를 내리고 1분 (놓기 전: ", "1 min after hiding (before release: ") + held + ")"));
+            main.post(this.releaseNow);
+        });
+    };
+
+    /** 지금 메모리에 올려 둔 것 (메모리 기록에 함께 남긴다). */
+    private String heldParts() {
+        List<String> parts = new java.util.ArrayList<>();
+        if (suggester.isLoaded(true)) parts.add(L.t("한국어 사전", "Korean dictionary"));
+        if (suggester.isLoaded(false)) parts.add(L.t("영어 사전", "English dictionary"));
+        if (!cjkComposers.isEmpty()) parts.add(L.t("일본어·중국어 사전", "Japanese/Chinese dictionary"));
+        if (emojiPanel != null) parts.add(L.t("이모지", "emoji"));
+        if (clipPanel != null) parts.add(L.t("클립보드", "clipboard"));
+        if (textEditPanel != null) parts.add(L.t("텍스트 편집", "text editing"));
+        if (imagePanel != null) parts.add(L.t("이미지 검색", "image search"));
+        if (translateBar != null) parts.add(L.t("번역 줄", "translation bar"));
+        if (activities.aliveCount() > 0) {
+            parts.add(L.t("뒤에 남은 설정 화면 " + activities.aliveCount() + "개", activities.aliveCount() + " settings screen(s) in the background"));
+        }
+        return parts.isEmpty() ? L.t("없음", "nothing") : String.join(", ", parts);
+    }
+
+    private final Runnable releaseNow = () -> {
+        if (isInputViewShown()) return;
         // 숨긴 채로 이모지·클립보드·검색 화면에 머물러 있었다면 자판으로 돌려놓고 놓아 준다.
         if (panel != PANEL_KEYBOARD) showPanel(PANEL_KEYBOARD);
         searchWaiting = false;
@@ -481,7 +514,33 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         correctionIgnored.clear();
         Neu.trimCache();   // Neumorphism 그림자 비트맵: 다시 올라오면 필요한 크기만 다시 굽는다
         if (keyboard != null) keyboard.trimShadows();   // 조이스틱에 파인 키의 그림자도
+        // 놓은 것을 실제로 돌려준다. 키보드 프로세스는 늘 떠 있고 내려가 있는 동안에는 새로 할당하는 것이 없어 GC가 저절로 돌지
+        // 않는다 (창이 내려갈 때 시스템이 한 번 돌리는 GC는 1분 전이라 지금 놓은 것을 보지 못했다). 그러면 놓은 사전·패널과 비트맵의
+        // 네이티브 메모리가 다음에 키보드를 쓸 때까지 그대로 잡혀 있다. 위에서 맡긴 학습 기록·클립보드 놓기 뒤에 돌도록 같은 줄에 넣는다.
+        runIo(NewSwipeIME::reclaimHeap);
+        main.removeCallbacks(this.recordIdleMemory);
+        main.postDelayed(this.recordIdleMemory, IDLE_MEASURE_DELAY_MS);
     };
+
+    /** GC 뒤 힙을 줄이고(트림) 비트맵의 네이티브 메모리를 놓는 데 걸리는 시간을 넉넉히 두고 잰다. */
+    private static final long IDLE_MEASURE_DELAY_MS = 8_000;
+
+    /** 놓은 뒤의 메모리를 재어 남긴다 (정보 › 메모리 사용량: 키보드를 쓰지 않을 때의 값). */
+    private final Runnable recordIdleMemory = () -> {
+        if (isInputViewShown()) return;
+        runIo(() -> MemoryReport.record(getFilesDir(), MemoryReport.measure(
+                L.t("키보드를 쓰지 않을 때 (놓은 뒤)", "While the keyboard isn't used (after release)"))));
+    };
+
+    /**
+     * 다 쓴 Java 객체를 거둔다 (백그라운드 스레드에서). 비트맵·사전 배열은 GC가 객체를 거둔 뒤에 그 메모리(네이티브·큰 객체 공간)를
+     * 돌려주므로, 정리 작업(cleaner)이 돈 뒤 한 번 더 거둔다.
+     */
+    private static void reclaimHeap() {
+        Runtime.getRuntime().gc();
+        System.runFinalization();
+        Runtime.getRuntime().gc();
+    }
 
     /** 기한이 지난 클립보드 항목과 그 이미지 파일을 지우고 기록을 메모리에서 내린다. */
     private void pruneClipboard() {
@@ -871,6 +930,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         updateFloatBack();
         refreshHwToolbar();
         main.removeCallbacks(releaseWhileHidden);
+        main.removeCallbacks(releaseNow);
+        main.removeCallbacks(recordIdleMemory);
         applyNavigationBarStyle();
         recheckSystemInsets();
     }
