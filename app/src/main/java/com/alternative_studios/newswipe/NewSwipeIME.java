@@ -62,6 +62,7 @@ import com.alternative_studios.newswipe.keyboard.KeyboardTheme;
 import com.alternative_studios.newswipe.keyboard.KeyboardView;
 import com.alternative_studios.newswipe.keyboard.SwipeAction;
 import com.alternative_studios.newswipe.ui.CandidateView;
+import com.alternative_studios.newswipe.ui.CaretText;
 import com.alternative_studios.newswipe.ui.ClipChip;
 import com.alternative_studios.newswipe.ui.EditChip;
 import com.alternative_studios.newswipe.ui.IconButton;
@@ -168,7 +169,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** 도구 막대 버튼 배치 {왼쪽, 오른쪽} (ToolbarButtons ID). 바뀌었을 때만 버튼을 다시 놓는다. */
     private String[][] toolOrder;
     private final TextView[] suggestViews = new TextView[WordSuggester.MAX];
-    private TextView searchText;
+    private CaretText searchText;
     private HorizontalScrollView resultScroll;
     private LinearLayout results;
     /** 이모지 검색 결과 칸. 글자를 칠 때마다 새로 만들지 않고 다시 쓴다 (입력 뷰를 새로 만들 때 비운다). */
@@ -1643,7 +1644,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         IconButton glass = new IconButton(this, Icons.SEARCH, theme.hint, theme.keyPressed, null);
         glass.setClickable(false);
         searchPill.addView(glass, new LinearLayout.LayoutParams(Ui.dp(this, 28), ViewGroup.LayoutParams.MATCH_PARENT));
-        searchText = new TextView(this);
+        searchText = new CaretText(this, theme.accent);   // 검색어 끝에 깜빡이는 강조색 커서
         searchText.setSingleLine(true);
         searchText.setEllipsize(TextUtils.TruncateAt.START);
         searchText.setGravity(Gravity.CENTER_VERTICAL);
@@ -2611,6 +2612,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     @Override
     public void onFinishInputView(boolean finishingInput) {
         finishComposingOnLeave();
+        if (searchText != null) searchText.setCaretActive(false);   // 내려가 있는 동안 깜빡이며 다시 그리지 않게
         super.onFinishInputView(finishingInput);
         if (keyboard != null) keyboard.cancelAll();
         keyboardTouching = false;   // 손을 떼는 이벤트 없이 끝났을 수 있다
@@ -2918,6 +2920,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateClipOpen = false;   // 번역 줄 아래의 클립보드 창은 다른 창으로 가면 닫힌다 (아래에서 창 보이기를 다시 정한다)
         dismissForgetDialog();   // 삭제 확인 줄이 다른 화면(검색창 등) 위에 남지 않게
         if (p != PANEL_SEARCH && panel == PANEL_SEARCH) {
+            if (searchText != null) searchText.setCaretActive(false);
             composer.reset();
             search.setLength(0);
             searchComposing = "";
@@ -6321,6 +6324,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             searchText.setText(q);
             searchText.setTextColor(theme.text);
         }
+        searchText.setEmpty(q.isEmpty());
+        searchText.setCaretActive(panel == PANEL_SEARCH);
         final int seq = ++searchSeq;   // 아직 끝나지 않은 이전 검색의 결과는 버린다
         EmojiData data = emojiRepo.peek();
         if (data == null) {
@@ -6446,7 +6451,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private LinearLayout translateBar;
     private IconButton translateBack;
     private LinearLayout translatePill;
-    private TextView translateText, translateDir;
+    private CaretText translateText;
+    private TextView translateDir;
     /** 원문 줄 아래의 칩 줄: 가장 최근에 복사한 글 칩과, 글자를 선택했을 때의 '선택 내용 번역' 칩. */
     private LinearLayout translateChips;
     private ClipChip translateClipChip;
@@ -6455,8 +6461,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private String translateClipText;
     /** 입력란에 선택한 글이 있어 '선택 내용 번역' 칩을 보일지. */
     private boolean translateSelectionShown;
-    /** 원문이 비어 있는지 (커서를 안내 글 앞에 그린다). */
-    private boolean translateSourceEmpty = true;
     /** 칩 자리에 뜨는 안내 (키 없음, 번역 중, 오류). */
     private TextView translateNote;
     /** 되돌리기 칩 (원문 아래 줄 오른쪽 끝)과, 칩 양옆의 빈 자리 (복사한 글·선택 칩을 가운데에 모은다). */
@@ -6561,30 +6565,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (!on) scheduleSuggest();
     }
 
-    /** 원문 칸의 커서가 지금 보이는지 (깜빡임). */
-    private boolean translateCaretOn;
-    private static final long CARET_BLINK_MS = 500;
-    private final Runnable translateBlink = new Runnable() {
-        @Override
-        public void run() {
-            translateCaretOn = !translateCaretOn;
-            if (translateText != null) translateText.invalidate();
-            main.postDelayed(this, CARET_BLINK_MS);
-        }
-    };
-
     /** 원문이 바뀌거나 원문 칸에 입력을 돌려받으면 커서를 보이고 깜빡임을 처음부터 (입력란의 커서처럼). */
     private void restartTranslateCaret() {
-        main.removeCallbacks(translateBlink);
-        translateCaretOn = translateTyping();
-        if (translateCaretOn) main.postDelayed(translateBlink, CARET_BLINK_MS);
-        if (translateText != null) translateText.invalidate();
+        if (translateText != null) translateText.setCaretActive(translateTyping());
     }
 
     private void stopTranslateCaret() {
-        main.removeCallbacks(translateBlink);
-        translateCaretOn = false;
-        if (translateText != null) translateText.invalidate();
+        if (translateText != null) translateText.setCaretActive(false);
     }
 
     /** 검색창·번역 원문이 바뀌었다. */
@@ -6867,7 +6854,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     private void showTranslateSource(String src) {
         if (translateText == null) return;
-        translateSourceEmpty = src.isEmpty();
+        translateText.setEmpty(src.isEmpty());
         if (src.isEmpty()) {
             translateText.setText(L.t("번역할 내용 입력", "Type to translate"));
             translateText.setTextColor(theme.hint);
@@ -7043,22 +7030,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         IconButton icon = new IconButton(this, Icons.TRANSLATE, theme.hint, theme.keyPressed, null);
         icon.setClickable(false);
         translatePill.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 28), ViewGroup.LayoutParams.MATCH_PARENT));
-        translateText = new TextView(this) {
-            private final android.graphics.Paint caret = new android.graphics.Paint();
-
-            @Override
-            protected void onDraw(android.graphics.Canvas c) {
-                super.onDraw(c);
-                if (!translateCaretOn) return;
-                // 원문 끝(비었으면 안내 글 앞)에 입력란의 커서 같은 세로 막대를 그린다.
-                android.text.Layout l = getLayout();
-                float x = getTotalPaddingLeft() + (translateSourceEmpty || l == null ? 0 : l.getLineRight(0));
-                x = Math.min(x, getWidth() - getTotalPaddingRight() - Ui.dp(getContext(), 1));
-                float h = getTextSize() * 1.25f, cy = getHeight() / 2f;
-                caret.setColor(theme.accent);
-                c.drawRect(x, cy - h / 2f, x + Ui.dp(getContext(), 2), cy + h / 2f, caret);
-            }
-        };
+        translateText = new CaretText(this, theme.accent);
         translateText.setSingleLine(true);
         translateText.setEllipsize(TextUtils.TruncateAt.START);   // 긴 글은 끝(지금 치는 곳)이 보이게
         translateText.setGravity(Gravity.CENTER_VERTICAL);
