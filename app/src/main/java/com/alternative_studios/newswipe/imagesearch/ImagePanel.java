@@ -348,9 +348,9 @@ public final class ImagePanel extends FrameLayout {
 
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
-            ImageView v = (ImageView) convertView;
+            Cell v = (Cell) convertView;
             if (v == null) {
-                v = new ImageView(getContext());
+                v = new Cell(getContext());
                 v.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 v.setBackground(Ui.round(theme.key, Ui.dp(getContext(), 8)));
                 v.setClipToOutline(true);
@@ -359,6 +359,7 @@ public final class ImagePanel extends FrameLayout {
             ViewGroup.LayoutParams lp = v.getLayoutParams();
             if (lp == null || lp.height != h) v.setLayoutParams(new AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h));
             ImageSearch.Result r = results.get(position);
+            v.setGif(r.isGif());
             v.setAlpha(busy == null || busy == r ? (busy == r ? 0.4f : 1f) : 0.7f);
             v.setContentDescription(r.title);
             v.setTag(r.thumb);
@@ -402,5 +403,45 @@ public final class ImagePanel extends FrameLayout {
                 if (url.equals(v.getTag())) bind(v, bitmap);
             });
         });
+    }
+
+    /** 결과 칸: 미리보기, 원본이 GIF면 오른쪽 아래에 'GIF' 라벨 (뷰를 더 만들지 않고 칸이 직접 그린다). */
+    private static final class Cell extends ImageView {
+        private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint text = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF box = new android.graphics.RectF();
+        private final float margin, padH, padV, radius;
+        private boolean gif;
+
+        Cell(Context c) {
+            super(c);
+            fill.setColor(0x99000000);
+            text.setColor(0xFFFFFFFF);
+            text.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10, c.getResources().getDisplayMetrics()));
+            text.setTypeface(Ui.bold(c));
+            text.setLetterSpacing(0.05f);
+            margin = Ui.dp(c, 5);
+            padH = Ui.dp(c, 5);
+            padV = Ui.dp(c, 2);
+            radius = com.alternative_studios.newswipe.ui.Metro.on ? 0 : Ui.dp(c, 4);
+        }
+
+        void setGif(boolean on) {
+            if (gif == on) return;
+            gif = on;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas canvas) {
+            super.onDraw(canvas);
+            if (!gif) return;
+            android.graphics.Paint.FontMetrics fm = text.getFontMetrics();
+            float tw = text.measureText("GIF"), th = fm.descent - fm.ascent;
+            float right = getWidth() - margin, bottom = getHeight() - margin;
+            box.set(right - tw - 2 * padH, bottom - th - 2 * padV, right, bottom);
+            canvas.drawRoundRect(box, radius, radius, fill);
+            canvas.drawText("GIF", box.left + padH, box.top + padV - fm.ascent, text);
+        }
     }
 }

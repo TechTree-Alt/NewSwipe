@@ -89,4 +89,15 @@ public class ImageFilesTest {
         assertEquals("NewSwipe_20261201_090507.gif", ImageFiles.galleryName(t, "image/gif"));
         assertEquals("NewSwipe_20261201_090507.webp", ImageFiles.galleryName(t, "image/webp"));
     }
+
+    @Test
+    public void gifIsToldByTheOriginalUrl() {
+        assertTrue(ImageSearch.isGifUrl("https://a.com/cat.gif"));
+        assertTrue(ImageSearch.isGifUrl("https://a.com/CAT.GIF?w=200#x"));
+        assertFalse(ImageSearch.isGifUrl("https://a.com/cat.jpg"));
+        assertFalse(ImageSearch.isGifUrl("https://a.com/gif/cat.png"));
+        assertFalse(ImageSearch.isGifUrl("https://a.com/x?f=.gif"));
+        assertFalse(ImageSearch.isGifUrl(null));
+        assertTrue(new ImageSearch.Result("https://t/1.jpg", "https://a.com/x.gif", "", 1, 1).isGif());
+    }
 }

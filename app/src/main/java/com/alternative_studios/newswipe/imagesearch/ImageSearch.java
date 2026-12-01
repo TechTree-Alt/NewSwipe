@@ -22,6 +22,21 @@ public interface ImageSearch {
             this.width = width;
             this.height = height;
         }
+
+        /** 원본이 GIF인지 (주소의 확장자로 본다: 미리보기는 정지 이미지라 그것으로는 알 수 없다). */
+        public boolean isGif() {
+            return isGifUrl(image);
+        }
+    }
+
+    /** 주소의 경로가 .gif로 끝나는지 (?·# 뒤는 보지 않고, 대소문자를 가리지 않는다). */
+    static boolean isGifUrl(String url) {
+        if (url == null) return false;
+        int end = url.length();
+        int q = url.indexOf('?'), h = url.indexOf('#');
+        if (q >= 0) end = q;
+        if (h >= 0 && h < end) end = h;
+        return end >= 4 && url.regionMatches(true, end - 4, ".gif", 0, 4);
     }
 
     /** 받기 진행. total을 모르면 -1. false를 돌려주면 받기를 멈춘다 (IOException). */
