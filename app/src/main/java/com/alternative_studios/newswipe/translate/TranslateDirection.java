@@ -114,7 +114,7 @@ public final class TranslateDirection {
 
     /** 방향 버튼의 글: 자동은 "KO ⇄ EN", 정해 두었으면 "KO → EN" 꼴. */
     public static String label(String mine, String theirs, int mode) {
-        String a = TranslateLanguages.shortName(mine), b = TranslateLanguages.shortName(theirs);
+        String a = TranslateLanguages.base(mine), b = TranslateLanguages.base(theirs);
         if (mode == FORWARD) return a + " → " + b;
         if (mode == REVERSE) return b + " → " + a;
         return a + " ⇄ " + b;

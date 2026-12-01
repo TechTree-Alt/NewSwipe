@@ -4995,7 +4995,7 @@ public final class SettingsActivity extends Activity {
                 v -> openUrl(TranslateEngines.signupUrl(engine))));
         // DeepL은 남은 양을 알려 준다 (Microsoft는 사용량 API가 없고, 키는 저장할 때 바로 확인한다).
         if (TranslateEngines.DEEPL.equals(engine)) {
-            t.addView(button(L.t("사용량 확인", "Check usage"), v -> checkTranslateKey(online, engine)));
+            t.addView(button(L.t("사용량 확인", "Check usage"), v -> checkTranslateUsage(online, engine)));
         }
         t = section(L.t("언어", "Languages"));
         t.addView(translateLanguageRow(L.t("내 언어", "My language"), true));
@@ -5018,11 +5018,9 @@ public final class SettingsActivity extends Activity {
         return L.t("API 키 변경 (", "Change API key (") + keyLabel(engine) + ")";
     }
 
-    /** API 키의 가린 값: 키의 끝 몇 글자만 (Microsoft는 지역도), 없으면 '없음'. */
+    /** 저장된 API 키의 가린 값: 키의 끝 몇 글자만 (Microsoft는 지역도). */
     private String keyLabel(String engine) {
-        String key = TranslateKey.get(this, engine);
-        if (key.isEmpty()) return L.t("없음", "None");
-        String label = TranslateKey.masked(key);
+        String label = TranslateKey.masked(TranslateKey.get(this, engine));
         if (TranslateEngines.usesRegion(engine)) {
             String region = TranslateKey.region(this);
             label += " · " + (region.isEmpty() ? L.t("전역", "global") : region);
@@ -5165,7 +5163,8 @@ public final class SettingsActivity extends Activity {
                         .show());
     }
 
-    private void checkTranslateKey(Online online, String engine) {
+    /** DeepL의 '사용량 확인': 이번 달에 쓴 글자 수와 한도. */
+    private void checkTranslateUsage(Online online, String engine) {
         Translator tr = online.translator(engine, TranslateKey.get(this, engine), TranslateKey.region(this));
         if (tr == null) {
             Toast.makeText(this, L.t("먼저 API 키를 넣어 주세요", "Add an API key first"), Toast.LENGTH_SHORT).show();

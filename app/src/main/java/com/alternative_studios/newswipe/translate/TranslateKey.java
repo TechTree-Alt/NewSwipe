@@ -40,12 +40,6 @@ public final class TranslateKey {
         return !get(c, engine).isEmpty();
     }
 
-    /** 어느 엔진이든 키를 넣은 적이 있는지. */
-    public static boolean hasAny(Context c) {
-        for (String e : TranslateEngines.ALL) if (has(c, e)) return true;
-        return false;
-    }
-
     /** 키를 저장한다 (빈 글이면 지운다). */
     public static void set(Context c, String engine, String key) {
         if (key == null || key.trim().isEmpty()) sp(c).edit().remove(keyName(engine)).apply();

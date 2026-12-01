@@ -2561,13 +2561,16 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         // (이어 가는 조합은 다음 입력 때 그 글자를 다시 조합 영역으로 만든다.)
         if (startIc != null) startIc.finishComposingText();
         lastWasSpace = false;
-        // 번역 줄: 같은 입력란을 다시 연결했으면(보낸 뒤 입력란을 새로 고치는 메신저 등) 번역 줄은 두고 원문만 비운다.
-        // 넣어 둔 번역문은 위에서 확정됐다. 다른 입력란이면 자판으로 돌아간다.
+        // 번역 줄: 같은 입력란을 다시 연결했으면(글자마다 입력란을 새로 고치는 앱 등) 번역 줄과 원문을 그대로 둔다.
+        // 위에서 조합기를 비웠으므로 원문에서 조합하던 글자는 그대로 확정한다. 다른 입력란이면 자판으로 돌아간다.
         if (panel == PANEL_TRANSLATE) {
-            translateComposing = false;
-            resetTranslateBuffer();
-            if (restarting && translateAllowed()) updateTranslate();
-            else showPanel(PANEL_KEYBOARD);
+            if (restarting && translateAllowed()) {
+                search.append(searchComposing);
+                searchComposing = "";
+                updateTranslate();
+            } else {
+                showPanel(PANEL_KEYBOARD);
+            }
         }
         if (!restarting || panel == PANEL_SEARCH) showPanel(PANEL_KEYBOARD);
         int cls = info.inputType & InputType.TYPE_MASK_CLASS;
@@ -2717,7 +2720,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         if (panel == PANEL_SEARCH) return;
         if (panel == PANEL_TRANSLATE) {
-            onTranslateSelection(newSelStart, newSelEnd, candidatesEnd);
             updateTranslateChips();   // 글자를 선택하거나 풀면 '선택 내용 번역' 칩을 띄우거나 감춘다
             if (translateFocus) return;
             // 입력란에 입력하는 중이면 자판 화면처럼 조합 중인 글자를 따라간다 (아래).
@@ -6435,25 +6437,24 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     // ---------------------------------------------------------------- 번역 (온라인 기능)
 
     /*
-     * 번역 줄 (Gboard의 번역처럼): 도구 막대 자리에 [뒤로][원문][방향] 줄이, 그 아래에 칩 줄(가장 최근 복사한 글, 선택 내용 번역)이 뜬다.
-     * 칩을 누르면 그 글을 원문에 넣고 바로 번역한다. 안내(키 없음, 번역 중, 오류)는 그동안 칩 대신 그 줄에 뜬다.
+     * 번역 줄 (Gboard의 번역처럼): 도구 막대 자리에 [뒤로][원문][방향] 줄이, 그 아래에 칩 줄(클립보드, 가장 최근 복사한 글,
+     * 선택 내용 번역, 되돌리기)이 뜬다. 칩으로 고른 글은 원문에 넣고 바로 번역한다. 안내(키 없음, 번역 중, 오류)는 그동안 칩 대신 그 줄에 뜬다.
      * 번역 엔진은 설정에서 고른다 (TranslateEngines: Microsoft Translator 기본, DeepL).
      * 자판으로 친 글은 입력란이 아니라 번역 줄의 원문에 쌓이고 (이모지 검색과 같은 버퍼: search·searchComposing),
-     * 엔터를 누를 때만 번역 엔진에 보내 번역문을 입력란에 넣고 확정한다 (글자를 칠 때마다 보내지 않아 엔진의 한도를 아낀다).
+     * 엔터를 누를 때만 번역 엔진에 보내 번역문을 입력란에 넣는다 (글자를 칠 때마다 보내지 않아 엔진의 한도를 아낀다).
+     * 키보드 밖의 입력란을 누르면 번역 줄은 그대로 두고 입력만 입력란으로 간다 (원문 칸을 누르면 다시 원문으로).
      * 이미 옮겨 본 글이면 보내지 않고 기억해 둔 결과를 쓴다 (TranslateSession).
      * 번역은 온라인 판에서 Edition.online이 있을 때만 쓴다 (도구 막대 버튼도 그때만 보인다: Prefs.toolAvailable).
      */
 
     private static final int PANEL_TRANSLATE = 5;
-    /** 번역문을 바꾼 직후 이 시간 안에 오는 커서 소식은 우리가 바꾼 것의 소식으로 본다. */
-    private static final long TRANSLATE_ECHO_MS = 250;
 
     private LinearLayout translateBar;
     private IconButton translateBack;
     private LinearLayout translatePill;
     private CaretText translateText;
     private TextView translateDir;
-    /** 원문 줄 아래의 칩 줄: 가장 최근에 복사한 글 칩과, 글자를 선택했을 때의 '선택 내용 번역' 칩. */
+    /** 원문 아래의 칩 줄: [클립보드][복사한 글][선택 내용 번역][되돌리기], 또는 그 자리에 뜨는 안내. */
     private LinearLayout translateChips;
     private ClipChip translateClipChip;
     private EditChip translateSelChip;
@@ -6470,6 +6471,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** 번역 줄 아래에 클립보드 창을 열어 두었는지 (창은 그대로 PANEL_TRANSLATE). 항목을 누르면 그 글을 바로 번역한다. */
     private boolean translateClipOpen;
     private View translateChipGapL, translateChipGapR;
+    /** 칩 줄에서 폭이 정해진 칩들 (복사한 글 칩이 남은 폭을 잴 때 뺀다). */
+    private View[] translateFixedChips;
     /** 방금 넣은 번역 {넣은 글, 원문, 그 번역문이 바꾼 선택한 글("" = 없음)}. 되돌릴 것이 없으면 null. */
     private String[] translateUndo;
     private IconButton translateButton;
@@ -6478,11 +6481,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private Translator translator;
     /** 번역 줄을 열 때 고른 엔진 ID (TranslateEngines). 바뀌면 지난 엔진의 결과 기억을 버린다. */
     private String translateEngine;
-    /** 번역문을 입력란에 조합 글자로 넣어 두었는지. */
-    private boolean translateComposing;
-    /** 엔터를 눌렀는데 번역이 아직 오지 않았다: 오면 바로 확정한다. */
-    private boolean translateCommitPending;
-    private long translateEditAt;
+    /** 번역 줄에서 입력이 원문 칸으로 가는지 (false면 키보드 밖의 입력란으로: 원문은 회색, 커서 없음). */
+    private boolean translateFocus = true;
     /** 지금 원문의 요청 번호 (없으면 0). 번역 스레드가 지난 요청을 보내지 않고 버리는 데 쓴다. */
     private volatile int translateLatest;
     /** 번역 요청. 네트워크를 기다리므로 다른 작업 줄과 따로 두고, 쉬는 동안에는 스레드를 남기지 않는다. */
@@ -6491,9 +6491,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             r -> new Thread(r, "NewSwipe-translate"));
 
     /*
-     * 입력 포커스가 키보드 안(이모지 검색창·번역 원문)에 있을 때 사용자가 키보드 밖의 입력란을 누르면, 그 창들을 닫고 글자 입력
-     * (자판)으로 돌아간다. 입력란을 누른 것은 시스템이 알려 주는 onViewClicked로 알고, 그것을 알려 주지 않는 입력란(웹뷰 등)을
-     * 위해 키보드가 바꾸지 않았는데 커서가 옮겨진 것도 본다. 번역 줄에서 글자를 선택한 것은 '선택 내용 번역'에 쓰므로 닫지 않는다.
+     * 입력 포커스가 키보드 안(이모지 검색창·번역 원문 칸)에 있을 때 사용자가 키보드 밖의 입력란을 누르면: 이모지 검색은 닫고
+     * 자판으로 돌아가고, 번역 줄은 그대로 둔 채 입력만 입력란으로 돌린다 (setTranslateFocus). 입력란을 누른 것은 시스템이 알려 주는
+     * onViewClicked로 알고, 그것을 알려 주지 않는 입력란(웹뷰 등)을 위해 키보드가 바꾸지 않았는데 커서가 옮겨진 것도 본다.
      */
 
     /** 키보드가 입력란을 바꾼 직후 이 시간 안의 커서 소식은 키보드가 바꾼 것으로 본다 (앱이 보내기 뒤 입력란을 비우는 것도). */
@@ -6545,9 +6545,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return panel == PANEL_TRANSLATE && translateFocus;
     }
 
-    /** 번역 줄에서 입력이 원문 칸으로 가는지 (false면 키보드 밖의 입력란으로). */
-    private boolean translateFocus = true;
-
     /**
      * 입력이 갈 곳을 바꾼다: 원문 칸(깜빡이는 커서, 원문은 보통 색)과 키보드 밖의 입력란(커서 없음, 원문은 회색).
      * 바꾸기 전에 지금 조합 중인 글자를 지금 자리(원문 또는 입력란)에 확정한다.
@@ -6562,16 +6559,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         mirror.forget();
         showTranslateSource(search + searchComposing);
         updateAutoCap();
-        if (!on) scheduleSuggest();
     }
 
     /** 원문이 바뀌거나 원문 칸에 입력을 돌려받으면 커서를 보이고 깜빡임을 처음부터 (입력란의 커서처럼). */
     private void restartTranslateCaret() {
         if (translateText != null) translateText.setCaretActive(translateTyping());
-    }
-
-    private void stopTranslateCaret() {
-        if (translateText != null) translateText.setCaretActive(false);
     }
 
     /** 검색창·번역 원문이 바뀌었다. */
@@ -6620,34 +6612,23 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         resetTranslateBuffer();
     }
 
-    /**
-     * 번역 줄을 닫는다 (showPanel에서, 다른 창으로 가기 전에): 넣어 둔 번역문은 그대로 확정하고 원문은 버린다.
-     * 아직 오지 않은 번역은 기다리지 않는다.
-     */
+    /** 번역 줄을 닫는다 (다른 창으로 가거나 키보드가 내려갈 때): 원문은 버리고, 아직 오지 않은 번역은 기다리지 않는다. */
     private void closeTranslate() {
         // 입력란에 입력하던 중이면 그 조합 글자를 먼저 입력란에 확정한다 (원문 조합은 아래에서 버린다).
         if (!translateFocus && (hadComposing || !composer.isEmpty())) commitComposing();
         translateFocus = true;
-        stopTranslateCaret();
-        if (translateComposing) {
-            InputConnection ic = getCurrentInputConnection();
-            if (ic != null) ic.finishComposingText();
-            translateComposing = false;
-            mirror.forget();
-        }
+        if (translateText != null) translateText.setCaretActive(false);
         resetTranslateBuffer();
         translateUndo = null;
         clearTranslateNotices();
     }
 
-    /** 원문과 진행 중인 요청을 버린다 (입력란의 글자는 건드리지 않는다: 먼저 translateComposing을 정리해 둔다). */
+    /** 원문과 진행 중인 요청을 버린다 (입력란의 글자는 건드리지 않는다). */
     private void resetTranslateBuffer() {
         composer.reset();
         search.setLength(0);
         searchComposing = "";
-        translateComposing = false;
-        translateCommitPending = false;
-        translateSession.clearShown();
+        translateSession.cancel();
         translateLatest = 0;
     }
 
@@ -6660,11 +6641,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             applyTranslateStrip();
         }
         showTranslateSource(src);
-        translateCommitPending = false;   // 엔터 뒤에 글을 더 쳤으면 기다리던 확정은 취소한다
-        TranslateSession.Request r = translateSession.prepare(src);
-        translateLatest = r != null ? r.seq : 0;
-        setTranslating(false);   // 기다리던 번역은 버렸다
-        if (r == null) setTranslation("");
+        // 엔터 뒤에 글을 더 쳤거나 지웠으면 기다리던 번역은 버린다 (오더라도 넣지 않는다).
+        translateSession.cancel();
+        translateLatest = 0;
+        setTranslating(false);
     }
 
     /** 번역 엔진에 요청을 맡긴다. 그사이 글이 바뀌었으면 보내지 않는다. */
@@ -6701,17 +6681,21 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     /**
-     * 번역문을 입력란에 넣는다 (엔터를 눌렀으면 확정하고, 되돌리기 칩으로 되돌릴 수 있게 기억해 둔다). 입력란에 선택한 글이 있으면
-     * 번역문이 그 자리를 바꾸므로 그 글도 기억한다.
+     * 번역문을 입력란에 넣고 원문을 비운다. 입력란에 선택한 글이 있으면 번역문이 그 자리를 바꾼다.
+     * 되돌리기 칩으로 되돌릴 수 있게 넣은 글·원문·바꾼 글을 기억한다.
      */
     private void insertTranslation(String src, String translated) {
-        String output = TranslateSession.output(src, translated);
+        markBarEdit();
         InputConnection ic = getCurrentInputConnection();
-        CharSequence replaced = !translateComposing && ic != null ? ic.getSelectedText(0) : null;
-        setTranslation(output);
-        if (!translateCommitPending) return;
-        commitTranslation();
+        if (ic == null) return;
+        // 번역을 기다리는 동안 입력란에서 한글을 조합하기 시작했으면 그 글자를 먼저 확정한다 (번역문이 조합 글자를 덮지 않게).
+        if (!translateFocus && (hadComposing || !composer.isEmpty())) commitComposing();
+        String output = TranslateSession.output(src, translated);
+        CharSequence replaced = ic.getSelectedText(0);
+        ic.commitText(output, 1);
+        mirror.forget();
         translateUndo = new String[]{output, src, replaced == null ? "" : replaced.toString()};
+        clearTranslateSource();
         applyTranslateStrip();
     }
 
@@ -6742,12 +6726,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         ic.endBatchEdit();
         mirror.forget();
-        if (!translateFocus) {   // 되돌린 원문을 고칠 수 있게 입력을 원문 칸으로 돌린다 (조합 중인 글자는 입력란에 확정)
-            if (!composer.isEmpty() || hadComposing) commitComposing();
-            hadComposing = false;
-            translateFocus = true;
-        }
-        barEditAt = SystemClock.uptimeMillis();
+        setTranslateFocus(true);   // 되돌린 원문을 고칠 수 있게 입력을 원문 칸으로 돌린다
         composer.reset();
         search.setLength(0);
         searchComposing = "";
@@ -6758,53 +6737,24 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     private void onTranslateFailed(TranslateSession.Request r, Translator.Failure f) {
         if (panel != PANEL_TRANSLATE || !translateSession.isCurrent(r)) return;
-        translateCommitPending = false;
         setTranslating(false);
         translateNotice(f.getMessage());
     }
 
-    /** 입력란의 번역문(조합 글자)을 바꾼다. 빈 글이면 넣어 둔 번역문을 지운다. */
-    private void setTranslation(String text) {
-        markBarEdit();
-        InputConnection ic = getCurrentInputConnection();
-        if (ic == null) return;
-        if (text.isEmpty()) {
-            if (!translateComposing) return;
-            ic.beginBatchEdit();
-            ic.setComposingText("", 1);
-            ic.finishComposingText();
-            ic.endBatchEdit();
-            translateComposing = false;
-        } else {
-            ic.setComposingText(text, 1);
-            translateComposing = true;
-        }
-        translateEditAt = SystemClock.uptimeMillis();
-        mirror.forget();
-    }
-
-    /** 넣어 둔 번역문을 확정하고 원문을 비운다 (번역 줄은 그대로: 이어서 다음 문장을 칠 수 있다). */
-    private void commitTranslation() {
-        markBarEdit();
-        if (translateComposing) {
-            InputConnection ic = getCurrentInputConnection();
-            if (ic != null) ic.finishComposingText();
-            translateComposing = false;
-            translateEditAt = SystemClock.uptimeMillis();
-            mirror.forget();
-        }
+    /** 원문을 비운다 (번역문을 넣었거나 공백뿐인 원문을 버릴 때). */
+    private void clearTranslateSource() {
         resetTranslateBuffer();
         showTranslateSource("");
     }
 
     /**
-     * 번역 줄에서 엔터: 원문이 있으면 번역문을 확정한다 (번역이 아직 안 왔으면 바로 보내고 오면 확정). 원문이 비었으면 false를
-     * 돌려주어 입력란에 원래 엔터(보내기·줄바꿈)를 보내게 한다. 그래서 '치고 엔터(확정) → 엔터(보내기)'로 쓴다.
+     * 번역 줄에서 엔터: 원문이 있으면 번역해 입력란에 넣는다 (이미 옮겨 본 글이면 기억해 둔 결과를 바로). 원문이 비었으면 false를
+     * 돌려주어 입력란에 원래 엔터(보내기·줄바꿈)를 보내게 한다. 그래서 '치고 엔터(번역) → 엔터(보내기)'로 쓴다.
      */
     private boolean translateEnter() {
         String src = search + searchComposing;
         if (src.strip().isEmpty()) {
-            if (!src.isEmpty()) commitTranslation();   // 공백뿐이면 버린다
+            if (!src.isEmpty()) clearTranslateSource();   // 공백뿐이면 버린다
             return false;
         }
         TranslateSession.Request r = translateSession.prepare(src);
@@ -6815,32 +6765,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                     "Too long to translate (up to " + TranslateSession.MAX_CHARS + " characters)"));
             return true;
         }
-        translateCommitPending = true;
-        if (translateSession.isShown(r)) {
-            insertTranslation(src, translateSession.shownText());
-            return true;
-        }
         Translator.Result hit = translateSession.cached(r);
         if (hit != null) onTranslated(r, hit);
         else sendTranslation(r);
         return true;
-    }
-
-    /**
-     * 번역 줄에서 입력란의 커서가 바뀌었다. 사용자가 커서를 옮겼거나(조합 영역 밖으로) 앱이 번역문을 가져갔으면
-     * (보내기 버튼으로 입력란을 비웠다 등) 넣어 둔 번역문은 그대로 두고 원문을 비워 새로 시작한다.
-     */
-    private void onTranslateSelection(int newSelStart, int newSelEnd, int candidatesEnd) {
-        if (!translateComposing || SystemClock.uptimeMillis() - translateEditAt < TRANSLATE_ECHO_MS) return;
-        boolean lost = candidatesEnd == -1;
-        if (!lost && newSelStart == candidatesEnd && newSelEnd == candidatesEnd) return;
-        if (!lost) {
-            InputConnection ic = getCurrentInputConnection();
-            if (ic != null) ic.finishComposingText();
-        }
-        translateComposing = false;
-        resetTranslateBuffer();
-        showTranslateSource("");
     }
 
     /** 방향 버튼: 자동 → 내 언어에서 → 번역할 언어에서 → 자동. 고른 방향은 기억한다. */
@@ -6988,12 +6916,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      */
     private void translateFrom(String text, boolean replace) {
         if (text == null || text.isEmpty() || panel != PANEL_TRANSLATE) return;
+        // 조합 중인 글자는 지금 입력하던 자리(원문 칸, 또는 입력란)에 먼저 확정한다.
+        if (!composer.isEmpty() || hadComposing) commitComposing();
         if (replace) {
-            composer.reset();
             search.setLength(0);
             searchComposing = "";
-        } else {
-            commitComposing();   // 조합 중인 글자를 원문에 확정한다
         }
         search.append(text);
         updateTranslate();
@@ -7059,7 +6986,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         topSlot.addView(bar);
         translateBar = bar;
 
-        // 원문 아래 줄: 복사한 글 칩과 '선택 내용 번역' 칩 (방금 복사한 내용 칩과 같은 모양). 글은 두지 않는다.
+        // 원문 아래 줄: 칩들 (방금 복사한 내용 칩과 같은 모양), 안내가 있으면 그동안 칩 대신 안내 글.
         translateClipChip = new ClipChip(this, theme.text, theme.hint, theme.key, theme.keyPressed);
         Neu.apply(translateClipChip, theme, theme.key, Ui.chipRadius(this));
         if (theme.metro) translateClipChip.setPressedInk(theme.onAccent);
@@ -7078,10 +7005,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateChips = new LinearLayout(this) {
             @Override
             protected void onMeasure(int widthSpec, int heightSpec) {
-                // '선택 내용 번역' 칩 자리를 먼저 남기고, 복사한 글 칩은 남은 폭 안에서 내용만큼만 (길면 …로 줄인다).
+                // 폭이 정해진 칩(클립보드·선택 내용 번역·되돌리기) 자리를 먼저 남기고, 복사한 글 칩은 남은 폭 안에서 내용만큼만
+                // (길면 …로 줄인다).
                 int full = MeasureSpec.getSize(widthSpec);
                 int room = full - getPaddingLeft() - getPaddingRight();
-                for (View fixed : new View[]{translateClipboardChip, translateSelChip, translateUndoChip}) {
+                for (View fixed : translateFixedChips) {
                     if (fixed.getVisibility() == GONE) continue;
                     LinearLayout.LayoutParams sl = (LinearLayout.LayoutParams) fixed.getLayoutParams();
                     room -= sl.width + sl.leftMargin + sl.rightMargin;
@@ -7138,6 +7066,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 Ui.chipHeight(this, toolbarHeight));
         ulp.leftMargin = ulp.rightMargin = Ui.dp(this, 2);
         translateChips.addView(translateUndoChip, ulp);
+        translateFixedChips = new View[]{translateClipboardChip, translateSelChip, translateUndoChip};
         translateNote = new TextView(this);
         translateNote.setSingleLine(true);
         translateNote.setEllipsize(TextUtils.TruncateAt.END);

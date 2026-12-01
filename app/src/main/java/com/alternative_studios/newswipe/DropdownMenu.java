@@ -315,8 +315,8 @@ final class DropdownMenu {
         ScrollView scroll = new ScrollView(c) {
             @Override
             public boolean dispatchTouchEvent(MotionEvent e) {
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN && canScrollVertically(1) | canScrollVertically(-1)
-                        && getParent() != null) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN && getParent() != null
+                        && (canScrollVertically(1) || canScrollVertically(-1))) {
                     getParent().requestDisallowInterceptTouchEvent(true);
                 }
                 return super.dispatchTouchEvent(e);
@@ -333,6 +333,25 @@ final class DropdownMenu {
         int h = 0;
         for (int i = 0; i < Math.min(n, rows.length); i++) h += rowHeight(rows[i]);
         return h;
+    }
+
+    /** visible 높이의 스크롤 틀에서 고른 항목이 가운데쯤 오는 스크롤 위치 (고른 항목이 없으면 0, 잰 뒤에 부른다). */
+    private int scrollToSelected(int visible) {
+        if (selected < 0) return 0;
+        int target = rowsHeight(selected) - (visible - rowHeight(rows[selected])) / 2;
+        return Math.max(0, Math.min(target, rowsHeight(rows.length) - visible));
+    }
+
+    /** 스크롤 틀이 처음 배치되면 (그 전에는 스크롤할 수 없다) 한 번 y로 스크롤한다. */
+    private static void scrollOnFirstLayout(ScrollView sv, int y) {
+        sv.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (sv.getHeight() == 0) return;
+                sv.removeOnLayoutChangeListener(this);
+                sv.scrollTo(0, y);
+            }
+        });
     }
 
     /** Metro: 6개보다 많은 항목을 스크롤하는 틀 (아니면 null). */
@@ -388,21 +407,8 @@ final class DropdownMenu {
             ViewGroup.LayoutParams slp = inlineScroll.getLayoutParams();
             slp.height = visible;
             inlineScroll.setLayoutParams(slp);
-            int target = 0;
-            if (selected >= 0) {
-                target = rowsHeight(selected) - (visible - rowHeight(rows[selected])) / 2;
-                target = Math.max(0, Math.min(target, rowsHeight(rows.length) - visible));
-            }
-            inlineScrollTarget = target;
-            ScrollView sv = inlineScroll;
-            sv.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-                @Override
-                public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
-                    if (sv.getHeight() == 0) return;
-                    sv.removeOnLayoutChangeListener(this);
-                    sv.scrollTo(0, inlineScrollTarget);   // 처음 배치될 때 한 번 (그 전에는 스크롤할 수 없다)
-                }
-            });
+            inlineScrollTarget = scrollToSelected(visible);
+            scrollOnFirstLayout(inlineScroll, inlineScrollTarget);
             frame.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, w), View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         }
@@ -598,19 +604,7 @@ final class DropdownMenu {
         });
         popup.setOnDismissListener(this::finish);
         menu = box;
-        if (scrolls && selected >= 0) {
-            // 고른 항목이 보이게 (틀 가운데쯤으로) 스크롤해 둔다.
-            // 창이 처음 배치된 뒤에 한 번 (그 전에는 높이를 모른다).
-            View sel = rows[selected];
-            scroll.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-                @Override
-                public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
-                    if (scroll.getHeight() == 0) return;
-                    scroll.removeOnLayoutChangeListener(this);
-                    scroll.scrollTo(0, Math.max(0, sel.getTop() - (scroll.getHeight() - sel.getHeight()) / 2));
-                }
-            });
-        }
+        if (scrolls) scrollOnFirstLayout(scroll, scrollToSelected(slp.height));   // 고른 항목이 틀 가운데쯤 보이게
         popup.showAtLocation(anchor.getRootView(), Gravity.TOP | Gravity.START, x - win[0] - pad, y - win[1] - pad);
         enter(w);
     }

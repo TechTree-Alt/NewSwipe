@@ -31,23 +31,19 @@ public class TranslateSessionTest {
         TranslateSession.Request second = s.prepare("안녕하세요");
         assertFalse(s.isCurrent(first));
         assertNull(s.accept(first, new Translator.Result("Hi", "KO")));
-        assertNotNull(s.cached(s.prepare("안녕")));   // 지웠다가 다시 치면 기억에서 꺼낸다
+        assertNotNull(s.cached(s.prepare("안녕")));   // 되돌렸다가 다시 번역하면 기억에서 꺼낸다
         TranslateSession.Request third = s.prepare("안녕하세요");
         assertEquals(second.target, third.target);
         TranslateSession.Outcome o = s.accept(third, new Translator.Result("Hello", "KO"));
         assertNull(o.retry);
         assertEquals("Hello", o.text);
-        assertEquals("Hello", s.shownText());
     }
 
     @Test
-    public void trailingWhitespaceDoesNotResend() {
+    public void trailingWhitespaceIsKeptAfterTranslation() {
         TranslateSession s = session();
-        TranslateSession.Request r = s.prepare("안녕");
-        s.accept(r, new Translator.Result("Hi", "KO"));
-        TranslateSession.Request spaced = s.prepare("안녕 ");
-        assertTrue(s.isShown(spaced));
-        assertEquals("Hi ", TranslateSession.output("안녕 ", s.shownText()));
+        assertEquals("안녕", s.prepare("  안녕 ").text);
+        assertEquals("Hi ", TranslateSession.output("안녕 ", "Hi"));
         assertEquals("Hi\n", TranslateSession.output("안녕\n", "Hi"));
         assertEquals("", TranslateSession.output("   ", "Hi"));
     }
@@ -66,7 +62,7 @@ public class TranslateSessionTest {
         TranslateSession.Outcome done = s.accept(o.retry, new Translator.Result("Guten Morgen", "EN"));
         assertNull(done.retry);   // 다시 보낸 요청은 또 다시 보내지 않는다
         assertEquals("Guten Morgen", done.text);
-        // 같은 글을 다시 치면 두 결과 모두 기억에 있다
+        // 같은 글을 다시 번역하면 두 결과 모두 기억에 있다
         TranslateSession.Request again = s.prepare("Good morning ");
         Translator.Result cached = s.cached(again);
         assertNotNull(cached);
@@ -75,24 +71,24 @@ public class TranslateSessionTest {
     }
 
     @Test
-    public void changingLanguagesInvalidatesShownTranslation() {
+    public void changingLanguagesChangesTheRequest() {
         TranslateSession s = session();
         TranslateSession.Request r = s.prepare("안녕");
         s.accept(r, new Translator.Result("Hi", "KO"));
         s.configure("KO", "JA", TranslateDirection.AUTO);
         TranslateSession.Request r2 = s.prepare("안녕");
-        assertFalse(s.isShown(r2));
         assertEquals("JA", r2.target);
         assertNull(s.cached(r2));
     }
 
     @Test
-    public void clearShownDropsInFlightRequests() {
+    public void cancelDropsInFlightRequests() {
         TranslateSession s = session();
         TranslateSession.Request r = s.prepare("안녕");
-        s.clearShown();
+        s.cancel();
+        assertFalse(s.isCurrent(r));
         assertNull(s.accept(r, new Translator.Result("Hi", "KO")));
-        assertNull(s.shownText());
+        assertNotNull(s.cached(s.prepare("안녕")));   // 결과는 기억해 둔다
     }
 
     @Test
@@ -107,20 +103,16 @@ public class TranslateSessionTest {
     @Test
     public void clearCacheForgetsOtherEnginesResults() {
         TranslateSession s = session();
-        TranslateSession.Request r = s.prepare("하나");
-        s.accept(r, new Translator.Result("One", "KO"));
+        s.accept(s.prepare("하나"), new Translator.Result("One", "KO"));
         s.clearCache();
-        TranslateSession.Request again = s.prepare("하나");
-        assertNull(s.cached(again));
-        assertFalse(s.isShown(again));
+        assertNull(s.cached(s.prepare("하나")));
     }
 
     @Test
     public void cacheKeepsSameResultObject() {
         TranslateSession s = session();
-        TranslateSession.Request r = s.prepare("하나");
         Translator.Result res = new Translator.Result("One", "KO");
-        s.accept(r, res);
+        s.accept(s.prepare("하나"), res);
         assertSame(res, s.cached(s.prepare("하나")));
     }
 }

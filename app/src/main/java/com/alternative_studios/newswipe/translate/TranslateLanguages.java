@@ -5,7 +5,8 @@ import com.alternative_studios.newswipe.L;
 import java.util.Locale;
 
 /**
- * 번역에 쓰는 언어 (DeepL의 대상 언어 코드). 설정에 저장하는 값도 이 코드다.
+ * 번역에 쓰는 언어. 코드는 DeepL의 대상 언어 코드 꼴이고 설정에 저장하는 값도 이 코드다 (Microsoft Translator에는
+ * 그 엔진의 구현이 바꿔 보낸다).
  *
  * <p>대상 언어 코드는 영어·포르투갈어·중국어처럼 지역이나 글자 체계가 붙을 수 있다 (EN-US, PT-BR, ZH-HANS).
  * 원문 언어로 보낼 때와 DeepL이 감지한 원문 언어를 견줄 때는 앞부분만 쓴다 ({@link #base}).
@@ -79,15 +80,10 @@ public final class TranslateLanguages {
         return isKnown(code) ? code : fallback;
     }
 
-    /** 지역·글자 체계를 뗀 언어 코드 (EN-US → EN, ZH-HANS → ZH). 원문 언어와 DeepL이 감지한 언어에 쓴다. */
+    /** 지역·글자 체계를 뗀 대문자 언어 코드 (EN-US → EN, ZH-HANS → ZH, zh-Hans → ZH). 엔진이 감지한 언어와 견줄 때 쓴다. */
     public static String base(String code) {
         if (code == null) return "";
         int dash = code.indexOf('-');
         return (dash < 0 ? code : code.substring(0, dash)).toUpperCase(Locale.ROOT);
-    }
-
-    /** 번역 줄에 보이는 짧은 이름 (KO, EN, ZH 등). */
-    public static String shortName(String code) {
-        return base(code);
     }
 }
