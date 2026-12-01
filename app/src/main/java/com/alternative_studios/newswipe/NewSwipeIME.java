@@ -5327,10 +5327,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         if (!acceptsContent(getCurrentInputEditorInfo(), mime)) {
-            commitComposing();
-            if (!ic.performContextMenuAction(android.R.id.paste)) {
-                notice(L.t("여기에는 이미지를 붙여넣을 수 없습니다", "Can't paste images here"));
-            }
+            if (!pasteFromMenu(ic, uri)) notice(L.t("여기에는 이미지를 붙여넣을 수 없습니다", "Can't paste images here"));
             return;
         }
         final String own = ClipImageProvider.idOf(this, uri);
@@ -7480,7 +7477,12 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         boolean sensitive = extras != null && extras.getBoolean(SENSITIVE_EXTRA, false);
         ClipData.Item first = clip.getItemAt(0);
         String imageMime = imageMime(desc, first.getUri());
-        if (chip) {
+        // 키보드가 붙여 넣으려고 담은 이미지는 이미 붙여 넣었거나 그렇다고 알렸다: 칩으로 다시 띄우지 않는다.
+        boolean own = ownPastedClip != null && ownPastedClip.equals(first.getUri());
+        ownPastedClip = null;
+        if (chip && own) {
+            dismissClipChip();
+        } else if (chip) {
             // 방금 복사한 텍스트나 이미지를 칩으로 띄운다. 비밀번호처럼 민감한 정보도 붙여 넣을 수 있게 하되 내용은 가린다.
             if (first.getUri() == null && first.getText() != null) offerClipChip(first.getText(), sensitive);
             else if (imageMime != null) offerClipImageChip(imageMime);
@@ -7626,8 +7628,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     /**
-     * 이 앱이 건네는 이미지(ClipImageProvider 주소)를 붙여 넣는다. 입력란이 그 형식을 받으면 바로 넣고 true,
-     * 받지 않으면 시스템 클립보드에 담아 앱의 붙여넣기 메뉴로 넣을 수 있게 하고 false.
+     * 이 앱이 건네는 이미지(ClipImageProvider 주소)를 붙여 넣는다. 입력란이 그 형식을 받으면 키보드가 바로 넣고 (commitContent),
+     * 받는다고 알리지 않은 입력란이면 클립보드에 담고 앱의 붙여넣기를 실행한다 (pasteFromMenu): 키보드에서 이미지를 받는다고
+     * 알리지는 않지만 붙여넣기로는 이미지를 받는 앱이 많다. 붙여넣었으면(으로 보이면) true.
      */
     private boolean pasteImageUri(Uri uri, String mime) {
         InputConnection ic = getCurrentInputConnection();
@@ -7638,15 +7641,43 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         if (clipboard != null) {
             try {
+                ownPastedClip = uri;   // 이 변경으로는 '방금 복사한 내용' 칩을 띄우지 않는다
                 clipboard.setPrimaryClip(ClipData.newUri(getContentResolver(), L.t("이미지", "Image"), uri));
-                notice(L.t("여기에는 이미지를 바로 붙여넣을 수 없어 클립보드에 담았습니다.", "Can't paste images directly here, so it was copied to the clipboard."));
+            } catch (RuntimeException e) {
+                ownPastedClip = null;
+                notice(L.t("여기에는 이미지를 붙여넣을 수 없습니다", "Can't paste images here"));
                 return false;
-            } catch (RuntimeException ignored) {
-                // 클립보드에 넣지 못하면 아래 안내
             }
+            if (ic != null && pasteFromMenu(ic, uri)) return true;
+            notice(L.t("여기에는 이미지를 바로 붙여넣을 수 없어 클립보드에 담았습니다.", "Can't paste images directly here, so it was copied to the clipboard."));
+            return false;
         }
         notice(L.t("여기에는 이미지를 붙여넣을 수 없습니다", "Can't paste images here"));
         return false;
+    }
+
+    /** 키보드가 붙여 넣으려고 클립보드에 담은 이미지 (그 변경으로는 '방금 복사한 내용' 칩을 띄우지 않는다). */
+    private Uri ownPastedClip;
+
+    /**
+     * 클립보드에 있는 이미지(uri)를 입력란의 붙여넣기로 넣는다 (사용자가 길게 눌러 '붙여넣기'를 고른 것과 같다).
+     * 입력란이 붙여넣기를 받지 않으면 false. 이미지를 받지 못하는 글자 칸은 안드로이드가 이미지 대신 그 주소를 글자로 넣는데,
+     * 그러면 바로 지우고 넣을 수 없다고 알린다 (그 판단은 붙여넣기가 끝난 뒤라 이때는 true를 돌려준다).
+     */
+    private boolean pasteFromMenu(InputConnection ic, Uri uri) {
+        commitComposing();
+        if (!ic.performContextMenuAction(android.R.id.paste)) return false;
+        mirror.forget();   // 무엇이 들어갔는지는 앱이 정한다
+        final String text = uri.toString();
+        // 입력 연결의 요청은 보낸 차례대로 처리되므로, 붙여넣기 뒤에 묻는 커서 앞 글은 붙여넣은 결과다.
+        main.post(() -> {
+            CharSequence before = ic.getTextBeforeCursor(text.length(), 0);
+            if (before == null || !text.contentEquals(before)) return;
+            ic.deleteSurroundingText(text.length(), 0);
+            mirror.forget();
+            notice(L.t("여기에는 이미지를 붙여넣을 수 없습니다", "Can't paste images here"));
+        });
+        return true;
     }
 
     private static boolean acceptsContent(EditorInfo info, String mime) {
