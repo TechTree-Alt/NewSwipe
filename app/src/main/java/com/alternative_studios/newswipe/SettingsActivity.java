@@ -4973,11 +4973,6 @@ public final class SettingsActivity extends Activity {
         if (online == null) return;
         String engine = prefs.translateEngine();
         LinearLayout t = section(L.t("번역 엔진", "Translation engine"));
-        t.addView(note(L.t("도구 막대의 번역 버튼을 누르면 자판 위에 번역 줄이 열립니다. 글을 친 뒤 엔터를 누르면 번역해 입력란에 넣습니다 "
-                        + "(원문이 빈 상태에서 엔터를 누르면 원래 엔터). 원문 아래의 칩으로 클립보드에서 골라, 또는 가장 최근에 복사한 글이나 입력란에서 선택한 글을 바로 번역하고, 방금 넣은 번역을 되돌릴 수 있습니다. 번역에는 고른 번역 엔진의 본인 API 키가 필요합니다.",
-                "Tap the translate button on the toolbar to open the translation bar above the keys. Type, then press Enter to "
-                        + "translate it and put it into the field (Enter with nothing typed works as a normal Enter). With the chips below the source text you can translate something from the clipboard, the text you copied last or the text selected in the field right away, and undo the last translation. Translation needs your own "
-                        + "API key for the engine you choose.")));
         String[] engines = TranslateEngines.ALL;
         String[] engineNames = new String[engines.length];
         for (int i = 0; i < engines.length; i++) engineNames[i] = TranslateEngines.name(engines[i]);
@@ -4989,14 +4984,15 @@ public final class SettingsActivity extends Activity {
                             prefs.raw().edit().putString(Prefs.TRANSLATE_ENGINE, engines[i]).apply();
                             recreateQuietly(false);   // 엔진마다 키 항목과 안내가 다르다
                         })).view);
+        // 요금제(무료로 쓸 수 있는 양)와, 보낸 글을 저장하거나 학습에 쓰는지.
+        t.addView(note(TranslateEngines.freeNote(engine) + " " + privacyNote(engine)));
+        View keyButton = button(keyButtonLabel(engine), v -> { });
+        TextView keyText = (TextView) ((ViewGroup) keyButton).getChildAt(0);
+        keyButton.setOnClickListener(v -> askTranslateKey(online, engine, () -> keyText.setText(keyButtonLabel(engine))));
+        t.addView(keyButton);
         t.addView(button(TranslateEngines.DEEPL.equals(engine) ? L.t("DeepL API 키 만들기", "Get a DeepL API key")
                         : L.t("Azure 포털에서 Translator 리소스 만들기", "Create a Translator resource in the Azure portal"),
                 v -> openUrl(TranslateEngines.signupUrl(engine))));
-        t.addView(note(TranslateEngines.freeNote(engine)));
-        SettingsWidgets.ValueRow[] keyRow = new SettingsWidgets.ValueRow[1];
-        keyRow[0] = widgets.valueRow(L.t("API 키", "API key"), keyLabel(engine),
-                v -> askTranslateKey(online, engine, keyRow[0]));
-        t.addView(keyRow[0].view);
         // DeepL은 남은 양을 알려 준다 (Microsoft는 사용량 API가 없고, 키는 저장할 때 바로 확인한다).
         if (TranslateEngines.DEEPL.equals(engine)) {
             t.addView(button(L.t("사용량 확인", "Check usage"), v -> checkTranslateKey(online, engine)));
@@ -5004,13 +5000,6 @@ public final class SettingsActivity extends Activity {
         t = section(L.t("언어", "Languages"));
         t.addView(translateLanguageRow(L.t("내 언어", "My language"), true));
         t.addView(translateLanguageRow(L.t("번역할 언어", "Translate into"), false));
-        t.addView(note(L.t("방향 버튼(KO ⇄ EN)을 누르면 자동 → 내 언어에서 → 번역할 언어에서 순서로 바뀝니다. 자동은 번역할 언어로 쓴 글이면 "
-                        + "내 언어로, 그 밖에는 번역할 언어로 옮깁니다. 번역할 때는 번역 줄의 원문(직접 친 글, 또는 원문 아래 칩으로 넣은 복사한 글·선택한 글)만 번역 엔진으로 보내며, 비밀번호 입력란에서는 "
-                        + "번역을 쓸 수 없습니다. " + privacyNote(engine),
-                "The direction button (KO ⇄ EN) cycles through auto → from my language → into my language. Auto translates text written "
-                        + "in the target language into your language, and everything else into the target language. Only the source text in "
-                        + "the translation bar (what you type, or copied or selected text added with the chips below it) is sent to the engine, and translation isn't available in password fields. "
-                        + privacyNote(engine))));
     }
 
     /** 엔진이 보낸 글을 어떻게 다루는지 (개인정보 처리방침과 같은 내용). */
@@ -5023,7 +5012,13 @@ public final class SettingsActivity extends Activity {
                 "Microsoft states that Translator doesn't store the text it receives (No Trace).");
     }
 
-    /** API 키 줄에 보이는 값: 키의 끝 몇 글자만 (Microsoft는 지역도), 없으면 '없음'. */
+    /** API 키 버튼의 글: 키가 없으면 'API 키 입력', 있으면 끝 몇 글자(Microsoft는 지역도)를 붙인 'API 키 변경'. */
+    private String keyButtonLabel(String engine) {
+        if (!TranslateKey.has(this, engine)) return L.t("API 키 입력", "Enter API key");
+        return L.t("API 키 변경 (", "Change API key (") + keyLabel(engine) + ")";
+    }
+
+    /** API 키의 가린 값: 키의 끝 몇 글자만 (Microsoft는 지역도), 없으면 '없음'. */
     private String keyLabel(String engine) {
         String key = TranslateKey.get(this, engine);
         if (key.isEmpty()) return L.t("없음", "None");
@@ -5064,7 +5059,7 @@ public final class SettingsActivity extends Activity {
     }
 
     /** 고른 엔진의 키(Microsoft는 지역도)를 넣는 창. 저장하면 키가 맞는지 바로 확인한다. */
-    private void askTranslateKey(Online online, String engine, SettingsWidgets.ValueRow row) {
+    private void askTranslateKey(Online online, String engine, Runnable changed) {
         boolean ms = TranslateEngines.usesRegion(engine);
         Context dc = AppTheme.dialogContext(this);
         int pad = Ui.dp(this, 20);
@@ -5106,7 +5101,7 @@ public final class SettingsActivity extends Activity {
             b.setNeutralButton(L.t("지우기", "Remove"), (d, w) -> {
                 TranslateKey.set(this, engine, null);
                 if (ms) TranslateKey.setRegion(this, null);
-                row.set(keyLabel(engine));
+                changed.run();
                 Toast.makeText(this, L.t("키를 지웠습니다", "Key removed"), Toast.LENGTH_SHORT).show();
             });
         }
@@ -5131,7 +5126,7 @@ public final class SettingsActivity extends Activity {
             }
             TranslateKey.set(this, engine, raw);
             if (ms) TranslateKey.setRegion(this, region);
-            row.set(keyLabel(engine));
+            changed.run();
             boolean turnedOn = false;
             if (prefs.translateButtonUntouched()) {   // 처음 키를 넣으면 도구 막대에 번역 버튼을 켜 준다
                 prefs.setToolShown(com.alternative_studios.newswipe.keyboard.ToolbarButtons.TRANSLATE, true);
