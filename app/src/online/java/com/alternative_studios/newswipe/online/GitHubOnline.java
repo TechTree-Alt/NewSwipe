@@ -12,6 +12,7 @@ import com.alternative_studios.newswipe.AppDialog;
 import com.alternative_studios.newswipe.AppTheme;
 import com.alternative_studios.newswipe.L;
 import com.alternative_studios.newswipe.Online;
+import com.alternative_studios.newswipe.translate.Translator;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -23,13 +24,21 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * NewSwipe(온라인 판)의 인터넷 기능: GitHub 릴리스에서 업데이트·사전 팩·언어 팩을 받는다 ({@link Online}).
+ * NewSwipe(온라인 판)의 인터넷 기능: GitHub 릴리스에서 업데이트·사전 팩·언어 팩을 받고, DeepL로 번역한다 ({@link Online}).
  * 네트워크는 백그라운드 스레드에서 쓰고, 결과는 그 화면이 아직 살아 있을 때만 보인다.
  */
 public final class GitHubOnline implements Online {
     public static final GitHubOnline INSTANCE = new GitHubOnline();
 
     private GitHubOnline() {
+    }
+
+    // ---------------------------------------------------------------- 번역
+
+    @Override
+    public Translator translator(String apiKey) {
+        String key = DeepLRequests.clean(apiKey);
+        return DeepLRequests.isValidKey(key) ? new DeepL(key) : null;
     }
 
     // ---------------------------------------------------------------- 앱 업데이트

@@ -123,10 +123,12 @@ public final class ToolbarButtonsEditorActivity extends Activity {
         list.addView(keys, klp);
         String[][] order = prefs.toolOrder();
         keys.addView(header(L.t("왼쪽", "Left"), false));
-        for (String id : order[0]) keys.addView(buttonRow(id));
+        // 쓸 수 없는 버튼(온라인 기능을 쓸 수 없을 때의 번역 버튼)은 목록에 없다. 순서를 저장할 때 빠진 버튼은
+        // 기본으로 붙던 쪽 끝에 다시 붙는다 (ToolbarButtons.order).
+        for (String id : order[0]) if (prefs.toolAvailable(id)) keys.addView(buttonRow(id));
         rightHeader = header(L.t("오른쪽", "Right"), true);
         keys.addView(rightHeader);
-        for (String id : order[1]) keys.addView(buttonRow(id));
+        for (String id : order[1]) if (prefs.toolAvailable(id)) keys.addView(buttonRow(id));
         updatePreview();
         list.addView(ResetDialog.button(this, L.t("도구 막대 버튼 사용자화", "Customize toolbar buttons"), () -> {
             prefs.resetToolButtons();
@@ -240,6 +242,24 @@ public final class ToolbarButtonsEditorActivity extends Activity {
             View v = keyList.getChildAt(i);
             if (v == rightHeader) isRight = true;
             else if (v.getTag() instanceof String) (isRight ? right : left).add((String) v.getTag());
+        }
+        // 목록에 없는(지금 쓸 수 없는) 버튼은 저장돼 있던 자리 그대로 둔다: 같은 쪽에서 원래 바로 앞에 있던 버튼 뒤에 끼운다.
+        String[][] saved = prefs.toolOrder();
+        for (int side = 0; side < 2; side++) {
+            List<String> out = side == 0 ? left : right;
+            for (int i = 0; i < saved[side].length; i++) {
+                String id = saved[side][i];
+                if (prefs.toolAvailable(id)) continue;
+                int at = 0;
+                for (int j = i - 1; j >= 0; j--) {
+                    int k = out.indexOf(saved[side][j]);
+                    if (k >= 0) {
+                        at = k + 1;
+                        break;
+                    }
+                }
+                out.add(at, id);
+            }
         }
         prefs.setToolOrder(left.toArray(new String[0]), right.toArray(new String[0]));
         updatePreview();

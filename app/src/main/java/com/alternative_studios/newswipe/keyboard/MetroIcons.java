@@ -436,6 +436,9 @@ final class MetroIcons {
                 arrowHead(c, p, 16, 12, 0, 5);
                 c.drawLine(20.5f, 6, 20.5f, 18, p);
                 break;
+            case Icons.TRANSLATE:
+                Icons.drawTranslate(c, p, path);
+                break;
             case Icons.TEXT_EDIT:
                 // I자 커서 (위아래 가로 막대)와 양옆의 각진 꺾쇠.
                 c.drawLine(12, 5, 12, 19, p);

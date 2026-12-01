@@ -15,6 +15,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -29,6 +30,9 @@ import com.alternative_studios.newswipe.suggest.CorrectionMemory;
 import com.alternative_studios.newswipe.suggest.DictionaryPack;
 import com.alternative_studios.newswipe.suggest.UsageHistory;
 import com.alternative_studios.newswipe.suggest.UserDictionary;
+import com.alternative_studios.newswipe.translate.TranslateKey;
+import com.alternative_studios.newswipe.translate.TranslateLanguages;
+import com.alternative_studios.newswipe.translate.Translator;
 import com.alternative_studios.newswipe.ui.NeuUi;
 import com.alternative_studios.newswipe.ui.Chevron;
 import com.alternative_studios.newswipe.ui.ExpressiveSwitch;
@@ -47,6 +51,8 @@ public final class SettingsActivity extends Activity {
 
     /** 하위 메뉴를 열 때 넘기는 값. 없으면 첫 화면이다. */
     static final String EXTRA_SECTION = "section";
+    /** 번역 설정이 있는 메뉴 (키보드의 번역 줄에서 키가 없을 때 연다). */
+    static final String SECTION_TRANSLATE = "clipemoji";
     /** 검색 결과로 열 때 스크롤해서 깜빡일 항목의 이름 (화면에 보이는 글자). */
     static final String EXTRA_HIGHLIGHT = "highlight";
     /** 키보드 사용자화에서 열 영역·키 (검색 결과에서 들어올 때): EDITOR_PART로 시작하는 검색 화면 id. */
@@ -1132,6 +1138,7 @@ public final class SettingsActivity extends Activity {
                 harvestPanel(out, idle, KeyboardPreview.Selection.key(k, KeyboardPreview.TAB_KOREAN), k, "c:" + slot);
             }
             for (String id : com.alternative_studios.newswipe.keyboard.ToolbarButtons.ALL) {
+                if (!prefs.toolAvailable(id)) continue;   // 번역 버튼: 온라인 기능을 쓸 수 없으면 검색에도 없다
                 harvestPanel(out, idle, KeyboardPreview.Selection.tool(id), null, "o:" + id);
             }
         } catch (RuntimeException ignored) {
@@ -4933,6 +4940,210 @@ public final class SettingsActivity extends Activity {
         LinearLayout emoji = section(L.t("이모지", "Emoji"));
         emoji.addView(emojiSizeRow());
         emoji.addView(toggle(L.t("이모지 추천", "Emoji suggestions"), L.t("이모지 창을 열면 커서 앞 12단어와 뒤 6단어에 맞는 이모지를 보여 줍니다.", "When you open the emoji panel, shows emoji that match the text around the cursor (12 words before, 6 after)."), Prefs.EMOJI_SUGGEST, prefs.emojiSuggest()));
+        addTranslateSection();
+    }
+
+    // ---------------------------------------------------------------- 번역 (온라인 기능)
+
+    /**
+     * '클립보드 및 이모지'의 번역 섹션. 온라인 기능이라 {@link Edition#online}이 null이면(오프라인 판, 인터넷 연결을 끔) 보이지 않는다.
+     * DeepL API 키는 설정 파일과 따로 저장한다 ({@link TranslateKey}: 내보내기·되돌리기에 섞이지 않게).
+     */
+    private void addTranslateSection() {
+        Online online = Edition.online(prefs);
+        if (online == null) return;
+        LinearLayout t = section(L.t("번역", "Translation"));
+        t.addView(note(L.t("도구 막대의 번역 버튼을 누르면 자판 위에 번역 줄이 열립니다. 친 글을 DeepL로 번역해 입력란에 넣고, 엔터를 누르면 확정합니다 "
+                        + "(한 번 더 누르면 원래 엔터). 번역에는 본인의 DeepL API 키가 필요하며, DeepL API Free는 매달 50만 자까지 무료입니다.",
+                "Tap the translate button on the toolbar to open the translation bar above the keys. What you type is translated with DeepL "
+                        + "and put into the field; press Enter to confirm it (press again for a normal Enter). Translation needs your own "
+                        + "DeepL API key. DeepL API Free is free for up to 500,000 characters a month.")));
+        String key = TranslateKey.get(this);
+        SettingsWidgets.ValueRow[] keyRow = new SettingsWidgets.ValueRow[1];
+        keyRow[0] = widgets.valueRow(L.t("DeepL API 키", "DeepL API key"), keyLabel(key), v -> askTranslateKey(online, keyRow[0]));
+        t.addView(keyRow[0].view);
+        t.addView(button(L.t("DeepL API 키 만들기", "Get a DeepL API key"), v -> openUrl(DEEPL_API_URL)));
+        t.addView(button(L.t("이번 달 사용량 확인", "Check this month's usage"), v -> checkTranslateUsage(online)));
+        t.addView(translateLanguageRow(L.t("내 언어", "My language"), true));
+        t.addView(translateLanguageRow(L.t("번역할 언어", "Translate into"), false));
+        t.addView(toggle(L.t("입력하는 동안 번역", "Translate as you type"),
+                L.t("입력을 멈출 때마다 번역해 입력란에 바로 보여 줍니다. 끄면 엔터를 누를 때만 번역해 DeepL 사용량을 아낍니다.",
+                        "Translates whenever you pause typing and shows it in the field right away. When off, it translates only "
+                                + "when you press Enter, which uses less of your DeepL quota."),
+                Prefs.TRANSLATE_LIVE, prefs.translateLive()));
+        t.addView(note(L.t("방향 버튼(KO ⇄ EN)을 누르면 자동 → 내 언어에서 → 번역할 언어에서 순서로 바뀝니다. 자동은 번역할 언어로 쓴 글이면 "
+                        + "내 언어로, 그 밖에는 번역할 언어로 옮깁니다. 번역할 때는 번역 줄에 친 글만 DeepL로 보내며, 비밀번호 입력란에서는 번역을 쓸 수 없습니다. "
+                        + "DeepL API Free로 보낸 글은 DeepL이 서비스 개선에 쓸 수 있으니 민감한 내용은 번역하지 마세요.",
+                "The direction button (KO ⇄ EN) cycles through auto → from my language → into my language. Auto translates text written "
+                        + "in the target language into your language, and everything else into the target language. Only the text you type "
+                        + "in the translation bar is sent to DeepL, and translation isn't available in password fields. "
+                        + "DeepL may use text sent through DeepL API Free to improve its service, so don't translate sensitive content.")));
+    }
+
+    private static final String DEEPL_API_URL = "https://www.deepl.com/pro-api";
+
+    /** API 키 줄에 보이는 값: 끝 몇 글자만, 없으면 '없음'. */
+    private static String keyLabel(String key) {
+        return key.isEmpty() ? L.t("없음", "None") : TranslateKey.masked(key);
+    }
+
+    /** 내 언어·번역할 언어 줄. 다른 쪽과 같은 언어를 고르면 두 언어를 맞바꾼다. */
+    private View translateLanguageRow(String label, boolean mine) {
+        SettingsWidgets.ValueRow[] row = new SettingsWidgets.ValueRow[1];
+        row[0] = widgets.dropdownRow(label, TranslateLanguages.name(mine ? prefs.translateMine() : prefs.translateTheirs()), v -> {
+            String[] codes = TranslateLanguages.codes();
+            String[] names = new String[codes.length];
+            for (int i = 0; i < codes.length; i++) names[i] = TranslateLanguages.name(codes[i]);
+            String current = mine ? prefs.translateMine() : prefs.translateTheirs();
+            String other = mine ? prefs.translateTheirs() : prefs.translateMine();
+            int checked = java.util.Arrays.asList(codes).indexOf(current);
+            String def = mine ? TranslateLanguages.DEFAULT_MINE : TranslateLanguages.DEFAULT_THEIRS;
+            DropdownMenu.of(v, names, checked).defaultIndex(java.util.Arrays.asList(codes).indexOf(def)).show(i -> {
+                String picked = codes[i];
+                android.content.SharedPreferences.Editor e = prefs.raw().edit()
+                        .putString(mine ? Prefs.TRANSLATE_MINE : Prefs.TRANSLATE_THEIRS, picked);
+                if (picked.equals(other)) {   // 같은 언어끼리는 옮길 수 없다: 맞바꾼다
+                    e.putString(mine ? Prefs.TRANSLATE_THEIRS : Prefs.TRANSLATE_MINE, current);
+                    importGeneration++;
+                    e.apply();
+                    recreateQuietly(false);
+                    return;
+                }
+                e.apply();
+                row[0].set(TranslateLanguages.name(picked));
+            });
+        });
+        return row[0].view;
+    }
+
+    /** DeepL API 키를 넣는 창. 저장하면 키가 맞는지 바로 확인하고 이번 달 사용량을 알린다. */
+    private void askTranslateKey(Online online, SettingsWidgets.ValueRow row) {
+        Context dc = AppTheme.dialogContext(this);
+        int pad = Ui.dp(this, 20);
+        LinearLayout box = new LinearLayout(dc);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(pad, Ui.dp(this, 4), pad, 0);
+        TextView info = new TextView(dc);
+        info.setText(L.t("DeepL 계정의 'API 키' 화면에서 키를 복사해 붙여 넣으세요. 키는 이 기기에만 저장되며 설정 내보내기 파일에는 담기지 않습니다.",
+                "Copy the key from the 'API keys' page of your DeepL account and paste it here. The key is stored only on this device "
+                        + "and isn't included in exported settings files."));
+        info.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        box.addView(info);
+        EditText input = new EditText(dc);
+        input.setSingleLine(true);
+        input.setHint("xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx");
+        // 붙여 넣은 키를 확인할 수 있게 보이되, 맞춤법 검사·추천·자동 완성·학습은 하지 않는다.
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        input.setText(TranslateKey.get(this));
+        input.setSelection(input.getText().length());
+        box.addView(input);
+        TextView error = new TextView(dc);
+        error.setTextColor(0xFFE5484D);
+        error.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        error.setVisibility(View.GONE);
+        box.addView(error);
+        AppDialog.Builder b = AppTheme.accentBuilder(dc)
+                .setTitle(L.t("DeepL API 키", "DeepL API key"))
+                .setView(box)
+                .setPositiveButton(L.t("저장", "Save"), null)
+                .setNegativeButton(L.t("취소", "Cancel"), null);
+        if (TranslateKey.has(this)) {
+            b.setNeutralButton(L.t("지우기", "Remove"), (d, w) -> {
+                TranslateKey.set(this, null);
+                row.set(keyLabel(""));
+                Toast.makeText(this, L.t("DeepL API 키를 지웠습니다", "DeepL API key removed"), Toast.LENGTH_SHORT).show();
+            });
+        }
+        AppDialog dialog = b.create();
+        dialog.setOnShowListener(d -> dialog.getButton(AppDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String raw = input.getText().toString();
+            if (raw.trim().isEmpty()) {
+                error.setText(L.t("키를 넣어 주세요", "Enter a key"));
+                error.setVisibility(View.VISIBLE);
+                return;
+            }
+            Translator tr = online.translator(raw);
+            if (tr == null) {
+                error.setText(L.t("키 형식이 맞지 않습니다. 공백이나 다른 글자 없이 키만 붙여 넣어 주세요",
+                        "That doesn't look like a key. Paste only the key, without spaces or other text"));
+                error.setVisibility(View.VISIBLE);
+                return;
+            }
+            TranslateKey.set(this, raw.trim());
+            row.set(keyLabel(TranslateKey.get(this)));
+            boolean turnedOn = false;
+            if (prefs.translateButtonUntouched()) {   // 처음 키를 넣으면 도구 막대에 번역 버튼을 켜 준다
+                prefs.setToolShown(com.alternative_studios.newswipe.keyboard.ToolbarButtons.TRANSLATE, true);
+                turnedOn = true;
+            }
+            dialog.dismiss();
+            verifyTranslateKey(tr, turnedOn);
+        }));
+        dialog.show();
+    }
+
+    /** 저장한 키로 사용량을 물어 키가 맞는지 알린다 (네트워크는 백그라운드에서). */
+    private void verifyTranslateKey(Translator tr, boolean turnedOn) {
+        String on = turnedOn ? L.t(" 도구 막대에 번역 버튼을 켰습니다.", " The translate button is now on the toolbar.") : "";
+        runTranslateCall(tr, usage -> AppTheme.dialogBuilder(this)
+                        .setTitle(L.t("DeepL API 키를 저장했습니다", "DeepL API key saved"))
+                        .setMessage(usageText(usage) + on)
+                        .setPositiveButton(L.t("확인", "OK"), null)
+                        .show(),
+                f -> AppTheme.dialogBuilder(this)
+                        .setTitle(L.t("DeepL API 키를 저장했습니다", "DeepL API key saved"))
+                        .setMessage(L.t("키를 확인하지 못했습니다: ", "Couldn't verify the key: ") + f.getMessage() + "." + on)
+                        .setPositiveButton(L.t("확인", "OK"), null)
+                        .show());
+    }
+
+    private void checkTranslateUsage(Online online) {
+        Translator tr = online.translator(TranslateKey.get(this));
+        if (tr == null) {
+            Toast.makeText(this, L.t("먼저 DeepL API 키를 넣어 주세요", "Add a DeepL API key first"), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        runTranslateCall(tr, usage -> AppTheme.dialogBuilder(this)
+                        .setTitle(L.t("이번 달 사용량", "This month's usage"))
+                        .setMessage(usageText(usage))
+                        .setPositiveButton(L.t("확인", "OK"), null)
+                        .show(),
+                f -> Toast.makeText(this, f.getMessage(), Toast.LENGTH_LONG).show());
+    }
+
+    private static String usageText(Translator.Usage u) {
+        java.text.NumberFormat nf = java.text.NumberFormat.getIntegerInstance();
+        if (u.limit <= 0) {
+            return L.t("이번 달에 " + nf.format(u.count) + "자를 번역했습니다.", "You've translated " + nf.format(u.count) + " characters this month.");
+        }
+        long left = Math.max(0, u.limit - u.count);
+        return L.t("이번 달 " + nf.format(u.count) + " / " + nf.format(u.limit) + "자를 썼습니다 (" + nf.format(left) + "자 남음).",
+                "Used " + nf.format(u.count) + " / " + nf.format(u.limit) + " characters this month (" + nf.format(left) + " left).");
+    }
+
+    /** 사용량을 백그라운드에서 묻고, 이 화면이 아직 살아 있으면 결과를 화면 스레드에서 넘긴다. */
+    private void runTranslateCall(Translator tr, java.util.function.Consumer<Translator.Usage> ok,
+                                  java.util.function.Consumer<Translator.Failure> fail) {
+        Toast.makeText(this, L.t("DeepL에 확인하는 중…", "Checking with DeepL…"), Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            Translator.Usage usage = null;
+            Translator.Failure failure = null;
+            try {
+                usage = tr.usage();
+            } catch (Translator.Failure f) {
+                failure = f;
+            }
+            Translator.Usage u = usage;
+            Translator.Failure f = failure;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (u != null) ok.accept(u);
+                else fail.accept(f);
+            });
+        }, "NewSwipe-deepl-check").start();
     }
 
     /** 클립보드 고급 설정의 한도를 따르는 클립보드 기록. */
@@ -5050,8 +5261,8 @@ public final class SettingsActivity extends Activity {
     private void addInternetAccess() {
         LinearLayout net = section(L.t("인터넷 연결 권한", "Internet access"));
         net.addView(toggle(L.t("인터넷 연결 허용", "Allow internet access"),
-                L.t("NewSwipe가 인터넷에 접속하도록 허용합니다. 끄면 인터넷 접속이 필요한 모든 기능이 꺼지고, 어떤 인터넷 접속도 사용하지 않게 합니다.",
-                        "Allows NewSwipe to access the internet. When off, every feature that needs internet access is turned off, and no internet access is used at all."),
+                L.t("NewSwipe가 인터넷에 접속하도록 허용합니다 (업데이트·사전 팩·언어 팩 받기, 키보드의 DeepL 번역). 끄면 인터넷 접속이 필요한 모든 기능이 꺼지고, 어떤 인터넷 접속도 사용하지 않게 합니다.",
+                        "Allows NewSwipe to access the internet (downloading updates, dictionary and language packs, and DeepL translation in the keyboard). When off, every feature that needs internet access is turned off, and no internet access is used at all."),
                 prefs.internet(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.INTERNET, on).apply();
                     recreateQuietly(false);

@@ -40,7 +40,7 @@ Robolectric 버전을 올릴 때는 `gradle/libs.versions.toml`의 `robolectric-
 | NewSwipe | `online` | `NewSwipe-<버전>.apk` | `INTERNET`, `REQUEST_INSTALL_PACKAGES` | GitHub 릴리스에서 바로 받아 설치합니다. 정보 화면의 '인터넷 연결 권한'을 끄면 온라인 기능이 모두 숨고 오프라인 판과 똑같이 동작합니다 |
 | NewSwipe (오프라인) | `offline` | `NewSwipe-Offline-<버전>.apk` | 권한 없음 | 웹 브라우저로 GitHub 릴리스 페이지를 엽니다 |
 
-- 인터넷을 쓰는 코드는 모두 `app/src/online`에 있습니다 (`online/`: GitHub API, 받기 진행 창, 변경 사항 WebView, APK 설치). 공통 코드는 `Online`
+- 인터넷을 쓰는 코드는 모두 `app/src/online`에 있습니다 (`online/`: GitHub API, 받기 진행 창, 변경 사항 WebView, APK 설치, DeepL 번역). 공통 코드는 `Online`
   인터페이스와 판마다 하나씩 있는 `Edition`(`src/online`, `src/offline`)으로만 부르므로, 오프라인 판 APK에는 인터넷 코드도 권한도 들어가지 않습니다.
 - 앱 이름(`app_name`)은 오프라인 판이 `src/offline/res`에서, 개인정보 처리방침(`assets/guide/privacy.txt`)은 온라인 판이 `src/online/assets`에서 덮습니다.
 - 온라인 판의 업데이트 확인은 'Latest' 릴리스에서 이름에 `Offline`이 없는 APK를, 팩 받기는 릴리스 목록에서 `ko-standard-<버전>.zip`,

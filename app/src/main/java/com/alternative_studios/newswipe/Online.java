@@ -2,6 +2,8 @@ package com.alternative_studios.newswipe;
 
 import android.app.Activity;
 
+import com.alternative_studios.newswipe.translate.Translator;
+
 import java.io.InputStream;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -14,7 +16,7 @@ import java.util.function.Function;
  * '인터넷 연결 권한'을 껐으면) 오프라인 판과 똑같이 보이고 동작해야 한다:
  * <ul>
  *   <li>오프라인 판에도 있는 기능(업데이트 확인, 사전·언어 팩 받기)은 웹 브라우저로 릴리스 페이지를 연다.</li>
- *   <li>온라인 판에만 있는 기능(앞으로 넣을 번역, 이미지 검색 등)은 설정 항목, 키보드의 버튼·도구 막대 버튼·기능 목록 어디에도 보이지 않는다.
+ *   <li>온라인 판에만 있는 기능(번역, 앞으로 넣을 이미지 검색 등)은 설정 항목, 키보드의 버튼·도구 막대 버튼·기능 목록 어디에도 보이지 않는다.
  *       그런 기능은 여기에 메서드를 더하고(구현은 src/online), 화면을 그릴 때마다 online이 null인지 보고 항목을 넣거나 뺀다.
  *       설정값을 {@link Edition#ONLINE}이나 Prefs.INTERNET으로 따로 묻지 않는다.</li>
  * </ul>
@@ -38,6 +40,12 @@ public interface Online {
      */
     <T> void getPack(Activity activity, String assetPrefix, String packName, String installedVersion,
                      Function<InputStream, T> install, Consumer<T> done);
+
+    /**
+     * 번역 엔진 (DeepL). 사용자가 설정에 넣은 자기 API 키를 쓴다. 키가 비었거나 형식이 맞지 않으면 (공백·제어 문자 등) null.
+     * 키가 실제로 맞는지는 {@link Translator#usage()} 등을 불러 봐야 안다. 만드는 데 드는 일은 없다 (연결은 부를 때 맺는다).
+     */
+    Translator translator(String apiKey);
 
     /** 설정 화면이 다시 보일 때 (예: 시스템 설정에서 앱 설치를 허용하고 돌아왔을 때 받아 둔 업데이트를 이어서 설치한다). */
     default void onResume(Activity activity) {
