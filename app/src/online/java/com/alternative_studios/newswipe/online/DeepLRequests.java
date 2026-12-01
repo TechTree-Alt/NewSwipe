@@ -1,6 +1,7 @@
 package com.alternative_studios.newswipe.online;
 
 import com.alternative_studios.newswipe.L;
+import com.alternative_studios.newswipe.translate.TranslateLanguages;
 import com.alternative_studios.newswipe.translate.Translator;
 
 /**
@@ -35,56 +36,27 @@ final class DeepLRequests {
         return k;
     }
 
-    /**
-     * 머리글에 넣을 수 있는 키인지: 공백·제어 문자·한글 등이 없는 ASCII. 머리글에 줄바꿈이 들어가면 다른 머리글을 끼워 넣을 수 있고
-     * HttpURLConnection도 예외를 던지므로 저장하기 전에 거른다.
-     */
+    /** 머리글에 넣을 수 있는 키인지 ({@link TranslateHttp#isHeaderSafe}). */
     static boolean isValidKey(String key) {
-        if (key == null || key.length() < 8 || key.length() > 200) return false;
-        for (int i = 0; i < key.length(); i++) {
-            char c = key.charAt(i);
-            if (c <= ' ' || c >= 0x7F) return false;
-        }
-        return true;
+        return TranslateHttp.isHeaderSafe(key, 8, 200);
     }
 
-    /** /v2/translate 요청 본문 (JSON). source가 null이면 DeepL이 원문 언어를 감지한다. */
+    /**
+     * /v2/translate 요청 본문 (JSON). source가 null이면 DeepL이 원문 언어를 감지한다.
+     * 원문 언어는 지역을 뗀 코드로 보낸다 (DeepL은 원문 언어에 EN-US·ZH-HANS 같은 꼴을 받지 않는다).
+     */
     static String translateBody(String text, String source, String target) {
         StringBuilder b = new StringBuilder(text.length() + 64);
         b.append("{\"text\":[");
-        quote(b, text);
+        TranslateHttp.quote(b, text);
         b.append("],\"target_lang\":");
-        quote(b, target);
+        TranslateHttp.quote(b, target);
         if (source != null && !source.isEmpty()) {
             b.append(",\"source_lang\":");
-            quote(b, source);
+            TranslateHttp.quote(b, TranslateLanguages.base(source));
         }
         b.append('}');
         return b.toString();
-    }
-
-    /** JSON 문자열로 감싼다 (따옴표·역슬래시·제어 문자를 이스케이프). */
-    static void quote(StringBuilder b, String s) {
-        b.append('"');
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            switch (c) {
-                case '"': b.append("\\\""); break;
-                case '\\': b.append("\\\\"); break;
-                case '\n': b.append("\\n"); break;
-                case '\r': b.append("\\r"); break;
-                case '\t': b.append("\\t"); break;
-                case '\b': b.append("\\b"); break;
-                case '\f': b.append("\\f"); break;
-                default:
-                    if (c < 0x20 || c == ' ' || c == ' ') {
-                        b.append(String.format("\\u%04x", (int) c));
-                    } else {
-                        b.append(c);
-                    }
-            }
-        }
-        b.append('"');
     }
 
     /** HTTP 응답 코드를 화면에 보일 오류로 바꾼다. */

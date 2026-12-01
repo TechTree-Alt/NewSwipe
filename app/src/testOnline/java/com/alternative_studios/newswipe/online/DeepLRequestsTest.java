@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.alternative_studios.newswipe.translate.TranslateEngines;
 import com.alternative_studios.newswipe.translate.Translator;
 
 import org.junit.Test;
@@ -39,7 +40,9 @@ public class DeepLRequestsTest {
     public void buildsJsonBody() {
         assertEquals("{\"text\":[\"안녕\"],\"target_lang\":\"EN-US\"}", DeepLRequests.translateBody("안녕", null, "EN-US"));
         assertEquals("{\"text\":[\"Hi\"],\"target_lang\":\"KO\",\"source_lang\":\"EN\"}",
-                DeepLRequests.translateBody("Hi", "EN", "KO"));
+                DeepLRequests.translateBody("Hi", "EN-US", "KO"));   // 원문 언어는 지역을 뗀다
+        assertEquals("{\"text\":[\"你好\"],\"target_lang\":\"KO\",\"source_lang\":\"ZH\"}",
+                DeepLRequests.translateBody("你好", "ZH-HANT", "KO"));
         assertEquals("{\"text\":[\"a\\\"b\\\\c\\nd\\te\\u0001\"],\"target_lang\":\"KO\"}",
                 DeepLRequests.translateBody("a\"b\\c\nd\te\u0001", "", "KO"));
     }
@@ -58,8 +61,8 @@ public class DeepLRequestsTest {
 
     @Test
     public void translatorNeedsAValidKey() {
-        assertEquals(null, GitHubOnline.INSTANCE.translator(""));
-        assertEquals(null, GitHubOnline.INSTANCE.translator("bad key here"));
-        assertTrue(GitHubOnline.INSTANCE.translator(" 0123abcd-0000-1111:fx ") != null);
+        assertEquals(null, GitHubOnline.INSTANCE.translator(TranslateEngines.DEEPL, "", ""));
+        assertEquals(null, GitHubOnline.INSTANCE.translator(TranslateEngines.DEEPL, "bad key here", ""));
+        assertTrue(GitHubOnline.INSTANCE.translator(TranslateEngines.DEEPL, " 0123abcd-0000-1111:fx ", "") instanceof DeepL);
     }
 }

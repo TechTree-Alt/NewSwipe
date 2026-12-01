@@ -61,7 +61,7 @@ public class TranslateSessionTest {
         TranslateSession.Outcome o = s.accept(r, new Translator.Result("Good morning", "EN"));
         assertNotNull(o.retry);
         assertEquals("DE", o.retry.target);
-        assertEquals("EN", o.retry.source);
+        assertEquals("EN-US", o.retry.source);
         assertTrue(o.retry.retry);
         TranslateSession.Outcome done = s.accept(o.retry, new Translator.Result("Guten Morgen", "EN"));
         assertNull(done.retry);   // 다시 보낸 요청은 또 다시 보내지 않는다
@@ -102,6 +102,17 @@ public class TranslateSessionTest {
         for (int i = 0; i <= TranslateSession.MAX_CHARS; i++) b.append('가');
         assertTrue(TranslateSession.tooLong(s.prepare(b.toString())));
         assertFalse(TranslateSession.tooLong(s.prepare("가")));
+    }
+
+    @Test
+    public void clearCacheForgetsOtherEnginesResults() {
+        TranslateSession s = session();
+        TranslateSession.Request r = s.prepare("하나");
+        s.accept(r, new Translator.Result("One", "KO"));
+        s.clearCache();
+        TranslateSession.Request again = s.prepare("하나");
+        assertNull(s.cached(again));
+        assertFalse(s.isShown(again));
     }
 
     @Test

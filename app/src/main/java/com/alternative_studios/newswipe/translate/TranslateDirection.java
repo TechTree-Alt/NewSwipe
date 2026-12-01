@@ -92,12 +92,12 @@ public final class TranslateDirection {
     }
 
     /**
-     * 원문 언어로 보낼 코드. 방향을 정해 두었으면 그 언어, 자동이면 null (DeepL이 감지한다).
-     * 원문 언어를 알려 주면 짧은 글(한두 단어)도 잘못 감지하지 않는다.
+     * 원문 언어로 보낼 코드 ({@link TranslateLanguages}의 코드). 방향을 정해 두었으면 그 언어, 자동이면 null (엔진이 감지한다).
+     * 원문 언어를 알려 주면 짧은 글(한두 단어)도 잘못 감지하지 않는다. 엔진마다 받는 꼴로는 엔진 구현이 바꾼다.
      */
     public static String source(String target, String mine, String theirs, int mode) {
         if (mode == AUTO) return null;
-        return TranslateLanguages.base(target.equals(theirs) ? mine : theirs);
+        return target.equals(theirs) ? mine : theirs;
     }
 
     /**

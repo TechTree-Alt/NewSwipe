@@ -3,7 +3,8 @@ package com.alternative_studios.newswipe.translate;
 import java.io.IOException;
 
 /**
- * 번역 엔진. 구현(DeepL)은 온라인 판에만 있다 (src/online). 키보드와 설정 화면은 {@code Edition.online(prefs).translator(key)}로만 얻는다.
+ * 번역 엔진 ({@link TranslateEngines}). 구현(Microsoft Translator, DeepL)은 온라인 판에만 있다 (src/online).
+ * 키보드와 설정 화면은 {@code Edition.online(prefs).translator(engine, key, region)}로만 얻는다.
  * 모든 메서드는 네트워크를 쓰므로 백그라운드 스레드에서 부른다.
  */
 public interface Translator {
@@ -11,13 +12,16 @@ public interface Translator {
     /**
      * text를 targetLang으로 옮긴다.
      *
-     * @param sourceLang 원문 언어 (지역을 뗀 코드, 예: "KO"). null이면 엔진이 감지한다.
+     * @param sourceLang 원문 언어 ({@link TranslateLanguages}의 코드). null이면 엔진이 감지한다.
      * @param targetLang 대상 언어 ({@link TranslateLanguages}의 코드)
      */
     Result translate(String text, String sourceLang, String targetLang) throws Failure;
 
-    /** 이번 달 사용량 (API 키가 맞는지 확인할 때도 쓴다). */
-    Usage usage() throws Failure;
+    /**
+     * 키가 맞는지 확인한다 (키를 저장할 때). 엔진이 사용량을 알려 주면 이번 달 사용량을, 알려 주지 않으면 null
+     * (Microsoft Translator는 사용량 API가 없어 짧은 글을 한 번 번역해 본다).
+     */
+    Usage check() throws Failure;
 
     /** 번역 결과. */
     final class Result {
@@ -43,7 +47,7 @@ public interface Translator {
 
     /** 번역 실패. message는 화면에 그대로 보일 수 있는 글이다. */
     final class Failure extends IOException {
-        /** API 키가 틀렸다. */
+        /** API 키(또는 지역)가 틀렸다. */
         public static final int AUTH = 1;
         /** 이번 달 한도를 다 썼다. */
         public static final int QUOTA = 2;

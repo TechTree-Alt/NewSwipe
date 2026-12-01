@@ -75,6 +75,7 @@ import com.alternative_studios.newswipe.suggest.UsageHistory;
 import com.alternative_studios.newswipe.suggest.UserDictionary;
 import com.alternative_studios.newswipe.suggest.WordSuggester;
 import com.alternative_studios.newswipe.translate.TranslateDirection;
+import com.alternative_studios.newswipe.translate.TranslateEngines;
 import com.alternative_studios.newswipe.translate.TranslateKey;
 import com.alternative_studios.newswipe.translate.TranslateLanguages;
 import com.alternative_studios.newswipe.translate.TranslateSession;
@@ -6405,6 +6406,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     /*
      * 번역 줄 (Gboard의 번역처럼): 도구 막대 자리에 [뒤로][원문][방향] 줄이, 그 아래에 상태 줄(번역문 미리보기·오류)이 뜬다.
+     * 번역 엔진은 설정에서 고른다 (TranslateEngines: Microsoft Translator 기본, DeepL).
      * 자판으로 친 글은 입력란이 아니라 번역 줄의 원문에 쌓이고 (이모지 검색과 같은 버퍼: search·searchComposing),
      * 번역문은 입력란에 조합 글자(밑줄)로 넣어 두었다가 엔터를 누르거나 번역 줄을 닫으면 확정한다.
      * 번역은 온라인 판에서 Edition.online이 있을 때만 쓴다 (도구 막대 버튼도 그때만 보인다: Prefs.toolAvailable).
@@ -6412,7 +6414,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      */
 
     private static final int PANEL_TRANSLATE = 5;
-    /** 마지막 입력 뒤 이만큼 기다렸다가 번역을 보낸다 (글자마다 보내면 DeepL 한도를 빨리 쓴다). */
+    /** 마지막 입력 뒤 이만큼 기다렸다가 번역을 보낸다 (글자마다 보내면 번역 엔진의 한도를 빨리 쓴다). */
     private static final long TRANSLATE_DELAY_MS = 450;
     /** 번역문을 바꾼 직후 이 시간 안에 오는 커서 소식은 우리가 바꾼 것의 소식으로 본다. */
     private static final long TRANSLATE_ECHO_MS = 250;
@@ -6423,8 +6425,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private TextView translateText, translateDir, translateStatus;
     private IconButton translateButton;
     private final TranslateSession translateSession = new TranslateSession();
-    /** 번역 줄을 열 때 정한 번역 엔진 (DeepL API 키가 없거나 맞지 않는 형식이면 null). */
+    /** 번역 줄을 열 때 정한 번역 엔진 (그 엔진의 API 키가 없거나 맞지 않는 형식이면 null). */
     private Translator translator;
+    /** 번역 줄을 열 때 고른 엔진 ID (TranslateEngines). 바뀌면 지난 엔진의 결과 기억을 버린다. */
+    private String translateEngine;
     /** 번역문을 입력란에 조합 글자로 넣어 두었는지. */
     private boolean translateComposing;
     /** 엔터를 눌렀는데 번역이 아직 오지 않았다: 오면 바로 확정한다. */
@@ -6486,7 +6490,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void openTranslate() {
         ensureTranslateBar();
         Online online = Edition.online(prefs);
-        translator = online != null ? online.translator(TranslateKey.get(this)) : null;
+        String engine = prefs.translateEngine();
+        if (!engine.equals(translateEngine)) translateSession.clearCache();
+        translateEngine = engine;
+        translator = online != null ? online.translator(engine, TranslateKey.get(this, engine), TranslateKey.region(this)) : null;
         translateSession.configure(prefs.translateMine(), prefs.translateTheirs(), prefs.translateMode());
         resetTranslateBuffer();
     }
@@ -6714,9 +6721,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         boolean noKey = translator == null;
         translateStatus.setClickable(noKey);
         if (text == null) {
+            String engine = TranslateEngines.name(translateEngine);
             if (noKey) {
-                text = L.t("설정에서 DeepL API 키를 넣어 주세요 (누르면 설정을 엽니다)",
-                        "Add your DeepL API key in settings (tap to open settings)");
+                text = L.t("설정에서 " + engine + " API 키를 넣어 주세요 (누르면 설정을 엽니다)",
+                        "Add your " + engine + " API key in settings (tap to open settings)");
             } else {
                 String mine = TranslateLanguages.name(translateSession.mine()), theirs = TranslateLanguages.name(translateSession.theirs());
                 switch (translateSession.mode()) {
@@ -6724,7 +6732,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                     case TranslateDirection.REVERSE: text = theirs + " → " + mine; break;
                     default: text = L.t("자동: ", "Auto: ") + mine + " ⇄ " + theirs; break;
                 }
-                text = L.t("DeepL 번역 · ", "DeepL translation · ") + text;
+                text = engine + " · " + text;
             }
             translateStatus.setTextColor(noKey ? theme.accent : theme.hint);
         } else if (error) {

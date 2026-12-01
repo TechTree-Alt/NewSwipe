@@ -38,7 +38,7 @@ public class TranslateDirectionTest {
         assertEquals("KO", TranslateDirection.target("안녕", "KO", "EN-US", TranslateDirection.REVERSE));
         assertNull(TranslateDirection.source("EN-US", "KO", "EN-US", TranslateDirection.AUTO));
         assertEquals("KO", TranslateDirection.source("EN-US", "KO", "EN-US", TranslateDirection.FORWARD));
-        assertEquals("EN", TranslateDirection.source("KO", "KO", "EN-US", TranslateDirection.REVERSE));
+        assertEquals("EN-US", TranslateDirection.source("KO", "KO", "EN-US", TranslateDirection.REVERSE));
     }
 
     @Test

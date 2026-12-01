@@ -212,13 +212,15 @@ public final class Prefs {
     /** 도구 막대의 떠 있는 키보드 버튼 (기본 감춤). */
     public static final String TOOL_FLOAT = "tool_float";
     public static final String TOOL_TEXT_EDIT = "tool_text_edit";   // 도구 막대의 텍스트 편집 버튼
-    /** 도구 막대의 번역 버튼 (온라인 기능. 기본 감춤: DeepL API 키를 처음 저장할 때 켠다). */
+    /** 도구 막대의 번역 버튼 (온라인 기능. 기본 감춤: 번역 엔진의 API 키를 처음 저장할 때 켠다). */
     public static final String TOOL_TRANSLATE = "tool_translate";
-    /** 번역 (온라인 기능): 내 언어·번역할 언어 (DeepL 대상 언어 코드, TranslateLanguages). */
+    /** 번역 (온라인 기능): 번역 엔진 (TranslateEngines: Microsoft Translator 기본, DeepL). 키는 엔진마다 TranslateKey에 둔다. */
+    public static final String TRANSLATE_ENGINE = "translate_engine";
+    /** 번역 (온라인 기능): 내 언어·번역할 언어 (TranslateLanguages의 코드). */
     public static final String TRANSLATE_MINE = "translate_mine", TRANSLATE_THEIRS = "translate_theirs";
     /** 번역 줄의 방향 (TranslateDirection.AUTO·FORWARD·REVERSE). 번역 줄에서 마지막으로 고른 것을 기억한다. */
     public static final String TRANSLATE_MODE = "translate_mode";
-    /** 입력하는 동안 번역 (기본 켬). 끄면 엔터를 누를 때만 번역해 넣는다 (DeepL 한도를 아낀다). */
+    /** 입력하는 동안 번역 (기본 켬). 끄면 엔터를 누를 때만 번역해 넣는다 (번역 엔진의 한도를 아낀다). */
     public static final String TRANSLATE_LIVE = "translate_live";
     /** 떠 있는 키보드의 자리: 손잡이로 옮길 때마다 저장한다. 프로필(세로·가로·폴더블 내부 화면)마다 따로 둔다. */
     public static final String FLOAT_POS_PREFIX = "float_pos_";
@@ -911,7 +913,7 @@ public final class Prefs {
         // 클립보드 및 이모지: 메인 화면의 따로 된 메뉴.
         MENU_KEYS.put("clipemoji", keys(CLIPBOARD_HISTORY, CLIPBOARD_IMAGES, CLIPBOARD_SENSITIVE, CLIPBOARD_CLOSE_ON_USE, CLIPBOARD_SPLIT_PINNED, CLIPBOARD_CHIP,
                 CLIPBOARD_MAX_ITEMS, CLIPBOARD_MAX_IMAGES, CLIPBOARD_EXPIRE_HOURS, CLIPBOARD_MAX_PINNED,
-                SELECTION_CHIPS, EMOJI_SIZE, EMOJI_SUGGEST, TRANSLATE_MINE, TRANSLATE_THEIRS, TRANSLATE_MODE, TRANSLATE_LIVE));
+                SELECTION_CHIPS, EMOJI_SIZE, EMOJI_SUGGEST, TRANSLATE_ENGINE, TRANSLATE_MINE, TRANSLATE_THEIRS, TRANSLATE_MODE, TRANSLATE_LIVE));
         MENU_KEYS.put("words", keys(SHORTCUTS_ENABLED, SUGGEST_WORDS, SUGGEST_FULL_BAR, SUGGEST_SPACE, PREDICT_NEXT, AUTO_CORRECT, LEARN_WORDS,
                 CONFIRM_LEARNED_DELETE, AUTOFILL_INLINE));
         // 실험실: 폴더블 내부 화면 별도 키보드(large_)와 판정 기준은 키보드 사용자화의 '폴더블 설정'으로 옮겼다.
@@ -2256,7 +2258,12 @@ public final class Prefs {
         return !com.alternative_studios.newswipe.keyboard.ToolbarButtons.TRANSLATE.equals(id) || Edition.online(this) != null;
     }
 
-    /** 번역 버튼을 한 번도 켜고 끈 적이 없는지 (DeepL API 키를 처음 저장할 때 저절로 켜 줄지 정할 때). */
+    /** 번역 엔진 (모르는 값이면 기본 엔진). */
+    public String translateEngine() {
+        return com.alternative_studios.newswipe.translate.TranslateEngines.orDefault(sp.getString(TRANSLATE_ENGINE, null));
+    }
+
+    /** 번역 버튼을 한 번도 켜고 끈 적이 없는지 (번역 엔진의 API 키를 처음 저장할 때 저절로 켜 줄지 정할 때). */
     public boolean translateButtonUntouched() {
         return !sp.contains(TOOL_TRANSLATE);
     }

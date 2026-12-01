@@ -54,6 +54,13 @@ public final class TranslateSession {
         }
     };
 
+    /** 번역 엔진이 바뀌었다: 다른 엔진의 결과는 쓰지 않는다. */
+    public void clearCache() {
+        cache.clear();
+        shownKey = null;
+        shownText = null;
+    }
+
     /** 언어와 방향을 정한다. 바뀌었으면 보이던 번역은 지난 것이 되어 다음 {@link #prepare}가 다시 보낸다. */
     public void configure(String mine, String theirs, int mode) {
         if (mine.equals(this.mine) && theirs.equals(this.theirs) && mode == this.mode) return;
@@ -135,7 +142,7 @@ public final class TranslateSession {
         if (!r.retry) {
             String other = TranslateDirection.retryTarget(result.detectedSource, r.target, mine, theirs, mode);
             if (other != null) {
-                return new Outcome(new Request(r.seq, r.text, TranslateLanguages.base(r.target), other, true), null);
+                return new Outcome(new Request(r.seq, r.text, r.target, other, true), null);
             }
         }
         shownKey = r.key();
