@@ -154,18 +154,55 @@ public final class Releases {
 
     // ---------------------------------------------------------------- 변경 사항
 
+    /*
+     * 릴리스 노트 맨 위(첫 구분선 ---까지)에는 GitHub 웹에서 보는 사람을 위한 다운로드·의견 보내기 링크와 Google Play 배지가 있다.
+     * 앱 안에서는 필요 없으므로 첫 구분선과 그 위를 떼고 보인다. 구분선이 없으면 모두 보인다.
+     */
+
+    private static final Pattern HR_TAG = Pattern.compile("<hr\\b[^>]*>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MD_RULE = Pattern.compile("^ {0,3}([-*_])(?:[ \\t]*\\1){2,}[ \\t]*$");
+    private static final Pattern MD_FENCE = Pattern.compile("^ {0,3}(```|~~~)");
+
+    /** GitHub가 바꿔 준 HTML에서 첫 &lt;hr&gt;과 그 앞을 뗀다. */
+    public static String htmlAfterFirstRule(String html) {
+        if (html == null) return "";
+        Matcher m = HR_TAG.matcher(html);
+        return m.find() ? html.substring(m.end()).trim() : html;
+    }
+
+    /**
+     * 마크다운에서 첫 구분선 줄(---, ***, ___)과 그 위를 뗀다. 글 바로 아래의 ---는 구분선이 아니라 제목 밑줄이므로
+     * 빈 줄 다음(또는 맨 처음)에 있는 것만 구분선으로 본다. 코드 블록 안은 보지 않는다.
+     */
+    public static String markdownAfterFirstRule(String md) {
+        if (md == null) return "";
+        String[] lines = md.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
+        boolean fence = false, prevBlank = true;
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
+            if (MD_FENCE.matcher(line).find()) fence = !fence;
+            else if (!fence && prevBlank && MD_RULE.matcher(line).matches()) {
+                StringBuilder rest = new StringBuilder();
+                for (int j = i + 1; j < lines.length; j++) rest.append(lines[j]).append('\n');
+                return rest.toString().trim();
+            }
+            prevBlank = line.trim().isEmpty();
+        }
+        return md;
+    }
+
     private static final Pattern PR_CREDIT = Pattern.compile(" by @[\\w.-]+ in https?://\\S+");
     private static final Pattern BOLD = Pattern.compile("\\*\\*(.+?)\\*\\*");
     private static final Pattern LINK = Pattern.compile("\\[([^\\]]+)]\\((https?://[^)]+)\\)");
     private static final Pattern COMMENT = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
 
     /**
-     * 릴리스 설명(마크다운)을 대화상자에 그대로 보일 글로 다듬는다: 제목 기호·굵게·링크 문법과 GitHub가 자동으로 붙이는
+     * 릴리스 설명(마크다운)을 대화상자에 그대로 보일 글로 다듬는다: 첫 구분선과 그 위를 떼고, 제목 기호·굵게·링크 문법과 GitHub가 자동으로 붙이는
      * 'by @사람 in 링크', 'Full Changelog' 줄을 뺀다. 남는 것이 없으면 빈 문자열.
      */
     public static String notes(String body) {
         if (body == null) return "";
-        String s = COMMENT.matcher(body.replace("\r\n", "\n").replace('\r', '\n')).replaceAll("");
+        String s = COMMENT.matcher(markdownAfterFirstRule(body)).replaceAll("");
         StringBuilder out = new StringBuilder();
         for (String line : s.split("\n", -1)) {
             String t = line.trim();

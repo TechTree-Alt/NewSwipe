@@ -83,4 +83,22 @@ public class ReleasesTest {
         assertEquals("", Releases.notes(null));
         assertEquals("", Releases.notes("**Full Changelog**: https://example.com"));
     }
+
+    @Test
+    public void dropsIntroAboveFirstRule() {
+        String md = "[⬇️ 다운로드](https://x/a.apk)\r\n[💬 의견 보내기](https://x/issues)\r\n\r\n<img src=\"b.svg\" />\r\n\r\n---\r\n\r\n"
+                + "## 새 기능\r\n내용\r\n\r\n---\r\n\r\n## 고친 것";
+        assertEquals("## 새 기능\n내용\n\n---\n\n## 고친 것", Releases.markdownAfterFirstRule(md));
+        assertEquals("새 기능\n내용\n\n---\n\n고친 것", Releases.notes(md));
+        // 글 바로 아래의 ---는 제목 밑줄, 코드 블록 안의 ---는 글자다
+        assertEquals("제목\n---\n내용", Releases.markdownAfterFirstRule("제목\n---\n내용"));
+        assertEquals("```\n\n---\n```", Releases.markdownAfterFirstRule("```\n\n---\n```"));
+        assertEquals("끝", Releases.markdownAfterFirstRule("* * *\n끝"));
+        assertEquals("구분선 없음", Releases.markdownAfterFirstRule("구분선 없음"));
+
+        String html = "<p><a href=\"https://x/a.apk\">다운로드</a></p>\n<hr>\n<h2>새 기능</h2>\n<hr />\n<p>끝</p>";
+        assertEquals("<h2>새 기능</h2>\n<hr />\n<p>끝</p>", Releases.htmlAfterFirstRule(html));
+        assertEquals("<p>구분선 없음</p>", Releases.htmlAfterFirstRule("<p>구분선 없음</p>"));
+        assertEquals("", Releases.htmlAfterFirstRule(null));
+    }
 }

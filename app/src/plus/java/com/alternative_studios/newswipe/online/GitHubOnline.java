@@ -110,8 +110,11 @@ public final class GitHubOnline implements Online {
         AppDialog.Builder b = AppTheme.dialogBuilder(activity).setTitle(title);
         String notes = Releases.notes(r.body);
         if (notes.isEmpty()) notes = L.t("변경 사항 설명이 없습니다.", "No release notes.");
-        WebView web = ReleaseNotesView.create(activity, header, r.bodyHtml, notes);
-        if (web != null) return b.setView(web).setOnDismissListener(d -> ReleaseNotesView.destroy(web));
+        // 맨 위(첫 구분선까지)의 다운로드·의견 보내기 링크와 배지는 GitHub 웹에서 보는 사람을 위한 것이라 뗀다 (글로 보일 때도: notes).
+        WebView web = ReleaseNotesView.create(activity, header, Releases.htmlAfterFirstRule(r.bodyHtml), notes);
+        if (web != null) {
+            return b.setView(ReleaseNotesView.framed(activity, web)).setOnDismissListener(d -> ReleaseNotesView.destroy(web));
+        }
         return b.setMessage(header == null ? notes : header + "\n\n" + notes);
     }
 

@@ -44,8 +44,22 @@ final class ReleaseNotesView {
     private static final int MAX_IMAGE = 15 * 1024 * 1024;
     private static final int TIMEOUT_MS = 15_000;
 
+    /** 창 안에서 노트가 차지하는 높이 (화면 높이에 대한 비율). 창은 이보다 작은 화면에서 알아서 줄인다 (AppDialog.Column). */
+    private static final float HEIGHT_RATIO = 0.6f;
+
     /**
-     * 변경 사항을 그린 WebView. 창을 닫을 때 {@link #destroy}를 부른다.
+     * WebView를 높이가 정해진 틀에 담는다. WebView의 높이를 내용에 맞추면(WRAP_CONTENT) 페이지가 그려지기 전에 0으로 재어져
+     * 창이 그 크기로 굳고, 다른 앱에 갔다 돌아와 창을 다시 그릴 때까지 내용이 보이지 않는다. 처음부터 높이를 정해 그 문제를 없앤다.
+     */
+    static View framed(Activity activity, WebView web) {
+        android.widget.FrameLayout box = new android.widget.FrameLayout(activity);
+        int height = Math.round(activity.getResources().getDisplayMetrics().heightPixels * HEIGHT_RATIO);
+        box.addView(web, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, height));
+        return box;
+    }
+
+    /**
+     * 변경 사항을 그린 WebView. {@link #framed}로 담아 창에 넣고, 창을 닫을 때 {@link #destroy}를 부른다.
      *
      * @param header    노트 위에 둘 글 (예: "지금 버전 2.6.0 → 새 버전 2.7.0"). 없으면 null
      * @param plainText 페이지를 그리지 못했을 때 대신 보일 글 (마크다운을 걷어 낸 변경 사항)
@@ -161,6 +175,13 @@ final class ReleaseNotesView {
         Client(Activity activity, String fallback) {
             this.activity = activity;
             this.fallback = fallback;
+        }
+
+        /** 페이지가 화면에 그려질 준비가 되면 창을 다시 그리게 한다 (대화상자 창이 첫 그림을 놓치지 않게). */
+        @Override
+        public void onPageCommitVisible(WebView view, String url) {
+            view.requestLayout();
+            view.invalidate();
         }
 
         /** 페이지 자체를 그리지 못하면 (WebView의 오류 화면 대신) 글로 된 변경 사항을 한 번 그린다. */
