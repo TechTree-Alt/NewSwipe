@@ -13,16 +13,20 @@ import android.view.WindowManager;
 import android.widget.TextView;
 
 /**
- * 외장 키보드로 한·영을 바꿨을 때 '한글' 또는 'English'를 화면 아래쪽에 잠깐 띄우는 알림.
+ * 키보드가 띄우는 짧은 알림 (시스템 토스트 대신). 키보드의 모든 안내(이미지를 붙여 넣지 못함, 저장함 등)와 외장 키보드로 한·영을
+ * 바꿨을 때의 '한글'·'English'를 화면 아래쪽, 키보드 바로 위에 잠깐 띄운다.
  *
  * <p>토스트는 쓰지 않는다: 안드로이드는 알림 권한이 없는 앱이 앞에 나와 있지 않으면 토스트를 보이지 않는데,
- * 자판이 감춰진 키보드는 앞에 나온 앱으로 치지 않아 다른 앱에서 타자를 칠 때 알림이 사라진다.
+ * 키보드는 앞에 나온 앱으로 치지 않아 (NewSwipe 앱 화면을 띄워 두지 않으면) 다른 앱에서 타자를 칠 때 알림이 대부분 사라진다.
  * 대신 키보드 창의 토큰으로 키보드 전용 대화 창(TYPE_INPUT_METHOD_DIALOG)을 직접 붙인다.
  * 키보드라면 따로 권한 없이 붙일 수 있고, 자판이 보이든 감춰졌든 지금 입력 중인 앱 위에 그려진다.
  * 터치와 포커스는 받지 않으므로 뒤의 앱을 방해하지 않는다.</p>
  */
-final class LangNotice {
-    private static final long SHOW_MS = 1200;
+final class KeyboardNotice {
+    /** 한·영 전환 알림처럼 아주 짧은 것. */
+    static final long SHORT_MS = 1200;
+    /** 시스템 토스트의 짧은·긴 시간과 같다. */
+    static final long TOAST_MS = 2000, TOAST_LONG_MS = 3500;
     private static final long FADE_MS = 150;
 
     private final Context context;
@@ -32,7 +36,7 @@ final class LangNotice {
     private WindowManager wm;
     private TextView view;
 
-    LangNotice(Context context) {
+    KeyboardNotice(Context context) {
         this.context = context;
     }
 
@@ -41,13 +45,16 @@ final class LangNotice {
      *
      * @param token   키보드 창의 토큰 (없으면 띄울 수 없다)
      * @param bottomY 화면 아래 끝에서 알림 아래 끝까지의 거리 (px)
+     * @param showMs  보이는 시간 (SHORT_MS, TOAST_MS, TOAST_LONG_MS)
+     * @param speak   화면 읽기(TalkBack)가 읽어 줄지 (토스트처럼). 한·영 전환처럼 바로 들리는 것은 false.
      * @return 띄웠으면 true. 창을 붙이지 못했으면 false (호출한 쪽이 다른 방법으로 알린다)
      */
-    boolean show(WindowManager windowManager, IBinder token, CharSequence text, int bottomY) {
+    boolean show(WindowManager windowManager, IBinder token, CharSequence text, int bottomY, long showMs, boolean speak) {
         if (windowManager == null || token == null) return false;
         main.removeCallbacks(hideRunnable);
         if (view != null && wm == windowManager) {
             view.setText(text);
+            if (speak) speak(text);
             view.animate().cancel();
             view.setAlpha(1f);
             WindowManager.LayoutParams lp = (WindowManager.LayoutParams) view.getLayoutParams();
@@ -59,7 +66,7 @@ final class LangNotice {
                     // 자리만 못 옮겼다
                 }
             }
-            main.postDelayed(hideRunnable, SHOW_MS);
+            main.postDelayed(hideRunnable, showMs);
             return true;
         }
         dismiss();
@@ -69,6 +76,8 @@ final class LangNotice {
         tv.setTextColor(0xFFFFFFFF);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         tv.setGravity(Gravity.CENTER);
+        // 긴 안내는 화면 너비 안에서 줄을 바꾼다 (양옆에 토스트처럼 여백).
+        tv.setMaxWidth(context.getResources().getDisplayMetrics().widthPixels - dp(48));
         int padH = dp(20), padV = dp(10);
         tv.setPadding(padH, padV, padH, padV);
         GradientDrawable bg = new GradientDrawable();
@@ -89,7 +98,7 @@ final class LangNotice {
         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         lp.y = bottomY;
         lp.windowAnimations = android.R.style.Animation_Toast;
-        lp.setTitle("NewSwipe language");
+        lp.setTitle("NewSwipe notice");
         try {
             windowManager.addView(tv, lp);
         } catch (RuntimeException e) {
@@ -98,8 +107,25 @@ final class LangNotice {
         }
         wm = windowManager;
         view = tv;
-        main.postDelayed(hideRunnable, SHOW_MS);
+        if (speak) speak(text);
+        main.postDelayed(hideRunnable, showMs);
         return true;
+    }
+
+    /** 화면 읽기가 켜져 있으면 토스트처럼 읽어 준다 (알림 창은 화면 읽기의 대상이 아니다). */
+    private void speak(CharSequence text) {
+        android.view.accessibility.AccessibilityManager am =
+                (android.view.accessibility.AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
+        if (am == null || !am.isEnabled()) return;
+        android.view.accessibility.AccessibilityEvent e = new android.view.accessibility.AccessibilityEvent(
+                android.view.accessibility.AccessibilityEvent.TYPE_ANNOUNCEMENT);
+        e.setPackageName(context.getPackageName());
+        e.getText().add(text);
+        try {
+            am.sendAccessibilityEvent(e);
+        } catch (IllegalStateException ignored) {
+            // 그사이 화면 읽기가 꺼졌다
+        }
     }
 
     private void fadeOut() {
