@@ -5018,7 +5018,7 @@ public final class SettingsActivity extends Activity {
      */
     static String signupLabel(String engine) {
         return TranslateEngines.DEEPL.equals(engine) ? L.t("DeepL API 키 만들기", "Get a DeepL API key")
-                : L.t("Azure 포털에서 Translator 리소스 만들기", "Create a Translator resource in the Azure portal");
+                : L.t("API 키 발급 가이드", "API key guide");
     }
 
     /** 엔진이 보낸 글을 어떻게 다루는지 (개인정보 처리방침과 같은 내용). */
