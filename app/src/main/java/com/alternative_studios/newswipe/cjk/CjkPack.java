@@ -138,7 +138,7 @@ public final class CjkPack {
         }
         if (!manifest) throw new InvalidPackException(L.t("언어 팩 정보(" + MANIFEST + ")가 없습니다", "Missing pack info (" + MANIFEST + ")"));
         Properties p = readProperties(new File(into, MANIFEST));
-        // 언어를 먼저 본다: 다른 언어의 팩(한국어 사전 팩 등)은 담긴 파일이 달라, 부른 쪽이 그 언어로 설치할 수 있게 알린다.
+        // 언어를 먼저 본다: 다른 언어의 팩(한국어 사전 팩 등)은 담긴 파일이 달라, 부른 쪽이 알맞게 안내할 수 있게 언어를 알린다.
         String lang = p.getProperty("lang", "").trim();
         if (!supported(lang)) {
             throw new OtherLanguageException(lang, lang.isEmpty() ? L.t("팩의 언어가 적혀 있지 않습니다", "The pack doesn't say its language")

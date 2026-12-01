@@ -3192,10 +3192,10 @@ public final class SettingsActivity extends Activity {
             com.alternative_studios.newswipe.cjk.CjkPack.Info info =
                     com.alternative_studios.newswipe.cjk.CjkPack.installed(getFilesDir(), lang);
             if (info == null) continue;
-            if (installed++ > 0) box.addView(divider());
+            if (installed++ > 0) box.addView(languageDivider());
             addCjkLanguage(box, lang, info);
         }
-        if (installed > 0) box.addView(divider());
+        if (installed > 0) box.addView(languageDivider());
         if (installed < langs.length) {
             box.addView(note(installed == 0
                     ? L.t("일본어(히라가나 입력, 한자·가타카나 변환)와 중국어(병음으로 간체자 입력)를 쓸 수 있습니다. "
@@ -3312,8 +3312,8 @@ public final class SettingsActivity extends Activity {
     }
 
     /**
-     * 고른 언어 팩을 검사하고, 팩에 적힌 언어로 설치한다. 일본어·중국어 팩이면 그 언어의 자판을 켜고,
-     * 한국어 사전 팩이면 한국어 사전으로 설치한다.
+     * 고른 언어 팩을 검사하고, 팩에 적힌 언어로 설치한 뒤 그 언어의 자판을 켠다. 일본어·중국어 팩만 받으며,
+     * 한국어 사전 팩은 설치하지 않고 한국어 사전 설정을 안내한다.
      */
     private void importLanguagePack(android.net.Uri uri) {
         Toast.makeText(this, L.t("언어 팩을 확인하는 중입니다…", "Checking language pack…"), Toast.LENGTH_SHORT).show();
@@ -3331,11 +3331,10 @@ public final class SettingsActivity extends Activity {
                         "Installed '" + info.name + "' and turned on the " + langName + " keyboard. Switch to it with the globe key");
                 ok = true;
             } catch (com.alternative_studios.newswipe.cjk.CjkPack.OtherLanguageException e) {
-                if ("ko".equals(e.lang)) {   // 한국어 사전 팩: 한국어 사전으로 설치한다 (파일은 다시 연다)
-                    runOnUiThread(() -> importDictionaryPack(uri));
-                    return;
-                }
-                message = L.t("설치할 수 없는 언어 팩입니다: ", "Can't install this language pack: ") + e.getMessage();
+                message = "ko".equals(e.lang)
+                        ? L.t("한국어 사전 팩은 여기서 설치할 수 없습니다. 설정 › 추천, 학습 및 완성 › 한국어 사전에서 가져와 주세요",
+                        "Korean dictionary packs can't be installed here. Import it from Settings › Suggestions, learning & autofill › Korean dictionary")
+                        : L.t("설치할 수 없는 언어 팩입니다: ", "Can't install this language pack: ") + e.getMessage();
             } catch (com.alternative_studios.newswipe.cjk.CjkPack.InvalidPackException e) {
                 message = L.t("설치할 수 없는 언어 팩입니다: ", "Can't install this language pack: ") + e.getMessage();
             } catch (Exception e) {
@@ -5577,6 +5576,19 @@ public final class SettingsActivity extends Activity {
 
     private View button(String label, View.OnClickListener l) {
         return widgets.button(label, l);
+    }
+
+    /** '추가 언어 입력'에서 언어와 언어 사이를 나누는 선. 보통 구분선보다 진하고 위아래 여백이 넓다 (Metro는 선 없이 여백만). */
+    private View languageDivider() {
+        View v = new View(this);
+        v.setBackgroundColor(Metro.on ? 0 : Nothing.on ? Nothing.border : hintColor & 0x00FFFFFF | 0x59000000);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 1));
+        lp.leftMargin = Ui.dp(this, 16);
+        lp.rightMargin = Ui.dp(this, 16);
+        lp.topMargin = Ui.dp(this, 12);
+        lp.bottomMargin = Ui.dp(this, 12);
+        v.setLayoutParams(lp);
+        return v;
     }
 
     private View button(String label, View trailing, View.OnClickListener l) {
