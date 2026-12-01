@@ -47,10 +47,11 @@ final class ReleaseNotesView {
     /**
      * 변경 사항을 그린 WebView. 창을 닫을 때 {@link #destroy}를 부른다.
      *
-     * @param header 노트 위에 둘 글 (예: "지금 버전 2.6.0 → 새 버전 2.7.0"). 없으면 null
+     * @param header    노트 위에 둘 글 (예: "지금 버전 2.6.0 → 새 버전 2.7.0"). 없으면 null
+     * @param plainText 페이지를 그리지 못했을 때 대신 보일 글 (마크다운을 걷어 낸 변경 사항)
      * @return WebView를 쓸 수 없거나 HTML이 없으면 null
      */
-    static WebView create(Activity activity, String header, String bodyHtml) {
+    static WebView create(Activity activity, String header, String bodyHtml, String plainText) {
         if (TextUtils.isEmpty(bodyHtml)) return null;
         WebView web;
         try {
@@ -61,8 +62,11 @@ final class ReleaseNotesView {
         lockDown(web.getSettings());
         web.setBackgroundColor(0);   // 창의 바탕이 그대로 보이게
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        web.setWebViewClient(new Client(activity));
-        web.loadDataWithBaseURL(BASE_URL, page(AppTheme.of(activity).text, AppTheme.of(activity).hint, AppTheme.of(activity).accent, header, bodyHtml), "text/html", "utf-8", null);
+        AppTheme t = AppTheme.of(activity);
+        String fallback = page(t.text, t.hint, t.accent, header,
+                "<p style=\"white-space:pre-line\">" + escape(plainText == null ? "" : plainText) + "</p>");
+        web.setWebViewClient(new Client(activity, fallback));
+        web.loadDataWithBaseURL(BASE_URL, page(t.text, t.hint, t.accent, header, bodyHtml), "text/html", "utf-8", null);
         return web;
     }
 
@@ -151,9 +155,25 @@ final class ReleaseNotesView {
 
     private static final class Client extends WebViewClient {
         private final Activity activity;
+        private final String fallback;
+        private boolean fellBack;
 
-        Client(Activity activity) {
+        Client(Activity activity, String fallback) {
             this.activity = activity;
+            this.fallback = fallback;
+        }
+
+        /** 페이지 자체를 그리지 못하면 (WebView의 오류 화면 대신) 글로 된 변경 사항을 한 번 그린다. */
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
+            if (!request.isForMainFrame() || fellBack) return;
+            fellBack = true;
+            view.loadDataWithBaseURL(null, fallback, "text/html", "utf-8", null);
+        }
+
+        @Override
+        public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+            onReceivedError(view, request, null);
         }
 
         /** 링크는 웹 브라우저로 연다. WebView는 처음 그린 페이지 밖으로 나가지 않는다. */
@@ -171,10 +191,14 @@ final class ReleaseNotesView {
             return true;
         }
 
-        /** 페이지가 불러오는 모든 것: GitHub의 https 이미지만 앱이 받아 넘기고 나머지는 막는다 (WebView의 백그라운드 스레드). */
+        /**
+         * 페이지가 불러오는 모든 것: GitHub의 https 이미지만 앱이 받아 넘기고 나머지는 막는다 (WebView의 백그라운드 스레드).
+         * loadDataWithBaseURL로 넣은 페이지 자체도 data: 주소로 여기를 지나므로 data:는 그대로 둔다 (네트워크를 쓰지 않는다).
+         */
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
+            if ("data".equals(uri.getScheme())) return null;
             if (!"GET".equalsIgnoreCase(request.getMethod()) || !allowedImageHost(uri)) return blocked();
             try {
                 return fetchImage(uri.toString());

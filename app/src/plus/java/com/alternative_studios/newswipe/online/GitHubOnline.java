@@ -108,10 +108,10 @@ public final class GitHubOnline implements Online {
      */
     private static AppDialog.Builder notesDialog(Activity activity, String title, String header, Releases.Release r) {
         AppDialog.Builder b = AppTheme.dialogBuilder(activity).setTitle(title);
-        WebView web = ReleaseNotesView.create(activity, header, r.bodyHtml);
-        if (web != null) return b.setView(web).setOnDismissListener(d -> ReleaseNotesView.destroy(web));
         String notes = Releases.notes(r.body);
         if (notes.isEmpty()) notes = L.t("변경 사항 설명이 없습니다.", "No release notes.");
+        WebView web = ReleaseNotesView.create(activity, header, r.bodyHtml, notes);
+        if (web != null) return b.setView(web).setOnDismissListener(d -> ReleaseNotesView.destroy(web));
         return b.setMessage(header == null ? notes : header + "\n\n" + notes);
     }
 
