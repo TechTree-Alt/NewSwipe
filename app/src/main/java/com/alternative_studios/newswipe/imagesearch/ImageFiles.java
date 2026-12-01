@@ -184,6 +184,57 @@ public final class ImageFiles {
         return Bitmap.CompressFormat.JPEG;
     }
 
+    /** 기기에 저장할 때의 폴더 (사진 앱에서 보이는 Pictures 아래). */
+    public static final String GALLERY_FOLDER = "NewSwipe";
+
+    /** 기기에 저장할 파일 이름: NewSwipe_20261201_153012.jpg (기기 시간대의 날짜·시각, 형식에 맞는 확장자). */
+    public static String galleryName(java.util.Calendar time, String mime) {
+        String ext = "image/png".equals(mime) ? "png" : "image/gif".equals(mime) ? "gif" : "image/webp".equals(mime) ? "webp" : "jpg";
+        return String.format(java.util.Locale.ROOT, "NewSwipe_%1$tY%1$tm%1$td_%1$tH%1$tM%1$tS.%2$s", time, ext);
+    }
+
+    /**
+     * 받은 원본(tempFile)을 그대로(줄이거나 바꾸지 않고) 기기의 사진 폴더(Pictures/NewSwipe)에 저장하고 파일 이름을 돌려준다.
+     * MediaStore에 넣으므로 Android 10 이상에서는 권한이 필요 없다 (그 아래는 부르지 않는다). 받은 파일은 남기지 않는다.
+     * 백그라운드 스레드에서 부른다.
+     */
+    @android.annotation.TargetApi(29)
+    public static String saveToGallery(Context context, File downloaded, String mime) throws IOException {
+        android.content.ContentResolver cr = context.getContentResolver();
+        String name = galleryName(java.util.Calendar.getInstance(), mime);
+        android.content.ContentValues v = new android.content.ContentValues();
+        v.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name);
+        v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, mime);
+        v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/" + GALLERY_FOLDER);
+        v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);   // 다 쓸 때까지 다른 앱에 보이지 않게
+        android.net.Uri uri = null;
+        try {
+            uri = cr.insert(android.provider.MediaStore.Images.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+            if (uri == null) throw new IOException("insert");
+            try (InputStream in = new FileInputStream(downloaded); OutputStream out = cr.openOutputStream(uri)) {
+                if (out == null) throw new IOException("open");
+                byte[] buf = new byte[16 * 1024];
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            }
+            v.clear();
+            v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
+            cr.update(uri, v, null, null);
+            return name;
+        } catch (IOException | RuntimeException e) {
+            if (uri != null) {
+                try {
+                    cr.delete(uri, null, null);   // 반쯤 쓴 항목을 남기지 않는다
+                } catch (RuntimeException ignored) {
+                    // 지우지 못했다
+                }
+            }
+            throw e instanceof IOException ? (IOException) e : new IOException(e.toString());
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            downloaded.delete();
+        }
+    }
+
     /** 한 시간보다 오래된 파일을 지운다. */
     private static void prune(File dir, long now) {
         File[] files = dir.listFiles();

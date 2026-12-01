@@ -80,4 +80,13 @@ public class ImageFilesTest {
         assertFalse(ImageFiles.isId("0123456789abcdef0123456789abcdef"));
         assertFalse(ImageFiles.isId(null));
     }
+
+    @Test
+    public void galleryNameUsesTimeAndFormat() {
+        java.util.Calendar t = new java.util.GregorianCalendar(2026, java.util.Calendar.DECEMBER, 1, 9, 5, 7);
+        assertEquals("NewSwipe_20261201_090507.jpg", ImageFiles.galleryName(t, "image/jpeg"));
+        assertEquals("NewSwipe_20261201_090507.png", ImageFiles.galleryName(t, "image/png"));
+        assertEquals("NewSwipe_20261201_090507.gif", ImageFiles.galleryName(t, "image/gif"));
+        assertEquals("NewSwipe_20261201_090507.webp", ImageFiles.galleryName(t, "image/webp"));
+    }
 }

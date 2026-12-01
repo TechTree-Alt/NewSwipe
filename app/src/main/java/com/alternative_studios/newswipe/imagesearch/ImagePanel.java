@@ -48,6 +48,9 @@ public final class ImagePanel extends FrameLayout {
         /** 칸을 눌렀다 (소리·진동). */
         void onImagePress();
 
+        /** 칸을 길게 눌렀다: 원본을 기기에 저장한다. */
+        void onImageLongPress(ImageSearch.Result result);
+
         /** 받는 중 안내의 '취소'를 눌렀다. */
         void onPickCancel();
     }
@@ -116,6 +119,12 @@ public final class ImagePanel extends FrameLayout {
             if (busy != null || position >= results.size()) return;
             listener.onImagePress();
             listener.onImagePicked(results.get(position));
+        });
+        grid.setOnItemLongClickListener((parent, view, position, id) -> {
+            if (busy != null || position >= results.size()) return true;
+            listener.onImagePress();
+            listener.onImageLongPress(results.get(position));
+            return true;
         });
         addView(grid, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -225,16 +234,25 @@ public final class ImagePanel extends FrameLayout {
 
     /** 고른 이미지를 받는 동안 그 칸을 흐리게 하고 다른 칸을 막으며 아래에 받는 중 안내를 띄운다 (null이면 푼다). */
     public void setBusy(ImageSearch.Result r) {
+        setBusy(r, false);
+    }
+
+    /** {@link #setBusy(ImageSearch.Result)}. saving이면 붙여 넣지 않고 기기에 저장하는 중이다 (마지막 안내가 '저장하는 중'). */
+    public void setBusy(ImageSearch.Result r, boolean saving) {
+        this.saving = saving;
         busy = r;
         adapter.notifyDataSetChanged();
         if (r != null) setPickProgress(-1);
         pick.setVisibility(r != null ? VISIBLE : GONE);
     }
 
-    /** 받는 중 안내의 진행률 (0~100, 모르면 -1). 100이면 '붙여 넣는 중'. */
+    /** 저장하는 중인지 (아니면 붙여 넣는 중). */
+    private boolean saving;
+
+    /** 받는 중 안내의 진행률 (0~100, 모르면 -1). 100이면 '붙여 넣는 중'(저장이면 '저장하는 중'). */
     public void setPickProgress(int percent) {
         if (percent >= 100) {
-            pickText.setText(L.t("붙여 넣는 중…", "Pasting…"));
+            pickText.setText(saving ? L.t("저장하는 중…", "Saving…") : L.t("붙여 넣는 중…", "Pasting…"));
             pickBar.setIndeterminate(true);
         } else if (percent < 0) {
             pickText.setText(L.t("이미지를 받는 중…", "Downloading image…"));

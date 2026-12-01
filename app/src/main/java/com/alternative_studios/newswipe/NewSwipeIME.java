@@ -6601,7 +6601,12 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         imagePanel = new ImagePanel(this, theme, new ImagePanel.Listener() {
             @Override
             public void onImagePicked(ImageSearch.Result result) {
-                pickImage(result);
+                pickImage(result, false);
+            }
+
+            @Override
+            public void onImageLongPress(ImageSearch.Result result) {
+                pickImage(result, true);
             }
 
             @Override
@@ -6642,15 +6647,22 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     /**
-     * 고른 이미지를 받아 붙여 넣는다. 원본을 받지 못하거나 모르는 형식이면 미리보기를 넣는다. 받는 동안 결과 창 아래에
-     * 진행률과 취소 버튼을 보인다. 원본은 파일로 바로 받고, 입력란이 받는 형식으로 맞추거나 너무 크면 줄인다 (ImageFiles).
+     * 고른 이미지를 받아 붙여 넣는다 (save면 붙여 넣지 않고 원본을 기기의 사진 폴더에 저장한다). 원본을 받지 못하거나 모르는 형식이면
+     * 미리보기를 쓴다. 받는 동안 결과 창 아래에 진행률과 취소 버튼을 보인다. 원본은 파일로 바로 받고, 붙여 넣을 때만 입력란이 받는
+     * 형식으로 맞추거나 너무 크면 줄인다 (ImageFiles). 저장한 뒤에는 결과 창에 그대로 머문다.
      */
-    private void pickImage(ImageSearch.Result r) {
+    private void pickImage(ImageSearch.Result r, boolean save) {
         ImageSearch s = imageSearch;
         if (s == null || imagePanel == null) return;
+        if (save && android.os.Build.VERSION.SDK_INT < 29) {
+            // Android 9는 사진 폴더에 쓰려면 저장소 권한이 필요한데, 키보드에서는 권한을 물을 수 없다.
+            Toast.makeText(this, L.t("이미지 저장은 Android 10 이상에서 쓸 수 있습니다", "Saving images needs Android 10 or later"),
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
         final EditorInfo ei = getCurrentInputEditorInfo();
         final int seq = ++imagePickSeq;
-        imagePanel.setBusy(r);
+        imagePanel.setBusy(r, save);
         final File tmp;
         try {
             tmp = ImageFiles.tempFile(this);
@@ -6665,60 +6677,92 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             int pct = total > 0 ? (int) Math.min(99, read * 100 / total) : -1;
             if (pct != shown[0]) {   // 바뀔 때만 화면에 알린다
                 shown[0] = pct;
-                main.post(() -> {
-                    if (seq == imagePickSeq && imagePanel != null) imagePanel.setPickProgress(pct);
-                });
+                showPickProgress(seq, pct);
             }
             return true;
         };
         try {
             searchIo.execute(() -> {
-                String[] saved = saveImage(s, r, ei, tmp, progress, seq);
-                main.post(() -> {
-                    if (seq != imagePickSeq || panel != PANEL_IMAGES) {
-                        if (saved != null) runIo(() -> {   // 늦게 온 것은 붙여 넣지 않는다
-                            //noinspection ResultOfMethodCallIgnored
-                            ImageFiles.file(this, saved[0]).delete();
-                        });
-                        return;
+                String mime = downloadImage(s, r, tmp, progress, seq);
+                String id = null, saved = null;
+                if (mime != null) {
+                    showPickProgress(seq, 100);
+                    try {
+                        if (save) {
+                            saved = ImageFiles.saveToGallery(this, tmp, mime);
+                        } else {
+                            String out = ImageFiles.target(mime, m -> acceptsContent(ei, m));
+                            if (out == null) out = mime;   // 바로 받지 않는 입력란: 클립보드에 원래 형식으로 담는다
+                            id = ImageFiles.save(this, tmp, mime, out);
+                            mime = out;
+                        }
+                    } catch (java.io.IOException | RuntimeException ignored) {
+                        // 아래에서 알린다
                     }
-                    imagePickFile = null;
-                    if (saved == null) {
-                        imagePanel.setBusy(null);
-                        Toast.makeText(this, L.t("이미지를 받지 못했습니다. 다른 이미지를 골라 보세요.", "Couldn't download the image. Try another one."),
-                                Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    pasteImageUri(ClipImageProvider.uri(this, saved[0], saved[1]), saved[1]);
-                    showPanel(PANEL_KEYBOARD);
-                });
+                }
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                final String file = id, type = mime, name = saved;
+                main.post(() -> onImagePicked(seq, save, file, type, name));
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {
             // 서비스가 끝나는 중
         }
     }
 
-    /** 이미지를 파일로 받아 붙여 넣을 파일로 만든다 (백그라운드). {파일 이름, 형식}, 받지 못하거나 취소하면 null. */
-    private String[] saveImage(ImageSearch s, ImageSearch.Result r, EditorInfo ei, File tmp, ImageSearch.Progress progress, int seq) {
+    private void showPickProgress(int seq, int pct) {
+        main.post(() -> {
+            if (seq == imagePickSeq && imagePanel != null) imagePanel.setPickProgress(pct);
+        });
+    }
+
+    /** 받기가 끝났다 (화면 스레드). file: 붙여 넣을 파일 이름, name: 기기에 저장한 파일 이름 (실패하면 null). */
+    private void onImagePicked(int seq, boolean save, String file, String mime, String name) {
+        boolean current = seq == imagePickSeq && panel == PANEL_IMAGES;
+        if (save) {
+            if (current) {
+                imagePickFile = null;
+                imagePanel.setBusy(null);
+            }
+            // 저장은 결과 창을 닫았어도 끝난 대로 알린다.
+            if (name != null) {
+                Toast.makeText(this, L.t("기기에 저장했습니다 (Pictures/" + ImageFiles.GALLERY_FOLDER + ")",
+                        "Saved to your device (Pictures/" + ImageFiles.GALLERY_FOLDER + ")"), Toast.LENGTH_SHORT).show();
+            } else if (current) {
+                Toast.makeText(this, L.t("이미지를 저장하지 못했습니다", "Couldn't save the image"), Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+        if (!current) {
+            if (file != null) runIo(() -> {   // 늦게 온 것은 붙여 넣지 않는다
+                //noinspection ResultOfMethodCallIgnored
+                ImageFiles.file(this, file).delete();
+            });
+            return;
+        }
+        imagePickFile = null;
+        if (file == null) {
+            imagePanel.setBusy(null);
+            Toast.makeText(this, L.t("이미지를 받지 못했습니다. 다른 이미지를 골라 보세요.", "Couldn't download the image. Try another one."),
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        pasteImageUri(ClipImageProvider.uri(this, file, mime), mime);
+        showPanel(PANEL_KEYBOARD);
+    }
+
+    /** 원본(받지 못하면 미리보기)을 tmp로 받고 형식을 돌려준다 (백그라운드). 받지 못했거나 모르는 형식이거나 취소했으면 null. */
+    private String downloadImage(ImageSearch s, ImageSearch.Result r, File tmp, ImageSearch.Progress progress, int seq) {
         for (String url : r.image.equals(r.thumb) ? new String[]{r.thumb} : new String[]{r.image, r.thumb}) {
-            if (seq != imagePickSeq) break;
+            if (seq != imagePickSeq) return null;
             try {
                 s.download(url, tmp, ImageFiles.MAX_BYTES, progress);
                 String mime = ImageFiles.sniff(tmp);
-                if (mime == null) continue;   // 이미지가 아니다 (오류 페이지 등) 또는 모르는 형식
-                String out = ImageFiles.target(mime, m -> acceptsContent(ei, m));
-                if (out == null) out = mime;   // 바로 받지 않는 입력란: 클립보드에 원래 형식으로 담는다
-                final int pickSeq = seq;
-                main.post(() -> {
-                    if (pickSeq == imagePickSeq && imagePanel != null) imagePanel.setPickProgress(100);
-                });
-                return new String[]{ImageFiles.save(this, tmp, mime, out), out};
+                if (mime != null) return mime;   // 아니면 이미지가 아니다 (오류 페이지 등) 또는 모르는 형식: 미리보기로
             } catch (java.io.IOException | RuntimeException ignored) {
                 // 다음 주소(미리보기)로
             }
         }
-        //noinspection ResultOfMethodCallIgnored
-        tmp.delete();
         return null;
     }
 
