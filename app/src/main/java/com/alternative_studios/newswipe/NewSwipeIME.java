@@ -3415,8 +3415,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      */
     private boolean nothingToDelete() {
         if (!composer.isEmpty() || cjkComposing()) return false;
-        if (panel == PANEL_SEARCH) return search.length() == 0;
-        if (translateTyping() && search.length() > 0) return false;   // 원문이 비면 입력란의 글자를 지운다
+        if (barInput()) return search.length() == 0;   // 검색창·번역 원문 칸: 그 안의 글자만 지운다
         return selStart == 0 && selEnd == 0;
     }
 
@@ -3425,7 +3424,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     private void onDeleteWord() {
         markBarEdit();
-        if (panel == PANEL_SEARCH || (translateTyping() && !translateEmpty())) {
+        if (barInput()) {
             composer.reset();
             search.setLength(0);
             searchComposing = "";
@@ -3464,7 +3463,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      */
     private void onDeleteToLineStart() {
         markBarEdit();
-        if (panel == PANEL_SEARCH || (translateTyping() && !translateEmpty())) {
+        if (barInput()) {
             composer.reset();
             search.setLength(0);
             searchComposing = "";
@@ -3950,20 +3949,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             scheduleSuggest();
             return;
         }
-        if (panel == PANEL_SEARCH) {
-            if (search.length() > 0) {
-                int cut = search.offsetByCodePoints(search.length(), -1);
-                search.setLength(cut);
-            }
-            updateSearch();
+        if (barInput()) {   // 검색창·번역 원문 칸: 그 안의 글자만 지운다 (비었으면 입력란은 건드리지 않는다)
+            if (search.length() > 0) search.setLength(search.offsetByCodePoints(search.length(), -1));
+            updateBar();
             return;
         }
-        if (translateTyping() && search.length() > 0) {
-            search.setLength(search.offsetByCodePoints(search.length(), -1));
-            updateTranslate();
-            return;
-        }
-        // 번역 줄의 원문이 비었으면 입력란의 글자를 지운다 (확정한 번역문을 고칠 때).
         if (undoAutoCorrect()) return;
         deleteBeforeCursor(skipSelectionCheck);
         scheduleSuggest();
@@ -6570,11 +6560,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void updateBar() {
         if (panel == PANEL_TRANSLATE) updateTranslate();
         else updateSearch();
-    }
-
-    /** 번역 원문이 비었는지 (조합 중인 글자도 없다). */
-    private boolean translateEmpty() {
-        return search.length() == 0 && searchComposing.isEmpty() && composer.isEmpty();
     }
 
     /** 도구 막대의 번역 버튼. */
