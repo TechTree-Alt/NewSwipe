@@ -439,6 +439,22 @@ final class MetroIcons {
             case Icons.TRANSLATE:
                 Icons.drawTranslate(c, p, path);
                 break;
+            case Icons.IMAGE_SEARCH:
+                // WP의 사진 글리프: 각진 틀, 바닥에 꽉 찬 산 두 봉우리, 해는 작은 네모.
+                c.drawRect(3, 5, 21, 19, p);
+                p.setStyle(Paint.Style.FILL);
+                path.moveTo(3, 19);
+                path.lineTo(3, 17);
+                path.lineTo(9, 11);
+                path.lineTo(13.5f, 15.5f);
+                path.lineTo(16, 13);
+                path.lineTo(21, 18);
+                path.lineTo(21, 19);
+                path.close();
+                c.drawPath(path, p);
+                c.drawRect(14.5f, 7.5f, 17.5f, 10.5f, p);
+                p.setStyle(Paint.Style.STROKE);
+                break;
             case Icons.TEXT_EDIT:
                 // I자 커서 (위아래 가로 막대)와 양옆의 각진 꺾쇠.
                 c.drawLine(12, 5, 12, 19, p);

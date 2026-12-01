@@ -10,12 +10,14 @@ import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import android.webkit.MimeTypeMap;
 
+import com.alternative_studios.newswipe.imagesearch.ImageFiles;
+
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.util.List;
 
 /**
- * 클립보드 기록의 이미지를 붙여 넣을 앱에 읽기 전용으로 건넨다.
+ * 클립보드 기록의 이미지(와 이미지 검색에서 고른 이미지: {@link ImageFiles})를 붙여 넣을 앱에 읽기 전용으로 건넨다.
  * 외부에 공개하지 않고, 붙여 넣는 순간 받는 앱에만 임시 읽기 권한을 준다.
  * 주소 형식: content://(패키지).clipimages/(이미지 이름)/(형식)
  */
@@ -37,6 +39,13 @@ public final class ClipImageProvider extends ContentProvider {
         return seg.size() == 2 && ClipboardHistory.isImageId(seg.get(0)) ? seg.get(0) : null;
     }
 
+    /** 이미지 검색에서 고른 이미지의 주소면 파일 이름, 아니면 null. */
+    private static String searchIdOf(Context context, Uri uri) {
+        if (uri == null || !authority(context).equals(uri.getAuthority())) return null;
+        List<String> seg = uri.getPathSegments();
+        return seg.size() == 2 && ImageFiles.isId(seg.get(0)) ? seg.get(0) : null;
+    }
+
     @Override
     public boolean onCreate() {
         return true;
@@ -45,8 +54,10 @@ public final class ClipImageProvider extends ContentProvider {
     private File file(Uri uri) throws FileNotFoundException {
         Context context = getContext();
         String id = context == null ? null : idOf(context, uri);
-        if (id == null) throw new FileNotFoundException(String.valueOf(uri));
-        File f = ClipboardHistory.original(ClipboardHistory.imageDir(context.getFilesDir()), id);
+        String found = context == null ? null : searchIdOf(context, uri);
+        if (id == null && found == null) throw new FileNotFoundException(String.valueOf(uri));
+        File f = id != null ? ClipboardHistory.original(ClipboardHistory.imageDir(context.getFilesDir()), id)
+                : ImageFiles.file(context, found);
         if (!f.isFile()) throw new FileNotFoundException(String.valueOf(uri));
         return f;
     }
@@ -73,7 +84,7 @@ public final class ClipImageProvider extends ContentProvider {
         }
         String mime = getType(uri);
         String ext = mime == null ? null : MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
-        String name = "clipboard_" + f.getName().substring(0, 8) + (ext == null ? "" : "." + ext);
+        String name = (ImageFiles.isId(f.getName()) ? "image_" + f.getName().substring(4, 12) : "clipboard_" + f.getName().substring(0, 8)) + (ext == null ? "" : "." + ext);
         if (projection == null) projection = new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};
         MatrixCursor c = new MatrixCursor(projection, 1);
         Object[] row = new Object[projection.length];

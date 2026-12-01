@@ -106,6 +106,7 @@ public final class SettingsActivity extends Activity {
         AppTheme.applyFonts(this);   // Nothing 모드: 화면의 기본 글꼴 (화면을 만들기 전에)
         prefs = new Prefs(this);
         translateMenu = Edition.online(prefs) != null;
+        builtOnline = translateMenu;
         // 설정 화면은 세로로 고정이지만(매니페스트), 키보드 사용자화와 한 손 모드는 화면을 돌려 가며 그 방향의 미리보기와 설정을 볼 수 있다.
         String openId = getIntent().getStringExtra(EXTRA_SECTION);
         if (KEYBOARD.equals(openId) || "onehand".equals(openId)) {
@@ -226,6 +227,7 @@ public final class SettingsActivity extends Activity {
         super.onResume();
         // 다른 화면에서 화면 모드나 강조 색을 바꿨으면 이 화면도 새 색으로 다시 만든다.
         if (!themeSignature.equals(AppTheme.signature(this)) || builtGeneration != importGeneration || editorProfileChanged()
+                || builtOnline != (Edition.online(prefs) != null)
                 || (getIntent().getStringExtra(EXTRA_SECTION) == null && builtTiles != mainTiles())) {
             recreateQuietly(true);
             return;
@@ -298,6 +300,11 @@ public final class SettingsActivity extends Activity {
      * 화면을 다시 만든다).
      */
     private static boolean translateMenu;
+    /**
+     * 이 화면을 만들 때 온라인 기능을 쓸 수 있었는지. 정보 화면에서 '인터넷 연결 허용'을 바꾸고 돌아오면 이 화면(메인 메뉴의 '번역' 메뉴,
+     * 온라인 기능 항목)도 다시 만든다 (onResume).
+     */
+    private boolean builtOnline;
 
     private static String[][] sections() {
         String[][] all = sectionsAll();
@@ -4998,6 +5005,11 @@ public final class SettingsActivity extends Activity {
         t = section(L.t("언어", "Languages"));
         t.addView(translateLanguageRow(L.t("내 언어", "My language"), true));
         t.addView(translateLanguageRow(L.t("번역할 언어", "Translate into"), false));
+        t = section(L.t("선택한 글 번역", "Translating selected text"));
+        t.addView(toggle(L.t("선택하면 번역 버튼 보이기", "Show translate button on selection"),
+                L.t("글자를 선택하면 도구 막대에 '선택한 내용 번역' 버튼이 뜹니다. 누르면 번역 줄이 열리고 선택한 글을 바로 번역합니다. '선택하면 편집 버튼 보이기'가 켜져 있으면 편집 버튼 옆에 '번역' 버튼으로 뜹니다.",
+                        "When you select text, a 'Translate selection' button appears on the toolbar. Tap it to open the translation bar and translate the selected text right away. If 'Show edit buttons on selection' is on, it appears as a 'Translate' button next to the edit buttons."),
+                Prefs.TRANSLATE_SELECTION_CHIP, prefs.translateSelectionChip()));
     }
 
     /**
@@ -5340,8 +5352,8 @@ public final class SettingsActivity extends Activity {
     private void addInternetAccess() {
         LinearLayout net = section(L.t("인터넷 연결 권한", "Internet access"));
         net.addView(toggle(L.t("인터넷 연결 허용", "Allow internet access"),
-                L.t("NewSwipe가 인터넷에 접속하도록 허용합니다 (사전·언어 팩 받기, 키보드의 번역 등). 끄면 인터넷 접속이 필요한 모든 기능이 꺼지고, 어떤 인터넷 접속도 사용하지 않게 합니다.",
-                        "Allows NewSwipe to access the internet (downloading dictionary and language packs, translation in the keyboard and more). When off, every feature that needs internet access is turned off, and no internet access is used at all."),
+                L.t("NewSwipe가 인터넷에 접속하도록 허용합니다 (사전·언어 팩 받기, 키보드의 번역·이미지 검색 등). 끄면 인터넷 접속이 필요한 모든 기능이 꺼지고, 어떤 인터넷 접속도 사용하지 않게 합니다.",
+                        "Allows NewSwipe to access the internet (downloading dictionary and language packs, translation and image search in the keyboard and more). When off, every feature that needs internet access is turned off, and no internet access is used at all."),
                 prefs.internet(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.INTERNET, on).apply();
                     recreateQuietly(false);

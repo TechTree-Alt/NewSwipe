@@ -41,7 +41,7 @@ Robolectric 버전을 올릴 때는 `gradle/libs.versions.toml`의 `robolectric-
 | NewSwipe (오프라인) | `offline` | `NewSwipe-Offline-<버전>.apk` | 권한 없음 | 웹 브라우저로 GitHub 릴리스 페이지를 엽니다 |
 | NewSwipe (Google Play) | `play` | AAB만 (`NewSwipe-<버전>.aab`, Play Console에 올림) | `INTERNET` | 업데이트 확인은 Play 스토어 페이지를 엽니다 (앱 안 업데이트 설치 기능과 `REQUEST_INSTALL_PACKAGES`가 없다). 팩 받기·번역은 온라인 판과 같습니다 |
 
-- 인터넷을 쓰는 코드는 인터넷 판(online·play)에만 있습니다. 둘이 함께 쓰는 코드(팩 받기, Microsoft Translator·DeepL 번역, `NetOnline`)는
+- 인터넷을 쓰는 코드는 인터넷 판(online·play)에만 있습니다. 둘이 함께 쓰는 코드(팩 받기, Microsoft Translator·DeepL 번역, 덕덕고 이미지 검색, `NetOnline`)는
   `app/src/internet`, 온라인 판만의 앱 안 업데이트(GitHub 업데이트 확인, 변경 사항 WebView, APK 설치)는 `app/src/online`,
   Play 판만의 것(`PlayOnline`: 업데이트 확인은 Play 스토어)은 `app/src/play`에 둡니다. 공통 코드는 `Online` 인터페이스와 판마다 하나씩 있는
   `Edition`(`src/online`, `src/offline`, `src/play`)으로만 부르므로, 오프라인 판 APK에는 인터넷 코드도 권한도 들어가지 않습니다.

@@ -6,6 +6,7 @@ import android.widget.Toast;
 import com.alternative_studios.newswipe.AppTheme;
 import com.alternative_studios.newswipe.L;
 import com.alternative_studios.newswipe.Online;
+import com.alternative_studios.newswipe.imagesearch.ImageSearch;
 import com.alternative_studios.newswipe.translate.TranslateEngines;
 import com.alternative_studios.newswipe.translate.Translator;
 
@@ -17,7 +18,7 @@ import java.util.function.Function;
 
 /**
  * 인터넷 권한이 있는 판(NewSwipe, NewSwipe의 Google Play 판)이 함께 쓰는 인터넷 기능 ({@link Online}): GitHub 릴리스에서
- * 사전·언어 팩을 받고, Microsoft Translator·DeepL로 번역한다. 앱 업데이트는 판마다 다르다 ({@link #checkForUpdate}:
+ * 사전·언어 팩을 받고, Microsoft Translator·DeepL로 번역하고, 덕덕고에서 이미지를 찾는다. 앱 업데이트는 판마다 다르다 ({@link #checkForUpdate}:
  * GitHub 판은 APK를 받아 설치하고, Play 판은 Play 스토어를 연다).
  * 네트워크는 백그라운드 스레드에서 쓰고, 결과는 그 화면이 아직 살아 있을 때만 보인다.
  */
@@ -39,6 +40,13 @@ public abstract class NetOnline implements Online {
         String key = apiKey == null ? "" : apiKey.trim();
         String r = TranslateEngines.cleanRegion(region);
         return MicrosoftRequests.isValidKey(key) && r != null ? new MicrosoftTranslator(key, r) : null;
+    }
+
+    // ---------------------------------------------------------------- 이미지 검색
+
+    @Override
+    public final ImageSearch imageSearch() {
+        return DuckDuckGoImages.INSTANCE;
     }
 
     // ---------------------------------------------------------------- 사전·언어 팩

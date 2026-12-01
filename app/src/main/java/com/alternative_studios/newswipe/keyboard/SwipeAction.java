@@ -21,6 +21,10 @@ public final class SwipeAction {
     public static final String EMOJI_PINNED = "emoji_pinned";
     /** 텍스트 편집 창을 연다. 이미 열려 있으면 닫고 자판으로 돌아간다. */
     public static final String TEXT_EDIT_OPEN = "text_edit_open";
+    /** 번역 줄을 연다 (온라인 기능). 이미 열려 있으면 닫는다. */
+    public static final String TRANSLATE_OPEN = "translate_open";
+    /** 이미지 검색창을 연다 (온라인 기능). 이미 열려 있으면 닫는다. */
+    public static final String IMAGE_SEARCH_OPEN = "image_search_open";
     public static final String LINE_START = "line_start";
     public static final String LINE_END = "line_end";
     public static final String TEXT_START = "text_start";
@@ -94,6 +98,8 @@ public final class SwipeAction {
             {EMOJI_LATEST, L.t("가장 최근 사용한 이모지 붙여넣기", "Paste most recent emoji"), L.t("최근 이모지", "Recent emoji")},
             {EMOJI_PINNED, L.t("첫 번째 고정 이모지 붙여넣기", "Paste first pinned emoji"), L.t("고정 이모지", "Pinned emoji")},
             {TEXT_EDIT_OPEN, L.t("텍스트 편집 창 열기", "Open text editing"), L.t("텍스트 편집", "Text editing")},
+            {TRANSLATE_OPEN, L.t("번역 열기", "Open translation"), L.t("번역", "Translate")},
+            {IMAGE_SEARCH_OPEN, L.t("이미지 검색 열기", "Open image search"), L.t("이미지 검색", "Image search")},
             {IME_PICKER, L.t("입력 방법 전환 창 열기", "Open input method picker"), L.t("입력기 선택", "Switch keyboard")},
             {LANGUAGE, L.t("언어 전환", "Switch language"), L.t("언어 전환", "Switch language")},
             {LANGUAGE_PICK, L.t("언어 고르기 (말풍선에서 골라 바꾸기)", "Pick language (choose from a popup)"), L.t("언어 고르기", "Pick language")},
@@ -144,7 +150,7 @@ public final class SwipeAction {
             {L.t("지우기·실행 취소", "Delete · Undo"), BACKSPACE, DELETE_WORD, DELETE_LINE_START, DELETE_LINE,
                     DELETE_REPEAT, DELETE_WORD_REPEAT, UNDO, REDO},
             {L.t("입력", "Input"), SPACE, ENTER, CAPS_LOCK, EMOJI_LATEST, EMOJI_PINNED, VOICE},
-            {L.t("자판·창 전환", "Keyboards & panels"), SYMBOLS, NUMBER_PAD, EMOJI_OPEN, TEXT_EDIT_OPEN, LANGUAGE, LANGUAGE_PICK, IME_PICKER},
+            {L.t("자판·창 전환", "Keyboards & panels"), SYMBOLS, NUMBER_PAD, EMOJI_OPEN, TEXT_EDIT_OPEN, TRANSLATE_OPEN, IMAGE_SEARCH_OPEN, LANGUAGE, LANGUAGE_PICK, IME_PICKER},
             {L.t("키보드·설정", "Keyboard & settings"), HIDE_KEYBOARD, ONE_HAND_LEFT, ONE_HAND_RIGHT, FLOAT_KEYBOARD, SETTINGS},
     };
     }
@@ -173,6 +179,14 @@ public final class SwipeAction {
             for (int i = 1; i < cats[c].length; i++) if (cats[c][i].equals(id)) return c;
         }
         return -1;
+    }
+
+    /**
+     * 인터넷을 쓰는 기능 (번역·이미지 검색). {@link com.alternative_studios.newswipe.Edition#online}이 없으면(오프라인 판, 인터넷 연결을 끔)
+     * 기능 목록에 보이지 않고, 이미 정해 두었어도 실행하지 않는다.
+     */
+    public static boolean isOnline(String id) {
+        return TRANSLATE_OPEN.equals(id) || IMAGE_SEARCH_OPEN.equals(id);
     }
 
     /** 길게 누르기에서만 쓰는 기능 (밀기 목록에는 보이지 않는다). */

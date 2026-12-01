@@ -70,6 +70,8 @@ public final class Icons {
     public static final int KEYBOARD_HIDE = 64, KEYBOARD_SHOW = 65;
     /** 번역 (위왼쪽의 한자 꼴 글자와 아래오른쪽의 A). */
     public static final int TRANSLATE = 66;
+    /** 이미지 검색 (사진 틀 안의 산과 해). */
+    public static final int IMAGE_SEARCH = 67;
     /** 위쪽을 향한 겹친 꺾쇠 (돌리기 전의 모양). 패키지 밖에서 쓰지 않는다 (MetroIcons도 그린다). */
     static final int WORD_UP = 1001;
 
@@ -117,6 +119,19 @@ public final class Icons {
         path.lineTo(20.5f, 21);
         c.drawPath(path, p);
         c.drawLine(14, 17.5f, 19, 17.5f, p);
+    }
+
+    /** 이미지 검색 아이콘: 둥근 사진 틀, 그 안의 산 두 봉우리와 해. (Metro는 각진 모양을 따로 그린다: MetroIcons) */
+    private static void drawImage(Canvas c, Paint p, Path path) {
+        oval.set(3.5f, 5, 20.5f, 19);
+        c.drawRoundRect(oval, 2.5f, 2.5f, p);
+        path.moveTo(3.5f, 16.5f);
+        path.lineTo(9, 11);
+        path.lineTo(13.5f, 15.5f);
+        path.lineTo(16, 13);
+        path.lineTo(20.5f, 17.5f);
+        c.drawPath(path, p);
+        c.drawCircle(15.5f, 9.3f, 1.4f, p);
     }
 
     /** 톱니바퀴 아이콘의 점: 가운데(12, 12)에서 반지름 r, 위쪽(12시)에서 시계 방향으로 deg도. */
@@ -622,6 +637,9 @@ public final class Icons {
                 break;
             case TRANSLATE:
                 drawTranslate(c, p, path);
+                break;
+            case IMAGE_SEARCH:
+                drawImage(c, p, path);
                 break;
             case TEXT_EDIT:
                 // 가운데의 I자 커서와 양옆으로 옮기는 꺾쇠

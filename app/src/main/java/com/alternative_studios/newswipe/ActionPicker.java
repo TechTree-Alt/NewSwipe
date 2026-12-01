@@ -43,7 +43,10 @@ final class ActionPicker {
         Context c = AppTheme.dialogContext(activity);
         AppTheme colors = AppTheme.of(activity);
         AppDialog[] dialog = new AppDialog[1];
-        List<String> allowed = Arrays.asList(ids);
+        // 온라인 기능(번역·이미지 검색 열기)은 인터넷 기능을 쓸 수 없으면 목록에 없다.
+        boolean online = Edition.online(new Prefs(activity)) != null;
+        List<String> allowed = new ArrayList<>();
+        for (String id : ids) if (online || !SwipeAction.isOnline(id)) allowed.add(id);
 
         LinearLayout root = new LinearLayout(c);
         root.setOrientation(LinearLayout.VERTICAL);

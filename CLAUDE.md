@@ -28,7 +28,7 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
   `src/internet`(`NetOnline`)에 둔다. `Edition.online(prefs)`가 null이면(오프라인 판, 또는 온라인 판에서 '인터넷 연결 권한'을 끔) 오프라인 판과 똑같아야 한다:
   온라인 기능은 설정 항목·키보드 버튼·도구 막대·기능 목록 어디에도 보이지 않고, 오프라인 판에도 있는 기능은 웹 브라우저로 URL을 연다.
   `Edition.ONLINE`이나 `Prefs.INTERNET`을 따로 보고 기능을 켜지 않는다 (`Edition.ONLINE`은 '인터넷 연결 권한' 섹션처럼 판 자체를 가리는 데만 쓴다).
-- 키보드(`NewSwipeIME`)가 인터넷을 쓰는 곳은 번역 줄(Microsoft Translator·DeepL, `Online.translator`)뿐이다. 키보드에서 인터넷을 쓰는 기능을 더하거나 바꾸면
+- 키보드(`NewSwipeIME`)가 인터넷을 쓰는 곳은 번역 줄(Microsoft Translator·DeepL, `Online.translator`)과 이미지 검색(덕덕고, `Online.imageSearch`)뿐이다. 키보드에서 인터넷을 쓰는 기능을 더하거나 바꾸면
   `src/online/assets/guide/privacy.txt`·`src/play/assets/guide/privacy.txt`(와 `en/`)와 '인터넷 연결 권한' 설명을 함께 고친다.
 
 ## 환경

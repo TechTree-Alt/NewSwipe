@@ -1,0 +1,447 @@
+package com.alternative_studios.newswipe.imagesearch;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.LruCache;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AbsListView;
+import android.widget.BaseAdapter;
+import android.widget.FrameLayout;
+import android.widget.GridView;
+import android.widget.ImageView;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+
+import com.alternative_studios.newswipe.L;
+import com.alternative_studios.newswipe.keyboard.KeyboardTheme;
+import com.alternative_studios.newswipe.ui.Ui;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * 이미지 검색 결과 창: 자판 자리에 미리보기 격자를 보인다. 누르면 {@link Listener#onImagePicked}로 알린다 (받아서 붙여 넣는 것은 키보드가 한다).
+ *
+ * <p>가볍게 두려고: 격자는 화면에 보이는 칸만 만들어 다시 쓰고(GridView), 미리보기는 보이는 칸의 것만 칸을 덮을 크기로 바로
+ * 디코딩하며 (불투명한 사진은 픽셀당 2바이트), 디코딩한 것은 크기를 정한 캐시에만 둔다. 미리보기를 받는 스레드는 쉬면 남기지 않는다.
+ * 키보드는 결과 창을 닫을 때 이 창을 통째로 버린다 ({@link #release}).
+ */
+public final class ImagePanel extends FrameLayout {
+
+    public interface Listener {
+        void onImagePicked(ImageSearch.Result result);
+
+        /** 칸을 눌렀다 (소리·진동). */
+        void onImagePress();
+
+        /** 칸을 길게 눌렀다: 원본을 기기에 저장한다. */
+        void onImageLongPress(ImageSearch.Result result);
+
+        /** 받는 중 안내의 '취소'를 눌렀다. */
+        void onPickCancel();
+    }
+
+    private static final int COLUMNS = 3;
+    /** 미리보기 하나의 최대 크기. */
+    private static final int MAX_THUMB_BYTES = 2 * 1024 * 1024;
+
+    private final KeyboardTheme theme;
+    private final Listener listener;
+    private final GridView grid;
+    private final ProgressBar progress;
+    private final TextView note;
+    private final Adapter adapter = new Adapter();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    /** 미리보기 받기·디코딩. 나중에 맡긴 것(지금 보이는 칸)부터 한다. */
+    private final ThreadPoolExecutor io = new ThreadPoolExecutor(0, 3, 10, TimeUnit.SECONDS,
+            new LinkedBlockingDeque<Runnable>() {
+                @Override
+                public boolean offer(Runnable r) {
+                    return offerFirst(r);
+                }
+            }, r -> new Thread(() -> {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                r.run();
+            }, "NewSwipe-images"));
+    private final LruCache<String, Bitmap> cache;
+    /** 캐시에서 밀려났지만 아직 칸에 보이고 있는 미리보기. 그 칸이 다른 그림으로 바뀌면 놓는다. 화면 스레드에서만. */
+    private final java.util.Set<Bitmap> orphans = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    private final android.widget.LinearLayout pick;
+    private final TextView pickText;
+    private final ProgressBar pickBar;
+
+    private ImageSearch search;
+    private List<ImageSearch.Result> results = Collections.emptyList();
+    /** 검색할 때마다(와 비울 때) 올린다. 늦게 끝난 이전 일의 결과는 버린다. */
+    private volatile int generation;
+    /** 받는 중인 미리보기 주소 (같은 칸을 다시 그려도 두 번 받지 않게). 화면 스레드에서만. */
+    private final java.util.HashSet<String> pending = new java.util.HashSet<>();
+    /** 받는 중인 결과 (그 칸을 흐리게 보인다). */
+    private ImageSearch.Result busy;
+
+    public ImagePanel(Context context, KeyboardTheme theme, Listener listener) {
+        super(context);
+        this.theme = theme;
+        this.listener = listener;
+        // 칸 하나가 보통 200KB 안팎(픽셀당 2바이트)이라 6MB면 두세 화면 분이다.
+        int max = (int) Math.min(Runtime.getRuntime().maxMemory() / 32, 6L * 1024 * 1024);
+        cache = new LruCache<String, Bitmap>(max) {
+            @Override
+            protected int sizeOf(String key, Bitmap b) {
+                return b.getAllocationByteCount();
+            }
+
+            /**
+             * 캐시에서 밀려난 미리보기는 칸에 보이고 있지 않으면 바로 놓는다 (recycle): GC를 기다리지 않고 픽셀(네이티브 메모리)과
+             * 화면에 그리려고 올린 GPU 텍스처를 그 자리에서 돌려준다. 키보드 프로세스는 늘 떠 있어 GC가 드물게 돈다.
+             */
+            @Override
+            protected void entryRemoved(boolean evicted, String key, Bitmap old, Bitmap replacement) {
+                if (old == replacement) return;
+                if (shown(old)) orphans.add(old);   // 칸이 다른 그림으로 바뀔 때 놓는다 (bind)
+                else old.recycle();
+            }
+        };
+        int gap = Ui.dp(context, 4);
+        grid = new GridView(context);
+        grid.setNumColumns(COLUMNS);
+        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        grid.setHorizontalSpacing(gap);
+        grid.setVerticalSpacing(gap);
+        grid.setPadding(gap * 2, gap, gap * 2, gap);
+        grid.setClipToPadding(false);
+        grid.setVerticalScrollBarEnabled(false);
+        grid.setOverScrollMode(OVER_SCROLL_NEVER);
+        grid.setSelector(new ColorDrawable(Color.TRANSPARENT));
+        grid.setAdapter(adapter);
+        grid.setOnItemClickListener((parent, view, position, id) -> {
+            if (busy != null || position >= results.size()) return;
+            listener.onImagePress();
+            listener.onImagePicked(results.get(position));
+        });
+        grid.setOnItemLongClickListener((parent, view, position, id) -> {
+            if (busy != null || position >= results.size()) return true;
+            listener.onImagePress();
+            listener.onImageLongPress(results.get(position));
+            return true;
+        });
+        addView(grid, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        progress = new ProgressBar(context);
+        progress.setIndeterminate(true);
+        progress.setIndeterminateTintList(ColorStateList.valueOf(theme.accent));
+        int p = Ui.dp(context, 36);
+        addView(progress, new LayoutParams(p, p, Gravity.CENTER));
+
+        note = new TextView(context);
+        note.setTextColor(theme.hint);
+        note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        note.setGravity(Gravity.CENTER);
+        int np = Ui.dp(context, 24);
+        note.setPadding(np, 0, np, 0);
+        addView(note, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+
+        // 고른 이미지를 받는 동안 아래에 뜨는 안내: [글자 · 진행률][취소], 그 아래 진행 막대.
+        pick = new android.widget.LinearLayout(context);
+        pick.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pp = Ui.dp(context, 12);
+        pick.setPadding(pp + Ui.dp(context, 4), Ui.dp(context, 6), Ui.dp(context, 4), pp - Ui.dp(context, 2));
+        pick.setBackground(Ui.round(theme.popup, Ui.dp(context, 16)));
+        pick.setElevation(Ui.dp(context, 6));
+        pick.setClickable(true);   // 아래 격자로 누름이 새지 않게
+        android.widget.LinearLayout line = new android.widget.LinearLayout(context);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        pickText = new TextView(context);
+        pickText.setTextColor(theme.text);
+        pickText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        line.addView(pickText, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView cancel = new TextView(context);
+        cancel.setText(L.t("취소", "Cancel"));
+        cancel.setTextColor(theme.accent);
+        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        cancel.setGravity(Gravity.CENTER);
+        int cp = Ui.dp(context, 10);
+        cancel.setPadding(cp, cp, cp, cp);
+        cancel.setBackground(Ui.keyPress(theme.keyPressed, null, Ui.dp(context, 12)));
+        cancel.setOnClickListener(v -> listener.onPickCancel());
+        line.addView(cancel);
+        pick.addView(line);
+        pickBar = new ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
+        pickBar.setMax(100);
+        pickBar.setProgressTintList(ColorStateList.valueOf(theme.accent));
+        pickBar.setIndeterminateTintList(ColorStateList.valueOf(theme.accent));
+        pickBar.setProgressBackgroundTintList(ColorStateList.valueOf(theme.hint));
+        android.widget.LinearLayout.LayoutParams barLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 4));
+        barLp.rightMargin = Ui.dp(context, 8);
+        pick.addView(pickBar, barLp);
+        LayoutParams pickLp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        int m = Ui.dp(context, 12);
+        pickLp.setMargins(m, m, m, m);
+        pick.setVisibility(GONE);
+        addView(pick, pickLp);
+        show(null);
+    }
+
+    /** 검색을 시작한다. 지난 결과는 버린다. 다 쓴 search는 부르는 쪽이 닫는다 ({@link #clear} 뒤에). */
+    public void search(ImageSearch s, String query) {
+        clear();
+        search = s;
+        final int gen = generation;
+        progress.setVisibility(VISIBLE);
+        note.setVisibility(GONE);
+        run(() -> {
+            List<ImageSearch.Result> found;
+            String error = null;
+            try {
+                found = s.search(query);
+            } catch (IOException | RuntimeException e) {
+                found = Collections.emptyList();
+                error = e.getMessage() == null || e.getMessage().isEmpty() ? L.t("검색하지 못했습니다", "Search failed") : e.getMessage();
+            }
+            final List<ImageSearch.Result> list = found;
+            final String err = error;
+            main.post(() -> {
+                if (gen != generation) return;
+                results = new ArrayList<>(list);
+                adapter.notifyDataSetChanged();
+                grid.setSelection(0);
+                show(err != null ? err : list.isEmpty() ? L.t("검색 결과가 없습니다", "No results") : null);
+            });
+        });
+    }
+
+    /** 결과와 미리보기를 모두 버린다 (진행 중인 일의 결과도). */
+    public void clear() {
+        generation++;
+        search = null;
+        busy = null;
+        pick.setVisibility(GONE);
+        results = Collections.emptyList();
+        // 칸에서 그림을 먼저 떼어야 캐시를 비울 때 모두 바로 놓을 수 있다 (그리는 중인 비트맵은 놓을 수 없다).
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            if (grid.getChildAt(i) instanceof ImageView) ((ImageView) grid.getChildAt(i)).setImageDrawable(null);
+        }
+        adapter.notifyDataSetChanged();
+        cache.evictAll();
+        for (Bitmap b : orphans) b.recycle();
+        orphans.clear();
+        io.getQueue().clear();
+        pending.clear();
+        progress.setVisibility(GONE);
+        note.setVisibility(GONE);
+    }
+
+    /** 결과 창을 버릴 때 (화면에서 뗀 뒤에 부른다): 미리보기를 모두 놓고 스레드도 멈춘다. */
+    public void release() {
+        clear();
+        io.shutdownNow();
+    }
+
+    /** 메모리가 모자랄 때: 칸에 보이지 않는 미리보기를 놓는다 (다시 보이면 다시 받는다). */
+    public void trimMemory() {
+        cache.evictAll();
+    }
+
+    /** 칸에 그림을 놓는다. 전에 보이던 그림이 캐시에서 이미 밀려난 것이면 이제 놓는다. */
+    private void bind(ImageView v, Bitmap b) {
+        Bitmap old = v.getDrawable() instanceof android.graphics.drawable.BitmapDrawable
+                ? ((android.graphics.drawable.BitmapDrawable) v.getDrawable()).getBitmap() : null;
+        v.setImageBitmap(b);
+        if (old != null && old != b && orphans.remove(old) && !shown(old)) old.recycle();
+    }
+
+    /** 이 비트맵이 지금 어느 칸에 보이고 있는지. */
+    private boolean shown(Bitmap b) {
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            View c = grid.getChildAt(i);
+            if (c instanceof ImageView && ((ImageView) c).getDrawable() instanceof android.graphics.drawable.BitmapDrawable
+                    && ((android.graphics.drawable.BitmapDrawable) ((ImageView) c).getDrawable()).getBitmap() == b) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 고른 이미지를 받는 동안 그 칸을 흐리게 하고 다른 칸을 막으며 아래에 받는 중 안내를 띄운다 (null이면 푼다). */
+    public void setBusy(ImageSearch.Result r) {
+        setBusy(r, false);
+    }
+
+    /** {@link #setBusy(ImageSearch.Result)}. saving이면 붙여 넣지 않고 기기에 저장하는 중이다 (마지막 안내가 '저장하는 중'). */
+    public void setBusy(ImageSearch.Result r, boolean saving) {
+        this.saving = saving;
+        busy = r;
+        adapter.notifyDataSetChanged();
+        if (r != null) setPickProgress(-1);
+        pick.setVisibility(r != null ? VISIBLE : GONE);
+    }
+
+    /** 저장하는 중인지 (아니면 붙여 넣는 중). */
+    private boolean saving;
+
+    /** 받는 중 안내의 진행률 (0~100, 모르면 -1). 100이면 '붙여 넣는 중'(저장이면 '저장하는 중'). */
+    public void setPickProgress(int percent) {
+        if (percent >= 100) {
+            pickText.setText(saving ? L.t("저장하는 중…", "Saving…") : L.t("붙여 넣는 중…", "Pasting…"));
+            pickBar.setIndeterminate(true);
+        } else if (percent < 0) {
+            pickText.setText(L.t("이미지를 받는 중…", "Downloading image…"));
+            pickBar.setIndeterminate(true);
+        } else {
+            pickText.setText(L.t("이미지를 받는 중… ", "Downloading image… ") + percent + "%");
+            pickBar.setIndeterminate(false);
+            pickBar.setProgress(percent);
+        }
+    }
+
+    /** 안내를 보인다 (null이면 격자만). */
+    private void show(String message) {
+        progress.setVisibility(GONE);
+        note.setText(message);
+        note.setVisibility(message == null ? GONE : VISIBLE);
+    }
+
+    private void run(Runnable r) {
+        try {
+            io.execute(r);
+        } catch (RejectedExecutionException ignored) {
+            // 키보드가 끝나는 중
+        }
+    }
+
+    /** 칸 높이: 칸 너비의 3/4 (가로로 긴 사진이 많다). */
+    private int cellHeight() {
+        int w = grid.getColumnWidth();
+        if (w <= 0) w = Math.max(1, (getWidth() - grid.getPaddingLeft() - grid.getPaddingRight()) / COLUMNS);
+        return Math.max(1, w * 3 / 4);
+    }
+
+    private final class Adapter extends BaseAdapter {
+        @Override
+        public int getCount() {
+            return results.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return results.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            Cell v = (Cell) convertView;
+            if (v == null) {
+                v = new Cell(getContext());
+                v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                v.setBackground(Ui.round(theme.key, Ui.dp(getContext(), 8)));
+                v.setClipToOutline(true);
+            }
+            int h = cellHeight();
+            ViewGroup.LayoutParams lp = v.getLayoutParams();
+            if (lp == null || lp.height != h) v.setLayoutParams(new AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h));
+            ImageSearch.Result r = results.get(position);
+            v.setGif(r.isGif());
+            v.setAlpha(busy == null || busy == r ? (busy == r ? 0.4f : 1f) : 0.7f);
+            v.setContentDescription(r.title);
+            v.setTag(r.thumb);
+            Bitmap b = cache.get(r.thumb);
+            bind(v, b);
+            if (b == null) load(v, r.thumb, Math.max(1, h * 4 / 3), h);
+            return v;
+        }
+    }
+
+    /** 미리보기를 받아 칸 크기로 줄여 디코딩한다. 그사이 칸이 다른 결과에 쓰이면 넣지 않는다. */
+    private void load(ImageView v, String url, int targetW, int targetH) {
+        final ImageSearch s = search;
+        final int gen = generation;
+        if (s == null || !pending.add(url)) return;
+        run(() -> {
+            Bitmap b = null;
+            if (gen == generation && url.equals(v.getTag())) {   // 아니면 이미 지나간 칸
+                try {
+                    byte[] data = s.fetch(url, MAX_THUMB_BYTES);
+                    b = android.graphics.ImageDecoder.decodeBitmap(
+                            android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(data)), (decoder, info, src) -> {
+                                int[] size = ImageFiles.cover(info.getSize().getWidth(), info.getSize().getHeight(), targetW, targetH);
+                                decoder.setTargetSize(size[0], size[1]);
+                                decoder.setMemorySizePolicy(android.graphics.ImageDecoder.MEMORY_POLICY_LOW_RAM);   // 불투명하면 픽셀당 2바이트
+                                decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);   // 자바 힙에 두어 캐시 크기를 정확히 센다
+                            });
+                } catch (IOException | RuntimeException | OutOfMemoryError ignored) {
+                    // 칸은 빈 채로 둔다
+                }
+            }
+            final Bitmap bitmap = b;
+            main.post(() -> {
+                if (gen != generation) {   // 그사이 비웠거나 버렸다: 쓰지 않을 미리보기는 바로 놓는다
+                    if (bitmap != null) bitmap.recycle();
+                    return;
+                }
+                pending.remove(url);
+                if (bitmap == null) return;
+                cache.put(url, bitmap);
+                if (url.equals(v.getTag())) bind(v, bitmap);
+            });
+        });
+    }
+
+    /** 결과 칸: 미리보기, 원본이 GIF면 오른쪽 아래에 'GIF' 라벨 (뷰를 더 만들지 않고 칸이 직접 그린다). */
+    private static final class Cell extends ImageView {
+        private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint text = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF box = new android.graphics.RectF();
+        private final float margin, padH, padV, radius;
+        private boolean gif;
+
+        Cell(Context c) {
+            super(c);
+            fill.setColor(0x99000000);
+            text.setColor(0xFFFFFFFF);
+            text.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10, c.getResources().getDisplayMetrics()));
+            text.setTypeface(Ui.bold(c));
+            text.setLetterSpacing(0.05f);
+            margin = Ui.dp(c, 5);
+            padH = Ui.dp(c, 5);
+            padV = Ui.dp(c, 2);
+            radius = com.alternative_studios.newswipe.ui.Metro.on ? 0 : Ui.dp(c, 4);
+        }
+
+        void setGif(boolean on) {
+            if (gif == on) return;
+            gif = on;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas canvas) {
+            super.onDraw(canvas);
+            if (!gif) return;
+            android.graphics.Paint.FontMetrics fm = text.getFontMetrics();
+            float tw = text.measureText("GIF"), th = fm.descent - fm.ascent;
+            float right = getWidth() - margin, bottom = getHeight() - margin;
+            box.set(right - tw - 2 * padH, bottom - th - 2 * padV, right, bottom);
+            canvas.drawRoundRect(box, radius, radius, fill);
+            canvas.drawText("GIF", box.left + padH, box.top + padV - fm.ascent, text);
+        }
+    }
+}
