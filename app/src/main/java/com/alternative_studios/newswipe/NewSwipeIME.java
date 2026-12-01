@@ -6408,14 +6408,12 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      * 번역 줄 (Gboard의 번역처럼): 도구 막대 자리에 [뒤로][원문][방향] 줄이, 그 아래에 상태 줄(번역문 미리보기·오류)이 뜬다.
      * 번역 엔진은 설정에서 고른다 (TranslateEngines: Microsoft Translator 기본, DeepL).
      * 자판으로 친 글은 입력란이 아니라 번역 줄의 원문에 쌓이고 (이모지 검색과 같은 버퍼: search·searchComposing),
-     * 번역문은 입력란에 조합 글자(밑줄)로 넣어 두었다가 엔터를 누르거나 번역 줄을 닫으면 확정한다.
+     * 엔터를 누를 때만 번역 엔진에 보내 번역문을 입력란에 넣고 확정한다 (글자를 칠 때마다 보내지 않아 엔진의 한도를 아낀다).
+     * 이미 옮겨 본 글이면 보내지 않고 기억해 둔 결과를 쓴다 (TranslateSession).
      * 번역은 온라인 판에서 Edition.online이 있을 때만 쓴다 (도구 막대 버튼도 그때만 보인다: Prefs.toolAvailable).
-     * 입력을 멈추고 TRANSLATE_DELAY_MS가 지나야 보내고, 앞뒤 공백만 바뀌었거나 이미 옮겨 본 글이면 보내지 않는다 (TranslateSession).
      */
 
     private static final int PANEL_TRANSLATE = 5;
-    /** 마지막 입력 뒤 이만큼 기다렸다가 번역을 보낸다 (글자마다 보내면 번역 엔진의 한도를 빨리 쓴다). */
-    private static final long TRANSLATE_DELAY_MS = 450;
     /** 번역문을 바꾼 직후 이 시간 안에 오는 커서 소식은 우리가 바꾼 것의 소식으로 본다. */
     private static final long TRANSLATE_ECHO_MS = 250;
 
@@ -6436,17 +6434,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private long translateEditAt;
     /** 지금 원문의 요청 번호 (없으면 0). 번역 스레드가 지난 요청을 보내지 않고 버리는 데 쓴다. */
     private volatile int translateLatest;
-    /** 입력이 멈추기를 기다리는 요청. */
-    private TranslateSession.Request translateWaiting;
     /** 번역 요청. 네트워크를 기다리므로 다른 작업 줄과 따로 두고, 쉬는 동안에는 스레드를 남기지 않는다. */
     private final java.util.concurrent.ThreadPoolExecutor translateIo = new java.util.concurrent.ThreadPoolExecutor(
             0, 1, 30, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(),
             r -> new Thread(r, "NewSwipe-translate"));
-    private final Runnable translateSend = () -> {
-        TranslateSession.Request r = translateWaiting;
-        translateWaiting = null;
-        if (r != null) sendTranslation(r);
-    };
 
     /** 키보드 입력이 입력란이 아니라 키보드 안의 줄(이모지 검색창·번역 원문)로 가는지. */
     private boolean barInput() {
@@ -6519,20 +6510,16 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         searchComposing = "";
         translateComposing = false;
         translateCommitPending = false;
-        main.removeCallbacks(translateSend);
-        translateWaiting = null;
         translateSession.clearShown();
         translateLatest = 0;
     }
 
-    /** 원문이 바뀌었다: 화면을 고치고, 필요하면 (입력이 멈춘 뒤) 번역을 보낸다. */
+    /** 원문이 바뀌었다: 화면을 고친다 (번역은 엔터를 누를 때 보낸다: translateEnter). 진행 중인 요청은 버린다. */
     private void updateTranslate() {
         if (translateBar == null) return;
         String src = search + searchComposing;
         showTranslateSource(src);
         translateCommitPending = false;   // 엔터 뒤에 글을 더 쳤으면 기다리던 확정은 취소한다
-        main.removeCallbacks(translateSend);
-        translateWaiting = null;
         TranslateSession.Request r = translateSession.prepare(src);
         translateLatest = r != null ? r.seq : 0;
         if (r == null) {
@@ -6549,23 +6536,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                     "Too long to translate (up to " + TranslateSession.MAX_CHARS + " characters)"), true);
             return;
         }
-        if (translateSession.isShown(r)) {   // 끝의 공백만 바뀌었다
-            String t = translateSession.shownText();
-            setTranslation(TranslateSession.output(src, t));
-            showTranslateStatus(t, false);
-            return;
-        }
-        Translator.Result hit = translateSession.cached(r);
-        if (hit != null) {
-            onTranslated(r, hit);
-            return;
-        }
-        if (!prefs.translateLive()) {
-            showTranslateStatus(L.t("엔터를 누르면 번역해 넣습니다", "Press Enter to translate and insert"), false);
-            return;
-        }
-        translateWaiting = r;
-        main.postDelayed(translateSend, TRANSLATE_DELAY_MS);
+        String target = TranslateLanguages.name(r.target);
+        showTranslateStatus(L.t("엔터를 누르면 번역해 넣습니다 → " + target, "Press Enter to translate and insert → " + target), false);
+        translateStatus.setTextColor(theme.hint);   // 안내라 번역문보다 옅게
     }
 
     /** 번역 엔진에 요청을 맡긴다. 그사이 글이 바뀌었으면 보내지 않는다. */
@@ -6652,8 +6625,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             if (!src.isEmpty()) commitTranslation();   // 공백뿐이면 버린다
             return false;
         }
-        main.removeCallbacks(translateSend);
-        translateWaiting = null;
         TranslateSession.Request r = translateSession.prepare(src);
         translateLatest = r.seq;
         if (translator == null) {

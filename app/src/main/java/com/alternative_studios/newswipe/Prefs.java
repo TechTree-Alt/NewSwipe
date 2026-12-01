@@ -220,8 +220,6 @@ public final class Prefs {
     public static final String TRANSLATE_MINE = "translate_mine", TRANSLATE_THEIRS = "translate_theirs";
     /** 번역 줄의 방향 (TranslateDirection.AUTO·FORWARD·REVERSE). 번역 줄에서 마지막으로 고른 것을 기억한다. */
     public static final String TRANSLATE_MODE = "translate_mode";
-    /** 입력하는 동안 번역 (기본 켬). 끄면 엔터를 누를 때만 번역해 넣는다 (번역 엔진의 한도를 아낀다). */
-    public static final String TRANSLATE_LIVE = "translate_live";
     /** 떠 있는 키보드의 자리: 손잡이로 옮길 때마다 저장한다. 프로필(세로·가로·폴더블 내부 화면)마다 따로 둔다. */
     public static final String FLOAT_POS_PREFIX = "float_pos_";
     /** 가로 자리: 좌우 빈 곳 가운데 왼쪽에 둔 몫 (‰, 0 = 왼쪽 끝, 1000 = 오른쪽 끝). */
@@ -913,7 +911,7 @@ public final class Prefs {
         // 클립보드 및 이모지: 메인 화면의 따로 된 메뉴.
         MENU_KEYS.put("clipemoji", keys(CLIPBOARD_HISTORY, CLIPBOARD_IMAGES, CLIPBOARD_SENSITIVE, CLIPBOARD_CLOSE_ON_USE, CLIPBOARD_SPLIT_PINNED, CLIPBOARD_CHIP,
                 CLIPBOARD_MAX_ITEMS, CLIPBOARD_MAX_IMAGES, CLIPBOARD_EXPIRE_HOURS, CLIPBOARD_MAX_PINNED,
-                SELECTION_CHIPS, EMOJI_SIZE, EMOJI_SUGGEST, TRANSLATE_ENGINE, TRANSLATE_MINE, TRANSLATE_THEIRS, TRANSLATE_MODE, TRANSLATE_LIVE));
+                SELECTION_CHIPS, EMOJI_SIZE, EMOJI_SUGGEST, TRANSLATE_ENGINE, TRANSLATE_MINE, TRANSLATE_THEIRS, TRANSLATE_MODE));
         MENU_KEYS.put("words", keys(SHORTCUTS_ENABLED, SUGGEST_WORDS, SUGGEST_FULL_BAR, SUGGEST_SPACE, PREDICT_NEXT, AUTO_CORRECT, LEARN_WORDS,
                 CONFIRM_LEARNED_DELETE, AUTOFILL_INLINE));
         // 실험실: 폴더블 내부 화면 별도 키보드(large_)와 판정 기준은 키보드 사용자화의 '폴더블 설정'으로 옮겼다.
@@ -2285,8 +2283,6 @@ public final class Prefs {
     }
 
     public void setTranslateMode(int mode) { sp.edit().putInt(TRANSLATE_MODE, mode).apply(); }
-
-    public boolean translateLive() { return sp.getBoolean(TRANSLATE_LIVE, true); }
 
     public void setToolShown(String id, boolean shown) { sp.edit().putBoolean(toolShownKey(id), shown).apply(); }
 
