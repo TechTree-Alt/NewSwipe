@@ -3198,12 +3198,8 @@ public final class SettingsActivity extends Activity {
         if (installed > 0) box.addView(languageDivider());
         if (installed < langs.length) {
             box.addView(note(installed == 0
-                    ? L.t("일본어(히라가나 입력, 한자·가타카나 변환)와 중국어(병음으로 간체자 입력)를 쓸 수 있습니다. "
-                    + "앱에는 변환 기능만 들어 있어, 쓰려는 언어의 언어 팩을 설치해야 합니다. 팩의 언어는 설치할 때 알아서 읽습니다. "
-                    + "단어 추천·자동 수정·학습은 쓰지 않습니다.",
-                    "You can type Japanese (hiragana input with kanji and katakana conversion) and Chinese (simplified characters with pinyin). "
-                    + "The app contains only the conversion engine, so install the language pack for each language you want. "
-                    + "The pack's language is detected when you install it. Word suggestions, autocorrect and learning are not used.")
+                    ? L.t("언어 팩을 설치하면 다른 언어를 입력할 수 있습니다. 현재 일본어와 중국어 입력을 실험적으로 지원합니다.",
+                    "Install a language pack to type in other languages. Japanese and Chinese input are currently supported experimentally.")
                     : L.t("다른 언어의 언어 팩도 설치할 수 있습니다.", "You can install language packs for other languages too.")));
         } else {
             box.addView(note(L.t("같은 언어의 팩을 다시 설치하면 새 팩으로 바뀝니다.", "Installing a pack for the same language replaces the current one.")));
