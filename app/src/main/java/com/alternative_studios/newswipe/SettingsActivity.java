@@ -5029,11 +5029,8 @@ public final class SettingsActivity extends Activity {
     private void addInternetAccess() {
         LinearLayout net = section(L.t("인터넷 연결 권한", "Internet access"));
         net.addView(toggle(L.t("인터넷 연결 허용", "Allow internet access"),
-                L.t("NewSwipe+ 전용 기능을 쓰고, 업데이트와 사전·언어 팩을 GitHub에서 바로 받아 설치합니다. "
-                        + "끄면 NewSwipe+ 전용 기능을 모두 숨기고 NewSwipe처럼 인터넷을 전혀 쓰지 않습니다. 업데이트와 팩은 웹 브라우저로 GitHub 페이지를 열어 받습니다.",
-                        "Turns on NewSwipe+ features and downloads and installs updates, dictionary packs and language packs straight from GitHub. "
-                                + "When off, all NewSwipe+ features are hidden and NewSwipe+ works like NewSwipe, without the internet at all. "
-                                + "Updates and packs open the GitHub page in your web browser instead."),
+                L.t("NewSwipe+가 인터넷에 접속하도록 허용합니다. 끄면 인터넷 접속이 필요한 모든 기능이 꺼지고, 어떤 인터넷 접속도 사용하지 않게 합니다.",
+                        "Allows NewSwipe+ to access the internet. When off, every feature that needs internet access is turned off, and no internet access is used at all."),
                 prefs.internet(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.INTERNET, on).apply();
                     recreateQuietly(false);

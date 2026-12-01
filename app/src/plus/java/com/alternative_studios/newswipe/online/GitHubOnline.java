@@ -46,14 +46,37 @@ public final class GitHubOnline implements Online {
                     if (Releases.isNewer(r.tag, current)) {
                         showUpdate(activity, r, current);
                     } else {
-                        Toast.makeText(activity, L.t("최신 버전을 쓰고 있습니다 (" + current + ")",
-                                "You're on the latest version (" + current + ")"), Toast.LENGTH_LONG).show();
+                        showUpToDate(activity, r, current);
                     }
                 });
             } catch (IOException e) {
                 fail(activity, box, e);
             }
         });
+    }
+
+    /** 이미 최신 버전일 때: 확인 버튼과, 최신 릴리스의 변경 사항을 보여 주는 '변경사항' 버튼. */
+    private void showUpToDate(Activity activity, Releases.Release r, String current) {
+        String app = activity.getString(com.alternative_studios.newswipe.R.string.app_name);
+        AppTheme.dialogBuilder(activity)
+                .setTitle(L.t("이미 최신 버전입니다.", "You're up to date."))
+                .setMessage(L.t("이미 최신 버전의 " + app + "를 사용 중입니다. (" + current + ")",
+                        "You're already using the latest version of " + app + ". (" + current + ")"))
+                .setPositiveButton(L.t("확인", "OK"), null)
+                .setNeutralButton(L.t("변경사항", "What's new"), (d, w) -> showNotes(activity, r))
+                .show();
+    }
+
+    /** 릴리스의 변경 사항 (위에서 GitHub에서 받아 온 최신 릴리스의 설명). */
+    private void showNotes(Activity activity, Releases.Release r) {
+        String version = r.tag.startsWith("v") ? r.tag.substring(1) : r.tag;
+        String notes = Releases.notes(r.body);
+        AppTheme.dialogBuilder(activity)
+                .setTitle(L.t("변경사항 (" + version + ")", "What's new (" + version + ")"))
+                .setMessage(notes.isEmpty() ? L.t("변경 사항 설명이 없습니다.", "No release notes.") : notes)
+                .setPositiveButton(L.t("확인", "OK"), null)
+                .setNeutralButton(L.t("GitHub에서 보기", "View on GitHub"), (d, w) -> openPage(activity, r.pageUrl))
+                .show();
     }
 
     /** 새 버전 안내: 버전, 크기, 변경 사항과 다운로드 버튼. */
