@@ -36,9 +36,26 @@ final class ImageHttp {
         }
     }
 
+    /** 응답 본문을 읽는 쪽 (본문을 메모리에 통째로 두지 않고 흘려 읽는다). */
+    interface BodyReader<T> {
+        T read(InputStream in) throws IOException;
+    }
+
+    /** 성공한 응답의 본문을 reader로 흘려 읽는다. maxBytes를 넘게 읽으면 IOException. */
+    static <T> T read(String url, String referer, long maxBytes, BodyReader<T> reader) throws IOException {
+        HttpURLConnection c = open(url, referer, maxBytes);
+        try (InputStream in = new Limited(c.getInputStream(), maxBytes)) {
+            return reader.read(in);
+        } catch (IOException | RuntimeException e) {
+            c.disconnect();
+            throw e instanceof IOException ? (IOException) e : new IOException(e.toString());
+        }
+    }
+
     /** 응답 본문을 파일로 받는다 (메모리에 통째로 두지 않는다). 실패하거나 멈추면 파일을 지우고 IOException. */
     static void download(String url, File dest, long maxBytes, ImageSearch.Progress progress) throws IOException {
-        HttpURLConnection c = open(url, null, maxBytes);
+        // 원본은 사이트마다 한 번 받고 말아, 연결을 남겨 두어도(keep-alive) 다시 쓰지 않고 소켓·버퍼만 붙잡는다.
+        HttpURLConnection c = open(url, null, maxBytes, true);
         try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(dest)) {
             copy(in, out, maxBytes, c.getContentLengthLong(), progress);
         } catch (IOException | RuntimeException e) {
@@ -50,6 +67,10 @@ final class ImageHttp {
     }
 
     private static HttpURLConnection open(String url, String referer, long maxBytes) throws IOException {
+        return open(url, referer, maxBytes, false);
+    }
+
+    private static HttpURLConnection open(String url, String referer, long maxBytes, boolean close) throws IOException {
         if (!ImageRequests.isWeb(url)) throw new IOException("bad url");
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
@@ -59,6 +80,7 @@ final class ImageHttp {
             c.setRequestProperty("User-Agent", USER_AGENT);
             c.setRequestProperty("Accept", "*/*");
             if (referer != null) c.setRequestProperty("Referer", referer);
+            if (close) c.setRequestProperty("Connection", "close");
             int code = c.getResponseCode();
             if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
             if (c.getContentLengthLong() > maxBytes) throw new IOException("too large");
@@ -77,6 +99,34 @@ final class ImageHttp {
             read += n;
             if (read > maxBytes) throw new IOException("too large");
             if (progress != null && !progress.update(read, total)) throw new IOException("cancelled");
+        }
+    }
+
+    /** maxBytes를 넘게 읽으면 IOException을 던지는 스트림. */
+    private static final class Limited extends java.io.FilterInputStream {
+        private long left;
+
+        Limited(InputStream in, long max) {
+            super(in);
+            left = max;
+        }
+
+        private void count(long n) throws IOException {
+            if (n > 0 && (left -= n) < 0) throw new IOException("too large");
+        }
+
+        @Override
+        public int read() throws IOException {
+            int b = super.read();
+            if (b >= 0) count(1);
+            return b;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            int n = super.read(b, off, len);
+            count(n);
+            return n;
         }
     }
 }

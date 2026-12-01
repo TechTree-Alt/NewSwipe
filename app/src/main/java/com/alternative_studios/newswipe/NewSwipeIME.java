@@ -449,6 +449,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             searchWaiting = false;
             releaseEmoji();
             if (panel != PANEL_IMAGES) releaseImages();
+            else if (imagePanel != null) imagePanel.trimMemory();   // 보고 있는 칸 말고는 놓는다
             if (!isInputViewShown()) {
                 Neu.trimCache();   // 그림자 비트맵은 다시 그릴 때 필요한 것만 굽는다
                 if (keyboard != null) keyboard.trimShadows();   // 조이스틱에 파인 키의 그림자도
@@ -6627,12 +6628,21 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void releaseImages() {
         cancelImagePick();
         if (imagePanel != null) {
-            imagePanel.release();
+            // 화면에서 먼저 떼어야 미리보기를 바로 놓을 수 있다 (그리는 중인 비트맵은 놓을 수 없다).
             if (content != null) content.removeView(imagePanel);
+            imagePanel.release();
             imagePanel = null;
+            // 검색하며 늘어난 힙도 바로 돌려주도록, 창이 닫히고 나서 한 번 GC를 돌린다 (키보드 프로세스는 늘 떠 있어
+            // 저절로는 GC가 드물게 돌고, 그동안 다 쓴 메모리를 그대로 붙잡고 있다).
+            main.removeCallbacks(reclaimImageMemory);
+            main.postDelayed(reclaimImageMemory, 1500);
         }
         imageSearch = null;
     }
+
+    private final Runnable reclaimImageMemory = () -> {
+        if (imagePanel == null) Runtime.getRuntime().gc();
+    };
 
     /** 고른 이미지 받기를 멈춘다 (늦게 와도 붙여 넣지 않고, 받던 파일은 지운다). */
     private void cancelImagePick() {

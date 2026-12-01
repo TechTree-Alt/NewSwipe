@@ -78,6 +78,8 @@ public final class ImagePanel extends FrameLayout {
                 r.run();
             }, "NewSwipe-images"));
     private final LruCache<String, Bitmap> cache;
+    /** 캐시에서 밀려났지만 아직 칸에 보이고 있는 미리보기. 그 칸이 다른 그림으로 바뀌면 놓는다. 화면 스레드에서만. */
+    private final java.util.Set<Bitmap> orphans = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private final android.widget.LinearLayout pick;
     private final TextView pickText;
     private final ProgressBar pickBar;
@@ -101,6 +103,17 @@ public final class ImagePanel extends FrameLayout {
             @Override
             protected int sizeOf(String key, Bitmap b) {
                 return b.getAllocationByteCount();
+            }
+
+            /**
+             * 캐시에서 밀려난 미리보기는 칸에 보이고 있지 않으면 바로 놓는다 (recycle): GC를 기다리지 않고 픽셀(네이티브 메모리)과
+             * 화면에 그리려고 올린 GPU 텍스처를 그 자리에서 돌려준다. 키보드 프로세스는 늘 떠 있어 GC가 드물게 돈다.
+             */
+            @Override
+            protected void entryRemoved(boolean evicted, String key, Bitmap old, Bitmap replacement) {
+                if (old == replacement) return;
+                if (shown(old)) orphans.add(old);   // 칸이 다른 그림으로 바뀔 때 놓는다 (bind)
+                else old.recycle();
             }
         };
         int gap = Ui.dp(context, 4);
@@ -218,18 +231,49 @@ public final class ImagePanel extends FrameLayout {
         busy = null;
         pick.setVisibility(GONE);
         results = Collections.emptyList();
+        // 칸에서 그림을 먼저 떼어야 캐시를 비울 때 모두 바로 놓을 수 있다 (그리는 중인 비트맵은 놓을 수 없다).
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            if (grid.getChildAt(i) instanceof ImageView) ((ImageView) grid.getChildAt(i)).setImageDrawable(null);
+        }
         adapter.notifyDataSetChanged();
         cache.evictAll();
+        for (Bitmap b : orphans) b.recycle();
+        orphans.clear();
         io.getQueue().clear();
         pending.clear();
         progress.setVisibility(GONE);
         note.setVisibility(GONE);
     }
 
-    /** 키보드가 끝날 때: 스레드도 멈춘다. */
+    /** 결과 창을 버릴 때 (화면에서 뗀 뒤에 부른다): 미리보기를 모두 놓고 스레드도 멈춘다. */
     public void release() {
         clear();
         io.shutdownNow();
+    }
+
+    /** 메모리가 모자랄 때: 칸에 보이지 않는 미리보기를 놓는다 (다시 보이면 다시 받는다). */
+    public void trimMemory() {
+        cache.evictAll();
+    }
+
+    /** 칸에 그림을 놓는다. 전에 보이던 그림이 캐시에서 이미 밀려난 것이면 이제 놓는다. */
+    private void bind(ImageView v, Bitmap b) {
+        Bitmap old = v.getDrawable() instanceof android.graphics.drawable.BitmapDrawable
+                ? ((android.graphics.drawable.BitmapDrawable) v.getDrawable()).getBitmap() : null;
+        v.setImageBitmap(b);
+        if (old != null && old != b && orphans.remove(old) && !shown(old)) old.recycle();
+    }
+
+    /** 이 비트맵이 지금 어느 칸에 보이고 있는지. */
+    private boolean shown(Bitmap b) {
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            View c = grid.getChildAt(i);
+            if (c instanceof ImageView && ((ImageView) c).getDrawable() instanceof android.graphics.drawable.BitmapDrawable
+                    && ((android.graphics.drawable.BitmapDrawable) ((ImageView) c).getDrawable()).getBitmap() == b) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** 고른 이미지를 받는 동안 그 칸을 흐리게 하고 다른 칸을 막으며 아래에 받는 중 안내를 띄운다 (null이면 푼다). */
@@ -319,7 +363,7 @@ public final class ImagePanel extends FrameLayout {
             v.setContentDescription(r.title);
             v.setTag(r.thumb);
             Bitmap b = cache.get(r.thumb);
-            v.setImageBitmap(b);
+            bind(v, b);
             if (b == null) load(v, r.thumb, Math.max(1, h * 4 / 3), h);
             return v;
         }
@@ -348,11 +392,14 @@ public final class ImagePanel extends FrameLayout {
             }
             final Bitmap bitmap = b;
             main.post(() -> {
-                if (gen != generation) return;
+                if (gen != generation) {   // 그사이 비웠거나 버렸다: 쓰지 않을 미리보기는 바로 놓는다
+                    if (bitmap != null) bitmap.recycle();
+                    return;
+                }
                 pending.remove(url);
                 if (bitmap == null) return;
                 cache.put(url, bitmap);
-                if (url.equals(v.getTag())) v.setImageBitmap(bitmap);
+                if (url.equals(v.getTag())) bind(v, bitmap);
             });
         });
     }
