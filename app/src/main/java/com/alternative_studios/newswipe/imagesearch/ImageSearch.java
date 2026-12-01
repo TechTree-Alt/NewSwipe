@@ -5,8 +5,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * 이미지 검색 (온라인 기능). 구현은 인터넷 판에만 있다 (src/internet: 덕덕고·구글). 키보드는 {@link com.alternative_studios.newswipe.Online#imageSearch}로만 얻는다.
- * 검색창을 여는 동안 하나를 만들어 여러 번 찾는 데 쓰고 (구글은 만들 때 검색 프로세스를 미리 띄운다), 다 쓰면 {@link #close}로 놓는다.
+ * 이미지 검색 (온라인 기능). 구현은 인터넷 판에만 있다 (src/internet: 덕덕고). 키보드는 {@link com.alternative_studios.newswipe.Online#imageSearch}로만 얻는다.
+ * 붙잡는 것(연결·뷰)이 없어 닫을 필요가 없다. 모든 메서드는 백그라운드 스레드에서 부른다.
  */
 public interface ImageSearch {
 
@@ -41,6 +41,4 @@ public interface ImageSearch {
     /** 주소의 내용을 파일로 받는다 (원본, 백그라운드 스레드). 메모리에 통째로 두지 않는다. 실패하면 IOException (파일은 지운다). */
     void download(String url, File dest, long maxBytes, Progress progress) throws IOException;
 
-    /** 진행 중인 일을 멈추고 쓰던 것(구글: 검색 프로세스)을 놓는다. 어느 스레드에서 불러도 된다. */
-    void close();
 }

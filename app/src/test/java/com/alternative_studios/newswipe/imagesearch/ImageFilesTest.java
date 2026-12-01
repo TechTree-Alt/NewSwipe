@@ -80,14 +80,4 @@ public class ImageFilesTest {
         assertFalse(ImageFiles.isId("0123456789abcdef0123456789abcdef"));
         assertFalse(ImageFiles.isId(null));
     }
-
-    @Test
-    public void engines() {
-        assertEquals(ImageSearchEngines.DUCKDUCKGO, ImageSearchEngines.DEFAULT);
-        assertEquals(ImageSearchEngines.DUCKDUCKGO, ImageSearchEngines.orDefault(null));
-        assertEquals(ImageSearchEngines.DUCKDUCKGO, ImageSearchEngines.orDefault("bing"));
-        assertEquals(ImageSearchEngines.GOOGLE, ImageSearchEngines.orDefault("google"));
-        assertEquals(ImageSearchEngines.GOOGLE, ImageSearchEngines.other(ImageSearchEngines.DUCKDUCKGO));
-        assertEquals(ImageSearchEngines.DUCKDUCKGO, ImageSearchEngines.other(ImageSearchEngines.GOOGLE));
-    }
 }

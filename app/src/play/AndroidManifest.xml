@@ -4,16 +4,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- GitHub 릴리스에서 사전 팩·언어 팩을 받는다 (설정 화면에서 버튼을 눌렀을 때만). 키보드는 번역 줄에서
-         번역할 때만 번역 엔진(Microsoft Translator·DeepL)에 그 원문을, 이미지 검색창에서 찾을 때만 검색 엔진(덕덕고·구글)에
+         번역할 때만 번역 엔진(Microsoft Translator·DeepL)에 그 원문을, 이미지 검색창에서 찾을 때만 검색 엔진(덕덕고)에
          그 검색어를 보낸다. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <application>
-        <!-- 구글 이미지 검색: 결과 페이지를 읽는 WebView를 키보드와 따로 된 프로세스에서 연다. 키보드가 검색창·결과 창을 닫아
-             연결을 끊으면 프로세스째 끝나 WebView가 쓴 메모리를 모두 돌려준다 (GoogleSearchService). -->
-        <service
-            android:name=".online.GoogleSearchService"
-            android:exported="false"
-            android:process=":imagesearch" />
-    </application>
 </manifest>

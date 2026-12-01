@@ -1,7 +1,6 @@
 package com.alternative_studios.newswipe;
 
 import android.app.Activity;
-import android.content.Context;
 
 import com.alternative_studios.newswipe.imagesearch.ImageSearch;
 import com.alternative_studios.newswipe.translate.Translator;
@@ -56,11 +55,8 @@ public interface Online {
      */
     Translator translator(String engine, String apiKey, String region);
 
-    /**
-     * 이미지 검색 ({@link com.alternative_studios.newswipe.imagesearch.ImageSearchEngines}: 덕덕고 기본, 구글).
-     * 검색 한 번마다 만들고 다 쓰면 {@link ImageSearch#close}한다. 화면 스레드에서 부른다 (구글은 보이지 않는 WebView를 쓴다).
-     */
-    ImageSearch imageSearch(Context context, String engine);
+    /** 이미지 검색 (덕덕고). 붙잡는 것이 없어 닫을 필요가 없다. */
+    ImageSearch imageSearch();
 
     /** 설정 화면이 다시 보일 때 (예: 시스템 설정에서 앱 설치를 허용하고 돌아왔을 때 받아 둔 업데이트를 이어서 설치한다). */
     default void onResume(Activity activity) {

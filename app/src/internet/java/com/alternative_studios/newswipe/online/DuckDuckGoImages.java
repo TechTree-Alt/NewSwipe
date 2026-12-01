@@ -17,6 +17,12 @@ import java.util.List;
  * 보내는 것은 검색어와 지역 코드뿐이다. 미리보기는 덕덕고가 넘겨주는 이미지 서버에서, 원본은 그 이미지가 있는 사이트에서 받는다.
  */
 final class DuckDuckGoImages implements ImageSearch {
+    /** 붙잡는 것이 없어 하나를 함께 쓴다. */
+    static final DuckDuckGoImages INSTANCE = new DuckDuckGoImages();
+
+    private DuckDuckGoImages() {
+    }
+
     private static final String REFERER = "https://duckduckgo.com/";
     private static final int MAX_PAGE = 1024 * 1024, MAX_JSON = 2 * 1024 * 1024;
 
@@ -51,11 +57,6 @@ final class DuckDuckGoImages implements ImageSearch {
     @Override
     public void download(String url, java.io.File dest, long maxBytes, Progress progress) throws IOException {
         ImageHttp.download(url, dest, maxBytes, progress);
-    }
-
-    @Override
-    public void close() {
-        // 붙잡고 있는 것이 없다 (연결은 HttpURLConnection이 이어 쓰거나 닫는다)
     }
 
     private static String text(byte[] b) {

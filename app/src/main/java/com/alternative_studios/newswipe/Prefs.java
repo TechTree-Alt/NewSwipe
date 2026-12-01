@@ -216,14 +216,14 @@ public final class Prefs {
     public static final String TOOL_TRANSLATE = "tool_translate";
     /** 도구 막대의 이미지 검색 버튼 (온라인 기능). */
     public static final String TOOL_IMAGE_SEARCH = "tool_image_search";
-    /** 이미지 검색 (온라인 기능): 검색 엔진 (ImageSearchEngines: 덕덕고 기본, 구글). 검색창의 엔진 칩으로도 바꾼다. */
-    public static final String IMAGE_SEARCH_ENGINE = "image_search_engine";
     /** 번역 (온라인 기능): 번역 엔진 (TranslateEngines: Microsoft Translator 기본, DeepL). 키는 엔진마다 TranslateKey에 둔다. */
     public static final String TRANSLATE_ENGINE = "translate_engine";
     /** 번역 (온라인 기능): 내 언어·번역할 언어 (TranslateLanguages의 코드). */
     public static final String TRANSLATE_MINE = "translate_mine", TRANSLATE_THEIRS = "translate_theirs";
     /** 번역 줄의 방향 (TranslateDirection.AUTO·FORWARD·REVERSE). 번역 줄에서 마지막으로 고른 것을 기억한다. */
     public static final String TRANSLATE_MODE = "translate_mode";
+    /** 번역 (온라인 기능): 글자를 선택하면 도구 막대에 '선택한 내용 번역' 칩을 띄운다 ('선택하면 편집 버튼 보이기'가 켜져 있으면 편집 칩 옆에 '번역' 칩). */
+    public static final String TRANSLATE_SELECTION_CHIP = "translate_selection_chip";
     /** 떠 있는 키보드의 자리: 손잡이로 옮길 때마다 저장한다. 프로필(세로·가로·폴더블 내부 화면)마다 따로 둔다. */
     public static final String FLOAT_POS_PREFIX = "float_pos_";
     /** 가로 자리: 좌우 빈 곳 가운데 왼쪽에 둔 몫 (‰, 0 = 왼쪽 끝, 1000 = 오른쪽 끝). */
@@ -915,9 +915,9 @@ public final class Prefs {
         // 클립보드 및 이모지: 메인 화면의 따로 된 메뉴.
         MENU_KEYS.put("clipemoji", keys(CLIPBOARD_HISTORY, CLIPBOARD_IMAGES, CLIPBOARD_SENSITIVE, CLIPBOARD_CLOSE_ON_USE, CLIPBOARD_SPLIT_PINNED, CLIPBOARD_CHIP,
                 CLIPBOARD_MAX_ITEMS, CLIPBOARD_MAX_IMAGES, CLIPBOARD_EXPIRE_HOURS, CLIPBOARD_MAX_PINNED,
-                SELECTION_CHIPS, EMOJI_SIZE, EMOJI_SUGGEST, IMAGE_SEARCH_ENGINE));
+                SELECTION_CHIPS, EMOJI_SIZE, EMOJI_SUGGEST));
         // 번역 (온라인 기능): 메인 화면의 따로 된 메뉴. API 키는 설정 파일 밖(TranslateKey)이라 되돌리지 않는다.
-        MENU_KEYS.put("translate", keys(TRANSLATE_ENGINE, TRANSLATE_MINE, TRANSLATE_THEIRS, TRANSLATE_MODE));
+        MENU_KEYS.put("translate", keys(TRANSLATE_ENGINE, TRANSLATE_MINE, TRANSLATE_THEIRS, TRANSLATE_MODE, TRANSLATE_SELECTION_CHIP));
         MENU_KEYS.put("words", keys(SHORTCUTS_ENABLED, SUGGEST_WORDS, SUGGEST_FULL_BAR, SUGGEST_SPACE, PREDICT_NEXT, AUTO_CORRECT, LEARN_WORDS,
                 CONFIRM_LEARNED_DELETE, AUTOFILL_INLINE));
         // 실험실: 폴더블 내부 화면 별도 키보드(large_)와 판정 기준은 키보드 사용자화의 '폴더블 설정'으로 옮겼다.
@@ -1631,6 +1631,7 @@ public final class Prefs {
                 DELETE_WORD_REPEAT_RATE_MAX);
     }
     public boolean selectionChips() { return sp.getBoolean(SELECTION_CHIPS, true); }
+    public boolean translateSelectionChip() { return sp.getBoolean(TRANSLATE_SELECTION_CHIP, false); }
     public boolean swipePickSuggestion() { return sp.getBoolean(SWIPE_PICK_SUGGESTION, false); }
 
     public boolean popupHintHidden() { return sp.getBoolean(POPUP_HINT_HIDDEN, false); }
@@ -2263,13 +2264,6 @@ public final class Prefs {
     public boolean toolAvailable(String id) {
         return !com.alternative_studios.newswipe.keyboard.ToolbarButtons.isOnline(id) || Edition.online(this) != null;
     }
-
-    /** 이미지 검색 엔진 (모르는 값이면 기본 엔진: 덕덕고). */
-    public String imageSearchEngine() {
-        return com.alternative_studios.newswipe.imagesearch.ImageSearchEngines.orDefault(sp.getString(IMAGE_SEARCH_ENGINE, null));
-    }
-
-    public void setImageSearchEngine(String engine) { sp.edit().putString(IMAGE_SEARCH_ENGINE, engine).apply(); }
 
     /** 번역 엔진 (모르는 값이면 기본 엔진). */
     public String translateEngine() {

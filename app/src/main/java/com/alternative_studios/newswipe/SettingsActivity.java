@@ -30,7 +30,6 @@ import com.alternative_studios.newswipe.suggest.CorrectionMemory;
 import com.alternative_studios.newswipe.suggest.DictionaryPack;
 import com.alternative_studios.newswipe.suggest.UsageHistory;
 import com.alternative_studios.newswipe.suggest.UserDictionary;
-import com.alternative_studios.newswipe.imagesearch.ImageSearchEngines;
 import com.alternative_studios.newswipe.translate.TranslateEngines;
 import com.alternative_studios.newswipe.translate.TranslateKey;
 import com.alternative_studios.newswipe.translate.TranslateLanguages;
@@ -107,6 +106,7 @@ public final class SettingsActivity extends Activity {
         AppTheme.applyFonts(this);   // Nothing 모드: 화면의 기본 글꼴 (화면을 만들기 전에)
         prefs = new Prefs(this);
         translateMenu = Edition.online(prefs) != null;
+        builtOnline = translateMenu;
         // 설정 화면은 세로로 고정이지만(매니페스트), 키보드 사용자화와 한 손 모드는 화면을 돌려 가며 그 방향의 미리보기와 설정을 볼 수 있다.
         String openId = getIntent().getStringExtra(EXTRA_SECTION);
         if (KEYBOARD.equals(openId) || "onehand".equals(openId)) {
@@ -227,6 +227,7 @@ public final class SettingsActivity extends Activity {
         super.onResume();
         // 다른 화면에서 화면 모드나 강조 색을 바꿨으면 이 화면도 새 색으로 다시 만든다.
         if (!themeSignature.equals(AppTheme.signature(this)) || builtGeneration != importGeneration || editorProfileChanged()
+                || builtOnline != (Edition.online(prefs) != null)
                 || (getIntent().getStringExtra(EXTRA_SECTION) == null && builtTiles != mainTiles())) {
             recreateQuietly(true);
             return;
@@ -299,6 +300,11 @@ public final class SettingsActivity extends Activity {
      * 화면을 다시 만든다).
      */
     private static boolean translateMenu;
+    /**
+     * 이 화면을 만들 때 온라인 기능을 쓸 수 있었는지. 정보 화면에서 '인터넷 연결 허용'을 바꾸고 돌아오면 이 화면(메인 메뉴의 '번역' 메뉴,
+     * 온라인 기능 항목)도 다시 만든다 (onResume).
+     */
+    private boolean builtOnline;
 
     private static String[][] sections() {
         String[][] all = sectionsAll();
@@ -4960,33 +4966,6 @@ public final class SettingsActivity extends Activity {
         LinearLayout emoji = section(L.t("이모지", "Emoji"));
         emoji.addView(emojiSizeRow());
         emoji.addView(toggle(L.t("이모지 추천", "Emoji suggestions"), L.t("이모지 창을 열면 커서 앞 12단어와 뒤 6단어에 맞는 이모지를 보여 줍니다.", "When you open the emoji panel, shows emoji that match the text around the cursor (12 words before, 6 after)."), Prefs.EMOJI_SUGGEST, prefs.emojiSuggest()));
-
-        // 이미지 검색 (온라인 기능): Edition.online이 없으면(오프라인 판, 인터넷 연결을 끔) 항목이 없다.
-        if (Edition.online(prefs) != null) buildImageSearch();
-    }
-
-    /** 이미지 검색 엔진. 키보드 검색창의 엔진 칩으로도 바꾼다 (같은 설정). */
-    private void buildImageSearch() {
-        LinearLayout images = section(L.t("이미지 검색", "Image search"));
-        String engine = prefs.imageSearchEngine();
-        String[] engines = ImageSearchEngines.ALL;
-        String[] names = new String[engines.length];
-        for (int i = 0; i < engines.length; i++) names[i] = ImageSearchEngines.name(engines[i]);
-        SettingsWidgets.ValueRow[] row = new SettingsWidgets.ValueRow[1];
-        row[0] = widgets.dropdownRow(L.t("검색 엔진", "Search engine"), ImageSearchEngines.name(engine), v -> {
-            String now = prefs.imageSearchEngine();
-            DropdownMenu.of(v, names, java.util.Arrays.asList(engines).indexOf(now))
-                    .defaultIndex(java.util.Arrays.asList(engines).indexOf(ImageSearchEngines.DEFAULT))
-                    .show(i -> {
-                        prefs.setImageSearchEngine(engines[i]);
-                        row[0].set(names[i]);
-                    });
-        });
-        images.addView(row[0].view);
-        images.addView(note(L.t("도구 막대의 이미지 검색 버튼을 누르면 도구 막대 자리에 검색창이 뜹니다. 검색어를 치고 엔터를 누르면 자판 자리에 결과가 뜨고, 이미지를 누르면 입력란에 붙여 넣습니다. 검색창 오른쪽 끝의 엔진 이름을 눌러도 엔진을 바꿀 수 있습니다. "
-                        + "덕덕고는 결과를 바로 받아 가볍습니다. 구글은 결과 페이지를 보이지 않는 웹 화면으로 열어 읽으므로 조금 더 느리고 메모리를 더 씁니다. 두 엔진 모두 세이프서치를 켜고 검색합니다.",
-                "Tap the image search button on the toolbar to open a search box in its place. Type a search and press Enter to see results in place of the keys, then tap an image to paste it into the field. You can also switch engines by tapping the engine name at the end of the search box. "
-                        + "DuckDuckGo returns results directly and is lightweight. Google opens its results page in a hidden web view to read it, so it's a little slower and uses more memory. Both engines search with SafeSearch on.")));
     }
 
     // ---------------------------------------------------------------- 번역 (온라인 기능)
@@ -5026,6 +5005,11 @@ public final class SettingsActivity extends Activity {
         t = section(L.t("언어", "Languages"));
         t.addView(translateLanguageRow(L.t("내 언어", "My language"), true));
         t.addView(translateLanguageRow(L.t("번역할 언어", "Translate into"), false));
+        t = section(L.t("선택한 글 번역", "Translating selected text"));
+        t.addView(toggle(L.t("선택하면 번역 버튼 보이기", "Show translate button on selection"),
+                L.t("글자를 선택하면 도구 막대에 '선택한 내용 번역' 버튼이 뜹니다. 누르면 번역 줄이 열리고 선택한 글을 바로 번역합니다. '선택하면 편집 버튼 보이기'가 켜져 있으면 편집 버튼 옆에 '번역' 버튼으로 뜹니다.",
+                        "When you select text, a 'Translate selection' button appears on the toolbar. Tap it to open the translation bar and translate the selected text right away. If 'Show edit buttons on selection' is on, it appears as a 'Translate' button next to the edit buttons."),
+                Prefs.TRANSLATE_SELECTION_CHIP, prefs.translateSelectionChip()));
     }
 
     /**
