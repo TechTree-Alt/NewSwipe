@@ -6916,7 +6916,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         String engine = prefs.translateEngine();
         if (!engine.equals(translateEngine)) translateSession.clearCache();
         translateEngine = engine;
-        translator = online != null ? online.translator(engine, TranslateKey.get(this, engine), TranslateKey.region(this)) : null;
+        translator = online != null ? online.translator(this, engine, TranslateKey.get(this, engine), TranslateKey.region(this)) : null;
         translateSession.configure(prefs.translateMine(), prefs.translateTheirs(), prefs.translateMode());
         resetTranslateBuffer();
     }

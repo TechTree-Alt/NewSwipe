@@ -3,8 +3,8 @@ package com.alternative_studios.newswipe.translate;
 import java.io.IOException;
 
 /**
- * 번역 엔진 ({@link TranslateEngines}). 구현(Microsoft Translator, DeepL)은 온라인 판에만 있다 (src/online).
- * 키보드와 설정 화면은 {@code Edition.online(prefs).translator(engine, key, region)}로만 얻는다.
+ * 번역 엔진 ({@link TranslateEngines}). 구현(Microsoft Translator, DeepL)은 인터넷 판에만 있다 (src/internet).
+ * 키보드와 설정 화면은 {@code Edition.online(prefs).translator(context, engine, key, region)}로만 얻는다.
  * 모든 메서드는 네트워크를 쓰므로 백그라운드 스레드에서 부른다.
  */
 public interface Translator {

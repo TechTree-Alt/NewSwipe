@@ -5131,7 +5131,7 @@ public final class SettingsActivity extends Activity {
             if (raw.isEmpty()) problem = L.t("키를 넣어 주세요", "Enter a key");
             else if (region == null) problem = L.t("지역은 영문 소문자와 숫자로만 적어 주세요 (예: koreacentral)",
                     "Write the region with lowercase letters and numbers only (e.g. koreacentral)");
-            Translator tr = problem == null ? online.translator(engine, raw, region) : null;
+            Translator tr = problem == null ? online.translator(this, engine, raw, region) : null;
             if (problem == null && tr == null) {
                 problem = L.t("키 형식이 맞지 않습니다. 공백이나 다른 글자 없이 키만 붙여 넣어 주세요",
                         "That doesn't look like a key. Paste only the key, without spaces or other text");
@@ -5184,7 +5184,7 @@ public final class SettingsActivity extends Activity {
 
     /** DeepL의 '사용량 확인': 이번 달에 쓴 글자 수와 한도. */
     private void checkTranslateUsage(Online online, String engine) {
-        Translator tr = online.translator(engine, TranslateKey.get(this, engine), TranslateKey.region(this));
+        Translator tr = online.translator(this, engine, TranslateKey.get(this, engine), TranslateKey.region(this));
         if (tr == null) {
             Toast.makeText(this, L.t("먼저 API 키를 넣어 주세요", "Add an API key first"), Toast.LENGTH_SHORT).show();
             return;
