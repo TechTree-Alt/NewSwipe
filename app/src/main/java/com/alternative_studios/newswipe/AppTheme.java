@@ -364,7 +364,7 @@ public final class AppTheme {
 
     /** 활동의 리소스(night 값)도 고른 화면 모드를 따르도록 기준 설정을 덮어쓴다. attachBaseContext에서 쓴다. */
     public static Context wrap(Context base) {
-        L.init(base);   // 앱 언어 (Android 12 이하)
+        L.init(base);   // 앱 언어
         Prefs prefs = new Prefs(base);
         String mode = prefs.themeMode();
         if (Prefs.THEME_SYSTEM.equals(mode)) return base;
