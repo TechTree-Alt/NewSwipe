@@ -3,7 +3,6 @@ package com.alternative_studios.newswipe.imagesearch;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
@@ -37,8 +36,9 @@ import java.util.concurrent.TimeUnit;
 /**
  * 이미지 검색 결과 창: 자판 자리에 미리보기 격자를 보인다. 누르면 {@link Listener#onImagePicked}로 알린다 (받아서 붙여 넣는 것은 키보드가 한다).
  *
- * <p>가볍게 두려고: 격자는 화면에 보이는 칸만 만들어 다시 쓰고(GridView), 미리보기는 보이는 칸의 것만 칸 크기로 줄여 디코딩하며,
- * 디코딩한 것은 크기를 정한 캐시에만 둔다. 미리보기를 받는 스레드는 쉬면 남기지 않는다. 창을 닫으면 모두 놓는다 ({@link #clear}).
+ * <p>가볍게 두려고: 격자는 화면에 보이는 칸만 만들어 다시 쓰고(GridView), 미리보기는 보이는 칸의 것만 칸을 덮을 크기로 바로
+ * 디코딩하며 (불투명한 사진은 픽셀당 2바이트), 디코딩한 것은 크기를 정한 캐시에만 둔다. 미리보기를 받는 스레드는 쉬면 남기지 않는다.
+ * 키보드는 결과 창을 닫을 때 이 창을 통째로 버린다 ({@link #release}).
  */
 public final class ImagePanel extends FrameLayout {
 
@@ -47,6 +47,9 @@ public final class ImagePanel extends FrameLayout {
 
         /** 칸을 눌렀다 (소리·진동). */
         void onImagePress();
+
+        /** 받는 중 안내의 '취소'를 눌렀다. */
+        void onPickCancel();
     }
 
     private static final int COLUMNS = 3;
@@ -72,6 +75,9 @@ public final class ImagePanel extends FrameLayout {
                 r.run();
             }, "NewSwipe-images"));
     private final LruCache<String, Bitmap> cache;
+    private final android.widget.LinearLayout pick;
+    private final TextView pickText;
+    private final ProgressBar pickBar;
 
     private ImageSearch search;
     private List<ImageSearch.Result> results = Collections.emptyList();
@@ -86,7 +92,8 @@ public final class ImagePanel extends FrameLayout {
         super(context);
         this.theme = theme;
         this.listener = listener;
-        int max = (int) Math.min(Runtime.getRuntime().maxMemory() / 16, 12L * 1024 * 1024);
+        // 칸 하나가 보통 200KB 안팎(픽셀당 2바이트)이라 6MB면 두세 화면 분이다.
+        int max = (int) Math.min(Runtime.getRuntime().maxMemory() / 32, 6L * 1024 * 1024);
         cache = new LruCache<String, Bitmap>(max) {
             @Override
             protected int sizeOf(String key, Bitmap b) {
@@ -125,6 +132,45 @@ public final class ImagePanel extends FrameLayout {
         int np = Ui.dp(context, 24);
         note.setPadding(np, 0, np, 0);
         addView(note, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+
+        // 고른 이미지를 받는 동안 아래에 뜨는 안내: [글자 · 진행률][취소], 그 아래 진행 막대.
+        pick = new android.widget.LinearLayout(context);
+        pick.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pp = Ui.dp(context, 12);
+        pick.setPadding(pp + Ui.dp(context, 4), Ui.dp(context, 6), Ui.dp(context, 4), pp - Ui.dp(context, 2));
+        pick.setBackground(Ui.round(theme.popup, Ui.dp(context, 16)));
+        pick.setElevation(Ui.dp(context, 6));
+        pick.setClickable(true);   // 아래 격자로 누름이 새지 않게
+        android.widget.LinearLayout line = new android.widget.LinearLayout(context);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        pickText = new TextView(context);
+        pickText.setTextColor(theme.text);
+        pickText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        line.addView(pickText, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView cancel = new TextView(context);
+        cancel.setText(L.t("취소", "Cancel"));
+        cancel.setTextColor(theme.accent);
+        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        cancel.setGravity(Gravity.CENTER);
+        int cp = Ui.dp(context, 10);
+        cancel.setPadding(cp, cp, cp, cp);
+        cancel.setBackground(Ui.keyPress(theme.keyPressed, null, Ui.dp(context, 12)));
+        cancel.setOnClickListener(v -> listener.onPickCancel());
+        line.addView(cancel);
+        pick.addView(line);
+        pickBar = new ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
+        pickBar.setMax(100);
+        pickBar.setProgressTintList(ColorStateList.valueOf(theme.accent));
+        pickBar.setIndeterminateTintList(ColorStateList.valueOf(theme.accent));
+        pickBar.setProgressBackgroundTintList(ColorStateList.valueOf(theme.hint));
+        android.widget.LinearLayout.LayoutParams barLp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 4));
+        barLp.rightMargin = Ui.dp(context, 8);
+        pick.addView(pickBar, barLp);
+        LayoutParams pickLp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        int m = Ui.dp(context, 12);
+        pickLp.setMargins(m, m, m, m);
+        pick.setVisibility(GONE);
+        addView(pick, pickLp);
         show(null);
     }
 
@@ -161,6 +207,7 @@ public final class ImagePanel extends FrameLayout {
         generation++;
         search = null;
         busy = null;
+        pick.setVisibility(GONE);
         results = Collections.emptyList();
         adapter.notifyDataSetChanged();
         cache.evictAll();
@@ -176,10 +223,27 @@ public final class ImagePanel extends FrameLayout {
         io.shutdownNow();
     }
 
-    /** 고른 이미지를 받는 동안 그 칸을 흐리게 하고 다른 칸을 막는다 (null이면 푼다). */
+    /** 고른 이미지를 받는 동안 그 칸을 흐리게 하고 다른 칸을 막으며 아래에 받는 중 안내를 띄운다 (null이면 푼다). */
     public void setBusy(ImageSearch.Result r) {
         busy = r;
         adapter.notifyDataSetChanged();
+        if (r != null) setPickProgress(-1);
+        pick.setVisibility(r != null ? VISIBLE : GONE);
+    }
+
+    /** 받는 중 안내의 진행률 (0~100, 모르면 -1). 100이면 '붙여 넣는 중'. */
+    public void setPickProgress(int percent) {
+        if (percent >= 100) {
+            pickText.setText(L.t("붙여 넣는 중…", "Pasting…"));
+            pickBar.setIndeterminate(true);
+        } else if (percent < 0) {
+            pickText.setText(L.t("이미지를 받는 중…", "Downloading image…"));
+            pickBar.setIndeterminate(true);
+        } else {
+            pickText.setText(L.t("이미지를 받는 중… ", "Downloading image… ") + percent + "%");
+            pickBar.setIndeterminate(false);
+            pickBar.setProgress(percent);
+        }
     }
 
     /** 안내를 보인다 (null이면 격자만). */
@@ -238,13 +302,13 @@ public final class ImagePanel extends FrameLayout {
             v.setTag(r.thumb);
             Bitmap b = cache.get(r.thumb);
             v.setImageBitmap(b);
-            if (b == null) load(v, r.thumb, h);
+            if (b == null) load(v, r.thumb, Math.max(1, h * 4 / 3), h);
             return v;
         }
     }
 
     /** 미리보기를 받아 칸 크기로 줄여 디코딩한다. 그사이 칸이 다른 결과에 쓰이면 넣지 않는다. */
-    private void load(ImageView v, String url, int targetPx) {
+    private void load(ImageView v, String url, int targetW, int targetH) {
         final ImageSearch s = search;
         final int gen = generation;
         if (s == null || !pending.add(url)) return;
@@ -253,12 +317,13 @@ public final class ImagePanel extends FrameLayout {
             if (gen == generation && url.equals(v.getTag())) {   // 아니면 이미 지나간 칸
                 try {
                     byte[] data = s.fetch(url, MAX_THUMB_BYTES);
-                    BitmapFactory.Options o = new BitmapFactory.Options();
-                    o.inJustDecodeBounds = true;
-                    BitmapFactory.decodeByteArray(data, 0, data.length, o);
-                    o.inSampleSize = Math.max(1, Math.min(o.outWidth, o.outHeight) / Math.max(1, targetPx));
-                    o.inJustDecodeBounds = false;
-                    b = BitmapFactory.decodeByteArray(data, 0, data.length, o);
+                    b = android.graphics.ImageDecoder.decodeBitmap(
+                            android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(data)), (decoder, info, src) -> {
+                                int[] size = ImageFiles.cover(info.getSize().getWidth(), info.getSize().getHeight(), targetW, targetH);
+                                decoder.setTargetSize(size[0], size[1]);
+                                decoder.setMemorySizePolicy(android.graphics.ImageDecoder.MEMORY_POLICY_LOW_RAM);   // 불투명하면 픽셀당 2바이트
+                                decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);   // 자바 힙에 두어 캐시 크기를 정확히 센다
+                            });
                 } catch (IOException | RuntimeException | OutOfMemoryError ignored) {
                     // 칸은 빈 채로 둔다
                 }

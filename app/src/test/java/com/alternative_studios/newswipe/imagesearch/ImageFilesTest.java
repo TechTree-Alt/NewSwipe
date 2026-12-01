@@ -1,5 +1,6 @@
 package com.alternative_studios.newswipe.imagesearch;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -30,7 +31,7 @@ public class ImageFilesTest {
 
     @Test
     public void unknownOrShortIsNull() {
-        assertNull(ImageFiles.sniff(null));
+        assertNull(ImageFiles.sniff((byte[]) null));
         assertNull(ImageFiles.sniff(new byte[3]));
         assertNull(ImageFiles.sniff("<!DOCTYPE html><html>".getBytes()));
         assertNull(ImageFiles.sniff(head('R', 'I', 'F', 'F', 1, 2, 3, 4, 'W', 'A', 'V', 'E')));
@@ -55,11 +56,20 @@ public class ImageFilesTest {
     }
 
     @Test
-    public void sampleSizeHalvesUntilNearMax() {
-        assertEquals(1, ImageFiles.sampleSize(1000, 800, 2048));
-        assertEquals(1, ImageFiles.sampleSize(4095, 100, 2048));
-        assertEquals(2, ImageFiles.sampleSize(4096, 100, 2048));
-        assertEquals(4, ImageFiles.sampleSize(100, 9000, 2048));
+    public void fitShrinksOnlyLargeImages() {
+        assertArrayEquals(new int[]{1000, 800}, ImageFiles.fit(1000, 800, 2048));
+        assertArrayEquals(new int[]{2048, 1024}, ImageFiles.fit(4096, 2048, 2048));
+        assertArrayEquals(new int[]{683, 2048}, ImageFiles.fit(1000, 3000, 2048));
+    }
+
+    @Test
+    public void coverFillsTheCellWithTheShortSide() {
+        // 가로로 긴 사진: 높이가 칸에 맞고 너비는 넘친다 (가운데를 잘라 보인다).
+        assertArrayEquals(new int[]{400, 200}, ImageFiles.cover(1600, 800, 300, 200));
+        // 세로로 긴 사진: 너비가 칸에 맞는다.
+        assertArrayEquals(new int[]{300, 600}, ImageFiles.cover(1000, 2000, 300, 200));
+        // 이미 칸보다 작으면 늘리지 않는다.
+        assertArrayEquals(new int[]{100, 80}, ImageFiles.cover(100, 80, 300, 200));
     }
 
     @Test

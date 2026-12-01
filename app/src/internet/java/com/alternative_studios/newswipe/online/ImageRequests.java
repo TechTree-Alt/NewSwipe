@@ -61,6 +61,30 @@ final class ImageRequests {
         return "https://www.google.com/search?q=" + enc(query) + "&udm=2&safe=active&hl=" + (korean ? "ko" : "en");
     }
 
+    /**
+     * 구글 결과 페이지 안에서 돌리는 스크립트: 결과 데이터(미리보기·원본 쌍)를 찾아 그 부분만 "P…"로 돌려준다.
+     * 쌍이 아직 없으면 페이지의 미리보기 이미지 주소만 "T…"로 돌려준다. 페이지 전체(수백 KB~수 MB)를 앱으로 넘기지 않는다.
+     * 돌려준 글은 {@link #googleResults}가 읽는다 (같은 꼴이라 같은 규칙으로 읽힌다).
+     */
+    static final String GOOGLE_EXTRACT_JS = "(function(){try{"
+            + "var h=document.documentElement.innerHTML,"
+            + "re=/\\[\"https:\\/\\/encrypted-tbn\\d?\\.gstatic\\.com\\/images\\?[^\"]+\",\\d+,\\d+\\],\\[\"https?:\\/\\/[^\"]+\",\\d+,\\d+\\]/g,"
+            + "o=[],m;while((m=re.exec(h))&&o.length<" + (MAX_RESULTS + 20) + ")o.push(m[0]);"
+            + "if(o.length)return 'P'+o.join(',');"
+            + "var t=[],im=document.images;for(var i=0;i<im.length&&t.length<" + MAX_RESULTS + ";i++){"
+            + "var u=im[i].getAttribute('src')||im[i].getAttribute('data-src')||'';"
+            + "if(u.indexOf('encrypted-tbn')>=0)t.push(u);}"
+            + "return 'T'+t.join(' ');}catch(e){return 'E';}})()";
+
+    /**
+     * WebView의 User-Agent를 일반 Chrome과 같게 한다: WebView 표시("; wv")와 "Version/4.0"을 뗀다.
+     * 구글은 WebView라고 밝힌 요청에 결과가 다르거나 빈 페이지를 주는 일이 있다.
+     */
+    static String chromeUserAgent(String webViewUa) {
+        if (webViewUa == null || webViewUa.isEmpty()) return ImageHttp.USER_AGENT;
+        return webViewUa.replace("; wv)", ")").replace(" Version/4.0", "");
+    }
+
     /** 미리보기와 원본이 이어진 쌍: ["https://encrypted-tbn….gstatic.com/images?…",h,w],["원본",h,w] */
     private static final Pattern GOOGLE_PAIR = Pattern.compile(
             "\\[\"(https://encrypted-tbn[0-9]?\\.gstatic\\.com/images\\?[^\"]+)\",(\\d+),(\\d+)\\],\\[\"(https?://[^\"]+)\",(\\d+),(\\d+)\\]");

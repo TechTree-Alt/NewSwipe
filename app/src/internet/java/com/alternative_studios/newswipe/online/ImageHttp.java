@@ -1,8 +1,13 @@
 package com.alternative_studios.newswipe.online;
 
+import com.alternative_studios.newswipe.imagesearch.ImageSearch;
+
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
@@ -19,6 +24,32 @@ final class ImageHttp {
 
     /** 성공한 응답의 본문. 2xx가 아니거나 maxBytes를 넘으면 IOException. */
     static byte[] get(String url, String referer, int maxBytes) throws IOException {
+        HttpURLConnection c = open(url, referer, maxBytes);
+        try (InputStream in = c.getInputStream()) {
+            long length = c.getContentLengthLong();
+            ByteArrayOutputStream out = new ByteArrayOutputStream(length > 0 ? (int) length : 32 * 1024);
+            copy(in, out, maxBytes, length, null);
+            return out.toByteArray();
+        } catch (IOException | RuntimeException e) {
+            c.disconnect();
+            throw e instanceof IOException ? (IOException) e : new IOException(e.toString());
+        }
+    }
+
+    /** 응답 본문을 파일로 받는다 (메모리에 통째로 두지 않는다). 실패하거나 멈추면 파일을 지우고 IOException. */
+    static void download(String url, File dest, long maxBytes, ImageSearch.Progress progress) throws IOException {
+        HttpURLConnection c = open(url, null, maxBytes);
+        try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(dest)) {
+            copy(in, out, maxBytes, c.getContentLengthLong(), progress);
+        } catch (IOException | RuntimeException e) {
+            c.disconnect();
+            //noinspection ResultOfMethodCallIgnored
+            dest.delete();
+            throw e instanceof IOException ? (IOException) e : new IOException(e.toString());
+        }
+    }
+
+    private static HttpURLConnection open(String url, String referer, long maxBytes) throws IOException {
         if (!ImageRequests.isWeb(url)) throw new IOException("bad url");
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
@@ -30,20 +61,22 @@ final class ImageHttp {
             if (referer != null) c.setRequestProperty("Referer", referer);
             int code = c.getResponseCode();
             if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
-            long length = c.getContentLengthLong();
-            if (length > maxBytes) throw new IOException("too large");
-            try (InputStream in = c.getInputStream()) {
-                ByteArrayOutputStream out = new ByteArrayOutputStream(length > 0 ? (int) length : 64 * 1024);
-                byte[] buf = new byte[16 * 1024];
-                for (int n; (n = in.read(buf)) > 0; ) {
-                    out.write(buf, 0, n);
-                    if (out.size() > maxBytes) throw new IOException("too large");
-                }
-                return out.toByteArray();
-            }
+            if (c.getContentLengthLong() > maxBytes) throw new IOException("too large");
+            return c;
         } catch (IOException | RuntimeException e) {
             c.disconnect();
             throw e instanceof IOException ? (IOException) e : new IOException(e.toString());
+        }
+    }
+
+    private static void copy(InputStream in, OutputStream out, long maxBytes, long total, ImageSearch.Progress progress) throws IOException {
+        byte[] buf = new byte[16 * 1024];
+        long read = 0;
+        for (int n; (n = in.read(buf)) > 0; ) {
+            out.write(buf, 0, n);
+            read += n;
+            if (read > maxBytes) throw new IOException("too large");
+            if (progress != null && !progress.update(read, total)) throw new IOException("cancelled");
         }
     }
 }

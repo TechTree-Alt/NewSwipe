@@ -91,4 +91,26 @@ public class ImageRequestsTest {
         assertEquals("plain", ImageRequests.unescape("plain"));
         assertEquals("bad\\u00zz", ImageRequests.unescape("bad\\u00zz"));
     }
+
+    @Test
+    public void readsWhatThePageScriptReturns() {
+        // GOOGLE_EXTRACT_JS가 돌려주는 꼴: 찾은 쌍을 쉼표로 이은 것 ("P" 뒤), 또는 미리보기 주소를 띄어 쓴 것 ("T" 뒤).
+        String pairs = "[\"https://encrypted-tbn0.gstatic.com/images?q\\u003dtbn:A\",1,2],[\"https://x.com/a.jpg\",10,20],"
+                + "[\"https://encrypted-tbn0.gstatic.com/images?q\\u003dtbn:B\",1,2],[\"https://x.com/b.jpg\",10,20]";
+        List<ImageSearch.Result> r = ImageRequests.googleResults(pairs);
+        assertEquals(2, r.size());
+        assertEquals("https://x.com/b.jpg", r.get(1).image);
+        String thumbs = "https://encrypted-tbn0.gstatic.com/images?q=tbn:A&s=0 https://encrypted-tbn0.gstatic.com/images?q=tbn:B";
+        r = ImageRequests.googleResults(thumbs);
+        assertEquals(2, r.size());
+        assertEquals("https://encrypted-tbn0.gstatic.com/images?q=tbn:A&s=0", r.get(0).thumb);
+    }
+
+    @Test
+    public void webViewUserAgentLooksLikeChrome() {
+        String wv = "Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36";
+        assertEquals("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+                ImageRequests.chromeUserAgent(wv));
+        assertEquals(ImageHttp.USER_AGENT, ImageRequests.chromeUserAgent(null));
+    }
 }

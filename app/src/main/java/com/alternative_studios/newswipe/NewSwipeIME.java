@@ -439,6 +439,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateLatest = 0;   // 보내려고 기다리던 번역도 보내지 않는다
         translateIo.shutdownNow();
         releaseImages();
+        closeImageSearch();
         if (feedback != null) feedback.release();
         super.onDestroy();
     }
@@ -701,6 +702,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         messageView = null;
         if (panel == PANEL_TRANSLATE) closeTranslate();   // 넣어 둔 번역문을 확정한다 (새 화면은 자판으로 시작한다)
         releaseImages();   // 예전 화면의 결과 창 (새 화면은 자판으로 시작한다)
+        closeImageSearch();
         panel = PANEL_KEYBOARD;
         toolbarHeight = toolbarHeightPx();
 
@@ -2643,7 +2645,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         finishComposingOnLeave();
         if (searchText != null) searchText.setCaretActive(false);   // 내려가 있는 동안 깜빡이며 다시 그리지 않게
         super.onFinishInputView(finishingInput);
-        if (panel == PANEL_IMAGES) showPanel(PANEL_KEYBOARD);   // 내려가 있는 동안 미리보기를 붙잡지 않는다
+        // 내려가 있는 동안 미리보기·검색(구글 검색 프로세스)을 붙잡지 않는다.
+        if (panel == PANEL_IMAGES || (panel == PANEL_SEARCH && searchImages)) showPanel(PANEL_KEYBOARD);
         if (keyboard != null) keyboard.cancelAll();
         keyboardTouching = false;   // 손을 떼는 이벤트 없이 끝났을 수 있다
         if (emojiPanel != null) emojiPanel.dismissTones();
@@ -2955,7 +2958,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             searchComposing = "";
         }
         if (p != PANEL_TRANSLATE && panel == PANEL_TRANSLATE) closeTranslate();
-        if (p != PANEL_IMAGES && panel == PANEL_IMAGES) closeImageResults();
+        if (p != PANEL_IMAGES && panel == PANEL_IMAGES) releaseImages();   // 결과 창은 통째로 버린다 (미리보기·스레드까지)
+        // 이미지 검색창과 결과 창을 오가는 동안만 검색(구글: 검색 프로세스)을 살려 두고, 그 밖으로 가면 놓는다.
+        if (!(p == PANEL_IMAGES || (p == PANEL_SEARCH && searchImages))) closeImageSearch();
         if (p != PANEL_KEYBOARD && p != PANEL_SEARCH && !(p == PANEL_TRANSLATE && panel == PANEL_TRANSLATE)) commitComposing();
         if (p != PANEL_TEXT_EDIT) editSelecting = false;   // 선택 모드는 텍스트 편집 창 안에서만 쓴다
         // 텍스트 편집 창에서 연 클립보드 창은 닫으면 텍스트 편집 창으로 돌아간다.
@@ -6490,14 +6495,18 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private boolean searchImages;
     /** 검색창 오른쪽 끝의 엔진 칩 (이미지 검색에서만 보인다). */
     private TextView searchEngineChip;
-    /** 결과 격자 (처음 찾을 때 만든다). */
+    /** 결과 격자 (결과 창을 열 때 만들고 닫을 때 버린다). */
     private ImagePanel imagePanel;
-    /** 지금 결과 창이 쓰는 검색 (결과 창을 닫으면 놓는다). */
+    /** 검색창·결과 창이 쓰는 검색 (검색창을 열 때 만들어 구글이면 검색 프로세스를 미리 띄우고, 둘 다 닫으면 놓는다). */
     private ImageSearch imageSearch;
+    /** imageSearch의 엔진. */
+    private String imageSearchEngine;
+    /** 받는 중인 원본의 임시 파일 (취소하면 지운다). */
+    private File imagePickFile;
     /** 결과를 보이고 있는 검색어. */
     private String imageQuery = "";
     /** 고른 이미지를 받을 때마다 올린다. 받는 동안 창을 닫거나 다른 이미지를 고르면 늦게 온 것은 붙여 넣지 않는다. */
-    private int imagePickSeq;
+    private volatile int imagePickSeq;
 
     /** 도구 막대의 이미지 검색 버튼. */
     private void toggleImageSearch() {
@@ -6520,6 +6529,19 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         search.append(query);
         searchComposing = "";
         showPanel(PANEL_SEARCH);
+        ensureImageSearch();   // 검색어를 치는 동안 (구글이면) 검색 프로세스를 미리 띄운다
+    }
+
+    /** 지금 엔진의 검색을 준비한다 (엔진이 바뀌었으면 지난 것을 놓는다). 쓸 수 없으면 null. */
+    private ImageSearch ensureImageSearch() {
+        String engine = prefs.imageSearchEngine();
+        if (imageSearch != null && engine.equals(imageSearchEngine)) return imageSearch;
+        closeImageSearch();
+        Online online = Edition.online(prefs);
+        if (online == null) return null;
+        imageSearch = online.imageSearch(this, engine);
+        imageSearchEngine = engine;
+        return imageSearch;
     }
 
     /** 검색창에서 엔터: 결과 창을 열고 찾는다. 검색어가 비었으면 아무것도 하지 않는다. */
@@ -6533,14 +6555,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     /** 지금 엔진으로 imageQuery를 찾는다 (지난 검색은 놓는다). */
     private void startImageSearch() {
-        Online online = Edition.online(prefs);
-        if (online == null || imagePanel == null) {
+        ImageSearch s = ensureImageSearch();
+        if (s == null || imagePanel == null) {
             showPanel(PANEL_KEYBOARD);
             return;
         }
-        closeImageSearch();
-        imageSearch = online.imageSearch(this, prefs.imageSearchEngine());
-        imagePanel.search(imageSearch, imageQuery);
+        cancelImagePick();
+        imagePanel.search(s, imageQuery);
     }
 
     /** 검색창의 엔진 칩: 다른 엔진으로 바꾸고 기억한다. 결과를 보는 중이면 바로 다시 찾는다. */
@@ -6549,6 +6570,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         prefs.setImageSearchEngine(ImageSearchEngines.other(prefs.imageSearchEngine()));
         updateSearch();
         if (panel == PANEL_IMAGES) startImageSearch();
+        else ensureImageSearch();   // 새 엔진을 미리 준비한다 (덕덕고로 바꾸면 구글 검색 프로세스는 끝난다)
     }
 
     /** 이미지 검색창(과 결과 창의 검색어 줄)을 그린다. */
@@ -6582,25 +6604,25 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             public void onImagePress() {
                 feedback.onKey(null);
             }
+
+            @Override
+            public void onPickCancel() {
+                feedback.onToolbar();
+                cancelImagePick();
+            }
         });
         content.addView(imagePanel, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, keyboardHeight));
-    }
-
-    /** 결과 창을 닫는다: 진행 중인 검색·받기를 버리고 미리보기를 놓는다 (격자 뷰는 다음에 다시 쓴다). */
-    private void closeImageResults() {
-        imagePickSeq++;
-        if (imagePanel != null) imagePanel.clear();
-        closeImageSearch();
     }
 
     private void closeImageSearch() {
         if (imageSearch != null) imageSearch.close();
         imageSearch = null;
+        imageSearchEngine = null;
     }
 
-    /** 결과 창과 그 스레드까지 놓는다 (화면을 다시 만들 때, 메모리가 모자랄 때, 끝날 때). */
+    /** 결과 창을 통째로 버린다: 진행 중인 받기를 멈추고, 미리보기·격자 뷰·스레드를 모두 놓는다. */
     private void releaseImages() {
-        closeImageResults();
+        cancelImagePick();
         if (imagePanel != null) {
             imagePanel.release();
             if (content != null) content.removeView(imagePanel);
@@ -6608,9 +6630,21 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
     }
 
+    /** 고른 이미지 받기를 멈춘다 (늦게 와도 붙여 넣지 않고, 받던 파일은 지운다). */
+    private void cancelImagePick() {
+        imagePickSeq++;
+        if (imagePanel != null) imagePanel.setBusy(null);
+        File f = imagePickFile;
+        imagePickFile = null;
+        if (f != null) runIo(() -> {
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        });
+    }
+
     /**
-     * 고른 이미지를 받아 붙여 넣는다. 원본을 받지 못하거나 모르는 형식이면 미리보기를 넣는다.
-     * 입력란이 받는 형식으로 맞추고 (예: WebP를 받지 않으면 PNG), 너무 크면 줄인다 (ImageFiles).
+     * 고른 이미지를 받아 붙여 넣는다. 원본을 받지 못하거나 모르는 형식이면 미리보기를 넣는다. 받는 동안 결과 창 아래에
+     * 진행률과 취소 버튼을 보인다. 원본은 파일로 바로 받고, 입력란이 받는 형식으로 맞추거나 너무 크면 줄인다 (ImageFiles).
      */
     private void pickImage(ImageSearch.Result r) {
         ImageSearch s = imageSearch;
@@ -6618,13 +6652,40 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         final EditorInfo ei = getCurrentInputEditorInfo();
         final int seq = ++imagePickSeq;
         imagePanel.setBusy(r);
+        final File tmp;
+        try {
+            tmp = ImageFiles.tempFile(this);
+        } catch (java.io.IOException e) {
+            imagePanel.setBusy(null);
+            return;
+        }
+        imagePickFile = tmp;
+        final int[] shown = {-2};
+        ImageSearch.Progress progress = (read, total) -> {
+            if (seq != imagePickSeq) return false;   // 취소했다: 받기를 멈춘다
+            int pct = total > 0 ? (int) Math.min(99, read * 100 / total) : -1;
+            if (pct != shown[0]) {   // 바뀔 때만 화면에 알린다
+                shown[0] = pct;
+                main.post(() -> {
+                    if (seq == imagePickSeq && imagePanel != null) imagePanel.setPickProgress(pct);
+                });
+            }
+            return true;
+        };
         try {
             searchIo.execute(() -> {
-                String[] saved = saveImage(s, r, ei);
+                String[] saved = saveImage(s, r, ei, tmp, progress, seq);
                 main.post(() -> {
-                    if (seq != imagePickSeq || panel != PANEL_IMAGES) return;
-                    imagePanel.setBusy(null);
+                    if (seq != imagePickSeq || panel != PANEL_IMAGES) {
+                        if (saved != null) runIo(() -> {   // 늦게 온 것은 붙여 넣지 않는다
+                            //noinspection ResultOfMethodCallIgnored
+                            ImageFiles.file(this, saved[0]).delete();
+                        });
+                        return;
+                    }
+                    imagePickFile = null;
                     if (saved == null) {
+                        imagePanel.setBusy(null);
                         Toast.makeText(this, L.t("이미지를 받지 못했습니다. 다른 이미지를 골라 보세요.", "Couldn't download the image. Try another one."),
                                 Toast.LENGTH_SHORT).show();
                         return;
@@ -6638,20 +6699,27 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
     }
 
-    /** 이미지를 받아 파일로 둔다 (백그라운드). {파일 이름, 형식}, 받지 못하면 null. */
-    private String[] saveImage(ImageSearch s, ImageSearch.Result r, EditorInfo ei) {
+    /** 이미지를 파일로 받아 붙여 넣을 파일로 만든다 (백그라운드). {파일 이름, 형식}, 받지 못하거나 취소하면 null. */
+    private String[] saveImage(ImageSearch s, ImageSearch.Result r, EditorInfo ei, File tmp, ImageSearch.Progress progress, int seq) {
         for (String url : r.image.equals(r.thumb) ? new String[]{r.thumb} : new String[]{r.image, r.thumb}) {
+            if (seq != imagePickSeq) break;
             try {
-                byte[] data = s.fetch(url, ImageFiles.MAX_BYTES);
-                String mime = ImageFiles.sniff(data);
+                s.download(url, tmp, ImageFiles.MAX_BYTES, progress);
+                String mime = ImageFiles.sniff(tmp);
                 if (mime == null) continue;   // 이미지가 아니다 (오류 페이지 등) 또는 모르는 형식
                 String out = ImageFiles.target(mime, m -> acceptsContent(ei, m));
                 if (out == null) out = mime;   // 바로 받지 않는 입력란: 클립보드에 원래 형식으로 담는다
-                return new String[]{ImageFiles.save(this, data, mime, out), out};
+                final int pickSeq = seq;
+                main.post(() -> {
+                    if (pickSeq == imagePickSeq && imagePanel != null) imagePanel.setPickProgress(100);
+                });
+                return new String[]{ImageFiles.save(this, tmp, mime, out), out};
             } catch (java.io.IOException | RuntimeException ignored) {
                 // 다음 주소(미리보기)로
             }
         }
+        //noinspection ResultOfMethodCallIgnored
+        tmp.delete();
         return null;
     }
 

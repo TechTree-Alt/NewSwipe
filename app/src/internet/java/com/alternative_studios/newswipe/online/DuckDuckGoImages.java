@@ -49,6 +49,11 @@ final class DuckDuckGoImages implements ImageSearch {
     }
 
     @Override
+    public void download(String url, java.io.File dest, long maxBytes, Progress progress) throws IOException {
+        ImageHttp.download(url, dest, maxBytes, progress);
+    }
+
+    @Override
     public void close() {
         // 붙잡고 있는 것이 없다 (연결은 HttpURLConnection이 이어 쓰거나 닫는다)
     }

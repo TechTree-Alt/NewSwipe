@@ -10,6 +10,12 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application>
+        <!-- 구글 이미지 검색: 결과 페이지를 읽는 WebView를 키보드와 따로 된 프로세스에서 연다. 키보드가 검색창·결과 창을 닫아
+             연결을 끊으면 프로세스째 끝나 WebView가 쓴 메모리를 모두 돌려준다 (GoogleSearchService). -->
+        <service
+            android:name=".online.GoogleSearchService"
+            android:exported="false"
+            android:process=":imagesearch" />
         <!-- 업데이트 설치 결과(확인 창 띄우기·실패 알림)를 받는다. 시스템 설치 도구만 PendingIntent로 부른다. -->
         <receiver
             android:name=".online.InstallReceiver"
