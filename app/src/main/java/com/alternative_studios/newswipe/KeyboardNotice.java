@@ -15,16 +15,16 @@ import android.widget.TextView;
 
 /**
  * 키보드가 띄우는 짧은 알림 (시스템 토스트 대신). 키보드의 모든 안내(이미지를 붙여 넣지 못함, 저장함 등)와 외장 키보드로 한·영을
- * 바꿨을 때의 '한글'·'English'를 키보드 바로 위에 잠깐 띄운다.
+ * 바꿨을 때의 '한글'·'English'를 키보드 정가운데에 잠깐 띄운다.
  *
  * <p>토스트는 쓰지 않는다: 안드로이드는 알림 권한이 없는 앱이 앞에 나와 있지 않으면 토스트를 보이지 않는데,
  * 키보드는 앞에 나온 앱으로 치지 않아 (NewSwipe 앱 화면을 띄워 두지 않으면) 다른 앱에서 타자를 칠 때 알림이 대부분 사라진다.
  *
  * <p>두 가지로 띄운다.
  * <ul>
- *   <li>자판이 보이면 ({@link #showOver}): 키보드 창 안에 직접 그린다. 키보드 창은 떠 있는 키보드를 위해 화면 높이 전체에 놓여 있고
- *       자판 위쪽은 투명하다 (터치는 뒤의 앱으로 지나간다). 창의 맨 위 뷰(decor)의 오버레이에 그리므로 레이아웃·터치에 끼어들지 않고,
- *       따로 창을 붙이지 않아 기기·버전의 창 정책에 막히지 않는다. 자판 위에 자리가 없으면 자판 맨 위 안쪽에 그린다.</li>
+ *   <li>자판이 보이면 ({@link #showOver}): 키보드 창 안, 보이는 키보드 묶음의 정가운데에 직접 그린다. 창의 맨 위 뷰(decor)의
+ *       오버레이에 그리므로 레이아웃·터치에 끼어들지 않고 (누름은 그대로 자판이 받는다), 따로 창을 붙이지 않아 기기·버전의 창 정책에
+ *       막히지 않는다.</li>
  *   <li>자판이 감춰졌으면 ({@link #showWindow}): 키보드 창의 토큰으로 키보드 전용 대화 창(TYPE_INPUT_METHOD_DIALOG)을 붙인다
  *       (외장 키보드로 타자를 칠 때). 터치와 포커스는 받지 않는다.</li>
  * </ul>
@@ -55,12 +55,13 @@ final class KeyboardNotice {
      * 키보드 창 안에 알림을 그린다 (자판이 보일 때).
      *
      * @param host        키보드 창의 맨 위 뷰 (decor). 화면 높이 전체를 덮는다.
-     * @param keyboardTop host 안에서 보이는 키보드 묶음의 윗변 (px). 알림은 그 바로 위에 뜬다.
+     * @param keyboardTop    host 안에서 보이는 키보드 묶음의 윗변 (px)
+     * @param keyboardBottom 그 아랫변 (px). 알림은 둘의 한가운데에 뜬다.
      * @param showMs      보이는 시간 (SHORT_MS, TOAST_MS)
      * @param speak       화면 읽기(TalkBack)가 읽어 줄지 (토스트처럼). 한·영 전환처럼 바로 들리는 것은 false.
      * @return 그렸으면 true (host가 아직 배치되지 않았으면 false)
      */
-    boolean showOver(ViewGroup host, int keyboardTop, CharSequence text, long showMs, boolean speak) {
+    boolean showOver(ViewGroup host, int keyboardTop, int keyboardBottom, CharSequence text, long showMs, boolean speak) {
         if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return false;
         dismiss();
         TextView tv = bubble(text);
@@ -68,9 +69,7 @@ final class KeyboardNotice {
         tv.measure(View.MeasureSpec.makeMeasureSpec(w - dp(48), View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.AT_MOST));
         int mw = tv.getMeasuredWidth(), mh = tv.getMeasuredHeight();
-        int top = keyboardTop - dp(12) - mh;
-        // 자판 위에 자리가 없으면 (창이 키보드 높이뿐인 기기) 자판 맨 위 안쪽에 그린다.
-        if (top < dp(24)) top = Math.min(keyboardTop + dp(10), h - mh);
+        int top = Math.max(0, Math.min(h - mh, (keyboardTop + keyboardBottom - mh) / 2));
         int left = (w - mw) / 2;
         tv.layout(left, top, left + mw, top + mh);
         tv.setAlpha(0f);

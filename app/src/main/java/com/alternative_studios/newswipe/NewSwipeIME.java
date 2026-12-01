@@ -4748,7 +4748,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     /**
      * 키보드의 짧은 알림. 시스템 토스트는 NewSwipe 앱 화면이 앞에 없으면 대부분 보이지 않아 직접 그린다 (KeyboardNotice):
-     * 자판이 보이면 키보드 창 안 자판 바로 위에, 감춰졌으면 키보드 전용 창으로 화면 아래 끝 가까이에.
+     * 자판이 보이면 키보드 창 안 키보드 정가운데에, 감춰졌으면 키보드 전용 창으로 화면 아래 끝 가까이에.
      */
     private KeyboardNotice notice;
 
@@ -4764,15 +4764,16 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void showNotice(CharSequence text, long showMs, boolean speak) {
         if (notice == null) notice = new KeyboardNotice(this);
         android.view.Window w = getWindow() != null ? getWindow().getWindow() : null;
-        // 자판이 보이면 키보드 창 안, 보이는 키보드 묶음(column) 바로 위에 그린다 (떠 있는 키보드·한 손 모드도 따라간다).
-        // 외장 키보드로 도구 막대만 보일 때도 그 막대 위에 그린다.
+        // 자판이 보이면 키보드 창 안, 보이는 키보드 묶음(column)의 정가운데에 그린다 (떠 있는 키보드·한 손 모드도 따라간다).
+        // 외장 키보드로 도구 막대만 보일 때는 그 막대 가운데에 그린다.
         if (w != null && isInputViewShown() && column != null && column.isShown() && column.getHeight() > 0
                 && w.getDecorView() instanceof ViewGroup) {
             ViewGroup decor = (ViewGroup) w.getDecorView();
             int[] d = new int[2], c = new int[2];
             decor.getLocationInWindow(d);
             column.getLocationInWindow(c);
-            if (notice.showOver(decor, c[1] - d[1], text, showMs, speak)) return;
+            int top = c[1] - d[1];
+            if (notice.showOver(decor, top, top + column.getHeight(), text, showMs, speak)) return;
         }
         // 자판이 감춰졌으면 (외장 키보드로 타자를 칠 때) 키보드 전용 대화 창으로 화면 아래 끝 가까이에 띄운다.
         android.os.IBinder token = w != null ? w.getAttributes().token : null;
