@@ -212,6 +212,14 @@ public final class Prefs {
     /** 도구 막대의 떠 있는 키보드 버튼 (기본 감춤). */
     public static final String TOOL_FLOAT = "tool_float";
     public static final String TOOL_TEXT_EDIT = "tool_text_edit";   // 도구 막대의 텍스트 편집 버튼
+    /** 도구 막대의 번역 버튼 (온라인 기능. 기본 감춤: 번역 엔진의 API 키를 처음 저장할 때 켠다). */
+    public static final String TOOL_TRANSLATE = "tool_translate";
+    /** 번역 (온라인 기능): 번역 엔진 (TranslateEngines: Microsoft Translator 기본, DeepL). 키는 엔진마다 TranslateKey에 둔다. */
+    public static final String TRANSLATE_ENGINE = "translate_engine";
+    /** 번역 (온라인 기능): 내 언어·번역할 언어 (TranslateLanguages의 코드). */
+    public static final String TRANSLATE_MINE = "translate_mine", TRANSLATE_THEIRS = "translate_theirs";
+    /** 번역 줄의 방향 (TranslateDirection.AUTO·FORWARD·REVERSE). 번역 줄에서 마지막으로 고른 것을 기억한다. */
+    public static final String TRANSLATE_MODE = "translate_mode";
     /** 떠 있는 키보드의 자리: 손잡이로 옮길 때마다 저장한다. 프로필(세로·가로·폴더블 내부 화면)마다 따로 둔다. */
     public static final String FLOAT_POS_PREFIX = "float_pos_";
     /** 가로 자리: 좌우 빈 곳 가운데 왼쪽에 둔 몫 (‰, 0 = 왼쪽 끝, 1000 = 오른쪽 끝). */
@@ -904,6 +912,8 @@ public final class Prefs {
         MENU_KEYS.put("clipemoji", keys(CLIPBOARD_HISTORY, CLIPBOARD_IMAGES, CLIPBOARD_SENSITIVE, CLIPBOARD_CLOSE_ON_USE, CLIPBOARD_SPLIT_PINNED, CLIPBOARD_CHIP,
                 CLIPBOARD_MAX_ITEMS, CLIPBOARD_MAX_IMAGES, CLIPBOARD_EXPIRE_HOURS, CLIPBOARD_MAX_PINNED,
                 SELECTION_CHIPS, EMOJI_SIZE, EMOJI_SUGGEST));
+        // 번역 (온라인 기능): 메인 화면의 따로 된 메뉴. API 키는 설정 파일 밖(TranslateKey)이라 되돌리지 않는다.
+        MENU_KEYS.put("translate", keys(TRANSLATE_ENGINE, TRANSLATE_MINE, TRANSLATE_THEIRS, TRANSLATE_MODE));
         MENU_KEYS.put("words", keys(SHORTCUTS_ENABLED, SUGGEST_WORDS, SUGGEST_FULL_BAR, SUGGEST_SPACE, PREDICT_NEXT, AUTO_CORRECT, LEARN_WORDS,
                 CONFIRM_LEARNED_DELETE, AUTOFILL_INLINE));
         // 실험실: 폴더블 내부 화면 별도 키보드(large_)와 판정 기준은 키보드 사용자화의 '폴더블 설정'으로 옮겼다.
@@ -929,7 +939,7 @@ public final class Prefs {
             SYMBOL_GLOBE_KEY, CURSOR_KEY_MODE};
     /** 도구 막대 버튼 사용자화 화면의 값. */
     private static final String[] TOOL_BUTTON_VALUES = {TOOL_ORDER, TOOL_CLIPBOARD, TOOL_EMOJI, VOICE_KEY, TOOL_UNDO,
-            TOOL_SETTINGS, TOOL_ONE_HAND, TOOL_FLOAT, TOOL_TEXT_EDIT, TOOL_HIDE};
+            TOOL_SETTINGS, TOOL_ONE_HAND, TOOL_FLOAT, TOOL_TEXT_EDIT, TOOL_TRANSLATE, TOOL_HIDE};
 
     /** 키보드 사용자화의 한 설정 범위: 목록의 되돌리기에 보이는 이름(null이면 보이지 않음)과 그 범위의 값 키·키 앞부분. */
     private static final class EditorScope {
@@ -2227,15 +2237,54 @@ public final class Prefs {
             case com.alternative_studios.newswipe.keyboard.ToolbarButtons.ONE_HAND: return TOOL_ONE_HAND;
             case com.alternative_studios.newswipe.keyboard.ToolbarButtons.FLOAT: return TOOL_FLOAT;
             case com.alternative_studios.newswipe.keyboard.ToolbarButtons.TEXT_EDIT: return TOOL_TEXT_EDIT;
+            case com.alternative_studios.newswipe.keyboard.ToolbarButtons.TRANSLATE: return TOOL_TRANSLATE;
             default: return TOOL_HIDE;
         }
     }
 
     public boolean toolShown(String id) {
-        // 떠 있는 키보드·텍스트 편집 버튼은 나중에 생겨, 켜야 보인다.
+        if (!toolAvailable(id)) return false;
+        // 떠 있는 키보드·텍스트 편집·번역 버튼은 나중에 생겨, 켜야 보인다.
         return sp.getBoolean(toolShownKey(id), !com.alternative_studios.newswipe.keyboard.ToolbarButtons.FLOAT.equals(id)
-                && !com.alternative_studios.newswipe.keyboard.ToolbarButtons.TEXT_EDIT.equals(id));
+                && !com.alternative_studios.newswipe.keyboard.ToolbarButtons.TEXT_EDIT.equals(id)
+                && !com.alternative_studios.newswipe.keyboard.ToolbarButtons.TRANSLATE.equals(id));
     }
+
+    /**
+     * 이 판·설정에서 쓸 수 있는 버튼인지. 번역 버튼은 온라인 기능이라 {@link Edition#online}이 null이면(오프라인 판, 인터넷 연결을 끔)
+     * 도구 막대에도, 도구 막대 버튼 사용자화 목록에도 없다.
+     */
+    public boolean toolAvailable(String id) {
+        return !com.alternative_studios.newswipe.keyboard.ToolbarButtons.TRANSLATE.equals(id) || Edition.online(this) != null;
+    }
+
+    /** 번역 엔진 (모르는 값이면 기본 엔진). */
+    public String translateEngine() {
+        return com.alternative_studios.newswipe.translate.TranslateEngines.orDefault(sp.getString(TRANSLATE_ENGINE, null));
+    }
+
+    /** 번역 버튼을 한 번도 켜고 끈 적이 없는지 (번역 엔진의 API 키를 처음 저장할 때 저절로 켜 줄지 정할 때). */
+    public boolean translateButtonUntouched() {
+        return !sp.contains(TOOL_TRANSLATE);
+    }
+
+    /** 번역의 내 언어·번역할 언어 (모르는 값이면 기본값). */
+    public String translateMine() {
+        return com.alternative_studios.newswipe.translate.TranslateLanguages.orDefault(sp.getString(TRANSLATE_MINE, null),
+                com.alternative_studios.newswipe.translate.TranslateLanguages.DEFAULT_MINE);
+    }
+
+    public String translateTheirs() {
+        return com.alternative_studios.newswipe.translate.TranslateLanguages.orDefault(sp.getString(TRANSLATE_THEIRS, null),
+                com.alternative_studios.newswipe.translate.TranslateLanguages.DEFAULT_THEIRS);
+    }
+
+    public int translateMode() {
+        int m = sp.getInt(TRANSLATE_MODE, com.alternative_studios.newswipe.translate.TranslateDirection.AUTO);
+        return m >= 0 && m <= 2 ? m : com.alternative_studios.newswipe.translate.TranslateDirection.AUTO;
+    }
+
+    public void setTranslateMode(int mode) { sp.edit().putInt(TRANSLATE_MODE, mode).apply(); }
 
     public void setToolShown(String id, boolean shown) { sp.edit().putBoolean(toolShownKey(id), shown).apply(); }
 

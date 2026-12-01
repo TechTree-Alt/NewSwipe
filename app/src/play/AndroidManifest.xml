@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Play 판에만 더하는 것 (src/main/AndroidManifest.xml과 합쳐진다). 온라인 판과 같이 인터넷 권한은 있지만,
+     앱 업데이트는 Play 스토어가 하므로 앱 설치 요청 권한(REQUEST_INSTALL_PACKAGES)과 설치 결과 리시버는 없다. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- GitHub 릴리스에서 사전 팩·언어 팩을 받는다 (설정 화면에서 버튼을 눌렀을 때만). 키보드는 번역 줄에서
+         번역할 때만 번역 엔진(Microsoft Translator·DeepL)에 그 원문을 보낸다. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>

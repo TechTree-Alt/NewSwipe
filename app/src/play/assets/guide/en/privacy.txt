@@ -1,0 +1,41 @@
+NewSwipe does not collect personal information. The keyboard uses the internet only for translation, and even then it sends only the source text in the translation bar to the translation engine you chose (Microsoft Translator or DeepL). Nothing else you type is sent anywhere. To download dictionary and language packs right in the app and to translate, NewSwipe also has the internet permission; besides that, it only requests vibration, for key vibration. App updates are handled by the Google Play Store.
+
+## Information stored on your device
+For keyboard features, the information below is kept in on-device storage that only this app can read. It is deleted when you uninstall the app.
+
+· Settings: the settings you change on this screen
+· Learned words: when 'Learn typed words' is on, words you type often and how many times you typed them
+· Korean typing history: when 'Learn typed words' is on, how often you used Korean words and two-word sequences (previous word, or the last syllable of the previous word → next word), to order suggestions (up to {USAGE_WORDS} words and {USAGE_PAIRS} word pairs; the least recently used are deleted first), and how often you typed something else instead of a shown next-word prediction. Whole sentences are never stored, and this history is not included in settings export files. To favor words repeated in the current conversation, a few dozen recently typed words are kept in memory only and never written to a file.
+· Recent and pinned emoji
+· Installed language packs: Japanese and Chinese language packs installed in 'Additional languages' (the file you chose, or the pack downloaded from GitHub with 'Get language packs')
+· Imported Korean dictionary pack: the dictionary data from the file you chose in 'Korean dictionary > Import dictionary pack' (the file you chose, or the pack downloaded from GitHub with 'Get dictionary pack')
+· Translation engine API key: the key you entered in 'Translation' (and the resource's region for Microsoft Translator). It is stored apart from the settings file, so it is not included in settings export files, and you can remove it on the same screen.
+· Clipboard history: when 'Save clipboard history' is on, up to {CLIP_MAX} recently copied or cut texts and images (up to {CLIP_IMAGES} images when 'Save images' is on, each kept as the original and a small preview). Unpinned items, including image files, are deleted after {CLIP_HOURS} hours, and copies marked as sensitive, such as passwords, are not saved.
+
+System app data backup (cloud backup) is also turned off, so this information never leaves through backups.
+
+## Internet use
+NewSwipe connects to GitHub (github.com, api.github.com, and objects.githubusercontent.com, where GitHub serves files) only when you tap 'Get dictionary pack' or 'Get language packs' in settings. It doesn't sign in and only downloads public release information and files; all it sends is the request address and the app name. What you type, learned words, clipboard history and settings are never sent. Like any website, GitHub can see your device's IP address when you connect, and GitHub's privacy policy applies to that.
+
+Translation: only when you press Enter in the keyboard's translation bar or pick text with one of its chips (clipboard, copied text, Translate selection), the source text in the translation bar (what you typed, or the clipboard, copied or selected text a chip put there) is sent to the translation engine you chose in settings, and the translation is received. While the translation bar is open, the keyboard reads the most recent text on the clipboard to show the copied text chip, but nothing is sent until you tap the chip, and copies marked as sensitive, such as passwords, are not shown as a chip. Microsoft Translator is reached at api.cognitive.microsofttranslator.com, and DeepL at api-free.deepl.com (free keys) or api.deepl.com. Only the target language, the API key you entered (and the resource's region for Microsoft Translator) and the app name are sent along with it; what you type outside the translation bar, learned words, clipboard history and settings are never sent. Translation isn't available in password fields. When you save a key or tap 'Check usage' for DeepL in settings, NewSwipe asks the engine whether the key works (and, for DeepL, how much you have used); for Microsoft Translator it translates a short word ("Hi") once. The engine processes the text you send, and that company's privacy policy and terms apply. Microsoft states that Translator doesn't store the text it receives on free or paid tiers (No Trace). DeepL states that text sent through its paid API is deleted after translation and not used for training, but text sent with its free plan may be used to improve its service, so don't translate sensitive content. The keyboard keeps translations briefly in memory only and never writes them to a file.
+
+'Check for updates' opens the NewSwipe page in the Google Play Store. If you turn off 'About > Internet access', NewSwipe doesn't use the internet either: translation disappears, and the pack buttons open the GitHub page in your web browser.
+
+## Sensitive fields
+On password and email fields, word suggestions, autocorrect and word learning are turned off. Words are also not learned in fields that ask apps not to learn, such as a browser's incognito mode.
+
+## Deleting it yourself
+· Learned words: one by one in 'Suggestions, learning & autofill > View learned words', or all at once with 'Delete all learned words' (Korean typing history is deleted too). You can also long-press a word on the suggestion bar to delete it.
+· Clipboard history: 'Clipboard & emoji > Delete all clipboard history'
+· Translation engine API key: 'Remove' in 'Translation > API key'
+· All information: System settings > Apps > NewSwipe > Storage > Clear data
+
+## Backup files
+Files created with 'Backup & restore' are saved only where you choose. If you include learned words, emoji and clipboard history (text only, no images), the file contains personal content, so you can encrypt the whole file with a password when exporting (AES-256-GCM, with the key derived from the password by PBKDF2). If you forget the password, the file can't be opened. Be careful when sharing a file exported without a password.
+
+## Voice input
+The voice input button on the toolbar switches to another voice input app installed on your device (e.g. Google voice typing). While you use voice input, that app's privacy policy applies.
+
+## Contact
+For privacy questions, tap 'Contact' in 'About' and open a GitHub issue.
+{ISSUES_URL}

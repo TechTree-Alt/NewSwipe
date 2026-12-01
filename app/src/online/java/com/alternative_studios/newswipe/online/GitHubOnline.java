@@ -12,6 +12,8 @@ import com.alternative_studios.newswipe.AppDialog;
 import com.alternative_studios.newswipe.AppTheme;
 import com.alternative_studios.newswipe.L;
 import com.alternative_studios.newswipe.Online;
+import com.alternative_studios.newswipe.translate.TranslateEngines;
+import com.alternative_studios.newswipe.translate.Translator;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -23,10 +25,10 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * NewSwipe(온라인 판)의 인터넷 기능: GitHub 릴리스에서 업데이트·사전 팩·언어 팩을 받는다 ({@link Online}).
- * 네트워크는 백그라운드 스레드에서 쓰고, 결과는 그 화면이 아직 살아 있을 때만 보인다.
+ * NewSwipe(GitHub에서 받는 온라인 판)의 인터넷 기능. 팩 받기·번역은 {@link NetOnline}과 같고, 앱 업데이트는 GitHub 릴리스에서
+ * 새 버전을 확인해 변경 사항과 함께 보이고 APK를 받아 시스템 설치 도구로 설치한다.
  */
-public final class GitHubOnline implements Online {
+public final class GitHubOnline extends NetOnline {
     public static final GitHubOnline INSTANCE = new GitHubOnline();
 
     private GitHubOnline() {
@@ -150,107 +152,6 @@ public final class GitHubOnline implements Online {
     @Override
     public void onResume(Activity activity) {
         ApkInstaller.onResume(activity);
-    }
-
-    // ---------------------------------------------------------------- 사전·언어 팩
-
-    @Override
-    public <T> void getPack(Activity activity, String assetPrefix, String packName, String installedVersion,
-                            Function<InputStream, T> install, Consumer<T> done) {
-        String title = installedVersion == null ? L.t(packName + " 받기", "Get " + packName) : L.t(packName + " 업데이트 확인", "Check " + packName + " for updates");
-        ProgressBox box = new ProgressBox(activity, title, L.t("GitHub에서 최신 팩을 찾는 중입니다…", "Looking for the latest pack on GitHub…"));
-        background(() -> {
-            try {
-                Releases.Pick pick = Releases.latestPack(GitHub.recent(), assetPrefix);
-                if (pick == null) throw new IOException(L.t("GitHub 릴리스에서 팩을 찾지 못했습니다", "No pack found in the GitHub releases"));
-                activity.runOnUiThread(() -> {
-                    if (box.cancelled() || !box.alive()) return;
-                    box.finish();
-                    confirmPack(activity, pick, assetPrefix, packName, installedVersion, title, install, done);
-                });
-            } catch (IOException e) {
-                fail(activity, box, e);
-            }
-        });
-    }
-
-    /** 찾은 팩을 받을지 묻는다. 설치한 팩이 이미 최신이면 그렇다고 알린다. */
-    private <T> void confirmPack(Activity activity, Releases.Pick pick, String assetPrefix, String packName, String installedVersion,
-                                 String title, Function<InputStream, T> install, Consumer<T> done) {
-        String version = Releases.packVersion(pick.asset.name, assetPrefix);
-        String size = pick.asset.size > 0 ? String.format(Locale.ROOT, "%.1fMB", pick.asset.size / 1048576.0) : "";
-        if (installedVersion != null && !installedVersion.isEmpty() && Releases.compareVersions(version, installedVersion) <= 0) {
-            AppTheme.dialogBuilder(activity)
-                    .setTitle(L.t("이미 최신 버전입니다.", "You're up to date."))
-                    .setMessage(L.t("이미 최신 버전의 " + packName + "을 사용 중입니다. (" + installedVersion + ")",
-                            "You're already using the latest " + packName + ". (" + installedVersion + ")"))
-                    .setPositiveButton(L.t("확인", "OK"), null)
-                    .show();
-            return;
-        }
-        String sizeNote = size.isEmpty() ? "" : " (" + size + ")";
-        String message;
-        String action;
-        if (installedVersion != null) {
-            message = L.t(packName + "에 업데이트가 있습니다." + sizeNote + " 업데이트하시겠습니까?",
-                    "An update is available for the " + packName + "." + sizeNote + " Update now?")
-                    + "\n\n" + L.t("지금 버전 ", "Current version ") + (installedVersion.isEmpty() ? "?" : installedVersion)
-                    + L.t(" → 새 버전 ", " → New version ") + version;
-            action = L.t("업데이트", "Update");
-        } else {
-            message = L.t("버전 ", "Version ") + version + sizeNote + "\n\n"
-                    + L.t(packName + "을 받아서 설치하시겠습니까?", "Download and install the " + packName + "?");
-            action = L.t("받기", "Download");
-        }
-        AppTheme.dialogBuilder(activity)
-                .setTitle(title)
-                .setMessage(message)
-                .setPositiveButton(action, (d, w) -> downloadPack(activity, pick, title, install, done))
-                .setNegativeButton(L.t("취소", "Cancel"), null)
-                .show();
-    }
-
-    /** 팩을 받으면서 설치한다 (팩 검사에 실패하거나 취소하면 지금 팩은 그대로 남는다). */
-    private <T> void downloadPack(Activity activity, Releases.Pick pick, String title,
-                                  Function<InputStream, T> install, Consumer<T> done) {
-        ProgressBox box = new ProgressBox(activity, title, pick.asset.name);
-        box.status(pick.asset.name);
-        background(() -> {
-            try {
-                T result;
-                try (GitHub.Download in = GitHub.download(pick.asset)) {
-                    box.track(in);
-                    result = install.apply(in);
-                }
-                activity.runOnUiThread(() -> {
-                    if (box.cancelled()) {
-                        if (box.alive()) Toast.makeText(activity, L.t("받기를 취소했습니다", "Download cancelled"), Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    box.finish();
-                    done.accept(result);
-                });
-            } catch (IOException e) {
-                fail(activity, box, e);
-            }
-        });
-    }
-
-    // ---------------------------------------------------------------- 공통
-
-    private static void background(Runnable r) {
-        new Thread(r, "NewSwipe-online").start();
-    }
-
-    /** 실패를 알린다 (사용자가 취소했으면 조용히 닫는다). */
-    private static void fail(Activity activity, ProgressBox box, IOException e) {
-        activity.runOnUiThread(() -> {
-            if (!box.alive()) return;
-            boolean cancelled = box.cancelled() || e instanceof GitHub.Cancelled;
-            box.finish();
-            if (cancelled) return;
-            Toast.makeText(activity, e.getMessage(), Toast.LENGTH_LONG).show();
-        });
     }
 
     private static void openPage(Activity activity, String url) {

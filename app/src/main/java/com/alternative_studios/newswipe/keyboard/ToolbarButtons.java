@@ -11,11 +11,13 @@ import java.util.List;
  */
 public final class ToolbarButtons {
     public static final String CLIPBOARD = "clipboard", EMOJI = "emoji", VOICE = "voice", UNDO = "undo",
-            SETTINGS = "settings", HIDE = "hide", ONE_HAND = "onehand", FLOAT = "float", TEXT_EDIT = "textedit";
+            SETTINGS = "settings", HIDE = "hide", ONE_HAND = "onehand", FLOAT = "float", TEXT_EDIT = "textedit",
+            TRANSLATE = "translate";
     /** 기본 배치. */
-    public static final String[] DEFAULT_LEFT = {CLIPBOARD, EMOJI, VOICE, UNDO, TEXT_EDIT};
+    public static final String[] DEFAULT_LEFT = {CLIPBOARD, EMOJI, VOICE, UNDO, TEXT_EDIT, TRANSLATE};
     public static final String[] DEFAULT_RIGHT = {ONE_HAND, FLOAT, SETTINGS, HIDE};
-    public static final String[] ALL = {CLIPBOARD, EMOJI, VOICE, UNDO, TEXT_EDIT, ONE_HAND, FLOAT, SETTINGS, HIDE};
+    /** 모든 버튼. 번역 버튼은 온라인 기능이라 판·설정에 따라 쓸 수 없을 수 있다 (Prefs.toolAvailable). */
+    public static final String[] ALL = {CLIPBOARD, EMOJI, VOICE, UNDO, TEXT_EDIT, TRANSLATE, ONE_HAND, FLOAT, SETTINGS, HIDE};
 
     private ToolbarButtons() {
     }
@@ -32,6 +34,7 @@ public final class ToolbarButtons {
             case ONE_HAND: return L.t("한 손 모드 버튼", "One-handed mode button");
             case FLOAT: return L.t("떠 있는 키보드 버튼", "Floating keyboard button");
             case TEXT_EDIT: return L.t("텍스트 편집 버튼", "Text editing button");
+            case TRANSLATE: return L.t("번역 버튼", "Translate button");
             default: return id;
         }
     }
@@ -45,6 +48,7 @@ public final class ToolbarButtons {
             case ONE_HAND: return L.t("누르면 한 손 모드를 켜고 끕니다. 왼쪽·오른쪽으로 밀면 그쪽으로 쏠린 한 손 모드가 됩니다.", "Tap to turn one-handed mode on or off. Swipe left or right to shift it to that side.");
             case FLOAT: return L.t("누르면 키보드를 화면 위에 띄우고, 다시 누르면 원래대로 돌아옵니다.", "Tap to float the keyboard over the screen; tap again to dock it.");
             case TEXT_EDIT: return L.t("커서 이동·선택·복사·붙여넣기 버튼이 모인 텍스트 편집 창을 엽니다.", "Opens the text editing panel with buttons to move the cursor, select, copy and paste.");
+            case TRANSLATE: return L.t("번역 줄을 엽니다. 친 글을 번역해 입력란에 넣습니다 (Microsoft Translator나 DeepL의 API 키가 필요합니다).", "Opens the translation bar. What you type is translated and put into the field (needs a Microsoft Translator or DeepL API key).");
             default: return null;
         }
     }
@@ -59,6 +63,7 @@ public final class ToolbarButtons {
             case ONE_HAND: return Icons.ONE_HAND;
             case FLOAT: return Icons.FLOAT;
             case TEXT_EDIT: return Icons.TEXT_EDIT;
+            case TRANSLATE: return Icons.TRANSLATE;
             default: return Icons.HIDE;
         }
     }

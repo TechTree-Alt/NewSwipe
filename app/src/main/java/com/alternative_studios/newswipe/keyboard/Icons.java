@@ -68,6 +68,8 @@ public final class Icons {
     public static final int TAB = 63;
     /** 키보드 미리보기 숨기기·보이기: 위에 작은 자판, 아래에 아래(숨기기)·위(보이기) 꺾쇠. */
     public static final int KEYBOARD_HIDE = 64, KEYBOARD_SHOW = 65;
+    /** 번역 (위왼쪽의 한자 꼴 글자와 아래오른쪽의 A). */
+    public static final int TRANSLATE = 66;
     /** 위쪽을 향한 겹친 꺾쇠 (돌리기 전의 모양). 패키지 밖에서 쓰지 않는다 (MetroIcons도 그린다). */
     static final int WORD_UP = 1001;
 
@@ -100,6 +102,21 @@ public final class Icons {
         }
         c.rotate(deg, 12, 12);
         return base;
+    }
+
+    /** 번역 아이콘: 위왼쪽에 '文' 꼴 글자(가로획, 위 점, 엇갈린 두 삐침), 아래오른쪽에 A. MetroIcons도 같은 모양을 쓴다. */
+    static void drawTranslate(Canvas c, Paint p, Path path) {
+        c.drawLine(2.5f, 5.5f, 14.5f, 5.5f, p);
+        c.drawLine(8.5f, 3, 8.5f, 5.5f, p);
+        path.moveTo(12, 5.5f);
+        path.quadTo(10.5f, 11.5f, 4, 16.5f);
+        path.moveTo(6, 8.5f);
+        path.quadTo(8, 12.5f, 11.5f, 15);
+        path.moveTo(12.5f, 21);
+        path.lineTo(16.5f, 11);
+        path.lineTo(20.5f, 21);
+        c.drawPath(path, p);
+        c.drawLine(14, 17.5f, 19, 17.5f, p);
     }
 
     /** 톱니바퀴 아이콘의 점: 가운데(12, 12)에서 반지름 r, 위쪽(12시)에서 시계 방향으로 deg도. */
@@ -602,6 +619,9 @@ public final class Icons {
                 path.lineTo(12, 16.5f);
                 c.drawPath(path, p);
                 c.drawLine(20.5f, 6.5f, 20.5f, 17.5f, p);
+                break;
+            case TRANSLATE:
+                drawTranslate(c, p, path);
                 break;
             case TEXT_EDIT:
                 // 가운데의 I자 커서와 양옆으로 옮기는 꺾쇠

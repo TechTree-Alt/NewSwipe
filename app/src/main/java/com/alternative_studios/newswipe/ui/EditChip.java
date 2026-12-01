@@ -73,8 +73,23 @@ public final class EditChip extends View {
         return Metro.on && pressedInk != 0 && isPressed() ? pressedInk : normal;
     }
 
+    /** 이름은 그리지 않고 아이콘만 보인다 (이름은 읽어 주는 이름으로만 쓴다). */
+    private boolean iconOnly;
+
+    public void setIconOnly(boolean on) {
+        iconOnly = on;
+        invalidate();
+    }
+
+    /** 아이콘과 이름이 다 들어가는 폭 (줄을 나눠 쓰지 않고 혼자 놓일 때): 양옆에 여백을 조금 더 둔다. 아이콘만이면 아이콘 둘레만. */
+    public int wrapWidth() {
+        if (iconOnly) return iconSize + Ui.dp(getContext(), 28);
+        return (int) Math.ceil(2 * padH + iconSize + gap + textPaint.measureText(label)) + Ui.dp(getContext(), 12);
+    }
+
     /** 이 칩의 폭에 아이콘과 이름이 다 들어가는지. */
     private boolean fits() {
+        if (iconOnly) return true;   // 이름을 그리지 않으므로 같은 줄의 다른 칩에 영향을 주지 않는다
         return 2 * padH + iconSize + gap + textPaint.measureText(label) <= getWidth();
     }
 
@@ -93,7 +108,7 @@ public final class EditChip extends View {
     protected void onDraw(Canvas canvas) {
         float cy = getHeight() / 2f;
         float textW = textPaint.measureText(label);
-        boolean text = rowFits();
+        boolean text = !iconOnly && rowFits();
         // 아이콘과 이름을 한 덩어리로 칩 가운데에 둔다. 이름이 들어가지 않으면 아이콘만 가운데에.
         float left = (getWidth() - (text ? iconSize + gap + textW : iconSize)) / 2f;
         iconPaint.setColor(inkNow(colorNormal));

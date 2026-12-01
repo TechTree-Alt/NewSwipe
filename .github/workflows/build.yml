@@ -15,9 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-      # 한 번에 두 판을 만든다: NewSwipe(온라인 판, 인터넷으로 업데이트·팩을 받음)와 NewSwipe (오프라인)(인터넷 권한 없음). app/build.gradle.kts 참고.
-      # AAB(Google Play용, 오프라인 판만)는 v* 태그로 릴리스할 때와 main 브랜치에서 수동으로 돌릴 때 만든다.
-      BUILD_AAB: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
+      # 수동 실행(workflow_dispatch)은 NewSwipe(온라인 판)만 만든다. 오프라인 판은 'Build offline'(build-offline.yml),
+      # Google Play 판(AAB)은 'Build play'(build-play.yml)로 만든다.
+      # v* 태그 릴리스는 온라인·오프라인 판의 APK(릴리스에 붙인다)와 Google Play 판의 AAB를 모두 만든다. app/build.gradle.kts 참고.
+      RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - uses: actions/checkout@v7
 
@@ -44,8 +45,11 @@ jobs:
           NEWSWIPE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           NEWSWIPE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          tasks="testDebugUnitTest assembleRelease"
-          if [ "$BUILD_AAB" = "true" ]; then tasks="$tasks bundleOfflineRelease"; fi
+          if [ "$RELEASE" = "true" ]; then
+            tasks="testDebugUnitTest assembleOnlineRelease assembleOfflineRelease bundlePlayRelease"
+          else
+            tasks="testOnlineDebugUnitTest assembleOnlineRelease"   # 공통 테스트(src/test)도 함께 돈다
+          fi
           ./gradlew --no-daemon $tasks
 
       - name: Warn if built without the release key
@@ -58,14 +62,16 @@ jobs:
           mkdir -p out
           ref="${GITHUB_REF_NAME//\//-}"
           cp app/build/outputs/apk/online/release/app-online-release.apk "out/NewSwipe-$ref.apk"
-          cp app/build/outputs/apk/offline/release/app-offline-release.apk "out/NewSwipe-Offline-$ref.apk"
+          if [ "$RELEASE" = "true" ]; then
+            cp app/build/outputs/apk/offline/release/app-offline-release.apk "out/NewSwipe-Offline-$ref.apk"
+          fi
           ls -la out
 
       - name: Collect AAB
-        if: ${{ env.BUILD_AAB == 'true' }}
+        if: ${{ env.RELEASE == 'true' }}
         run: |
           mkdir -p aab-out
-          cp app/build/outputs/bundle/offlineRelease/app-offline-release.aab "aab-out/NewSwipe-${GITHUB_REF_NAME//\//-}.aab"
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab "aab-out/NewSwipe-${GITHUB_REF_NAME//\//-}.aab"
           ls -la aab-out
 
       - uses: actions/upload-artifact@v7
@@ -73,9 +79,9 @@ jobs:
           name: NewSwipe-apk
           path: out/*.apk
 
-      # Google Play에 올리는 파일. GitHub 릴리스에는 붙이지 않는다. v* 태그 릴리스와 main 수동 빌드에서만 만든다.
+      # Google Play에 올리는 파일 (Google Play 판). GitHub 릴리스에는 붙이지 않는다. v* 태그 릴리스에서만 만든다 (수동으로는 Build play).
       - uses: actions/upload-artifact@v7
-        if: ${{ env.BUILD_AAB == 'true' }}
+        if: ${{ env.RELEASE == 'true' }}
         with:
           name: NewSwipe-aab
           path: aab-out/*.aab

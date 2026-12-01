@@ -30,31 +30,36 @@ Robolectric이 쓰는 `android-all-instrumented` jar(약 220MB)는 테스트 도
 IP별 다운로드 한도로 막는 일이 잦아(429), `org.robolectric`은 Google이 운영하는 Maven Central 미러에서 받습니다(`settings.gradle.kts`).
 Robolectric 버전을 올릴 때는 `gradle/libs.versions.toml`의 `robolectric-android-all`도 그 버전이 SDK 36에 쓰는 값으로 맞춰야 합니다.
 
-## 두 판: NewSwipe와 NewSwipe (오프라인)
+## 세 판: NewSwipe, NewSwipe (오프라인), Google Play 판
 
-한 코드베이스에서 두 판(product flavor `edition`)을 함께 빌드합니다. `applicationId`가 같아 서로 덮어 설치하면 설정을 그대로 이어 씁니다
+한 코드베이스에서 세 판(product flavor `edition`)을 빌드합니다. `applicationId`가 같아 서로 덮어 설치하면 설정을 그대로 이어 씁니다
 (같은 키로 서명했을 때).
 
 | 판 | flavor | 릴리스 APK | 인터넷 | 업데이트 확인·사전 팩·언어 팩 받기 |
 |---|---|---|---|---|
 | NewSwipe | `online` | `NewSwipe-<버전>.apk` | `INTERNET`, `REQUEST_INSTALL_PACKAGES` | GitHub 릴리스에서 바로 받아 설치합니다. 정보 화면의 '인터넷 연결 권한'을 끄면 온라인 기능이 모두 숨고 오프라인 판과 똑같이 동작합니다 |
 | NewSwipe (오프라인) | `offline` | `NewSwipe-Offline-<버전>.apk` | 권한 없음 | 웹 브라우저로 GitHub 릴리스 페이지를 엽니다 |
+| NewSwipe (Google Play) | `play` | AAB만 (`NewSwipe-<버전>.aab`, Play Console에 올림) | `INTERNET` | 업데이트 확인은 Play 스토어 페이지를 엽니다 (앱 안 업데이트 설치 기능과 `REQUEST_INSTALL_PACKAGES`가 없다). 팩 받기·번역은 온라인 판과 같습니다 |
 
-- 인터넷을 쓰는 코드는 모두 `app/src/online`에 있습니다 (`online/`: GitHub API, 받기 진행 창, 변경 사항 WebView, APK 설치). 공통 코드는 `Online`
-  인터페이스와 판마다 하나씩 있는 `Edition`(`src/online`, `src/offline`)으로만 부르므로, 오프라인 판 APK에는 인터넷 코드도 권한도 들어가지 않습니다.
-- 앱 이름(`app_name`)은 오프라인 판이 `src/offline/res`에서, 개인정보 처리방침(`assets/guide/privacy.txt`)은 온라인 판이 `src/online/assets`에서 덮습니다.
+- 인터넷을 쓰는 코드는 인터넷 판(online·play)에만 있습니다. 둘이 함께 쓰는 코드(팩 받기, Microsoft Translator·DeepL 번역, `NetOnline`)는
+  `app/src/internet`, 온라인 판만의 앱 안 업데이트(GitHub 업데이트 확인, 변경 사항 WebView, APK 설치)는 `app/src/online`,
+  Play 판만의 것(`PlayOnline`: 업데이트 확인은 Play 스토어)은 `app/src/play`에 둡니다. 공통 코드는 `Online` 인터페이스와 판마다 하나씩 있는
+  `Edition`(`src/online`, `src/offline`, `src/play`)으로만 부르므로, 오프라인 판 APK에는 인터넷 코드도 권한도 들어가지 않습니다.
+- 어느 판이든 Google Play 스토어에서 설치했으면 '업데이트 확인하기'는 Play 스토어 페이지를 엽니다 (`PlayStore`).
+- 앱 이름(`app_name`)은 오프라인 판이 `src/offline/res`에서, 개인정보 처리방침(`assets/guide/privacy.txt`)은 온라인 판이 `src/online/assets`,
+  Play 판이 `src/play/assets`에서 덮습니다.
 - 온라인 판의 업데이트 확인은 'Latest' 릴리스에서 이름에 `Offline`이 없는 APK를, 팩 받기는 릴리스 목록에서 `ko-standard-<버전>.zip`,
-  `ja-standard-<버전>.zip`, `zh-standard-<버전>.zip`을 찾습니다 (`Releases`, 테스트는 `app/src/testOnline`). 릴리스 파일 이름을 바꿀 때는 함께 고칩니다.
+  `ja-standard-<버전>.zip`, `zh-standard-<버전>.zip`을 찾습니다 (`Releases`, 테스트는 `app/src/testInternet`). 릴리스 파일 이름을 바꿀 때는 함께 고칩니다.
 
 ## 빌드 명령
 
 저장소 루트에서 실행합니다 (Windows는 `gradlew.bat`).
 
 ```bash
-./gradlew testDebugUnitTest       # 단위 테스트 (두 판 모두: testOnlineDebugUnitTest + testOfflineDebugUnitTest)
-./gradlew assembleDebug           # 디버그 APK → app/build/outputs/apk/{online,offline}/debug/app-{online,offline}-debug.apk
-./gradlew assembleRelease         # 릴리스 APK → app/build/outputs/apk/{online,offline}/release/app-{online,offline}-release.apk
-./gradlew bundleOfflineRelease    # 릴리스 AAB(Play용, 오프라인 판) → app/build/outputs/bundle/offlineRelease/app-offline-release.aab
+./gradlew testDebugUnitTest       # 단위 테스트 (세 판 모두: testOnlineDebugUnitTest + testOfflineDebugUnitTest + testPlayDebugUnitTest)
+./gradlew assembleDebug           # 디버그 APK → app/build/outputs/apk/{online,offline,play}/debug/app-{online,offline,play}-debug.apk
+./gradlew assembleOnlineRelease assembleOfflineRelease   # GitHub 릴리스 APK → app/build/outputs/apk/{online,offline}/release/
+./gradlew bundlePlayRelease       # 릴리스 AAB(Play용, Google Play 판) → app/build/outputs/bundle/playRelease/app-play-release.aab
 ```
 
 - 릴리스 빌드는 R8 코드 축소와 리소스 축소를 켠 채 만듭니다. APK와 AAB는 같은 서명 설정을 씁니다.
@@ -167,7 +172,13 @@ export NEWSWIPE_KEY_PASSWORD=...
 
 ## GitHub Actions
 
-`.github/workflows/build.yml`이 `main`에 푸시할 때, 풀 리퀘스트를 열 때, `v*` 태그를 푸시할 때, 수동으로 실행할 때 돕니다. 테스트(`testDebugUnitTest`, 두 판 모두)를 돌리고 두 판의 릴리스 APK(`assembleRelease` → `NewSwipe-<ref>.apk`, `NewSwipe-Offline-<ref>.apk`)와 오프라인 판의 AAB(`bundleOfflineRelease`)를 만들어 각각 `NewSwipe-apk`, `NewSwipe-aab` 아티팩트로 올립니다. `v*` 태그 릴리스에는 두 APK를 모두 붙입니다.
+워크플로는 세 개입니다. 브랜치 푸시·풀 리퀘스트로는 돌지 않고, Actions 탭에서 수동(workflow_dispatch)으로 돌립니다.
+
+| 워크플로 | 수동 실행 | `v*` 태그 푸시 |
+|---|---|---|
+| **Build** (`build.yml`) | 온라인 판만: 테스트(`testOnlineDebugUnitTest`, 공통 테스트 포함)와 릴리스 APK(`assembleOnlineRelease` → `NewSwipe-<ref>.apk`)를 `NewSwipe-apk` 아티팩트로 | 세 판 모두: 테스트(`testDebugUnitTest`), 온라인·오프라인 판의 릴리스 APK(GitHub 릴리스에 붙인다), Google Play 판의 AAB(`bundlePlayRelease` → `NewSwipe-aab` 아티팩트) |
+| **Build offline** (`build-offline.yml`) | 오프라인 판만: 테스트(`testOfflineDebugUnitTest`, 공통 테스트 포함)와 릴리스 APK(`NewSwipe-Offline-<ref>.apk` → `NewSwipe-Offline-apk` 아티팩트) | 돌지 않는다 |
+| **Build play** (`build-play.yml`) | Google Play 판만: 테스트(`testPlayDebugUnitTest`, 공통·인터넷 판 테스트 포함), Play Console에 올리는 AAB(`NewSwipe-aab`), 올리기 전에 기기에서 시험할 APK(`NewSwipe-Play-apk`) | 돌지 않는다 (Build가 같은 AAB를 만든다) |
 
 릴리스 서명을 쓰려면 저장소 **Settings › Secrets and variables › Actions**에 아래 네 개를 등록합니다.
 
@@ -191,11 +202,12 @@ export NEWSWIPE_KEY_PASSWORD=...
    git push origin v1.0.1
    ```
 
-4. 워크플로가 APK를 `NewSwipe-v1.0.1.apk`로 이름을 붙여 GitHub 릴리스에 올리고, 릴리스 노트를 자동으로 만듭니다. AAB는 릴리스에 붙지 않고 Actions의 `NewSwipe-aab` 아티팩트로 받습니다.
+4. Build 워크플로가 온라인·오프라인 판의 APK를 `NewSwipe-v1.0.1.apk`, `NewSwipe-Offline-v1.0.1.apk`로 이름을 붙여 GitHub 릴리스에 올리고, 릴리스 노트를 자동으로 만듭니다. Google Play 판의 AAB는 릴리스에 붙지 않고 Actions의 `NewSwipe-aab` 아티팩트로 받습니다.
 
 ## Google Play에 올리기
 
-1. Actions 실행 결과의 `NewSwipe-aab` 아티팩트에서 `.aab`를 받습니다. 릴리스 키로 서명된 것이어야 합니다 (위 '릴리스 서명' 참고).
+1. `v*` 태그 릴리스(또는 수동으로 돌린 Build play) 실행 결과의 `NewSwipe-aab` 아티팩트에서 `.aab`를 받습니다. Google Play 판(play flavor)입니다:
+   인터넷 권한이 있고(팩 받기·번역), 앱 안 업데이트 설치 기능은 없습니다. Play Console의 데이터 보안 항목은 번역할 글을 번역 엔진으로 보내는 것을 반영해야 합니다. 릴리스 키로 서명된 것이어야 합니다 (위 '릴리스 서명' 참고).
 2. Play Console의 새 릴리스에 올립니다. 올릴 때마다 `versionCode`가 이전보다 커야 합니다.
 3. **서명:** Play 앱 서명을 쓰면 Play에서 설치한 앱의 최종 서명은 Play가 관리하는 키로 이루어져, GitHub APK와 서명이 달라 서로 덮어 설치할 수 없습니다. 같은 서명을 쓰려면 Play Console에서 앱 서명 키를 등록할 때 이 키스토어를 가져오는 방법을 쓰는데, 첫 릴리스를 만들 때만 고를 수 있는 것으로 알고 있습니다. 자세한 내용은 Play Console 도움말을 확인하세요.
 4. 2023-11-13 이후 만든 개인 개발자 계정은 정식 출시 전에 12명 이상이 14일 연속 참여하는 비공개 테스트를 마쳐야 합니다 ([안내](https://support.google.com/googleplay/android-developer/answer/14151465)).

@@ -28,6 +28,7 @@ import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.alternative_studios.newswipe.ui.Metro;
@@ -40,7 +41,9 @@ import java.util.function.IntConsumer;
 import java.util.function.ObjIntConsumer;
 
 /**
- * 항목이 몇 개뿐인 고르기(6개 이하)를 대화상자 대신 누른 줄 위에 펼치는 드롭다운 목록 (맨 윗 항목이 누른 줄을 덮는다).
+ * 고르기를 대화상자 대신 누른 줄 위에 펼치는 드롭다운 목록 (맨 윗 항목이 누른 줄을 덮는다). 항목이 많아 화면에 다 들어가지 않으면
+ * 화면 높이에 맞춘 상자 안에서 스크롤하고(스크롤 막대 없이), 고른 항목이 보이게 스크롤해 둔 채로 연다.
+ * Metro는 항목 6개 높이까지만 펼치고 그 안에서 스크롤하며, 스크롤 막대를 늘 보인다.
  *
  * <ul>
  * <li>기본: Material 3 메뉴. 카드보다 한 단계 높은 면의 둥근 상자(16dp)가 그림자로 떠 있고, 누른 줄의 오른쪽 끝(지금 값
@@ -301,10 +304,78 @@ final class DropdownMenu {
         if (changed) onPick.accept(i);
     }
 
+    /** Metro: 펼친 목록에 한 번에 보이는 항목 수. 더 많으면 목록 안에서 스크롤한다. */
+    private static final int METRO_MAX_ROWS = 6;
+
+    /**
+     * 항목을 담는 스크롤 틀. 기본·Neumorphism·Nothing은 스크롤 막대를 보이지 않고, Metro는 Windows Phone 목록처럼 스크롤 막대를
+     * 늘 보인다. 설정 화면 같은 스크롤 화면 안에 끼워 넣어도(Metro) 목록 안을 밀면 목록이 스크롤되도록 바깥이 가로채지 못하게 한다.
+     */
+    private ScrollView scrollFrame() {
+        ScrollView scroll = new ScrollView(c) {
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN && getParent() != null
+                        && (canScrollVertically(1) || canScrollVertically(-1))) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                return super.dispatchTouchEvent(e);
+            }
+        };
+        scroll.setVerticalScrollBarEnabled(Metro.on);
+        if (Metro.on) scroll.setScrollbarFadingEnabled(false);
+        scroll.setOverScrollMode(Metro.on ? View.OVER_SCROLL_NEVER : View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        return scroll;
+    }
+
+    /** 앞에서 n개 항목의 높이 (잰 뒤에 부른다). */
+    private int rowsHeight(int n) {
+        int h = 0;
+        for (int i = 0; i < Math.min(n, rows.length); i++) h += rowHeight(rows[i]);
+        return h;
+    }
+
+    /** visible 높이의 스크롤 틀에서 고른 항목이 가운데쯤 오는 스크롤 위치 (고른 항목이 없으면 0, 잰 뒤에 부른다). */
+    private int scrollToSelected(int visible) {
+        if (selected < 0) return 0;
+        int target = rowsHeight(selected) - (visible - rowHeight(rows[selected])) / 2;
+        return Math.max(0, Math.min(target, rowsHeight(rows.length) - visible));
+    }
+
+    /** 스크롤 틀이 처음 배치되면 (그 전에는 스크롤할 수 없다) 한 번 y로 스크롤한다. */
+    private static void scrollOnFirstLayout(ScrollView sv, int y) {
+        sv.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (sv.getHeight() == 0) return;
+                sv.removeOnLayoutChangeListener(this);
+                sv.scrollTo(0, y);
+            }
+        });
+    }
+
+    /** Metro: 6개보다 많은 항목을 스크롤하는 틀 (아니면 null). */
+    private ScrollView inlineScroll;
+    /** 펼칠 때 inlineScroll을 스크롤해 둘 자리 (고른 항목이 보이게). 배치되기 전의 움직임 계산에 쓴다. */
+    private int inlineScrollTarget;
+
     // ---------------------------------------------------------------- Metro: 그 자리에서 펼치기 (ListPicker)
 
     private void showInline(LinearLayout parent, View after) {
-        LinearLayout box = list();
+        LinearLayout items = list();
+        LinearLayout box;
+        if (rows.length > METRO_MAX_ROWS) {
+            // 항목이 많으면 6개 높이의 스크롤 틀에 넣는다 (테두리 네모는 그 바깥).
+            box = new LinearLayout(c);
+            box.setOrientation(LinearLayout.VERTICAL);
+            inlineScroll = scrollFrame();
+            inlineScroll.addView(items, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            box.addView(inlineScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+        } else {
+            box = items;
+        }
         box.setBackground(pickerBackground());
         box.setPadding(border(), border(), border(), border());
         // 펼치고 접는 동안 높이를 바꾸므로 여백 없는 틀로 감싼다 (틀의 높이를 움직이고 그 밖은 자른다).
@@ -330,6 +401,17 @@ final class DropdownMenu {
         int w = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
         frame.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, w), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        if (inlineScroll != null) {
+            // 항목 6개 높이로 줄이고, 고른 항목이 틀 가운데쯤 오도록 스크롤해 둘 자리를 정한다.
+            int visible = rowsHeight(METRO_MAX_ROWS);
+            ViewGroup.LayoutParams slp = inlineScroll.getLayoutParams();
+            slp.height = visible;
+            inlineScroll.setLayoutParams(slp);
+            inlineScrollTarget = scrollToSelected(visible);
+            scrollOnFirstLayout(inlineScroll, inlineScrollTarget);
+            frame.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, w), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        }
         expanded = frame.getMeasuredHeight();
         // 틀이 낮은 동안 목록이 그 높이로 눌리지 않게 목록의 높이를 잰 값으로 고정한다 (틀 밖은 잘려 보이지 않는다).
         blp.height = box.getMeasuredHeight();
@@ -363,6 +445,8 @@ final class DropdownMenu {
         for (int i = 0; i < selected; i++) {
             y += rowHeight(rows[i]);
         }
+        // 스크롤하는 목록이면 지금 스크롤한 만큼 (배치 전에는 스크롤해 둘 자리) 위로 올라가 있다.
+        if (inlineScroll != null) y -= inlineScroll.isLaidOut() ? inlineScroll.getScrollY() : inlineScrollTarget;
         int h = rowHeight(rows[selected]);
         return Math.max(0f, y - (collapsed - h) / 2f);
     }
@@ -424,7 +508,15 @@ final class DropdownMenu {
     // ---------------------------------------------------------------- 기본·Neumorphism: 떠 있는 목록
 
     private void showPopup() {
-        LinearLayout box = list();
+        // 항목들은 스크롤 틀 안에 둔다: 언어 목록처럼 항목이 많아 화면에 다 들어가지 않으면 그 틀의 높이를 화면에 맞춰 줄이고 스크롤한다.
+        LinearLayout items = list();
+        ScrollView scroll = scrollFrame();
+        scroll.addView(items, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        box.addView(scroll, slp);
         int radius;
         if (Metro.on) {
             // 끼워 넣을 수 없는 자리(세로 줄이 아닌 부모)의 Metro: 같은 ListPicker 모양으로 띄운다.
@@ -466,6 +558,18 @@ final class DropdownMenu {
         box.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int h = box.getMeasuredHeight();
+        // 화면(위아래 여백 제외)보다 길면 스크롤 틀의 높이를 줄여 그 안에서 스크롤한다. Metro는 항목 6개 높이까지만.
+        int maxH = frame.height() - margin * 2;
+        int listMax = Math.max(dp(96), maxH - box.getPaddingTop() - box.getPaddingBottom());
+        if (Metro.on && rows.length > METRO_MAX_ROWS) listMax = Math.min(listMax, rowsHeight(METRO_MAX_ROWS));
+        boolean scrolls = h - box.getPaddingTop() - box.getPaddingBottom() > listMax;
+        if (scrolls) {
+            slp.height = listMax;
+            scroll.setLayoutParams(slp);
+            box.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            h = box.getMeasuredHeight();
+        }
 
         // 자리: 누른 줄의 오른쪽 끝(지금 값)에 맞추고, 맨 윗 항목이 누른 줄을 덮도록 (두 줄의 세로 가운데를 맞춘다).
         // 화면 아래가 모자라면 그만큼 위로 올린다.
@@ -500,6 +604,7 @@ final class DropdownMenu {
         });
         popup.setOnDismissListener(this::finish);
         menu = box;
+        if (scrolls) scrollOnFirstLayout(scroll, scrollToSelected(slp.height));   // 고른 항목이 틀 가운데쯤 보이게
         popup.showAtLocation(anchor.getRootView(), Gravity.TOP | Gravity.START, x - win[0] - pad, y - win[1] - pad);
         enter(w);
     }
