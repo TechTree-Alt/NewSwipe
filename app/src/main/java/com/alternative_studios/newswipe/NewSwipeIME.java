@@ -6982,6 +6982,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 theme.text, theme.key, theme.keyPressed);
         Neu.apply(translateClipboardChip, theme, theme.key, Ui.chipRadius(this));
         if (theme.metro) translateClipboardChip.setPressedInk(theme.onAccent);
+        translateClipboardChip.setIconOnly(true);
         translateClipboardChip.setContentDescription(L.t("클립보드에서 골라 번역", "Pick from the clipboard to translate"));
         translateClipboardChip.setOnClickListener(v -> {
             feedback.onToolbar();
@@ -7005,6 +7006,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateUndoChip = new EditChip(this, Icons.UNDO, L.t("되돌리기", "Undo"), theme.text, theme.key, theme.keyPressed);
         Neu.apply(translateUndoChip, theme, theme.key, Ui.chipRadius(this));
         if (theme.metro) translateUndoChip.setPressedInk(theme.onAccent);
+        translateUndoChip.setIconOnly(true);
         translateUndoChip.setContentDescription(L.t("방금 넣은 번역 되돌리기", "Undo the last translation"));
         translateUndoChip.setOnClickListener(v -> {
             feedback.onToolbar();
