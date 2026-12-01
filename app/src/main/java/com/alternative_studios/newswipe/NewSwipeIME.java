@@ -2705,6 +2705,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         selEnd = newSelEnd;
         // 줄 맨 뒤로 보낸 자리에서 커서가 떠났다: 나중에 우연히 같은 자리로 와도 다시 시도하지 않게 잊는다.
         if (lineEndAt >= 0 && focusPos() != lineEndAt) lineEndAt = -1;
+        if (barInput() && userMovedCursor(oldSelStart, oldSelEnd, newSelStart, newSelEnd)) {
+            scheduleCloseBar();   // 사용자가 입력란을 눌러 커서를 옮겼다: 글자 입력으로 돌아간다
+            return;
+        }
         if (panel == PANEL_SEARCH) return;
         if (panel == PANEL_TRANSLATE) {
             onTranslateSelection(newSelStart, newSelEnd, candidatesEnd);
@@ -2928,6 +2932,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         searchBar.setVisibility(p == PANEL_SEARCH ? View.VISIBLE : View.GONE);
         resultScroll.setVisibility(p == PANEL_SEARCH ? View.VISIBLE : View.GONE);
         if (p == PANEL_TRANSLATE && was != PANEL_TRANSLATE) openTranslate();
+        // 창을 열며 조합 중인 글자를 확정했을 수 있다: 그 커서 소식을 사용자가 입력란을 누른 것으로 보지 않는다.
+        if ((p == PANEL_TRANSLATE || p == PANEL_SEARCH) && was != p) barEditAt = SystemClock.uptimeMillis();
+        if (p != PANEL_TRANSLATE && p != PANEL_SEARCH) main.removeCallbacks(closeBarOnFieldTap);
         if (translateBar != null) {
             translateBar.setVisibility(p == PANEL_TRANSLATE ? View.VISIBLE : View.GONE);
             translateChips.setVisibility(p == PANEL_TRANSLATE ? View.VISIBLE : View.GONE);
@@ -3405,6 +3412,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private boolean deleteRepeatChecked;
 
     private void onDeleteWord() {
+        markBarEdit();
         if (panel == PANEL_SEARCH || (panel == PANEL_TRANSLATE && !translateEmpty())) {
             composer.reset();
             search.setLength(0);
@@ -3443,6 +3451,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      * 커서가 이미 줄의 맨 앞이면 지우기 키를 한 번 누른 것처럼 윗줄과 합친다.
      */
     private void onDeleteToLineStart() {
+        markBarEdit();
         if (panel == PANEL_SEARCH || (panel == PANEL_TRANSLATE && !translateEmpty())) {
             composer.reset();
             search.setLength(0);
@@ -3949,6 +3958,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     private void deleteBeforeCursor(boolean skipSelectionCheck) {
+        markBarEdit();
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         CharSequence sel = skipSelectionCheck ? null : ic.getSelectedText(0);
@@ -3962,6 +3972,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     private void handleEnter() {
+        markBarEdit();
         correctedTo = null;
         if (cjkComposing()) {   // 조합 중이면 엔터는 확정만 한다 (줄을 바꾸거나 보내지 않는다)
             commitCjk(cjkComposer().enter());
@@ -6238,6 +6249,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     @Override
     public void onEmoji(String emoji) {
+        markBarEdit();
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) {
             if (panel == PANEL_SEARCH) {
@@ -6465,6 +6477,48 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             0, 1, 30, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(),
             r -> new Thread(r, "NewSwipe-translate"));
 
+    /*
+     * 입력 포커스가 키보드 안(이모지 검색창·번역 원문)에 있을 때 사용자가 키보드 밖의 입력란을 누르면, 그 창들을 닫고 글자 입력
+     * (자판)으로 돌아간다. 입력란을 누른 것은 시스템이 알려 주는 onViewClicked로 알고, 그것을 알려 주지 않는 입력란(웹뷰 등)을
+     * 위해 키보드가 바꾸지 않았는데 커서가 옮겨진 것도 본다. 번역 줄에서 글자를 선택한 것은 '선택 내용 번역'에 쓰므로 닫지 않는다.
+     */
+
+    /** 키보드가 입력란을 바꾼 직후 이 시간 안의 커서 소식은 키보드가 바꾼 것으로 본다 (앱이 보내기 뒤 입력란을 비우는 것도). */
+    private static final long BAR_EDIT_ECHO_MS = 600;
+    /** 이모지 검색·번역 줄에서 키보드가 마지막으로 입력란을 바꾼 때 (이모지 넣기, 번역문 넣기·되돌리기, 지우기, 엔터). */
+    private long barEditAt;
+
+    private void markBarEdit() {
+        if (barInput()) barEditAt = SystemClock.uptimeMillis();
+    }
+
+    /** 키보드가 바꾸지 않았는데 커서가 옮겨졌는지 (입력란을 비운 것과 글자를 선택한 번역 줄은 빼고). */
+    private boolean userMovedCursor(int oldStart, int oldEnd, int newStart, int newEnd) {
+        if (SystemClock.uptimeMillis() - barEditAt < BAR_EDIT_ECHO_MS) return false;
+        if (oldStart == newStart && oldEnd == newEnd) return false;
+        if (newStart == 0 && newEnd == 0) return false;   // 앱이 입력란을 비웠다 (보내기 등)
+        return !(panel == PANEL_TRANSLATE && newStart != newEnd);   // 번역할 글을 선택했다
+    }
+
+    private final Runnable closeBarOnFieldTap = () -> {
+        if (!barInput()) return;
+        // 두 번 눌러 단어를 고른 것처럼 누른 결과가 선택이면 번역 줄은 그대로 둔다 ('선택 내용 번역' 칩).
+        if (panel == PANEL_TRANSLATE && selStart >= 0 && selStart != selEnd) return;
+        showPanel(PANEL_KEYBOARD);
+    };
+
+    /** 입력란을 누른 결과(커서·선택)가 앱에서 오기를 잠깐 기다렸다가 닫는다. */
+    private void scheduleCloseBar() {
+        main.removeCallbacks(closeBarOnFieldTap);
+        main.postDelayed(closeBarOnFieldTap, 150);
+    }
+
+    @Override
+    public void onViewClicked(boolean focusChanged) {
+        super.onViewClicked(focusChanged);
+        if (barInput() && isInputViewShown()) scheduleCloseBar();
+    }
+
     /** 키보드 입력이 입력란이 아니라 키보드 안의 줄(이모지 검색창·번역 원문)로 가는지. */
     private boolean barInput() {
         return panel == PANEL_SEARCH || panel == PANEL_TRANSLATE;
@@ -6611,6 +6665,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      * 그사이 입력란이 바뀌어 커서 앞이 그 번역문이 아니면 손대지 않고 알린다.
      */
     private void undoTranslation() {
+        markBarEdit();
         String[] u = translateUndo;
         translateUndo = null;
         InputConnection ic = getCurrentInputConnection();
@@ -6649,6 +6704,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     /** 입력란의 번역문(조합 글자)을 바꾼다. 빈 글이면 넣어 둔 번역문을 지운다. */
     private void setTranslation(String text) {
+        markBarEdit();
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         if (text.isEmpty()) {
@@ -6668,6 +6724,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     /** 넣어 둔 번역문을 확정하고 원문을 비운다 (번역 줄은 그대로: 이어서 다음 문장을 칠 수 있다). */
     private void commitTranslation() {
+        markBarEdit();
         if (translateComposing) {
             InputConnection ic = getCurrentInputConnection();
             if (ic != null) ic.finishComposingText();
