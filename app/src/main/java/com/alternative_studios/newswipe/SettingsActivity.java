@@ -4990,9 +4990,7 @@ public final class SettingsActivity extends Activity {
         TextView keyText = (TextView) ((ViewGroup) keyButton).getChildAt(0);
         keyButton.setOnClickListener(v -> askTranslateKey(online, engine, () -> keyText.setText(keyButtonLabel(engine))));
         t.addView(keyButton);
-        t.addView(button(TranslateEngines.DEEPL.equals(engine) ? L.t("DeepL API 키 만들기", "Get a DeepL API key")
-                        : L.t("Azure 포털에서 Translator 리소스 만들기", "Create a Translator resource in the Azure portal"),
-                v -> openUrl(TranslateEngines.signupUrl(engine))));
+        t.addView(button(signupLabel(engine), v -> openUrl(TranslateEngines.signupUrl(engine))));
         // DeepL은 남은 양을 알려 준다 (Microsoft는 사용량 API가 없고, 키는 저장할 때 바로 확인한다).
         if (TranslateEngines.DEEPL.equals(engine)) {
             t.addView(button(L.t("사용량 확인", "Check usage"), v -> checkTranslateUsage(online, engine)));
@@ -5000,6 +4998,15 @@ public final class SettingsActivity extends Activity {
         t = section(L.t("언어", "Languages"));
         t.addView(translateLanguageRow(L.t("내 언어", "My language"), true));
         t.addView(translateLanguageRow(L.t("번역할 언어", "Translate into"), false));
+    }
+
+    /**
+     * 키(리소스)를 만드는 곳을 여는 버튼의 글. 키보드의 'API 키를 넣어 주세요'를 누르면 이 글을 EXTRA_HIGHLIGHT로 넘겨
+     * 이 버튼까지 스크롤하고 깜빡인다 (검색 결과로 열 때처럼).
+     */
+    static String signupLabel(String engine) {
+        return TranslateEngines.DEEPL.equals(engine) ? L.t("DeepL API 키 만들기", "Get a DeepL API key")
+                : L.t("Azure 포털에서 Translator 리소스 만들기", "Create a Translator resource in the Azure portal");
     }
 
     /** 엔진이 보낸 글을 어떻게 다루는지 (개인정보 처리방침과 같은 내용). */

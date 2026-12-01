@@ -6234,16 +6234,20 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     private void openSettings() {
-        openSettings(null);
+        openSettings(null, null);
     }
 
-    /** 설정을 연다. section이 있으면 그 메뉴 화면을 바로 연다. */
-    private void openSettings(String section) {
+    /**
+     * 설정을 연다. section이 있으면 그 메뉴 화면을 바로 열고, highlight(화면에 보이는 항목 이름)가 있으면 검색 결과로 열 때처럼
+     * 그 항목까지 스크롤해 깜빡인다.
+     */
+    private void openSettings(String section, String highlight) {
         // 이미 열린 설정 화면들을 모두 닫고 첫 화면 하나만 새로 연다. CLEAR_TOP만 쓰면 맨 위의 설정 화면(하위 화면일 수 있다)
         // 자리에 첫 화면이 새로 생겨, 뒤로 가기를 눌러도 아래에 남은 첫 화면이 또 보였다.
         Intent i = new Intent(this, SettingsActivity.class);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         if (section != null) i.putExtra(SettingsActivity.EXTRA_SECTION, section);
+        if (highlight != null) i.putExtra(SettingsActivity.EXTRA_HIGHLIGHT, highlight);
         startActivity(i);
     }
 
@@ -7060,7 +7064,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateNote.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
         translateNote.setVisibility(View.GONE);
         translateNote.setOnClickListener(v -> {   // 키가 없을 때만 누를 수 있다: 설정을 연다
-            if (translator == null) openSettings(SettingsActivity.SECTION_TRANSLATE);
+            // 번역 메뉴를 열고 키(리소스) 만들기 버튼을 깜빡여 알려 준다.
+            if (translator == null) openSettings(SettingsActivity.SECTION_TRANSLATE, SettingsActivity.signupLabel(translateEngine));
         });
         translateChips.addView(translateNote, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         column.addView(translateChips, column.indexOfChild(resultScroll) + 1,
