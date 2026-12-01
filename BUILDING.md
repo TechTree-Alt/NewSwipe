@@ -167,7 +167,12 @@ export NEWSWIPE_KEY_PASSWORD=...
 
 ## GitHub Actions
 
-`.github/workflows/build.yml`이 `main`에 푸시할 때, 풀 리퀘스트를 열 때, `v*` 태그를 푸시할 때, 수동으로 실행할 때 돕니다. 테스트(`testDebugUnitTest`, 두 판 모두)를 돌리고 두 판의 릴리스 APK(`assembleRelease` → `NewSwipe-<ref>.apk`, `NewSwipe-Offline-<ref>.apk`)와 오프라인 판의 AAB(`bundleOfflineRelease`)를 만들어 각각 `NewSwipe-apk`, `NewSwipe-aab` 아티팩트로 올립니다. `v*` 태그 릴리스에는 두 APK를 모두 붙입니다.
+워크플로는 두 개입니다. 브랜치 푸시·풀 리퀘스트로는 돌지 않고, Actions 탭에서 수동(workflow_dispatch)으로 돌립니다.
+
+| 워크플로 | 수동 실행 | `v*` 태그 푸시 |
+|---|---|---|
+| **Build** (`build.yml`) | 온라인 판만: 테스트(`testOnlineDebugUnitTest`, 공통 테스트 포함)와 릴리스 APK(`assembleOnlineRelease` → `NewSwipe-<ref>.apk`)를 `NewSwipe-apk` 아티팩트로 | 두 판 모두: 테스트(`testDebugUnitTest`), 두 판의 릴리스 APK, 오프라인 판의 AAB(`bundleOfflineRelease` → `NewSwipe-aab` 아티팩트). 두 APK를 GitHub 릴리스에 붙인다 |
+| **Build offline** (`build-offline.yml`) | 오프라인 판만: 테스트(`testOfflineDebugUnitTest`, 공통 테스트 포함)와 릴리스 APK(`NewSwipe-Offline-<ref>.apk` → `NewSwipe-Offline-apk` 아티팩트). `main`에서 돌리면 AAB(`NewSwipe-aab`)도 만든다 | 돌지 않는다 |
 
 릴리스 서명을 쓰려면 저장소 **Settings › Secrets and variables › Actions**에 아래 네 개를 등록합니다.
 
@@ -191,11 +196,11 @@ export NEWSWIPE_KEY_PASSWORD=...
    git push origin v1.0.1
    ```
 
-4. 워크플로가 APK를 `NewSwipe-v1.0.1.apk`로 이름을 붙여 GitHub 릴리스에 올리고, 릴리스 노트를 자동으로 만듭니다. AAB는 릴리스에 붙지 않고 Actions의 `NewSwipe-aab` 아티팩트로 받습니다.
+4. Build 워크플로가 두 판의 APK를 `NewSwipe-v1.0.1.apk`, `NewSwipe-Offline-v1.0.1.apk`로 이름을 붙여 GitHub 릴리스에 올리고, 릴리스 노트를 자동으로 만듭니다. AAB는 릴리스에 붙지 않고 Actions의 `NewSwipe-aab` 아티팩트로 받습니다.
 
 ## Google Play에 올리기
 
-1. Actions 실행 결과의 `NewSwipe-aab` 아티팩트에서 `.aab`를 받습니다. 릴리스 키로 서명된 것이어야 합니다 (위 '릴리스 서명' 참고).
+1. `v*` 태그 릴리스(또는 `main`에서 수동으로 돌린 Build offline) 실행 결과의 `NewSwipe-aab` 아티팩트에서 `.aab`를 받습니다. 릴리스 키로 서명된 것이어야 합니다 (위 '릴리스 서명' 참고).
 2. Play Console의 새 릴리스에 올립니다. 올릴 때마다 `versionCode`가 이전보다 커야 합니다.
 3. **서명:** Play 앱 서명을 쓰면 Play에서 설치한 앱의 최종 서명은 Play가 관리하는 키로 이루어져, GitHub APK와 서명이 달라 서로 덮어 설치할 수 없습니다. 같은 서명을 쓰려면 Play Console에서 앱 서명 키를 등록할 때 이 키스토어를 가져오는 방법을 쓰는데, 첫 릴리스를 만들 때만 고를 수 있는 것으로 알고 있습니다. 자세한 내용은 Play Console 도움말을 확인하세요.
 4. 2023-11-13 이후 만든 개인 개발자 계정은 정식 출시 전에 12명 이상이 14일 연속 참여하는 비공개 테스트를 마쳐야 합니다 ([안내](https://support.google.com/googleplay/android-developer/answer/14151465)).

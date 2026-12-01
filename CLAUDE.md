@@ -59,5 +59,6 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
 
 - 커밋을 만들면 곧바로 작업 브랜치에 `git push` 한다.
 - `.claude/settings.json`의 PostToolUse 훅(`.claude/hooks/dispatch-build.sh`)이 `git push`가 끝나면
-  GitHub Actions의 Build 워크플로(`build.yml`)를 그 브랜치에서 `workflow_dispatch`로 실행한다. 직접 다시 실행하지 않는다.
+  GitHub Actions의 Build 워크플로(`build.yml`, 수동 실행은 온라인 판만 빌드)를 그 브랜치에서 `workflow_dispatch`로 실행한다.
+  직접 다시 실행하지 않는다. 오프라인 판은 사용자가 요청할 때만 'Build offline'(`build-offline.yml`)으로 빌드한다.
 - 훅이 알려 준 실행 결과(성공/실패)를 사용자에게 전한다.
