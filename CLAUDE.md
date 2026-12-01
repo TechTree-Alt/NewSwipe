@@ -18,6 +18,17 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
   429, 연결 끊김, 타임아웃) 재시도는 한 번까지만 하고, 그래도 안 되면 멈춘 뒤 무엇이 막혔는지 사용자에게 알린다.
   오래 걸리는 명령에는 `timeout`을 걸고, 백그라운드로 돌렸다면 끝없이 폴링하지 않는다.
 
+## 두 판 (NewSwipe / NewSwipe (오프라인))
+
+- 한 번 빌드하면 NewSwipe(온라인 판, `online`)와 NewSwipe (오프라인)(오프라인 판, `offline`, 인터넷 권한 없음)이 함께 나온다. 자세한 것은 BUILDING.md '두 판'.
+- **인터넷을 쓰는 코드는 `app/src/online`에만 둔다.** `src/main`에 네트워크 코드나 `INTERNET` 권한을 넣지 않는다.
+- **온라인 기능(번역, 이미지 검색 등)은 `Edition.online(prefs)` 하나로만 연다.** `Online`에 메서드를 더하고 구현은
+  `src/online`에 둔다. `Edition.online(prefs)`가 null이면(오프라인 판, 또는 온라인 판에서 '인터넷 연결 권한'을 끔) 오프라인 판과 똑같아야 한다:
+  온라인 기능은 설정 항목·키보드 버튼·도구 막대·기능 목록 어디에도 보이지 않고, 오프라인 판에도 있는 기능은 웹 브라우저로 URL을 연다.
+  `Edition.ONLINE`이나 `Prefs.INTERNET`을 따로 보고 기능을 켜지 않는다 (`Edition.ONLINE`은 '인터넷 연결 권한' 섹션처럼 판 자체를 가리는 데만 쓴다).
+- 지금은 키보드(`NewSwipeIME`)가 인터넷을 쓰지 않는다. 키보드에서 인터넷을 쓰는 기능을 넣으면 `src/online/assets/guide/privacy.txt`(와 `en/`)와
+  '인터넷 연결 권한' 설명을 함께 고친다.
+
 ## 환경
 
 - 클라우드 환경의 setup script가 세션 시작 전에 Android SDK(`/opt/android-sdk`, platform 36, build-tools 36.0.0)를
@@ -27,12 +38,13 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
 
 ## 이렇게 확인한다
 
-1. **단위 테스트**: `./gradlew testDebugUnitTest` (`app/src/test`, 순수 JUnit).
+1. **단위 테스트**: `./gradlew testDebugUnitTest` (`app/src/test`와 온라인 판 전용 `app/src/testOnline`, 순수 JUnit). 두 판을 모두 돌린다.
+   하나만 고르거나 `--tests`를 쓸 때는 `testOnlineDebugUnitTest`·`testOfflineDebugUnitTest`를 쓴다.
    사전, 자동 수정, 한글 조합, 레이아웃 계산 등 로직은 여기서 검증한다.
    새 로직은 가능하면 Android API와 분리해 순수 JUnit으로 테스트할 수 있게 만든다.
 2. **빌드 확인**: `./gradlew assembleDebug`로 컴파일·리소스 오류가 없는지 본다.
 3. **화면 확인이 필요할 때만 — Robolectric 스크린샷**:
-   `./gradlew testDebugUnitTest -Probolectric --tests '*KeyboardScreenshotTest'` → `app/build/screenshots/*.png`
+   `./gradlew testOnlineDebugUnitTest -Probolectric --tests '*KeyboardScreenshotTest'` → `app/build/screenshots/*.png`
    (한글·영어·기호 자판). 키 모양·배치·색처럼 그려지는 결과를 바꿨을 때 이 PNG를 열어 본다.
    - Robolectric 테스트는 `app/src/testRobolectric`에 둔다. `-Probolectric`을 줄 때만 컴파일·실행된다.
    - 처음 켤 때 Robolectric 의존성(수백 MB)을 받는다. Robolectric은 오프라인 모드로 `app/build/robolectric-jars`의

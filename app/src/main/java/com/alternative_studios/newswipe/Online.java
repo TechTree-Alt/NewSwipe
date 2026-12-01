@@ -1,0 +1,45 @@
+package com.alternative_studios.newswipe;
+
+import android.app.Activity;
+
+import java.io.InputStream;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+/**
+ * 온라인 기능 (인터넷을 쓰는 기능). 온라인 판(NewSwipe, online flavor)에만 구현이 있고, 오프라인 판(NewSwipe (오프라인),
+ * offline flavor)에는 인터넷 권한도 이 구현도 없다.
+ *
+ * <p>온라인 기능은 하나의 관문 {@link Edition#online}으로만 연다. 이것이 null이면 (오프라인 판이거나, 온라인 판에서
+ * '인터넷 연결 권한'을 껐으면) 오프라인 판과 똑같이 보이고 동작해야 한다:
+ * <ul>
+ *   <li>오프라인 판에도 있는 기능(업데이트 확인, 사전·언어 팩 받기)은 웹 브라우저로 릴리스 페이지를 연다.</li>
+ *   <li>온라인 판에만 있는 기능(앞으로 넣을 번역, 이미지 검색 등)은 설정 항목, 키보드의 버튼·도구 막대 버튼·기능 목록 어디에도 보이지 않는다.
+ *       그런 기능은 여기에 메서드를 더하고(구현은 src/online), 화면을 그릴 때마다 online이 null인지 보고 항목을 넣거나 뺀다.
+ *       설정값을 {@link Edition#ONLINE}이나 Prefs.INTERNET으로 따로 묻지 않는다.</li>
+ * </ul>
+ */
+public interface Online {
+
+    /** 최신 앱 릴리스를 확인해, 새 버전이 있으면 변경 사항과 다운로드 버튼을 보이고 받아서 설치한다. */
+    void checkForUpdate(Activity activity);
+
+    /**
+     * 이름이 {@code assetPrefix-<버전>.zip}인 최신 팩을 GitHub 릴리스에서 찾아, 확인 창을 거쳐 받으면서 install에 흘려 넣는다.
+     * <ul>
+     *   <li>설치하지 않았으면 (installedVersion이 null): 버전과 크기를 보이고 받을지 묻는다.</li>
+     *   <li>설치했으면: 더 새 팩이 없으면 '이미 최신 버전입니다.'를, 있으면 크기와 함께 업데이트할지 묻는다.</li>
+     * </ul>
+     * install은 백그라운드 스레드에서 불리며 예외를 던지지 않고 결과를 돌려준다. done은 UI 스레드에서 그 결과로 불린다.
+     * 팩을 찾지 못했거나 연결이 실패했거나 사용자가 취소하면 done은 불리지 않고 직접 알린다.
+     *
+     * @param packName         창에 쓰는 팩 이름 (예: "사전 팩", "일본어 언어 팩")
+     * @param installedVersion 설치한 팩의 버전 (설치하지 않았으면 null)
+     */
+    <T> void getPack(Activity activity, String assetPrefix, String packName, String installedVersion,
+                     Function<InputStream, T> install, Consumer<T> done);
+
+    /** 설정 화면이 다시 보일 때 (예: 시스템 설정에서 앱 설치를 허용하고 돌아왔을 때 받아 둔 업데이트를 이어서 설치한다). */
+    default void onResume(Activity activity) {
+    }
+}
