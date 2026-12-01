@@ -29,10 +29,10 @@ public final class TranslateEngines {
         return DEFAULT;
     }
 
-    /** 키(와 지역)를 받을 곳. */
+    /** 키(와 지역)를 받을 곳. Microsoft는 Azure 포털에서 키를 받는 과정을 설명한 블로그 가이드. */
     public static String signupUrl(String engine) {
         return DEEPL.equals(engine) ? "https://www.deepl.com/pro-api"
-                : "https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation";
+                : "https://techtree.tistory.com/283";
     }
 
     /** 지역(Azure 리소스의 위치)을 쓰는 엔진인지. */
