@@ -78,9 +78,7 @@ Build an input system that is truly your own, one that fits you perfectly.
 # 🔒 Privacy
 
 Privacy and security are the core value of a sound input system. NewSwipe does not collect personal information or send it off your device.
-- **NewSwipe** downloads and installs updates, dictionary packs and language packs straight from GitHub (`NewSwipe-*.apk` in the GitHub releases).
-  It connects to GitHub only when you tap one of those buttons in settings, and never sends what you type. Turn off 'Internet access' on the About screen and all online features are hidden; it doesn't use the internet at all.
-- **NewSwipe (Offline)** has no internet permission, so no data is ever sent anywhere (`NewSwipe-Offline-*.apk` in the GitHub releases).
+- **The app has no internet permission, so no data is ever sent anywhere.**
 - Learned words and clipboard history (text and images) are kept only in the app's private storage and are not included in system backups (`allowBackup=false`).
   You can turn off saving or delete everything in Settings.
 - Words are not learned in password and email fields, or in fields that ask apps not to learn (such as incognito mode).

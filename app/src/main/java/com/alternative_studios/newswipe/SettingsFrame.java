@@ -613,45 +613,18 @@ final class SettingsFrame {
      * 점 행렬 제목(Doto, 대문자 40sp)이고, 다른 화면의 이름은 Old Standard TT 30sp 제목색으로 크게 쓴다 (작은 라벨과의 크기 대비가 곧 위계).
      * Nothing OS가 화면 제목에 쓰는 NType 82(세리프)를 라이선스 문제 없는 비슷한 세리프로 대신한 것이다.
      */
-    /** 앱 이름의 영어 문자열 (values/strings.xml). */
-    private static String englishAppName(Context c) {
-        android.content.res.Configuration conf = new android.content.res.Configuration(c.getResources().getConfiguration());
-        conf.setLocale(java.util.Locale.ENGLISH);
-        return c.createConfigurationContext(conf).getString(R.string.app_name);
-    }
-
-    /**
-     * 글자가 한 줄에 다 들어가지 않으면 들어갈 만큼 글자 크기를 줄인다 (예: 'NEWSWIPE (OFFLINE)'은 40sp로는 휴대폰 폭을 넘는다).
-     * 크기는 처음 정한 크기에서만 줄이므로 폭이 다시 넓어지면 원래 크기로 돌아온다.
-     */
-    private static void fitOneLine(TextView t) {
-        float base = t.getTextSize();
-        t.setMaxLines(1);
-        t.addOnLayoutChangeListener((v, l, top, r, b, ol, ot, or, ob) -> {
-            int avail = t.getWidth() - t.getPaddingLeft() - t.getPaddingRight();
-            if (avail <= 0) return;
-            android.graphics.Paint p = new android.graphics.Paint(t.getPaint());
-            p.setTextSize(base);
-            float need = p.measureText(t.getText().toString());
-            float size = need > avail ? (float) Math.floor(base * avail / need) : base;
-            if (Math.abs(size - t.getTextSize()) >= 0.5f) t.post(() -> t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size));
-        });
-    }
-
     private void nothingTitles(LinearLayout titles, TextView titleView, TextView sub) {
         Context c = activity;
         if (title == null) return;
         boolean main = activity.getString(R.string.app_name).equals(title);
-        // 메인 화면의 앱 이름은 앱 언어와 관계없이 영어 이름으로 쓴다 (Doto에는 라틴 대문자만 있다: 'NewSwipe (오프라인)' → 'NEWSWIPE (OFFLINE)').
-        String upper = (main ? englishAppName(c) : title).toUpperCase(java.util.Locale.ROOT);
+        String upper = title.toUpperCase(java.util.Locale.ROOT);
         titleView.setTextColor(Nothing.display);
         if (main && Nothing.dotCovers(upper)) {
             titleView.setText(upper);
             titleView.setTypeface(Nothing.dot(c));
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40);
             titleView.setLetterSpacing(0f);   // 지침: Doto는 좁은 자간 (글자 사이는 글꼴의 한 점 간격 그대로)
-            titleView.setContentDescription(title);   // 읽어 줄 때는 앱 언어의 이름
-            fitOneLine(titleView);
+            titleView.setContentDescription(title);
         } else {
             titleView.setTypeface(Nothing.serif(c));
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
