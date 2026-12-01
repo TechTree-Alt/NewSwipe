@@ -4747,8 +4747,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     /**
-     * 키보드의 짧은 알림. 시스템 토스트는 NewSwipe 앱 화면이 앞에 없으면 대부분 보이지 않아, 키보드 창 토큰으로 직접 띄운다
-     * (KeyboardNotice). 자판이 보이면 그 바로 위에, 아니면 화면 아래 끝 가까이에 뜬다.
+     * 키보드의 짧은 알림. 시스템 토스트는 NewSwipe 앱 화면이 앞에 없으면 대부분 보이지 않아 직접 그린다 (KeyboardNotice):
+     * 자판이 보이면 키보드 창 안 자판 바로 위에, 감춰졌으면 키보드 전용 창으로 화면 아래 끝 가까이에.
      */
     private KeyboardNotice notice;
 
@@ -4762,21 +4762,22 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     private void showNotice(CharSequence text, long showMs, boolean speak) {
-        android.view.Window w = getWindow() != null ? getWindow().getWindow() : null;
-        android.os.IBinder token = w != null ? w.getAttributes().token : null;
-        // 자판(도구 막대)이 보이면 그 바로 위에, 아니면 화면 아래 끝 가까이에 띄운다. 키보드 창은 화면 아래 끝까지 그리므로
-        // 창 아래 끝에서 보이는 키보드 묶음(column)의 윗변까지가 알림을 띄울 높이다 (떠 있는 키보드·한 손 모드도 따라간다).
-        int bottom = dpToPx(56);
-        if (isInputViewShown() && root != null && column != null && root.getHeight() > 0 && column.getHeight() > 0) {
-            int[] r = new int[2], c = new int[2];
-            root.getLocationInWindow(r);
-            column.getLocationInWindow(c);
-            bottom = Math.max(dpToPx(56), r[1] + root.getHeight() - Math.round(c[1]) + dpToPx(12));
-        }
         if (notice == null) notice = new KeyboardNotice(this);
-        if (notice.show(w != null ? w.getWindowManager() : null, token, text, bottom, showMs, speak)) return;
-        // 창을 붙이지 못한 기기에서만
-        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+        android.view.Window w = getWindow() != null ? getWindow().getWindow() : null;
+        // 자판이 보이면 키보드 창 안, 보이는 키보드 묶음(column) 바로 위에 그린다 (떠 있는 키보드·한 손 모드도 따라간다).
+        // 외장 키보드로 도구 막대만 보일 때도 그 막대 위에 그린다.
+        if (w != null && isInputViewShown() && column != null && column.isShown() && column.getHeight() > 0
+                && w.getDecorView() instanceof ViewGroup) {
+            ViewGroup decor = (ViewGroup) w.getDecorView();
+            int[] d = new int[2], c = new int[2];
+            decor.getLocationInWindow(d);
+            column.getLocationInWindow(c);
+            if (notice.showOver(decor, c[1] - d[1], text, showMs, speak)) return;
+        }
+        // 자판이 감춰졌으면 (외장 키보드로 타자를 칠 때) 키보드 전용 대화 창으로 화면 아래 끝 가까이에 띄운다.
+        android.os.IBinder token = w != null ? w.getAttributes().token : null;
+        if (notice.showWindow(w != null ? w.getWindowManager() : null, token, text, dpToPx(56), showMs, speak)) return;
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();   // 창을 붙이지 못한 기기에서만
     }
 
     private int dpToPx(int dp) {
