@@ -8,4 +8,12 @@
          그 검색어를 보낸다. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <application>
+        <!-- 번역 엔진에 HTTPS로 묻는 일을 키보드와 떨어진 프로세스에서 한다 (online.TranslateService). HTTPS를 쓰면 TLS 등의
+             메모리가 그 프로세스가 끝날 때까지 남으므로, 번역을 잠시 쓰지 않으면 이 프로세스를 끝내 메모리를 돌려준다. -->
+        <service
+            android:name=".online.TranslateService"
+            android:exported="false"
+            android:process=":translate" />
+    </application>
 </manifest>

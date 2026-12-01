@@ -1,6 +1,7 @@
 package com.alternative_studios.newswipe.online;
 
 import android.app.Activity;
+import android.content.Context;
 import android.widget.Toast;
 
 import com.alternative_studios.newswipe.AppTheme;
@@ -26,12 +27,16 @@ public abstract class NetOnline implements Online {
 
     // ---------------------------------------------------------------- 번역
 
+    /**
+     * 키·지역의 형식만 여기서 보고, 실제 호출은 번역 프로세스에 맡긴다 ({@link RemoteTranslator}, {@link TranslateService}):
+     * HTTPS를 한 번 쓰면 그 프로세스에 TLS·연결 풀 등의 메모리가 계속 남으므로 키보드 프로세스에서는 쓰지 않는다.
+     */
     @Override
-    public final Translator translator(String engine, String apiKey, String region) {
-        return translatorFor(engine, apiKey, region);
+    public final Translator translator(Context context, String engine, String apiKey, String region) {
+        return translatorFor(engine, apiKey, region) != null ? new RemoteTranslator(context, engine, apiKey, region) : null;
     }
 
-    /** 엔진과 키로 번역 엔진을 만든다. 키(나 지역)가 비었거나 형식이 맞지 않으면 null. */
+    /** 엔진과 키로 (이 프로세스에서 HTTPS를 쓰는) 번역 엔진을 만든다. 키(나 지역)가 비었거나 형식이 맞지 않으면 null. 번역 프로세스에서 쓴다. */
     static Translator translatorFor(String engine, String apiKey, String region) {
         if (TranslateEngines.DEEPL.equals(engine)) {
             String key = DeepLRequests.clean(apiKey);
