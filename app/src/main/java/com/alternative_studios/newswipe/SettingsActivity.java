@@ -5311,11 +5311,13 @@ public final class SettingsActivity extends Activity {
         ilp.bottomMargin = Ui.dp(this, 20);
         if (!Metro.on) about.addView(icon, ilp);   // Metro: 꾸밈 그림 없이 글과 버튼만 (콘텐츠 우선)
 
+        // Google Play에서 설치했으면: Play 스토어의 NewSwipe 페이지를 연다 (업데이트는 Play가 한다. 판과 상관없이).
         // 온라인 판: GitHub에서 새 버전을 확인해 변경 사항과 함께 보이고 받아 설치한다.
         // 오프라인 판(또는 인터넷 연결을 끔): 최신 앱 릴리스 페이지를 연다 (사전 팩 릴리스는 'Latest'로 표시하지 않으므로 앱 릴리스가 열린다).
         about.addView(button(L.t("업데이트 확인하기", "Check for updates"), v -> {
             Online online = Edition.online(prefs);
-            if (online != null) online.checkForUpdate(this);
+            if (installedFromPlay()) openPlayStore();
+            else if (online != null) online.checkForUpdate(this);
             else openUrl(SOURCE_URL + "/releases/latest");
         }));
         about.addView(button(L.t("개인정보 처리방침", "Privacy policy"), v -> openSection(PRIVACY)));
@@ -5526,6 +5528,32 @@ public final class SettingsActivity extends Activity {
         @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
         @Override public void setColorFilter(android.graphics.ColorFilter cf) { paint.setColorFilter(cf); }
         @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    private static final String PLAY_STORE = "com.android.vending";
+
+    /** Google Play 스토어에서 설치한 앱인지 (설치한 앱이 Play 스토어). 알 수 없으면 false. */
+    @SuppressWarnings("deprecation")   // Android 10 이하에는 getInstallSourceInfo가 없다
+    private boolean installedFromPlay() {
+        try {
+            PackageManager pm = getPackageManager();
+            String installer = Build.VERSION.SDK_INT >= 30
+                    ? pm.getInstallSourceInfo(getPackageName()).getInstallingPackageName()
+                    : pm.getInstallerPackageName(getPackageName());
+            return PLAY_STORE.equals(installer);
+        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Play 스토어 앱에서 NewSwipe 페이지를 연다. Play 스토어 앱이 없으면 웹 브라우저로 Play 웹 페이지를 연다. */
+    private void openPlayStore() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + getPackageName()))
+                    .setPackage(PLAY_STORE));
+        } catch (android.content.ActivityNotFoundException e) {
+            openUrl("https://play.google.com/store/apps/details?id=" + getPackageName());
+        }
     }
 
     private void openUrl(String url) {
