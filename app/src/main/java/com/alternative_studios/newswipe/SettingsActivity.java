@@ -5337,11 +5337,55 @@ public final class SettingsActivity extends Activity {
         about.addView(button(L.t("소스 코드", "Source code"), v -> openUrl(SOURCE_URL)));
         about.addView(button(L.t("문의", "Contact"), v -> openUrl(ISSUES_URL)));
         about.addView(hallOfFameButton());
+        about.addView(button(L.t("메모리 사용량", "Memory usage"), v -> showMemoryReport()));
 
         if (Edition.ONLINE) addInternetAccess();
 
         LinearLayout app = section(L.t("앱 아이콘", "App icon"));
         app.addView(launcherToggle());
+    }
+
+    /**
+     * 정보 '메모리 사용량': 키보드 프로세스가 어디에 메모리를 쓰는지 (ADB 없이 보도록). 지금 값(이 설정 화면의 몫이 함께 들어간다)과,
+     * 키보드가 내려가 1분이 지났을 때 놓기 전·놓은 뒤에 잰 기록 ({@link MemoryReport}). 같은 앱의 다른 프로세스(번역)도 보인다.
+     */
+    private void showMemoryReport() {
+        java.io.File dir = getFilesDir();
+        new Thread(() -> {
+            MemoryReport.Snapshot now = MemoryReport.measure(L.t("지금 (설정 화면을 연 채)", "Now (with settings open)"));
+            StringBuilder b = new StringBuilder(MemoryReport.format(now));
+            android.app.ActivityManager am = getSystemService(android.app.ActivityManager.class);
+            java.util.List<android.app.ActivityManager.RunningAppProcessInfo> procs = am != null ? am.getRunningAppProcesses() : null;
+            if (procs != null) {
+                for (android.app.ActivityManager.RunningAppProcessInfo p : procs) {
+                    if (p.pid == android.os.Process.myPid() || !p.processName.startsWith(getPackageName() + ":")) continue;
+                    android.os.Debug.MemoryInfo[] mi = am.getProcessMemoryInfo(new int[]{p.pid});
+                    int kb = mi != null && mi.length > 0 ? mi[0].getTotalPss() : 0;
+                    b.append("\n\n").append(L.t("다른 프로세스 ", "Other process ")).append(p.processName.substring(getPackageName().length()))
+                            .append(kb > 0 ? L.t("  합계 ", "  Total ") + MemoryReport.mb(kb) : "");
+                }
+            }
+            java.util.List<MemoryReport.Snapshot> history = MemoryReport.history(dir);
+            b.append("\n\n").append(L.t("키보드가 남긴 기록 (최근 것이 아래)", "Recorded by the keyboard (newest last)"));
+            if (history.isEmpty()) {
+                b.append("\n").append(L.t("아직 없습니다. 키보드를 쓰고 내린 뒤 1분쯤 지나면 남습니다.",
+                        "Nothing yet. It's recorded about a minute after you use and hide the keyboard."));
+            }
+            for (MemoryReport.Snapshot s : history) b.append("\n\n").append(MemoryReport.format(s));
+            String text = b.toString();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                AppTheme.dialogBuilder(this)
+                        .setTitle(L.t("메모리 사용량", "Memory usage"))
+                        .setMessage(text)
+                        .setPositiveButton(L.t("확인", "OK"), null)
+                        .setNeutralButton(L.t("복사", "Copy"), (d, w) -> {
+                            android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
+                            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("NewSwipe memory", text));
+                        })
+                        .show();
+            });
+        }, "NewSwipe-memory").start();
     }
 
     /**
