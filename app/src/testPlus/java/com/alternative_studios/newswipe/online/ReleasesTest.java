@@ -20,7 +20,7 @@ public class ReleasesTest {
     private static Releases.Release release(String tag, String published, String... assets) {
         Releases.Asset[] a = new Releases.Asset[assets.length];
         for (int i = 0; i < assets.length; i++) a[i] = asset(assets[i]);
-        return new Releases.Release(tag, tag, "", "", published, Arrays.asList(a));
+        return new Releases.Release(tag, tag, "", "", "", published, Arrays.asList(a));
     }
 
     @Test

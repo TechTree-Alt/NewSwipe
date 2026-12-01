@@ -31,15 +31,19 @@ public final class Releases {
         }
     }
 
-    /** 릴리스 하나. publishedAt은 ISO 8601(UTC) 문자열이라 문자열 순서가 곧 시간 순서다. */
+    /**
+     * 릴리스 하나. body는 마크다운 원문, bodyHtml은 GitHub가 바꿔 준 HTML(요청했을 때만, 아니면 빈 문자열).
+     * publishedAt은 ISO 8601(UTC) 문자열이라 문자열 순서가 곧 시간 순서다.
+     */
     public static final class Release {
-        public final String tag, name, body, pageUrl, publishedAt;
+        public final String tag, name, body, bodyHtml, pageUrl, publishedAt;
         public final List<Asset> assets;
 
-        public Release(String tag, String name, String body, String pageUrl, String publishedAt, List<Asset> assets) {
+        public Release(String tag, String name, String body, String bodyHtml, String pageUrl, String publishedAt, List<Asset> assets) {
             this.tag = tag == null ? "" : tag;
             this.name = name == null ? "" : name;
             this.body = body == null ? "" : body;
+            this.bodyHtml = bodyHtml == null ? "" : bodyHtml;
             this.pageUrl = pageUrl == null ? "" : pageUrl;
             this.publishedAt = publishedAt == null ? "" : publishedAt;
             this.assets = assets == null ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(assets));

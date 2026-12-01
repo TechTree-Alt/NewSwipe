@@ -34,7 +34,8 @@ final class GitHub {
     /** 'Latest'로 표시된 앱 릴리스 (사전·언어 팩 릴리스는 Latest로 표시하지 않는다). */
     static Releases.Release latestApp() throws IOException {
         try {
-            return release(new JSONObject(getText(API + "/releases/latest")));
+            // full+json: 마크다운 원문(body)과 함께 GitHub가 바꿔 준 HTML(body_html)도 받는다 (변경 사항 창이 웹처럼 그린다).
+            return release(new JSONObject(getText(API + "/releases/latest", "application/vnd.github.full+json")));
         } catch (JSONException e) {
             throw new IOException(L.t("GitHub 응답을 읽지 못했습니다", "Couldn't read GitHub's response"), e);
         }
@@ -43,7 +44,7 @@ final class GitHub {
     /** 최근 릴리스 목록 (팩 릴리스를 찾는 데 쓴다). */
     static List<Releases.Release> recent() throws IOException {
         try {
-            JSONArray a = new JSONArray(getText(API + "/releases?per_page=50"));
+            JSONArray a = new JSONArray(getText(API + "/releases?per_page=50", "application/vnd.github+json"));
             List<Releases.Release> out = new ArrayList<>(a.length());
             for (int i = 0; i < a.length(); i++) {
                 JSONObject r = a.getJSONObject(i);
@@ -69,11 +70,11 @@ final class GitHub {
             }
         }
         return new Releases.Release(r.optString("tag_name", ""), r.optString("name", ""), r.optString("body", ""),
-                r.optString("html_url", ""), r.optString("published_at", ""), assets);
+                r.optString("body_html", ""), r.optString("html_url", ""), r.optString("published_at", ""), assets);
     }
 
-    private static String getText(String url) throws IOException {
-        HttpURLConnection c = open(url, "application/vnd.github+json");
+    private static String getText(String url, String accept) throws IOException {
+        HttpURLConnection c = open(url, accept);
         try (InputStream in = c.getInputStream()) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[16 * 1024];

@@ -5,8 +5,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.webkit.WebView;
 import android.widget.Toast;
 
+import com.alternative_studios.newswipe.AppDialog;
 import com.alternative_studios.newswipe.AppTheme;
 import com.alternative_studios.newswipe.L;
 import com.alternative_studios.newswipe.Online;
@@ -70,10 +72,7 @@ public final class GitHubOnline implements Online {
     /** 릴리스의 변경 사항 (위에서 GitHub에서 받아 온 최신 릴리스의 설명). */
     private void showNotes(Activity activity, Releases.Release r) {
         String version = r.tag.startsWith("v") ? r.tag.substring(1) : r.tag;
-        String notes = Releases.notes(r.body);
-        AppTheme.dialogBuilder(activity)
-                .setTitle(L.t("변경사항 (" + version + ")", "What's new (" + version + ")"))
-                .setMessage(notes.isEmpty() ? L.t("변경 사항 설명이 없습니다.", "No release notes.") : notes)
+        notesDialog(activity, L.t("변경사항 (" + version + ")", "What's new (" + version + ")"), null, r)
                 .setPositiveButton(L.t("확인", "OK"), null)
                 .setNeutralButton(L.t("GitHub에서 보기", "View on GitHub"), (d, w) -> openPage(activity, r.pageUrl))
                 .show();
@@ -86,15 +85,11 @@ public final class GitHubOnline implements Online {
         StringBuilder m = new StringBuilder(L.t("지금 버전 ", "Current version ")).append(current)
                 .append(L.t(" → 새 버전 ", " → New version ")).append(version);
         if (apk != null && apk.size > 0) m.append(String.format(Locale.ROOT, " (%.1fMB)", apk.size / 1048576.0));
-        String notes = Releases.notes(r.body);
-        m.append("\n\n").append(notes.isEmpty() ? L.t("변경 사항 설명이 없습니다.", "No release notes.") : notes);
         if (apk == null) {
-            m.append("\n\n").append(L.t("이 릴리스에는 NewSwipe+ 설치 파일이 없어 GitHub 페이지에서 받아야 합니다.",
+            m.append("\n").append(L.t("이 릴리스에는 NewSwipe+ 설치 파일이 없어 GitHub 페이지에서 받아야 합니다.",
                     "This release has no NewSwipe+ install file, so get it from the GitHub page."));
         }
-        com.alternative_studios.newswipe.AppDialog.Builder b = AppTheme.dialogBuilder(activity)
-                .setTitle(L.t("새 버전이 있습니다", "Update available"))
-                .setMessage(m.toString())
+        AppDialog.Builder b = notesDialog(activity, L.t("새 버전이 있습니다", "Update available"), m.toString(), r)
                 .setNegativeButton(L.t("나중에", "Later"), null);
         if (apk != null) {
             b.setPositiveButton(L.t("다운로드", "Download"), (d, w) -> downloadUpdate(activity, r, apk));
@@ -103,6 +98,21 @@ public final class GitHubOnline implements Online {
             b.setPositiveButton(L.t("GitHub에서 보기", "View on GitHub"), (d, w) -> openPage(activity, r.pageUrl));
         }
         b.show();
+    }
+
+    /**
+     * 변경 사항을 담은 창: GitHub 웹에서처럼 WebView로 그린다 ({@link ReleaseNotesView}). WebView를 쓸 수 없거나 HTML이 없으면
+     * 마크다운 문법을 걷어 낸 글로 보인다.
+     *
+     * @param header 노트 위에 둘 글 (없으면 null)
+     */
+    private static AppDialog.Builder notesDialog(Activity activity, String title, String header, Releases.Release r) {
+        AppDialog.Builder b = AppTheme.dialogBuilder(activity).setTitle(title);
+        WebView web = ReleaseNotesView.create(activity, header, r.bodyHtml);
+        if (web != null) return b.setView(web).setOnDismissListener(d -> ReleaseNotesView.destroy(web));
+        String notes = Releases.notes(r.body);
+        if (notes.isEmpty()) notes = L.t("변경 사항 설명이 없습니다.", "No release notes.");
+        return b.setMessage(header == null ? notes : header + "\n\n" + notes);
     }
 
     /** NewSwipe+ APK를 앱 캐시에 받고 확인한 뒤 설치한다. */
