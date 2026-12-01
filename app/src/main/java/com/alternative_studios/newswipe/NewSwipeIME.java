@@ -6807,7 +6807,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateNote.setClickable(noKey);
         translateClipChip.setVisibility(!note && translateClipText != null ? View.VISIBLE : View.GONE);
         translateSelChip.setVisibility(!note && translateSelectionShown ? View.VISIBLE : View.GONE);
-        translateUndoChip.setVisibility(!note && translateUndo != null ? View.VISIBLE : View.GONE);
+        // 되돌리기 칩은 늘 보이고, 되돌릴 번역이 없으면 흐리게 해 누를 수 없게 한다.
+        translateUndoChip.setVisibility(note ? View.GONE : View.VISIBLE);
+        boolean canUndo = translateUndo != null;
+        translateUndoChip.setEnabled(canUndo);
+        translateUndoChip.setAlpha(canUndo ? 1f : 0.38f);
         translateClipboardChip.setVisibility(note ? View.GONE : View.VISIBLE);
         translateChipGapL.setVisibility(note ? View.GONE : View.VISIBLE);
         translateChipGapR.setVisibility(note ? View.GONE : View.VISIBLE);
@@ -7002,7 +7006,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         Neu.apply(translateUndoChip, theme, theme.key, Ui.chipRadius(this));
         if (theme.metro) translateUndoChip.setPressedInk(theme.onAccent);
         translateUndoChip.setContentDescription(L.t("방금 넣은 번역 되돌리기", "Undo the last translation"));
-        translateUndoChip.setVisibility(View.GONE);
         translateUndoChip.setOnClickListener(v -> {
             feedback.onToolbar();
             undoTranslation();
