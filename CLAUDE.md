@@ -21,9 +21,13 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
 ## 두 판 (NewSwipe / NewSwipe+)
 
 - 한 번 빌드하면 NewSwipe(`standard`, 인터넷 권한 없음)와 NewSwipe+(`plus`)가 함께 나온다. 자세한 것은 BUILDING.md '두 판'.
-- **인터넷을 쓰는 코드는 `app/src/plus`에만 둔다.** 공통 코드(`src/main`)는 `Edition.online(prefs)`가 null이 아닐 때만
-  `Online`을 부르고, null이면 지금처럼 웹 브라우저로 URL을 연다. `src/main`에 네트워크 코드나 `INTERNET` 권한을 넣지 않는다.
-- 키보드(`NewSwipeIME`)는 어느 판에서도 인터넷을 쓰지 않는다.
+- **인터넷을 쓰는 코드는 `app/src/plus`에만 둔다.** `src/main`에 네트워크 코드나 `INTERNET` 권한을 넣지 않는다.
+- **NewSwipe+ 전용 기능(번역, 이미지 검색 등)은 `Edition.online(prefs)` 하나로만 연다.** `Online`에 메서드를 더하고 구현은
+  `src/plus`에 둔다. `Edition.online(prefs)`가 null이면(NewSwipe, 또는 NewSwipe+에서 '인터넷 연결 권한'을 끔) NewSwipe와 똑같아야 한다:
+  NewSwipe+ 전용 기능은 설정 항목·키보드 버튼·도구 막대·기능 목록 어디에도 보이지 않고, NewSwipe에도 있는 기능은 웹 브라우저로 URL을 연다.
+  `Edition.PLUS`나 `Prefs.INTERNET`을 따로 보고 기능을 켜지 않는다 (`Edition.PLUS`는 '인터넷 연결 권한' 섹션처럼 판 자체를 가리는 데만 쓴다).
+- 지금은 키보드(`NewSwipeIME`)가 인터넷을 쓰지 않는다. 키보드에서 인터넷을 쓰는 기능을 넣으면 `src/plus/assets/guide/privacy.txt`(와 `en/`)와
+  '인터넷 연결 권한' 설명을 함께 고친다.
 
 ## 환경
 

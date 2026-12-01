@@ -38,7 +38,7 @@ Robolectric 버전을 올릴 때는 `gradle/libs.versions.toml`의 `robolectric-
 | 판 | flavor | 인터넷 | 업데이트 확인·사전 팩·언어 팩 받기 |
 |---|---|---|---|
 | NewSwipe | `standard` | 권한 없음 | 웹 브라우저로 GitHub 릴리스 페이지를 엽니다 |
-| NewSwipe+ | `plus` | `INTERNET`, `REQUEST_INSTALL_PACKAGES` | GitHub 릴리스에서 바로 받아 설치합니다. 정보 화면의 '인터넷 연결 권한'을 끄면 NewSwipe처럼 동작합니다 |
+| NewSwipe+ | `plus` | `INTERNET`, `REQUEST_INSTALL_PACKAGES` | GitHub 릴리스에서 바로 받아 설치합니다. 정보 화면의 '인터넷 연결 권한'을 끄면 NewSwipe+ 전용 기능도 모두 숨고 NewSwipe와 똑같이 동작합니다 |
 
 - 인터넷을 쓰는 코드는 모두 `app/src/plus`에 있습니다 (`online/`: GitHub API, 받기 진행 창, APK 설치). 공통 코드는 `Online` 인터페이스와
   판마다 하나씩 있는 `Edition`(`src/standard`, `src/plus`)으로만 부르므로, NewSwipe APK에는 인터넷 코드도 권한도 들어가지 않습니다.

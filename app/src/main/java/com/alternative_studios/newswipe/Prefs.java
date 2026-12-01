@@ -201,8 +201,8 @@ public final class Prefs {
      */
     public static final String FLOAT_PER_SCREEN = "float_per_screen";
     /**
-     * 정보 '인터넷 연결 권한' (NewSwipe+에만 보임, 기본 켜짐). 끄면 NewSwipe+도 NewSwipe처럼 인터넷을 쓰지 않고,
-     * 업데이트·팩은 웹 브라우저로 릴리스 페이지를 연다 ({@link Edition#online}).
+     * 정보 '인터넷 연결 권한' (NewSwipe+에만 보임, 기본 켜짐). 끄면 NewSwipe+도 NewSwipe와 똑같이 동작한다: NewSwipe+ 전용 기능은
+     * 모두 숨고 인터넷을 쓰지 않으며, 업데이트·팩은 웹 브라우저로 릴리스 페이지를 연다. 직접 읽지 말고 {@link Edition#online}으로 묻는다.
      */
     public static final String INTERNET = "internet";
     /** 화면마다 떠 있는 키보드를 켰는지: 이 말 + {@link #floatScreen}. */

@@ -7,9 +7,16 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * 인터넷을 쓰는 기능. NewSwipe+(plus 판)에만 구현이 있고, NewSwipe(standard 판)에는 인터넷 권한도 이 구현도 없다.
- * {@link Edition#online}이 null이면 (NewSwipe이거나, NewSwipe+에서 '인터넷 연결 권한'을 껐으면) 공통 코드는
- * 지금처럼 웹 브라우저로 릴리스 페이지를 연다.
+ * NewSwipe+ 전용 기능 (인터넷을 쓰는 기능). NewSwipe+(plus 판)에만 구현이 있고, NewSwipe(standard 판)에는 인터넷 권한도 이 구현도 없다.
+ *
+ * <p>NewSwipe+ 전용 기능은 하나의 관문 {@link Edition#online}으로만 연다. 이것이 null이면 (NewSwipe이거나, NewSwipe+에서
+ * '인터넷 연결 권한'을 껐으면) NewSwipe와 똑같이 보이고 동작해야 한다:
+ * <ul>
+ *   <li>NewSwipe에도 있는 기능(업데이트 확인, 사전·언어 팩 받기)은 지금처럼 웹 브라우저로 릴리스 페이지를 연다.</li>
+ *   <li>NewSwipe+에만 있는 기능(앞으로 넣을 번역, 이미지 검색 등)은 설정 항목, 키보드의 버튼·도구 막대 버튼·기능 목록 어디에도 보이지 않는다.
+ *       그런 기능은 여기에 메서드를 더하고(구현은 src/plus), 화면을 그릴 때마다 online이 null인지 보고 항목을 넣거나 뺀다.
+ *       설정값을 {@link Edition#PLUS}나 Prefs.INTERNET으로 따로 묻지 않는다.</li>
+ * </ul>
  */
 public interface Online {
 

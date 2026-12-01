@@ -5022,17 +5022,18 @@ public final class SettingsActivity extends Activity {
     }
 
     /**
-     * 정보 '인터넷 연결 권한' (NewSwipe+에만). 끄면 NewSwipe+도 NewSwipe처럼 인터넷을 쓰지 않는다:
-     * 업데이트 확인·사전 팩·언어 팩 받기가 GitHub 페이지를 웹 브라우저로 여는 것으로 돌아간다. 버튼 이름도 바뀌므로 화면을 다시 그린다.
+     * 정보 '인터넷 연결 권한' (NewSwipe+에만). 끄면 NewSwipe+도 NewSwipe와 똑같다: NewSwipe+ 전용 기능은 모두 숨고
+     * ({@link Edition#online}이 null), 업데이트 확인·사전 팩·언어 팩 받기는 GitHub 페이지를 웹 브라우저로 연다.
+     * 보이는 항목과 버튼 이름이 바뀌므로 화면을 다시 그린다 (설정 검색 목록도 따로 모은다: searchCacheStamp).
      */
     private void addInternetAccess() {
         LinearLayout net = section(L.t("인터넷 연결 권한", "Internet access"));
         net.addView(toggle(L.t("인터넷 연결 허용", "Allow internet access"),
-                L.t("업데이트 확인, 사전 팩 받기, 언어 팩 받기를 누르면 GitHub에서 바로 받아 설치합니다. "
-                        + "끄면 NewSwipe처럼 인터넷을 쓰지 않고 웹 브라우저로 GitHub 페이지를 엽니다. 키보드는 이 설정과 관계없이 인터넷을 쓰지 않습니다.",
-                        "Check for updates, Get dictionary pack and Get language packs download and install directly from GitHub. "
-                                + "When off, NewSwipe+ works like NewSwipe without the internet and opens the GitHub page in your web browser. "
-                                + "The keyboard never uses the internet, whatever this setting."),
+                L.t("NewSwipe+ 전용 기능을 쓰고, 업데이트와 사전·언어 팩을 GitHub에서 바로 받아 설치합니다. "
+                        + "끄면 NewSwipe+ 전용 기능을 모두 숨기고 NewSwipe처럼 인터넷을 전혀 쓰지 않습니다. 업데이트와 팩은 웹 브라우저로 GitHub 페이지를 열어 받습니다.",
+                        "Turns on NewSwipe+ features and downloads and installs updates, dictionary packs and language packs straight from GitHub. "
+                                + "When off, all NewSwipe+ features are hidden and NewSwipe+ works like NewSwipe, without the internet at all. "
+                                + "Updates and packs open the GitHub page in your web browser instead."),
                 prefs.internet(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.INTERNET, on).apply();
                     recreateQuietly(false);
