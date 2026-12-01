@@ -39,6 +39,10 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.alternative_studios.newswipe.clipboard.ClipImageProvider;
+import com.alternative_studios.newswipe.imagesearch.ImageFiles;
+import com.alternative_studios.newswipe.imagesearch.ImagePanel;
+import com.alternative_studios.newswipe.imagesearch.ImageSearch;
+import com.alternative_studios.newswipe.imagesearch.ImageSearchEngines;
 import com.alternative_studios.newswipe.clipboard.ClipImages;
 import com.alternative_studios.newswipe.clipboard.ClipboardHistory;
 import com.alternative_studios.newswipe.clipboard.ClipboardPanel;
@@ -412,7 +416,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return !(Prefs.LANGUAGE.equals(key) || Prefs.RECENT_EMOJI.equals(key) || Prefs.PINNED_EMOJI.equals(key)
                 || Prefs.CLIPBOARD_HISTORY.equals(key) || Prefs.CLIPBOARD_IMAGES.equals(key) || Prefs.CLIPBOARD_SENSITIVE.equals(key) || Prefs.CLIPBOARD_CLOSE_ON_USE.equals(key) || Prefs.CLIPBOARD_SPLIT_PINNED.equals(key) || Prefs.CLIPBOARD_CHIP.equals(key) || Prefs.isClipboardLimitKey(key) || Prefs.AUTO_CAP.equals(key)
                 || Prefs.DOUBLE_SPACE_PERIOD.equals(key) || Prefs.CONFIRM_LEARNED_DELETE.equals(key)
-                || Prefs.ONE_HAND_LAST.equals(key) || Prefs.ENGLISH_FIELDS.equals(key)
+                || Prefs.ONE_HAND_LAST.equals(key) || Prefs.ENGLISH_FIELDS.equals(key) || Prefs.IMAGE_SEARCH_ENGINE.equals(key)
                 || key.startsWith(Prefs.HW_PREFIX)   // 외장 키보드 설정은 키를 누를 때 읽는다
                 || key.contains(Prefs.FLOAT_POS_PREFIX));   // 떠 있는 키보드 자리는 끌기를 마칠 때 바로 반영한다
     }
@@ -434,6 +438,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         searchIo.shutdownNow();   // 남은 검색은 보여 줄 곳이 없다
         translateLatest = 0;   // 보내려고 기다리던 번역도 보내지 않는다
         translateIo.shutdownNow();
+        releaseImages();
         if (feedback != null) feedback.release();
         super.onDestroy();
     }
@@ -444,6 +449,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (level >= TRIM_MEMORY_BACKGROUND && panel != PANEL_EMOJI && panel != PANEL_SEARCH) {
             searchWaiting = false;
             releaseEmoji();
+            if (panel != PANEL_IMAGES) releaseImages();
             if (!isInputViewShown()) {
                 Neu.trimCache();   // 그림자 비트맵은 다시 그릴 때 필요한 것만 굽는다
                 if (keyboard != null) keyboard.trimShadows();   // 조이스틱에 파인 키의 그림자도
@@ -694,6 +700,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         textEditPanel = null;
         messageView = null;
         if (panel == PANEL_TRANSLATE) closeTranslate();   // 넣어 둔 번역문을 확정한다 (새 화면은 자판으로 시작한다)
+        releaseImages();   // 예전 화면의 결과 창 (새 화면은 자판으로 시작한다)
         panel = PANEL_KEYBOARD;
         toolbarHeight = toolbarHeightPx();
 
@@ -1113,6 +1120,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         // 번역 버튼 (온라인 기능): 밀기 기능은 없다 (밀면 도구 막대를 민 것으로 본다).
         translateButton = toolButton(Icons.TRANSLATE, L.t("번역", "Translate"), v -> toggleTranslate());
         bar.addView(translateButton);
+        // 이미지 검색 버튼 (온라인 기능): 번역 버튼처럼 밀기 기능은 없다.
+        imageSearchButton = toolButton(Icons.IMAGE_SEARCH, L.t("이미지 검색", "Image search"), v -> toggleImageSearch());
+        bar.addView(imageSearchButton);
         toolSpacer = new View(this);
         bar.addView(toolSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
         // 방금 복사한 내용 칩은 빈 공간 자리에 뜬다 (도구 버튼은 그대로 둔다).
@@ -1171,6 +1181,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             case ToolbarButtons.FLOAT: return floatButton;
             case ToolbarButtons.TEXT_EDIT: return textEditButton;
             case ToolbarButtons.TRANSLATE: return translateButton;
+            case ToolbarButtons.IMAGE_SEARCH: return imageSearchButton;
             default: return hideButton;
         }
     }
@@ -1633,7 +1644,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         // (이모지 창 맨 위 줄과 같다).
         IconButton back = new IconButton(this, Icons.BACK, theme.text, theme.keyPressed, L.t("이모지로 돌아가기", "Back to emoji"));
         searchBack = back;
-        back.setOnClickListener(v -> showPanel(PANEL_EMOJI));
+        // 이미지 검색에서는 자판으로, 이모지 검색에서는 이모지 창으로 돌아간다.
+        back.setOnClickListener(v -> showPanel(searchImages ? PANEL_KEYBOARD : PANEL_EMOJI));
         bar.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 44), ViewGroup.LayoutParams.MATCH_PARENT));
         // 검색창은 이모지 창 맨 위 줄의 검색창과 같은 모양이다: 돋보기 아이콘과 글자, 칩과 같은 높이의 둥근 바탕.
         searchPill = new LinearLayout(this);
@@ -1651,6 +1663,20 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         searchText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         searchText.setPadding(Ui.dp(this, 6), 0, 0, 0);
         searchPill.addView(searchText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        // 이미지 검색: 검색창 오른쪽 끝의 엔진 이름. 누르면 다른 엔진으로 바꾸고, 결과를 보는 중이면 그 엔진으로 다시 찾는다.
+        searchEngineChip = new TextView(this);
+        searchEngineChip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        searchEngineChip.setTextColor(theme.accent);
+        searchEngineChip.setGravity(Gravity.CENTER);
+        searchEngineChip.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 2), 0);
+        searchEngineChip.setBackground(Ui.keyPress(theme.keyPressed, null, Ui.chipRadius(this)));
+        searchEngineChip.setOnClickListener(v -> switchImageEngine());
+        searchEngineChip.setVisibility(View.GONE);
+        searchPill.addView(searchEngineChip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // 이미지 검색 결과를 보는 중에 검색창을 누르면 검색어를 고친다 (자판이 다시 나온다).
+        searchPill.setOnClickListener(v -> {
+            if (panel == PANEL_IMAGES) openImageSearch(imageQuery);
+        });
         LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(0, Ui.chipHeight(this, toolbarHeightPx()), 1f);
         pillLp.leftMargin = Ui.dp(this, 2);
         pillLp.rightMargin = Ui.dp(this, 2);
@@ -2617,6 +2643,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         finishComposingOnLeave();
         if (searchText != null) searchText.setCaretActive(false);   // 내려가 있는 동안 깜빡이며 다시 그리지 않게
         super.onFinishInputView(finishingInput);
+        if (panel == PANEL_IMAGES) showPanel(PANEL_KEYBOARD);   // 내려가 있는 동안 미리보기를 붙잡지 않는다
         if (keyboard != null) keyboard.cancelAll();
         keyboardTouching = false;   // 손을 떼는 이벤트 없이 끝났을 수 있다
         if (emojiPanel != null) emojiPanel.dismissTones();
@@ -2928,6 +2955,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             searchComposing = "";
         }
         if (p != PANEL_TRANSLATE && panel == PANEL_TRANSLATE) closeTranslate();
+        if (p != PANEL_IMAGES && panel == PANEL_IMAGES) closeImageResults();
         if (p != PANEL_KEYBOARD && p != PANEL_SEARCH && !(p == PANEL_TRANSLATE && panel == PANEL_TRANSLATE)) commitComposing();
         if (p != PANEL_TEXT_EDIT) editSelecting = false;   // 선택 모드는 텍스트 편집 창 안에서만 쓴다
         // 텍스트 편집 창에서 연 클립보드 창은 닫으면 텍스트 편집 창으로 돌아간다.
@@ -2939,8 +2967,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         topSlot.setVisibility(full || (p == PANEL_KEYBOARD && toolbarGone()) ? View.GONE : View.VISIBLE);
         refreshToolbarVisibility();
         onAutofillChipsChanged();   // 자판이 아닌 화면에서는 칩 줄을 가린다
-        searchBar.setVisibility(p == PANEL_SEARCH ? View.VISIBLE : View.GONE);
-        resultScroll.setVisibility(p == PANEL_SEARCH ? View.VISIBLE : View.GONE);
+        searchBar.setVisibility(p == PANEL_SEARCH || p == PANEL_IMAGES ? View.VISIBLE : View.GONE);
+        resultScroll.setVisibility(p == PANEL_SEARCH && !searchImages ? View.VISIBLE : View.GONE);
+        if (imagePanel != null) imagePanel.setVisibility(p == PANEL_IMAGES ? View.VISIBLE : View.GONE);
         if (p == PANEL_TRANSLATE && was != PANEL_TRANSLATE) openTranslate();
         // 창을 열며 조합 중인 글자를 확정했을 수 있다: 그 커서 소식을 사용자가 입력란을 누른 것으로 보지 않는다.
         if ((p == PANEL_TRANSLATE || p == PANEL_SEARCH) && was != p) barEditAt = SystemClock.uptimeMillis();
@@ -2987,8 +3016,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             textEditPanel.setRepeatTiming(prefs.deletePressMs(), 1000L / Math.max(1, prefs.deleteRepeatRate()));
             EditorInfo editInfo = getCurrentInputEditorInfo();
             if (editInfo != null) textEditPanel.setEnterIcon(enterIcon(editInfo));
+        } else if (p == PANEL_IMAGES) {
+            ensureImagePanel();
+            imagePanel.setVisibility(View.VISIBLE);
+            updateSearch();   // 검색창에 검색어를 커서 없이 보인다
         } else if (p == PANEL_SEARCH) {
             // 이모지 이름은 한글·영어로만 찾으므로 일본어·중국어에서는 검색창에만 영어 자판을 쓴다.
+            // (이미지 검색도 검색창의 글자는 한글·영어 자판으로 친다: 일본어·중국어 변환은 입력란에만 쓴다.)
             if (cjkLang != null) setLayoutKind(KeyboardLayout.ENGLISH);
             else if (!lettersLayout()) setLayoutKind(lettersKind());
             keyboard.setEnterIcon(Icons.SEARCH);
@@ -3010,7 +3044,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (theme.metro && was != p) {
             // Metro UI: 새로 연 창이 스위블(가로축으로 젖혀졌다 서는 움직임)로 들어온다.
             View shown = p == PANEL_EMOJI ? emojiPanel : p == PANEL_CLIPBOARD ? clipPanel
-                    : p == PANEL_TEXT_EDIT ? textEditPanel
+                    : p == PANEL_TEXT_EDIT ? textEditPanel : p == PANEL_IMAGES ? imagePanel
                     // 이모지 검색·번역 줄을 닫을 때는 자판이 그대로 보이던 채라 움직이지 않는다.
                     : p == PANEL_KEYBOARD && was != PANEL_SEARCH && was != PANEL_TRANSLATE ? keyboard : null;
             if (shown != null) Metro.swivelIn(shown);
@@ -3076,7 +3110,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         boolean barOnly = toolbarOnlyNow();
         // 번역 줄 아래에 클립보드 창을 열었으면 자판과 칩 줄 자리를 클립보드 창이 쓴다 (전체 높이는 그대로).
         boolean translateClip = translateClipOpen && panel == PANEL_TRANSLATE;
-        keyboard.setVisibility(full || barOnly || translateClip ? View.GONE : View.VISIBLE);
+        keyboard.setVisibility(full || barOnly || translateClip || panel == PANEL_IMAGES ? View.GONE : View.VISIBLE);
         // '자판 아래에 두기'에서는 도구 막대를 맨 아래 키 줄 바로 밑에 붙이고, 자판의 아래쪽 여백은 도구 막대 밑으로 옮긴다
         // (전체 높이는 그대로다). 도구 막대가 안 보이거나 자판이 없으면 여백은 자판에 그대로 둔다.
         int padB = Ui.dp(this, padPrefs().padBottomDp());
@@ -3101,7 +3135,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 topSlot.setLayoutParams(slp);
             }
         }
-        int h = barOnly ? 0 : (full ? keyboardHeight : kbH) - gap - gapTop + (full ? barSlotHeight() : 0)
+        int h = barOnly && panel != PANEL_IMAGES ? 0 : (full ? keyboardHeight : kbH) - gap - gapTop + (full ? barSlotHeight() : 0)
                 + (translateClip ? translateStripHeight() : 0);
         ViewGroup.LayoutParams lp = content.getLayoutParams();
         if (lp != null && lp.height != h) {
@@ -3112,8 +3146,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (clipPanel != null) setHeight(clipPanel, translateClip ? h : keyboardHeight + barSlotHeight());
         if (translateChips != null && panel == PANEL_TRANSLATE) translateChips.setVisibility(translateClip ? View.GONE : View.VISIBLE);
         if (textEditPanel != null) setHeight(textEditPanel, keyboardHeight + barSlotHeight());
+        if (imagePanel != null) setHeight(imagePanel, h);   // 결과는 자판 자리를 쓴다 (외장 키보드로 도구 막대만 보일 때도)
         // 자판 위에 도구 막대가 있으면 키 미리보기가 그 위까지 올라갈 수 있다 (아래에 두었거나 껐으면 자판 안에서 멈춘다).
-        keyboard.setOverflowTop(panel == PANEL_SEARCH ? toolbarHeight + resultStripHeight()
+        keyboard.setOverflowTop(panel == PANEL_SEARCH ? toolbarHeight + (searchImages ? 0 : resultStripHeight())
                 : panel == PANEL_TRANSLATE ? toolbarHeight + translateStripHeight()
                 : toolbarGone() || prefs.toolbarBottom() ? 0 : barSlotHeight());
     }
@@ -3981,7 +4016,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             return;
         }
         commitComposing();
-        if (panel == PANEL_SEARCH) return;
+        if (panel == PANEL_SEARCH) {
+            if (searchImages) runImageSearch();
+            return;
+        }
         if (translateTyping() && translateEnter()) return;
         EditorInfo ei = getCurrentInputEditorInfo();
         InputConnection ic = getCurrentInputConnection();
@@ -6282,6 +6320,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     @Override
     public void onEmojiSearch() {
+        searchImages = false;
         composer.reset();
         search.setLength(0);
         searchComposing = "";
@@ -6312,6 +6351,12 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     private void updateSearch() {
         if (searchText == null) return;
+        if (searchEngineChip != null) searchEngineChip.setVisibility(searchImages ? View.VISIBLE : View.GONE);
+        if (searchImages) {
+            updateImageSearchBar();
+            return;
+        }
+        searchBack.setContentDescription(L.t("이모지로 돌아가기", "Back to emoji"));
         String q = search + searchComposing;
         if (q.isEmpty()) {
             searchText.setText(korean ? L.t("이모지 검색 (한글)", "Search emoji (Korean)") : "Search emoji (English)");
@@ -6428,6 +6473,188 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return t;
     }
 
+    // ---------------------------------------------------------------- 이미지 검색 (온라인 기능)
+
+    /*
+     * 이미지 검색: 도구 막대의 이미지 검색 버튼을 누르면 도구 막대 자리에 검색창이 뜨고 (이모지 검색창과 같은 줄·같은 버퍼:
+     * search·searchComposing, searchImages가 켜짐), 엔터를 누르면 자판 자리에 결과 격자가 뜬다 (PANEL_IMAGES, ImagePanel).
+     * 결과를 누르면 원본을 받아 (받지 못하면 미리보기) 입력란에 바로 붙여 넣고 자판으로 돌아간다. 입력란이 이미지를 받지 않으면
+     * 클립보드 이미지처럼 시스템 클립보드에 담는다 (pasteImageUri). 검색어는 고른 엔진(덕덕고 기본, 구글)에만 보낸다.
+     * 결과 창을 닫으면 미리보기·검색(구글의 숨은 WebView)을 모두 놓는다. Edition.online이 있을 때만 쓴다 (Prefs.toolAvailable).
+     */
+
+    private static final int PANEL_IMAGES = 6;
+
+    private IconButton imageSearchButton;
+    /** 검색창(PANEL_SEARCH)이 이모지가 아니라 이미지를 찾는지. PANEL_IMAGES에서도 켜져 있다. */
+    private boolean searchImages;
+    /** 검색창 오른쪽 끝의 엔진 칩 (이미지 검색에서만 보인다). */
+    private TextView searchEngineChip;
+    /** 결과 격자 (처음 찾을 때 만든다). */
+    private ImagePanel imagePanel;
+    /** 지금 결과 창이 쓰는 검색 (결과 창을 닫으면 놓는다). */
+    private ImageSearch imageSearch;
+    /** 결과를 보이고 있는 검색어. */
+    private String imageQuery = "";
+    /** 고른 이미지를 받을 때마다 올린다. 받는 동안 창을 닫거나 다른 이미지를 고르면 늦게 온 것은 붙여 넣지 않는다. */
+    private int imagePickSeq;
+
+    /** 도구 막대의 이미지 검색 버튼. */
+    private void toggleImageSearch() {
+        if ((panel == PANEL_SEARCH && searchImages) || panel == PANEL_IMAGES) {
+            showPanel(PANEL_KEYBOARD);
+            return;
+        }
+        if (Edition.online(prefs) == null) return;   // 버튼이 보이지 않지만 만일을 위해
+        if (getCurrentInputConnection() == null || getCurrentInputEditorInfo() == null) return;
+        openImageSearch("");
+    }
+
+    /** 검색창을 연다 (query: 처음부터 들어 있을 검색어. 결과에서 검색어를 고칠 때). */
+    private void openImageSearch(String query) {
+        commitComposing();   // 입력란에 조합 중인 글자는 입력란에 확정한다 (검색창으로 가져가지 않는다)
+        composer.reset();
+        hadComposing = false;
+        searchImages = true;
+        search.setLength(0);
+        search.append(query);
+        searchComposing = "";
+        showPanel(PANEL_SEARCH);
+    }
+
+    /** 검색창에서 엔터: 결과 창을 열고 찾는다. 검색어가 비었으면 아무것도 하지 않는다. */
+    private void runImageSearch() {
+        String q = (search + searchComposing).trim();
+        if (q.isEmpty()) return;
+        imageQuery = q;
+        showPanel(PANEL_IMAGES);
+        startImageSearch();
+    }
+
+    /** 지금 엔진으로 imageQuery를 찾는다 (지난 검색은 놓는다). */
+    private void startImageSearch() {
+        Online online = Edition.online(prefs);
+        if (online == null || imagePanel == null) {
+            showPanel(PANEL_KEYBOARD);
+            return;
+        }
+        closeImageSearch();
+        imageSearch = online.imageSearch(this, prefs.imageSearchEngine());
+        imagePanel.search(imageSearch, imageQuery);
+    }
+
+    /** 검색창의 엔진 칩: 다른 엔진으로 바꾸고 기억한다. 결과를 보는 중이면 바로 다시 찾는다. */
+    private void switchImageEngine() {
+        feedback.onToolbar();
+        prefs.setImageSearchEngine(ImageSearchEngines.other(prefs.imageSearchEngine()));
+        updateSearch();
+        if (panel == PANEL_IMAGES) startImageSearch();
+    }
+
+    /** 이미지 검색창(과 결과 창의 검색어 줄)을 그린다. */
+    private void updateImageSearchBar() {
+        boolean typing = panel == PANEL_SEARCH;
+        String q = typing ? search + searchComposing : imageQuery;
+        if (q.isEmpty()) {
+            searchText.setText(L.t("이미지 검색", "Search images"));
+            searchText.setTextColor(theme.hint);
+        } else {
+            searchText.setText(q);
+            searchText.setTextColor(theme.text);
+        }
+        searchText.setEmpty(q.isEmpty());
+        searchText.setCaretActive(typing);
+        searchBack.setContentDescription(L.t("자판으로 돌아가기", "Back to keyboard"));
+        String engine = ImageSearchEngines.name(prefs.imageSearchEngine());
+        searchEngineChip.setText(engine);
+        searchEngineChip.setContentDescription(L.t("검색 엔진: " + engine + " (눌러서 바꾸기)", "Search engine: " + engine + " (tap to change)"));
+    }
+
+    private void ensureImagePanel() {
+        if (imagePanel != null) return;
+        imagePanel = new ImagePanel(this, theme, new ImagePanel.Listener() {
+            @Override
+            public void onImagePicked(ImageSearch.Result result) {
+                pickImage(result);
+            }
+
+            @Override
+            public void onImagePress() {
+                feedback.onKey(null);
+            }
+        });
+        content.addView(imagePanel, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, keyboardHeight));
+    }
+
+    /** 결과 창을 닫는다: 진행 중인 검색·받기를 버리고 미리보기를 놓는다 (격자 뷰는 다음에 다시 쓴다). */
+    private void closeImageResults() {
+        imagePickSeq++;
+        if (imagePanel != null) imagePanel.clear();
+        closeImageSearch();
+    }
+
+    private void closeImageSearch() {
+        if (imageSearch != null) imageSearch.close();
+        imageSearch = null;
+    }
+
+    /** 결과 창과 그 스레드까지 놓는다 (화면을 다시 만들 때, 메모리가 모자랄 때, 끝날 때). */
+    private void releaseImages() {
+        closeImageResults();
+        if (imagePanel != null) {
+            imagePanel.release();
+            if (content != null) content.removeView(imagePanel);
+            imagePanel = null;
+        }
+    }
+
+    /**
+     * 고른 이미지를 받아 붙여 넣는다. 원본을 받지 못하거나 모르는 형식이면 미리보기를 넣는다.
+     * 입력란이 받는 형식으로 맞추고 (예: WebP를 받지 않으면 PNG), 너무 크면 줄인다 (ImageFiles).
+     */
+    private void pickImage(ImageSearch.Result r) {
+        ImageSearch s = imageSearch;
+        if (s == null || imagePanel == null) return;
+        final EditorInfo ei = getCurrentInputEditorInfo();
+        final int seq = ++imagePickSeq;
+        imagePanel.setBusy(r);
+        try {
+            searchIo.execute(() -> {
+                String[] saved = saveImage(s, r, ei);
+                main.post(() -> {
+                    if (seq != imagePickSeq || panel != PANEL_IMAGES) return;
+                    imagePanel.setBusy(null);
+                    if (saved == null) {
+                        Toast.makeText(this, L.t("이미지를 받지 못했습니다. 다른 이미지를 골라 보세요.", "Couldn't download the image. Try another one."),
+                                Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    pasteImageUri(ClipImageProvider.uri(this, saved[0], saved[1]), saved[1]);
+                    showPanel(PANEL_KEYBOARD);
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            // 서비스가 끝나는 중
+        }
+    }
+
+    /** 이미지를 받아 파일로 둔다 (백그라운드). {파일 이름, 형식}, 받지 못하면 null. */
+    private String[] saveImage(ImageSearch s, ImageSearch.Result r, EditorInfo ei) {
+        for (String url : r.image.equals(r.thumb) ? new String[]{r.thumb} : new String[]{r.image, r.thumb}) {
+            try {
+                byte[] data = s.fetch(url, ImageFiles.MAX_BYTES);
+                String mime = ImageFiles.sniff(data);
+                if (mime == null) continue;   // 이미지가 아니다 (오류 페이지 등) 또는 모르는 형식
+                String out = ImageFiles.target(mime, m -> acceptsContent(ei, m));
+                if (out == null) out = mime;   // 바로 받지 않는 입력란: 클립보드에 원래 형식으로 담는다
+                return new String[]{ImageFiles.save(this, data, mime, out), out};
+            } catch (java.io.IOException | RuntimeException ignored) {
+                // 다음 주소(미리보기)로
+            }
+        }
+        return null;
+    }
+
     // ---------------------------------------------------------------- 번역 (온라인 기능)
 
     /*
@@ -6529,9 +6756,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return panel == PANEL_SEARCH || translateTyping();
     }
 
-    /** 도구 막대 자리에 이모지 검색줄·번역 줄이 떠 있는지 (입력이 어디로 가든). */
+    /** 도구 막대 자리에 이모지·이미지 검색줄·번역 줄이 떠 있는지 (입력이 어디로 가든). */
     private boolean barShown() {
-        return panel == PANEL_SEARCH || panel == PANEL_TRANSLATE;
+        return panel == PANEL_SEARCH || panel == PANEL_TRANSLATE || panel == PANEL_IMAGES;
     }
 
     /** 번역 줄의 원문 칸에 입력하는 중인지 (입력란을 누르면 입력이 입력란으로 가고 원문은 회색이 된다). */
@@ -7257,27 +7484,35 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             refreshClipboard();
             return;
         }
-        Uri uri = ClipImageProvider.uri(this, item.text, item.mime);
+        if (pasteImageUri(ClipImageProvider.uri(this, item.text, item.mime), item.mime)
+                && clipChipImageMime != null && item.text.equals(primaryClipImageId())) {
+            dismissClipChip();
+        }
+    }
+
+    /**
+     * 이 앱이 건네는 이미지(ClipImageProvider 주소)를 붙여 넣는다. 입력란이 그 형식을 받으면 바로 넣고 true,
+     * 받지 않으면 시스템 클립보드에 담아 앱의 붙여넣기 메뉴로 넣을 수 있게 하고 false.
+     */
+    private boolean pasteImageUri(Uri uri, String mime) {
         InputConnection ic = getCurrentInputConnection();
-        if (ic != null && acceptsContent(getCurrentInputEditorInfo(), item.mime)) {
+        if (ic != null && acceptsContent(getCurrentInputEditorInfo(), mime)) {
             commitComposing();
-            InputContentInfo info = new InputContentInfo(uri, new ClipDescription(L.t("이미지", "Image"), new String[]{item.mime}));
-            if (ic.commitContent(info, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)) {
-                if (clipChipImageMime != null && item.text.equals(primaryClipImageId())) dismissClipChip();
-                return;
-            }
+            InputContentInfo info = new InputContentInfo(uri, new ClipDescription(L.t("이미지", "Image"), new String[]{mime}));
+            if (ic.commitContent(info, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)) return true;
         }
         if (clipboard != null) {
             try {
                 clipboard.setPrimaryClip(ClipData.newUri(getContentResolver(), L.t("이미지", "Image"), uri));
                 Toast.makeText(this, L.t("이 입력란은 이미지를 바로 받지 않아 클립보드에 담았습니다. 앱의 붙여넣기 메뉴로 넣어 보세요.", "This field doesn't accept images directly, so the image was copied to the clipboard. Try pasting it from the app's paste menu."),
                         Toast.LENGTH_LONG).show();
-                return;
+                return false;
             } catch (RuntimeException ignored) {
                 // 클립보드에 넣지 못하면 아래 안내
             }
         }
         Toast.makeText(this, L.t("이 입력란에는 이미지를 붙여 넣을 수 없습니다", "Images can't be pasted into this field"), Toast.LENGTH_SHORT).show();
+        return false;
     }
 
     private static boolean acceptsContent(EditorInfo info, String mime) {

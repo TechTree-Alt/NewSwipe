@@ -214,6 +214,10 @@ public final class Prefs {
     public static final String TOOL_TEXT_EDIT = "tool_text_edit";   // 도구 막대의 텍스트 편집 버튼
     /** 도구 막대의 번역 버튼 (온라인 기능. 기본 감춤: 번역 엔진의 API 키를 처음 저장할 때 켠다). */
     public static final String TOOL_TRANSLATE = "tool_translate";
+    /** 도구 막대의 이미지 검색 버튼 (온라인 기능). */
+    public static final String TOOL_IMAGE_SEARCH = "tool_image_search";
+    /** 이미지 검색 (온라인 기능): 검색 엔진 (ImageSearchEngines: 덕덕고 기본, 구글). 검색창의 엔진 칩으로도 바꾼다. */
+    public static final String IMAGE_SEARCH_ENGINE = "image_search_engine";
     /** 번역 (온라인 기능): 번역 엔진 (TranslateEngines: Microsoft Translator 기본, DeepL). 키는 엔진마다 TranslateKey에 둔다. */
     public static final String TRANSLATE_ENGINE = "translate_engine";
     /** 번역 (온라인 기능): 내 언어·번역할 언어 (TranslateLanguages의 코드). */
@@ -911,7 +915,7 @@ public final class Prefs {
         // 클립보드 및 이모지: 메인 화면의 따로 된 메뉴.
         MENU_KEYS.put("clipemoji", keys(CLIPBOARD_HISTORY, CLIPBOARD_IMAGES, CLIPBOARD_SENSITIVE, CLIPBOARD_CLOSE_ON_USE, CLIPBOARD_SPLIT_PINNED, CLIPBOARD_CHIP,
                 CLIPBOARD_MAX_ITEMS, CLIPBOARD_MAX_IMAGES, CLIPBOARD_EXPIRE_HOURS, CLIPBOARD_MAX_PINNED,
-                SELECTION_CHIPS, EMOJI_SIZE, EMOJI_SUGGEST));
+                SELECTION_CHIPS, EMOJI_SIZE, EMOJI_SUGGEST, IMAGE_SEARCH_ENGINE));
         // 번역 (온라인 기능): 메인 화면의 따로 된 메뉴. API 키는 설정 파일 밖(TranslateKey)이라 되돌리지 않는다.
         MENU_KEYS.put("translate", keys(TRANSLATE_ENGINE, TRANSLATE_MINE, TRANSLATE_THEIRS, TRANSLATE_MODE));
         MENU_KEYS.put("words", keys(SHORTCUTS_ENABLED, SUGGEST_WORDS, SUGGEST_FULL_BAR, SUGGEST_SPACE, PREDICT_NEXT, AUTO_CORRECT, LEARN_WORDS,
@@ -939,7 +943,7 @@ public final class Prefs {
             SYMBOL_GLOBE_KEY, CURSOR_KEY_MODE};
     /** 도구 막대 버튼 사용자화 화면의 값. */
     private static final String[] TOOL_BUTTON_VALUES = {TOOL_ORDER, TOOL_CLIPBOARD, TOOL_EMOJI, VOICE_KEY, TOOL_UNDO,
-            TOOL_SETTINGS, TOOL_ONE_HAND, TOOL_FLOAT, TOOL_TEXT_EDIT, TOOL_TRANSLATE, TOOL_HIDE};
+            TOOL_SETTINGS, TOOL_ONE_HAND, TOOL_FLOAT, TOOL_TEXT_EDIT, TOOL_TRANSLATE, TOOL_IMAGE_SEARCH, TOOL_HIDE};
 
     /** 키보드 사용자화의 한 설정 범위: 목록의 되돌리기에 보이는 이름(null이면 보이지 않음)과 그 범위의 값 키·키 앞부분. */
     private static final class EditorScope {
@@ -2238,25 +2242,34 @@ public final class Prefs {
             case com.alternative_studios.newswipe.keyboard.ToolbarButtons.FLOAT: return TOOL_FLOAT;
             case com.alternative_studios.newswipe.keyboard.ToolbarButtons.TEXT_EDIT: return TOOL_TEXT_EDIT;
             case com.alternative_studios.newswipe.keyboard.ToolbarButtons.TRANSLATE: return TOOL_TRANSLATE;
+            case com.alternative_studios.newswipe.keyboard.ToolbarButtons.IMAGE_SEARCH: return TOOL_IMAGE_SEARCH;
             default: return TOOL_HIDE;
         }
     }
 
     public boolean toolShown(String id) {
         if (!toolAvailable(id)) return false;
-        // 떠 있는 키보드·텍스트 편집·번역 버튼은 나중에 생겨, 켜야 보인다.
+        // 떠 있는 키보드·텍스트 편집·번역·이미지 검색 버튼은 나중에 생겨, 켜야 보인다.
         return sp.getBoolean(toolShownKey(id), !com.alternative_studios.newswipe.keyboard.ToolbarButtons.FLOAT.equals(id)
                 && !com.alternative_studios.newswipe.keyboard.ToolbarButtons.TEXT_EDIT.equals(id)
-                && !com.alternative_studios.newswipe.keyboard.ToolbarButtons.TRANSLATE.equals(id));
+                && !com.alternative_studios.newswipe.keyboard.ToolbarButtons.TRANSLATE.equals(id)
+                && !com.alternative_studios.newswipe.keyboard.ToolbarButtons.IMAGE_SEARCH.equals(id));
     }
 
     /**
-     * 이 판·설정에서 쓸 수 있는 버튼인지. 번역 버튼은 온라인 기능이라 {@link Edition#online}이 null이면(오프라인 판, 인터넷 연결을 끔)
+     * 이 판·설정에서 쓸 수 있는 버튼인지. 번역·이미지 검색 버튼은 온라인 기능이라 {@link Edition#online}이 null이면(오프라인 판, 인터넷 연결을 끔)
      * 도구 막대에도, 도구 막대 버튼 사용자화 목록에도 없다.
      */
     public boolean toolAvailable(String id) {
-        return !com.alternative_studios.newswipe.keyboard.ToolbarButtons.TRANSLATE.equals(id) || Edition.online(this) != null;
+        return !com.alternative_studios.newswipe.keyboard.ToolbarButtons.isOnline(id) || Edition.online(this) != null;
     }
+
+    /** 이미지 검색 엔진 (모르는 값이면 기본 엔진: 덕덕고). */
+    public String imageSearchEngine() {
+        return com.alternative_studios.newswipe.imagesearch.ImageSearchEngines.orDefault(sp.getString(IMAGE_SEARCH_ENGINE, null));
+    }
+
+    public void setImageSearchEngine(String engine) { sp.edit().putString(IMAGE_SEARCH_ENGINE, engine).apply(); }
 
     /** 번역 엔진 (모르는 값이면 기본 엔진). */
     public String translateEngine() {

@@ -12,12 +12,12 @@ import java.util.List;
 public final class ToolbarButtons {
     public static final String CLIPBOARD = "clipboard", EMOJI = "emoji", VOICE = "voice", UNDO = "undo",
             SETTINGS = "settings", HIDE = "hide", ONE_HAND = "onehand", FLOAT = "float", TEXT_EDIT = "textedit",
-            TRANSLATE = "translate";
+            TRANSLATE = "translate", IMAGE_SEARCH = "imagesearch";
     /** 기본 배치. */
-    public static final String[] DEFAULT_LEFT = {CLIPBOARD, EMOJI, VOICE, UNDO, TEXT_EDIT, TRANSLATE};
+    public static final String[] DEFAULT_LEFT = {CLIPBOARD, EMOJI, VOICE, UNDO, TEXT_EDIT, TRANSLATE, IMAGE_SEARCH};
     public static final String[] DEFAULT_RIGHT = {ONE_HAND, FLOAT, SETTINGS, HIDE};
-    /** 모든 버튼. 번역 버튼은 온라인 기능이라 판·설정에 따라 쓸 수 없을 수 있다 (Prefs.toolAvailable). */
-    public static final String[] ALL = {CLIPBOARD, EMOJI, VOICE, UNDO, TEXT_EDIT, TRANSLATE, ONE_HAND, FLOAT, SETTINGS, HIDE};
+    /** 모든 버튼. 번역·이미지 검색 버튼은 온라인 기능이라 판·설정에 따라 쓸 수 없을 수 있다 (Prefs.toolAvailable). */
+    public static final String[] ALL = {CLIPBOARD, EMOJI, VOICE, UNDO, TEXT_EDIT, TRANSLATE, IMAGE_SEARCH, ONE_HAND, FLOAT, SETTINGS, HIDE};
 
     private ToolbarButtons() {
     }
@@ -35,6 +35,7 @@ public final class ToolbarButtons {
             case FLOAT: return L.t("떠 있는 키보드 버튼", "Floating keyboard button");
             case TEXT_EDIT: return L.t("텍스트 편집 버튼", "Text editing button");
             case TRANSLATE: return L.t("번역 버튼", "Translate button");
+            case IMAGE_SEARCH: return L.t("이미지 검색 버튼", "Image search button");
             default: return id;
         }
     }
@@ -49,6 +50,7 @@ public final class ToolbarButtons {
             case FLOAT: return L.t("누르면 키보드를 화면 위에 띄우고, 다시 누르면 원래대로 돌아옵니다.", "Tap to float the keyboard over the screen; tap again to dock it.");
             case TEXT_EDIT: return L.t("커서 이동·선택·복사·붙여넣기 버튼이 모인 텍스트 편집 창을 엽니다.", "Opens the text editing panel with buttons to move the cursor, select, copy and paste.");
             case TRANSLATE: return L.t("번역 줄을 엽니다. 친 글을 번역해 입력란에 넣습니다 (Microsoft Translator나 DeepL의 API 키가 필요합니다).", "Opens the translation bar. What you type is translated and put into the field (needs a Microsoft Translator or DeepL API key).");
+            case IMAGE_SEARCH: return L.t("도구 막대 자리에 이미지 검색창을 엽니다. 검색어를 치고 엔터를 누르면 자판 자리에 결과가 뜨고, 이미지를 누르면 입력란에 붙여 넣습니다 (덕덕고·구글).", "Opens an image search box in place of the toolbar. Type a search and press Enter to see results in place of the keys; tap an image to paste it into the field (DuckDuckGo or Google).");
             default: return null;
         }
     }
@@ -64,6 +66,7 @@ public final class ToolbarButtons {
             case FLOAT: return Icons.FLOAT;
             case TEXT_EDIT: return Icons.TEXT_EDIT;
             case TRANSLATE: return Icons.TRANSLATE;
+            case IMAGE_SEARCH: return Icons.IMAGE_SEARCH;
             default: return Icons.HIDE;
         }
     }
@@ -90,6 +93,11 @@ public final class ToolbarButtons {
 
     public static String join(String[] left, String[] right) {
         return String.join(",", left) + "|" + String.join(",", right);
+    }
+
+    /** 인터넷을 쓰는 버튼인지 ({@link com.alternative_studios.newswipe.Edition#online}이 없으면 쓸 수 없다). */
+    public static boolean isOnline(String id) {
+        return TRANSLATE.equals(id) || IMAGE_SEARCH.equals(id);
     }
 
     public static boolean isKnown(String id) {

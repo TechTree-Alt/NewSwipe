@@ -1,7 +1,9 @@
 package com.alternative_studios.newswipe;
 
 import android.app.Activity;
+import android.content.Context;
 
+import com.alternative_studios.newswipe.imagesearch.ImageSearch;
 import com.alternative_studios.newswipe.translate.Translator;
 
 import java.io.InputStream;
@@ -17,7 +19,7 @@ import java.util.function.Function;
  * '인터넷 연결 권한'을 껐으면) 오프라인 판과 똑같이 보이고 동작해야 한다:
  * <ul>
  *   <li>오프라인 판에도 있는 기능(업데이트 확인, 사전·언어 팩 받기)은 웹 브라우저로 릴리스 페이지를 연다.</li>
- *   <li>온라인 판에만 있는 기능(번역, 앞으로 넣을 이미지 검색 등)은 설정 항목, 키보드의 버튼·도구 막대 버튼·기능 목록 어디에도 보이지 않는다.
+ *   <li>온라인 판에만 있는 기능(번역, 이미지 검색 등)은 설정 항목, 키보드의 버튼·도구 막대 버튼·기능 목록 어디에도 보이지 않는다.
  *       그런 기능은 여기에 메서드를 더하고(구현은 src/internet), 화면을 그릴 때마다 online이 null인지 보고 항목을 넣거나 뺀다.
  *       설정값을 {@link Edition#ONLINE}이나 Prefs.INTERNET으로 따로 묻지 않는다.</li>
  * </ul>
@@ -53,6 +55,12 @@ public interface Online {
      * @param region Microsoft Translator 리소스의 지역 (예: "koreacentral". 전역 리소스면 ""). 다른 엔진은 쓰지 않는다.
      */
     Translator translator(String engine, String apiKey, String region);
+
+    /**
+     * 이미지 검색 ({@link com.alternative_studios.newswipe.imagesearch.ImageSearchEngines}: 덕덕고 기본, 구글).
+     * 검색 한 번마다 만들고 다 쓰면 {@link ImageSearch#close}한다. 화면 스레드에서 부른다 (구글은 보이지 않는 WebView를 쓴다).
+     */
+    ImageSearch imageSearch(Context context, String engine);
 
     /** 설정 화면이 다시 보일 때 (예: 시스템 설정에서 앱 설치를 허용하고 돌아왔을 때 받아 둔 업데이트를 이어서 설치한다). */
     default void onResume(Activity activity) {

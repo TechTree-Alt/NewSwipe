@@ -30,6 +30,7 @@ import com.alternative_studios.newswipe.suggest.CorrectionMemory;
 import com.alternative_studios.newswipe.suggest.DictionaryPack;
 import com.alternative_studios.newswipe.suggest.UsageHistory;
 import com.alternative_studios.newswipe.suggest.UserDictionary;
+import com.alternative_studios.newswipe.imagesearch.ImageSearchEngines;
 import com.alternative_studios.newswipe.translate.TranslateEngines;
 import com.alternative_studios.newswipe.translate.TranslateKey;
 import com.alternative_studios.newswipe.translate.TranslateLanguages;
@@ -4959,6 +4960,33 @@ public final class SettingsActivity extends Activity {
         LinearLayout emoji = section(L.t("이모지", "Emoji"));
         emoji.addView(emojiSizeRow());
         emoji.addView(toggle(L.t("이모지 추천", "Emoji suggestions"), L.t("이모지 창을 열면 커서 앞 12단어와 뒤 6단어에 맞는 이모지를 보여 줍니다.", "When you open the emoji panel, shows emoji that match the text around the cursor (12 words before, 6 after)."), Prefs.EMOJI_SUGGEST, prefs.emojiSuggest()));
+
+        // 이미지 검색 (온라인 기능): Edition.online이 없으면(오프라인 판, 인터넷 연결을 끔) 항목이 없다.
+        if (Edition.online(prefs) != null) buildImageSearch();
+    }
+
+    /** 이미지 검색 엔진. 키보드 검색창의 엔진 칩으로도 바꾼다 (같은 설정). */
+    private void buildImageSearch() {
+        LinearLayout images = section(L.t("이미지 검색", "Image search"));
+        String engine = prefs.imageSearchEngine();
+        String[] engines = ImageSearchEngines.ALL;
+        String[] names = new String[engines.length];
+        for (int i = 0; i < engines.length; i++) names[i] = ImageSearchEngines.name(engines[i]);
+        SettingsWidgets.ValueRow[] row = new SettingsWidgets.ValueRow[1];
+        row[0] = widgets.dropdownRow(L.t("검색 엔진", "Search engine"), ImageSearchEngines.name(engine), v -> {
+            String now = prefs.imageSearchEngine();
+            DropdownMenu.of(v, names, java.util.Arrays.asList(engines).indexOf(now))
+                    .defaultIndex(java.util.Arrays.asList(engines).indexOf(ImageSearchEngines.DEFAULT))
+                    .show(i -> {
+                        prefs.setImageSearchEngine(engines[i]);
+                        row[0].set(names[i]);
+                    });
+        });
+        images.addView(row[0].view);
+        images.addView(note(L.t("도구 막대의 이미지 검색 버튼을 누르면 도구 막대 자리에 검색창이 뜹니다. 검색어를 치고 엔터를 누르면 자판 자리에 결과가 뜨고, 이미지를 누르면 입력란에 붙여 넣습니다. 검색창 오른쪽 끝의 엔진 이름을 눌러도 엔진을 바꿀 수 있습니다. "
+                        + "덕덕고는 결과를 바로 받아 가볍습니다. 구글은 결과 페이지를 보이지 않는 웹 화면으로 열어 읽으므로 조금 더 느리고 메모리를 더 씁니다. 두 엔진 모두 세이프서치를 켜고 검색합니다.",
+                "Tap the image search button on the toolbar to open a search box in its place. Type a search and press Enter to see results in place of the keys, then tap an image to paste it into the field. You can also switch engines by tapping the engine name at the end of the search box. "
+                        + "DuckDuckGo returns results directly and is lightweight. Google opens its results page in a hidden web view to read it, so it's a little slower and uses more memory. Both engines search with SafeSearch on.")));
     }
 
     // ---------------------------------------------------------------- 번역 (온라인 기능)
@@ -5340,8 +5368,8 @@ public final class SettingsActivity extends Activity {
     private void addInternetAccess() {
         LinearLayout net = section(L.t("인터넷 연결 권한", "Internet access"));
         net.addView(toggle(L.t("인터넷 연결 허용", "Allow internet access"),
-                L.t("NewSwipe가 인터넷에 접속하도록 허용합니다 (사전·언어 팩 받기, 키보드의 번역 등). 끄면 인터넷 접속이 필요한 모든 기능이 꺼지고, 어떤 인터넷 접속도 사용하지 않게 합니다.",
-                        "Allows NewSwipe to access the internet (downloading dictionary and language packs, translation in the keyboard and more). When off, every feature that needs internet access is turned off, and no internet access is used at all."),
+                L.t("NewSwipe가 인터넷에 접속하도록 허용합니다 (사전·언어 팩 받기, 키보드의 번역·이미지 검색 등). 끄면 인터넷 접속이 필요한 모든 기능이 꺼지고, 어떤 인터넷 접속도 사용하지 않게 합니다.",
+                        "Allows NewSwipe to access the internet (downloading dictionary and language packs, translation and image search in the keyboard and more). When off, every feature that needs internet access is turned off, and no internet access is used at all."),
                 prefs.internet(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.INTERNET, on).apply();
                     recreateQuietly(false);
