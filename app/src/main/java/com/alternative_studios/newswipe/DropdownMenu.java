@@ -28,6 +28,7 @@ import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.alternative_studios.newswipe.ui.Metro;
@@ -40,7 +41,8 @@ import java.util.function.IntConsumer;
 import java.util.function.ObjIntConsumer;
 
 /**
- * 항목이 몇 개뿐인 고르기(6개 이하)를 대화상자 대신 누른 줄 위에 펼치는 드롭다운 목록 (맨 윗 항목이 누른 줄을 덮는다).
+ * 고르기를 대화상자 대신 누른 줄 위에 펼치는 드롭다운 목록 (맨 윗 항목이 누른 줄을 덮는다). 항목이 많아 화면에 다 들어가지 않으면
+ * 화면 높이에 맞춘 상자 안에서 스크롤하고, 고른 항목이 보이게 스크롤해 둔 채로 연다.
  *
  * <ul>
  * <li>기본: Material 3 메뉴. 카드보다 한 단계 높은 면의 둥근 상자(16dp)가 그림자로 떠 있고, 누른 줄의 오른쪽 끝(지금 값
@@ -424,7 +426,17 @@ final class DropdownMenu {
     // ---------------------------------------------------------------- 기본·Neumorphism: 떠 있는 목록
 
     private void showPopup() {
-        LinearLayout box = list();
+        // 항목들은 스크롤 틀 안에 둔다: 언어 목록처럼 항목이 많아 화면에 다 들어가지 않으면 그 틀의 높이를 화면에 맞춰 줄이고 스크롤한다.
+        LinearLayout items = list();
+        ScrollView scroll = new ScrollView(c);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        scroll.addView(items, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        box.addView(scroll, slp);
         int radius;
         if (Metro.on) {
             // 끼워 넣을 수 없는 자리(세로 줄이 아닌 부모)의 Metro: 같은 ListPicker 모양으로 띄운다.
@@ -466,6 +478,16 @@ final class DropdownMenu {
         box.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int h = box.getMeasuredHeight();
+        // 화면(위아래 여백 제외)보다 길면 스크롤 틀의 높이를 줄여 그 안에서 스크롤한다.
+        int maxH = frame.height() - margin * 2;
+        boolean scrolls = h > maxH;
+        if (scrolls) {
+            slp.height = Math.max(dp(96), maxH - box.getPaddingTop() - box.getPaddingBottom());
+            scroll.setLayoutParams(slp);
+            box.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            h = box.getMeasuredHeight();
+        }
 
         // 자리: 누른 줄의 오른쪽 끝(지금 값)에 맞추고, 맨 윗 항목이 누른 줄을 덮도록 (두 줄의 세로 가운데를 맞춘다).
         // 화면 아래가 모자라면 그만큼 위로 올린다.
@@ -500,6 +522,19 @@ final class DropdownMenu {
         });
         popup.setOnDismissListener(this::finish);
         menu = box;
+        if (scrolls && selected >= 0) {
+            // 고른 항목이 보이게 (틀 가운데쯤으로) 스크롤해 둔다.
+            // 창이 처음 배치된 뒤에 한 번 (그 전에는 높이를 모른다).
+            View sel = rows[selected];
+            scroll.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                @Override
+                public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                    if (scroll.getHeight() == 0) return;
+                    scroll.removeOnLayoutChangeListener(this);
+                    scroll.scrollTo(0, Math.max(0, sel.getTop() - (scroll.getHeight() - sel.getHeight()) / 2));
+                }
+            });
+        }
         popup.showAtLocation(anchor.getRootView(), Gravity.TOP | Gravity.START, x - win[0] - pad, y - win[1] - pad);
         enter(w);
     }
