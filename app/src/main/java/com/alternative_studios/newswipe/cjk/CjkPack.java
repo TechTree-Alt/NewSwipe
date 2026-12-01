@@ -16,7 +16,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * 일본어·중국어 변환 팩. 앱에는 엔진만 들어 있고, 사전은 사용자가 파일로 받아 실험실에서 가져온다 (앱은 인터넷을 쓰지 않는다).
+ * 일본어·중국어 언어 팩(변환 사전). 앱에는 엔진만 들어 있고, 사전은 사용자가 파일로 받아 실험실 '추가 언어 입력'에서 설치한다 (앱은 인터넷을 쓰지 않는다).
  * 팩이 없으면 그 언어의 자판을 켤 수 없다. zip 하나에 다음을 담는다 (dict/build/build_cjk_pack.py가 만든다).
  * <ul>
  *   <li>{@code manifest.properties} (필수, UTF-8): format, lang=ja|zh, name, version, description, license,
@@ -31,9 +31,19 @@ public final class CjkPack {
     static final String MANIFEST = "manifest.properties", DICT = "convert.bin", LICENSE = "LICENSE.txt";
     static final long MAX_DICT = 48L << 20, MAX_TEXT = 256L << 10;
 
-    public static final class InvalidPackException extends IOException {
+    public static class InvalidPackException extends IOException {
         InvalidPackException(String message) {
             super(message);
+        }
+    }
+
+    /** 일본어·중국어가 아닌 언어의 팩 (lang은 팩에 적힌 언어, 예: 한국어 사전 팩이면 "ko"). */
+    public static final class OtherLanguageException extends InvalidPackException {
+        public final String lang;
+
+        OtherLanguageException(String lang, String message) {
+            super(message);
+            this.lang = lang;
         }
     }
 
@@ -124,19 +134,23 @@ public final class CjkPack {
                 copyLimited(z, new File(into, name), max);
             }
         } catch (java.util.zip.ZipException ex) {
-            throw new InvalidPackException(L.t("사전 팩(zip) 파일이 아닙니다", "Not a dictionary pack (zip) file"));
+            throw new InvalidPackException(L.t("언어 팩(zip) 파일이 아닙니다", "Not a language pack (zip) file"));
         }
-        if (!manifest) throw new InvalidPackException(L.t("사전 팩 정보(" + MANIFEST + ")가 없습니다", "Missing pack info (" + MANIFEST + ")"));
-        if (!dict) throw new InvalidPackException(L.t("변환 사전(" + DICT + ")이 없습니다", "Missing conversion dictionary (" + DICT + ")"));
+        if (!manifest) throw new InvalidPackException(L.t("언어 팩 정보(" + MANIFEST + ")가 없습니다", "Missing pack info (" + MANIFEST + ")"));
         Properties p = readProperties(new File(into, MANIFEST));
+        // 언어를 먼저 본다: 다른 언어의 팩(한국어 사전 팩 등)은 담긴 파일이 달라, 부른 쪽이 그 언어로 설치할 수 있게 알린다.
+        String lang = p.getProperty("lang", "").trim();
+        if (!supported(lang)) {
+            throw new OtherLanguageException(lang, lang.isEmpty() ? L.t("팩의 언어가 적혀 있지 않습니다", "The pack doesn't say its language")
+                    : L.t("지원하지 않는 언어(" + lang + ")의 팩입니다", "Unsupported language (" + lang + ")"));
+        }
+        if (!dict) throw new InvalidPackException(L.t("변환 사전(" + DICT + ")이 없습니다", "Missing conversion dictionary (" + DICT + ")"));
         int format = parseInt(p.getProperty("format"));
-        if (format <= 0) throw new InvalidPackException(L.t("사전 팩 형식을 알 수 없습니다", "Unknown dictionary pack format"));
+        if (format <= 0) throw new InvalidPackException(L.t("언어 팩 형식을 알 수 없습니다", "Unknown language pack format"));
         if (format > FORMAT) throw new InvalidPackException(L.t("이 버전의 앱이 읽을 수 없는 새 형식입니다. 앱을 업데이트해 주세요", "This format is too new for this version of the app. Please update the app"));
-        String lang = p.getProperty("lang", "");
-        if (!supported(lang)) throw new InvalidPackException(L.t("일본어·중국어 사전 팩이 아닙니다", "Not a Japanese/Chinese dictionary pack"));
         if (expectLang != null && !expectLang.equals(lang)) {
-            throw new InvalidPackException(L.t(languageName(lang) + " 사전 팩입니다. " + languageName(expectLang) + " 팩을 골라 주세요",
-                        "This is a " + languageName(lang) + " dictionary pack. Please choose a " + languageName(expectLang) + " pack"));
+            throw new InvalidPackException(L.t(languageName(lang) + " 언어 팩입니다. " + languageName(expectLang) + " 팩을 골라 주세요",
+                        "This is a " + languageName(lang) + " language pack. Please choose a " + languageName(expectLang) + " pack"));
         }
         String want = p.getProperty("sha256." + DICT, "").trim();
         if (!want.isEmpty() && !want.equalsIgnoreCase(sha256(new File(into, DICT)))) {
@@ -233,7 +247,7 @@ public final class CjkPack {
         try (InputStreamReader r = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8)) {
             p.load(r);
         } catch (IllegalArgumentException e) {
-            throw new InvalidPackException(L.t("사전 팩 정보(" + MANIFEST + ")를 읽지 못했습니다", "Couldn't read the pack info (" + MANIFEST + ")"));
+            throw new InvalidPackException(L.t("언어 팩 정보(" + MANIFEST + ")를 읽지 못했습니다", "Couldn't read the pack info (" + MANIFEST + ")"));
         }
         return p;
     }

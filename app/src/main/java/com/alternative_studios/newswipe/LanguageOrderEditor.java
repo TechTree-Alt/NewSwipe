@@ -113,8 +113,8 @@ final class LanguageOrderEditor {
         if (!available("ja") || !available("zh")) {
             // '실험실'은 강조색 링크: 누르면 설정의 실험실 화면이 열린다.
             String link = L.t("실험실", "Labs");
-            String msg = L.t("일본어·중국어는 설정 › " + link + "에서 사전 팩을 가져와 켜면 여기에 나타납니다.",
-                    "Japanese and Chinese appear here after you import a dictionary pack and turn them on in Settings › " + link + ".");
+            String msg = L.t("일본어·중국어는 설정 › " + link + " › 추가 언어 입력에서 언어 팩을 설치해 켜면 여기에 나타납니다.",
+                    "Japanese and Chinese appear here after you install a language pack and turn them on in Settings › " + link + " › Additional languages.");
             android.text.SpannableString span = new android.text.SpannableString(msg);
             int at = msg.lastIndexOf(link);
             span.setSpan(new android.text.style.ClickableSpan() {
