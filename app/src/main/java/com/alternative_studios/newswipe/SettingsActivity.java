@@ -228,7 +228,7 @@ public final class SettingsActivity extends Activity {
         refreshOneHandPreview();
         refreshEditorPanel();   // 언어 순서·기능키 순서 화면 등에서 돌아왔을 때
         Online online = Edition.online(prefs);
-        if (online != null) online.onResume(this);   // NewSwipe+: 앱 설치를 허용하고 돌아왔으면 받아 둔 업데이트를 설치한다
+        if (online != null) online.onResume(this);   // 온라인 판: 앱 설치를 허용하고 돌아왔으면 받아 둔 업데이트를 설치한다
     }
 
     /**
@@ -1372,7 +1372,7 @@ public final class SettingsActivity extends Activity {
             android.content.pm.PackageInfo info =
                     getPackageManager().getPackageInfo(getPackageName(), 0);
             // 화면 언어가 바뀌면 이름도 바뀌므로 언어마다 따로 모은다.
-            // NewSwipe+에서 인터넷 연결을 켜고 끄면 팩 받기 버튼 이름이 바뀌므로 따로 모은다.
+            // 온라인 판에서 인터넷 연결을 켜고 끄면 팩 받기 버튼 이름이 바뀌므로 따로 모은다.
             return "v" + info.getLongVersionCode() + "-t" + info.lastUpdateTime + "-" + (L.ko() ? "ko" : "en")
                     + (Edition.online(prefs) != null ? "-net" : "");
         } catch (PackageManager.NameNotFoundException e) {
@@ -3201,7 +3201,7 @@ public final class SettingsActivity extends Activity {
         }
         Online online = Edition.online(prefs);
         if (online != null) {
-            // NewSwipe+: 설치하지 않은 언어만 골라 받는다 (받으면 바로 설치되고 자판이 켜진다). 설치한 언어는 언어마다 '업데이트 확인'.
+            // 온라인 판: 설치하지 않은 언어만 골라 받는다 (받으면 바로 설치되고 자판이 켜진다). 설치한 언어는 언어마다 '업데이트 확인'.
             java.util.List<String> missing = new java.util.ArrayList<>();
             for (String lang : langs) {
                 if (com.alternative_studios.newswipe.cjk.CjkPack.installed(getFilesDir(), lang) == null) missing.add(lang);
@@ -3236,7 +3236,7 @@ public final class SettingsActivity extends Activity {
     }
 
     /**
-     * NewSwipe+: 그 언어의 최신 팩을 GitHub에서 찾아 받는다 (설치했으면 새 팩이 있는지 확인하고 업데이트한다).
+     * 온라인 판: 그 언어의 최신 팩을 GitHub에서 찾아 받는다 (설치했으면 새 팩이 있는지 확인하고 업데이트한다).
      * 받으면 설치하고 그 언어의 자판을 켠다.
      *
      * @param installedVersion 설치한 팩의 버전 (설치하지 않았으면 null)
@@ -3370,7 +3370,7 @@ public final class SettingsActivity extends Activity {
     }
 
     /**
-     * 언어 팩 zip(파일이나 NewSwipe+가 받는 중인 것)을 검사해 설치한다. 백그라운드 스레드에서 부른다.
+     * 언어 팩 zip(파일이나 온라인 판이 받는 중인 것)을 검사해 설치한다. 백그라운드 스레드에서 부른다.
      *
      * @param expectLang 이 언어의 팩만 받는다 (null이면 팩에 적힌 언어로 설치한다)
      */
@@ -4136,7 +4136,7 @@ public final class SettingsActivity extends Activity {
         }
 
         LinearLayout about = section(L.t("개인 정보", "Privacy"));
-        about.addView(note(Edition.PLUS
+        about.addView(note(Edition.ONLINE
                 ? L.t("입력과 학습은 모두 기기 안에서만 처리하며 인터넷을 쓰지 않습니다. 비밀번호·이메일 입력란에서는 학습을 하지 않습니다.",
                 "Typing and learning are processed only on your device, without the internet. Nothing is learned on password or email fields.")
                 : L.t("모든 처리는 기기 안에서만 하며 인터넷을 쓰지 않습니다. 비밀번호·이메일 입력란에서는 학습을 하지 않습니다.", "Everything is processed on your device, without the internet. Nothing is learned on password or email fields.")));
@@ -4146,7 +4146,7 @@ public final class SettingsActivity extends Activity {
 
     /**
      * 한국어 사전: 앱에 든 기본 사전 대신 쓸 사전 팩을 가져오거나 지운다. 팩은 사용자가 브라우저로 받은 zip 파일이며
-     * 파일 고르기 창으로 가져온다. NewSwipe+는 '사전 팩 받기'로 GitHub의 최신 팩을 바로 받아 설치한다.
+     * 파일 고르기 창으로 가져온다. 온라인 판은 '사전 팩 받기'로 GitHub의 최신 팩을 바로 받아 설치한다.
      */
     private void buildDictionaryPack() {
         LinearLayout dict = section(L.t("한국어 사전", "Korean dictionary"));
@@ -4170,7 +4170,7 @@ public final class SettingsActivity extends Activity {
         }
         Online online = Edition.online(prefs);
         if (online != null) {
-            // NewSwipe+: 받으면 바로 설치되므로 파일로 가져오기는 두지 않는다. 설치했으면 같은 자리에서 새 팩이 있는지 확인한다.
+            // 온라인 판: 받으면 바로 설치되므로 파일로 가져오기는 두지 않는다. 설치했으면 같은 자리에서 새 팩이 있는지 확인한다.
             dict.addView(button(info == null ? L.t("사전 팩 받기", "Get dictionary pack") : L.t("업데이트 확인", "Check for updates"),
                     v -> online.getPack(this, DictionaryPack.RELEASE_NAME, L.t("사전 팩", "dictionary pack"), info == null ? null : info.version,
                             this::installDictionaryPack, this::onDictionaryPackInstalled)));
@@ -4229,7 +4229,7 @@ public final class SettingsActivity extends Activity {
         }).start();
     }
 
-    /** 사전 팩 zip(파일이나 NewSwipe+가 받는 중인 것)을 검사해 설치한다. 백그라운드 스레드에서 부른다. */
+    /** 사전 팩 zip(파일이나 온라인 판이 받는 중인 것)을 검사해 설치한다. 백그라운드 스레드에서 부른다. */
     private PackResult installDictionaryPack(java.io.InputStream in) {
         try {
             DictionaryPack.Info info = DictionaryPack.install(in, getApplicationContext().getFilesDir());
@@ -5023,8 +5023,8 @@ public final class SettingsActivity extends Activity {
         ilp.bottomMargin = Ui.dp(this, 20);
         if (!Metro.on) about.addView(icon, ilp);   // Metro: 꾸밈 그림 없이 글과 버튼만 (콘텐츠 우선)
 
-        // NewSwipe+: GitHub에서 새 버전을 확인해 변경 사항과 함께 보이고 받아 설치한다.
-        // NewSwipe: 최신 앱 릴리스 페이지를 연다 (사전 팩 릴리스는 'Latest'로 표시하지 않으므로 앱 릴리스가 열린다).
+        // 온라인 판: GitHub에서 새 버전을 확인해 변경 사항과 함께 보이고 받아 설치한다.
+        // 오프라인 판(또는 인터넷 연결을 끔): 최신 앱 릴리스 페이지를 연다 (사전 팩 릴리스는 'Latest'로 표시하지 않으므로 앱 릴리스가 열린다).
         about.addView(button(L.t("업데이트 확인하기", "Check for updates"), v -> {
             Online online = Edition.online(prefs);
             if (online != null) online.checkForUpdate(this);
@@ -5036,22 +5036,22 @@ public final class SettingsActivity extends Activity {
         about.addView(button(L.t("문의", "Contact"), v -> openUrl(ISSUES_URL)));
         about.addView(hallOfFameButton());
 
-        if (Edition.PLUS) addInternetAccess();
+        if (Edition.ONLINE) addInternetAccess();
 
         LinearLayout app = section(L.t("앱 아이콘", "App icon"));
         app.addView(launcherToggle());
     }
 
     /**
-     * 정보 '인터넷 연결 권한' (NewSwipe+에만). 끄면 NewSwipe+도 NewSwipe와 똑같다: NewSwipe+ 전용 기능은 모두 숨고
+     * 정보 '인터넷 연결 권한' (온라인 판에만). 끄면 온라인 판도 오프라인 판과 똑같다: 온라인 기능은 모두 숨고
      * ({@link Edition#online}이 null), 업데이트 확인·사전 팩·언어 팩 받기는 GitHub 페이지를 웹 브라우저로 연다.
      * 보이는 항목과 버튼 이름이 바뀌므로 화면을 다시 그린다 (설정 검색 목록도 따로 모은다: searchCacheStamp).
      */
     private void addInternetAccess() {
         LinearLayout net = section(L.t("인터넷 연결 권한", "Internet access"));
         net.addView(toggle(L.t("인터넷 연결 허용", "Allow internet access"),
-                L.t("NewSwipe+가 인터넷에 접속하도록 허용합니다. 끄면 인터넷 접속이 필요한 모든 기능이 꺼지고, 어떤 인터넷 접속도 사용하지 않게 합니다.",
-                        "Allows NewSwipe+ to access the internet. When off, every feature that needs internet access is turned off, and no internet access is used at all."),
+                L.t("NewSwipe가 인터넷에 접속하도록 허용합니다. 끄면 인터넷 접속이 필요한 모든 기능이 꺼지고, 어떤 인터넷 접속도 사용하지 않게 합니다.",
+                        "Allows NewSwipe to access the internet. When off, every feature that needs internet access is turned off, and no internet access is used at all."),
                 prefs.internet(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.INTERNET, on).apply();
                     recreateQuietly(false);

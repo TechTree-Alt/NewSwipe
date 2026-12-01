@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- NewSwipe+의 이름. src/main/res의 같은 이름 문자열을 덮는다 (런처·키보드 목록·설정 화면 제목·정보 화면). -->
-<resources>
-    <string name="app_name">NewSwipe+</string>
-    <string name="subtype_label">NewSwipe+ (Korean · English)</string>
-</resources>

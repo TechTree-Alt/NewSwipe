@@ -1,4 +1,4 @@
-NewSwipe does not collect personal information or send it off your device. The app has no internet permission at all, so what you type technically cannot be sent anywhere. The only permission this app requests is vibration, for key vibration.
+NewSwipe (Offline) does not collect personal information or send it off your device. The app has no internet permission at all, so what you type technically cannot be sent anywhere. The only permission this app requests is vibration, for key vibration.
 
 ## Information stored on your device
 For keyboard features, the information below is kept in on-device storage that only this app can read. It is deleted when you uninstall the app.
@@ -18,7 +18,7 @@ On password and email fields, word suggestions, autocorrect and word learning ar
 ## Deleting it yourself
 · Learned words: one by one in 'Suggestions, learning & autofill > View learned words', or all at once with 'Delete all learned words' (Korean typing history is deleted too). You can also long-press a word on the suggestion bar to delete it.
 · Clipboard history: 'Clipboard & emoji > Delete all clipboard history'
-· All information: System settings > Apps > NewSwipe > Storage > Clear data
+· All information: System settings > Apps > NewSwipe (Offline) > Storage > Clear data
 
 ## Backup files
 Files created with 'Backup & restore' are saved only where you choose. If you include learned words, emoji and clipboard history (text only, no images), the file contains personal content, so you can encrypt the whole file with a password when exporting (AES-256-GCM, with the key derived from the password by PBKDF2). If you forget the password, the file can't be opened. Be careful when sharing a file exported without a password.

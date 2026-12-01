@@ -20,8 +20,8 @@ NewSwipe를 직접 빌드하고 서명하는 방법입니다. 사용법은 [READ
 Robolectric은 Android 프레임워크(SDK 36)를 JVM에서 흉내 내 에뮬레이터 없이 화면을 그려 봅니다. 의존성이 수백 MB라 **필요할 때만** 켭니다.
 
 ```bash
-./gradlew testStandardDebugUnitTest -Probolectric                                   # 순수 JUnit 테스트 + src/testRobolectric 테스트
-./gradlew testStandardDebugUnitTest -Probolectric --tests '*KeyboardScreenshotTest'  # 키보드 미리보기 스크린샷 → app/build/screenshots/*.png
+./gradlew testOnlineDebugUnitTest -Probolectric                                     # 순수 JUnit 테스트 + src/testRobolectric 테스트
+./gradlew testOnlineDebugUnitTest -Probolectric --tests '*KeyboardScreenshotTest'  # 키보드 미리보기 스크린샷 → app/build/screenshots/*.png
 ```
 
 `-Probolectric` 없이 돌리면 Robolectric을 받지도 않고 `app/src/testRobolectric`의 테스트도 돌지 않습니다.
@@ -30,31 +30,31 @@ Robolectric이 쓰는 `android-all-instrumented` jar(약 220MB)는 테스트 도
 IP별 다운로드 한도로 막는 일이 잦아(429), `org.robolectric`은 Google이 운영하는 Maven Central 미러에서 받습니다(`settings.gradle.kts`).
 Robolectric 버전을 올릴 때는 `gradle/libs.versions.toml`의 `robolectric-android-all`도 그 버전이 SDK 36에 쓰는 값으로 맞춰야 합니다.
 
-## 두 판: NewSwipe와 NewSwipe+
+## 두 판: NewSwipe와 NewSwipe (오프라인)
 
 한 코드베이스에서 두 판(product flavor `edition`)을 함께 빌드합니다. `applicationId`가 같아 서로 덮어 설치하면 설정을 그대로 이어 씁니다
 (같은 키로 서명했을 때).
 
-| 판 | flavor | 인터넷 | 업데이트 확인·사전 팩·언어 팩 받기 |
-|---|---|---|---|
-| NewSwipe | `standard` | 권한 없음 | 웹 브라우저로 GitHub 릴리스 페이지를 엽니다 |
-| NewSwipe+ | `plus` | `INTERNET`, `REQUEST_INSTALL_PACKAGES` | GitHub 릴리스에서 바로 받아 설치합니다. 정보 화면의 '인터넷 연결 권한'을 끄면 NewSwipe+ 전용 기능도 모두 숨고 NewSwipe와 똑같이 동작합니다 |
+| 판 | flavor | 릴리스 APK | 인터넷 | 업데이트 확인·사전 팩·언어 팩 받기 |
+|---|---|---|---|---|
+| NewSwipe | `online` | `NewSwipe-<버전>.apk` | `INTERNET`, `REQUEST_INSTALL_PACKAGES` | GitHub 릴리스에서 바로 받아 설치합니다. 정보 화면의 '인터넷 연결 권한'을 끄면 온라인 기능이 모두 숨고 오프라인 판과 똑같이 동작합니다 |
+| NewSwipe (오프라인) | `offline` | `NewSwipe-Offline-<버전>.apk` | 권한 없음 | 웹 브라우저로 GitHub 릴리스 페이지를 엽니다 |
 
-- 인터넷을 쓰는 코드는 모두 `app/src/plus`에 있습니다 (`online/`: GitHub API, 받기 진행 창, APK 설치). 공통 코드는 `Online` 인터페이스와
-  판마다 하나씩 있는 `Edition`(`src/standard`, `src/plus`)으로만 부르므로, NewSwipe APK에는 인터넷 코드도 권한도 들어가지 않습니다.
-- 앱 이름(`app_name`)과 개인정보 처리방침(`assets/guide/privacy.txt`)은 `src/plus`의 같은 이름 파일이 덮습니다.
-- NewSwipe+의 업데이트 확인은 'Latest' 릴리스에서 이름에 `Plus`가 든 APK를, 팩 받기는 릴리스 목록에서 `ko-standard-<버전>.zip`,
-  `ja-standard-<버전>.zip`, `zh-standard-<버전>.zip`을 찾습니다 (`Releases`, 테스트는 `app/src/testPlus`). 릴리스 파일 이름을 바꿀 때는 함께 고칩니다.
+- 인터넷을 쓰는 코드는 모두 `app/src/online`에 있습니다 (`online/`: GitHub API, 받기 진행 창, 변경 사항 WebView, APK 설치). 공통 코드는 `Online`
+  인터페이스와 판마다 하나씩 있는 `Edition`(`src/online`, `src/offline`)으로만 부르므로, 오프라인 판 APK에는 인터넷 코드도 권한도 들어가지 않습니다.
+- 앱 이름(`app_name`)은 오프라인 판이 `src/offline/res`에서, 개인정보 처리방침(`assets/guide/privacy.txt`)은 온라인 판이 `src/online/assets`에서 덮습니다.
+- 온라인 판의 업데이트 확인은 'Latest' 릴리스에서 이름에 `Offline`이 없는 APK를, 팩 받기는 릴리스 목록에서 `ko-standard-<버전>.zip`,
+  `ja-standard-<버전>.zip`, `zh-standard-<버전>.zip`을 찾습니다 (`Releases`, 테스트는 `app/src/testOnline`). 릴리스 파일 이름을 바꿀 때는 함께 고칩니다.
 
 ## 빌드 명령
 
 저장소 루트에서 실행합니다 (Windows는 `gradlew.bat`).
 
 ```bash
-./gradlew testDebugUnitTest       # 단위 테스트 (두 판 모두: testStandardDebugUnitTest + testPlusDebugUnitTest)
-./gradlew assembleDebug           # 디버그 APK → app/build/outputs/apk/{standard,plus}/debug/app-{standard,plus}-debug.apk
-./gradlew assembleRelease         # 릴리스 APK → app/build/outputs/apk/{standard,plus}/release/app-{standard,plus}-release.apk
-./gradlew bundleStandardRelease   # 릴리스 AAB(Play용, NewSwipe) → app/build/outputs/bundle/standardRelease/app-standard-release.aab
+./gradlew testDebugUnitTest       # 단위 테스트 (두 판 모두: testOnlineDebugUnitTest + testOfflineDebugUnitTest)
+./gradlew assembleDebug           # 디버그 APK → app/build/outputs/apk/{online,offline}/debug/app-{online,offline}-debug.apk
+./gradlew assembleRelease         # 릴리스 APK → app/build/outputs/apk/{online,offline}/release/app-{online,offline}-release.apk
+./gradlew bundleOfflineRelease    # 릴리스 AAB(Play용, 오프라인 판) → app/build/outputs/bundle/offlineRelease/app-offline-release.aab
 ```
 
 - 릴리스 빌드는 R8 코드 축소와 리소스 축소를 켠 채 만듭니다. APK와 AAB는 같은 서명 설정을 씁니다.
@@ -167,7 +167,7 @@ export NEWSWIPE_KEY_PASSWORD=...
 
 ## GitHub Actions
 
-`.github/workflows/build.yml`이 `main`에 푸시할 때, 풀 리퀘스트를 열 때, `v*` 태그를 푸시할 때, 수동으로 실행할 때 돕니다. 테스트(`testDebugUnitTest`, 두 판 모두)를 돌리고 두 판의 릴리스 APK(`assembleRelease` → `NewSwipe-<ref>.apk`, `NewSwipe-Plus-<ref>.apk`)와 NewSwipe의 AAB(`bundleStandardRelease`)를 만들어 각각 `NewSwipe-apk`, `NewSwipe-aab` 아티팩트로 올립니다. `v*` 태그 릴리스에는 두 APK를 모두 붙입니다.
+`.github/workflows/build.yml`이 `main`에 푸시할 때, 풀 리퀘스트를 열 때, `v*` 태그를 푸시할 때, 수동으로 실행할 때 돕니다. 테스트(`testDebugUnitTest`, 두 판 모두)를 돌리고 두 판의 릴리스 APK(`assembleRelease` → `NewSwipe-<ref>.apk`, `NewSwipe-Offline-<ref>.apk`)와 오프라인 판의 AAB(`bundleOfflineRelease`)를 만들어 각각 `NewSwipe-apk`, `NewSwipe-aab` 아티팩트로 올립니다. `v*` 태그 릴리스에는 두 APK를 모두 붙입니다.
 
 릴리스 서명을 쓰려면 저장소 **Settings › Secrets and variables › Actions**에 아래 네 개를 등록합니다.
 
