@@ -3005,7 +3005,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (theme.metro && was != p) {
             // Metro UI: 새로 연 창이 스위블(가로축으로 젖혀졌다 서는 움직임)로 들어온다.
             View shown = p == PANEL_EMOJI ? emojiPanel : p == PANEL_CLIPBOARD ? clipPanel
-                    : p == PANEL_TEXT_EDIT ? textEditPanel : p == PANEL_KEYBOARD && was != PANEL_SEARCH ? keyboard : null;
+                    : p == PANEL_TEXT_EDIT ? textEditPanel
+                    // 이모지 검색·번역 줄을 닫을 때는 자판이 그대로 보이던 채라 움직이지 않는다.
+                    : p == PANEL_KEYBOARD && was != PANEL_SEARCH && was != PANEL_TRANSLATE ? keyboard : null;
             if (shown != null) Metro.swivelIn(shown);
         }
     }
