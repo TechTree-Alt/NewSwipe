@@ -397,7 +397,8 @@ The Apache License, Version 2.0 text is in `LICENSE`.
 They come from the Google Fonts repository (`ofl/spacegrotesk`, `ofl/spacemono`, `ofl/doto`, `ofl/oldstandardtt`) and were modified
 with fontTools to keep the app small: Space Grotesk is instanced at weights 400 and 500, Old Standard TT
 is emboldened by 10/1000 em with tighter letter and word spacing (`tools/generate_nothing_serif.py`), Doto at round dots
-(ROND 100) and weight 700 with narrower advance widths for its narrow glyphs (I, colon, period, brackets) so
+(ROND 100) and weight 700 with narrower advance widths for its narrow glyphs (I, colon, period, brackets, parentheses;
+`tools/add_nothing_dot_glyphs.py` adds glyphs this way) so
 letters are evenly spaced, and all are subset to Latin letters and common symbols (Doto: capitals, digits and
 a few symbols), without hinting. The font names are unchanged; none of the fonts declares a Reserved Font Name.
 The same notice is shown in the app (Settings › About › Open source licenses).

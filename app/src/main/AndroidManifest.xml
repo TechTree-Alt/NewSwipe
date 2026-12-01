@@ -45,13 +45,14 @@
             android:label="@string/app_name"
             android:windowSoftInputMode="adjustResize|stateHidden" />
 
-        <!-- 런처 아이콘. 이 별칭을 꺼서 런처에서 앱 아이콘을 숨긴다 (설정 화면은 키보드 설정에서도 열린다). -->
+        <!-- 런처 아이콘. 이 별칭을 꺼서 런처에서 앱 아이콘을 숨긴다 (설정 화면은 키보드 설정에서도 열린다).
+             런처의 이름은 판과 관계없이 짧게 'NewSwipe' (오프라인 판의 'NewSwipe (오프라인)'은 아이콘 아래에서 잘린다). -->
         <activity-alias
             android:name=".LauncherAlias"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
-            android:label="@string/app_name"
+            android:label="@string/launcher_name"
             android:targetActivity=".SettingsActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
