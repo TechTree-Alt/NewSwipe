@@ -16,7 +16,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * 일본어·중국어 언어 팩(변환 사전). 앱에는 엔진만 들어 있고, 사전은 사용자가 파일로 받아 실험실 '추가 언어 입력'에서 설치한다 (앱은 인터넷을 쓰지 않는다).
+ * 일본어·중국어 언어 팩(변환 사전). 앱에는 엔진만 들어 있고, 사전은 사용자가 파일로 받아 실험실 '추가 언어 입력'에서 설치하거나, NewSwipe+는 GitHub에서 바로 받는다.
  * 팩이 없으면 그 언어의 자판을 켤 수 없다. zip 하나에 다음을 담는다 (dict/build/build_cjk_pack.py가 만든다).
  * <ul>
  *   <li>{@code manifest.properties} (필수, UTF-8): format, lang=ja|zh, name, version, description, license,
@@ -78,6 +78,11 @@ public final class CjkPack {
     }
 
     /** 언어 이름 (화면용). */
+    /** GitHub 릴리스에 올리는 그 언어 팩 파일 이름의 앞부분 (ja-standard-2026.11.1.zip의 ja-standard, cjk-pack.yml). */
+    public static String releaseName(String lang) {
+        return lang + "-standard";
+    }
+
     public static String languageName(String lang) {
         return CjkComposer.JA.equals(lang) ? L.t("일본어", "Japanese") : CjkComposer.ZH.equals(lang) ? L.t("중국어", "Chinese") : lang;
     }

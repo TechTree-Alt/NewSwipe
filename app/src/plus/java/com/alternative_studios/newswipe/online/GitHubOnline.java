@@ -1,0 +1,189 @@
+package com.alternative_studios.newswipe.online;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.widget.Toast;
+
+import com.alternative_studios.newswipe.AppTheme;
+import com.alternative_studios.newswipe.L;
+import com.alternative_studios.newswipe.Online;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.Locale;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+/**
+ * NewSwipe+의 인터넷 기능: GitHub 릴리스에서 업데이트·사전 팩·언어 팩을 받는다 ({@link Online}).
+ * 네트워크는 백그라운드 스레드에서 쓰고, 결과는 그 화면이 아직 살아 있을 때만 보인다.
+ */
+public final class GitHubOnline implements Online {
+    public static final GitHubOnline INSTANCE = new GitHubOnline();
+
+    private GitHubOnline() {
+    }
+
+    // ---------------------------------------------------------------- 앱 업데이트
+
+    @Override
+    public void checkForUpdate(Activity activity) {
+        ProgressBox box = new ProgressBox(activity, L.t("업데이트 확인하기", "Check for updates"),
+                L.t("GitHub에서 최신 버전을 확인하는 중입니다…", "Checking GitHub for the latest version…"));
+        String current = versionName(activity);
+        background(() -> {
+            try {
+                Releases.Release r = GitHub.latestApp();
+                activity.runOnUiThread(() -> {
+                    if (box.cancelled() || !box.alive()) return;
+                    box.finish();
+                    if (Releases.isNewer(r.tag, current)) {
+                        showUpdate(activity, r, current);
+                    } else {
+                        Toast.makeText(activity, L.t("최신 버전을 쓰고 있습니다 (" + current + ")",
+                                "You're on the latest version (" + current + ")"), Toast.LENGTH_LONG).show();
+                    }
+                });
+            } catch (IOException e) {
+                fail(activity, box, e);
+            }
+        });
+    }
+
+    /** 새 버전 안내: 버전, 크기, 변경 사항과 다운로드 버튼. */
+    private void showUpdate(Activity activity, Releases.Release r, String current) {
+        Releases.Asset apk = Releases.plusApk(r);
+        String version = r.tag.startsWith("v") ? r.tag.substring(1) : r.tag;
+        StringBuilder m = new StringBuilder(L.t("지금 버전 ", "Current version ")).append(current)
+                .append(L.t(" → 새 버전 ", " → New version ")).append(version);
+        if (apk != null && apk.size > 0) m.append(String.format(Locale.ROOT, " (%.1fMB)", apk.size / 1048576.0));
+        String notes = Releases.notes(r.body);
+        m.append("\n\n").append(notes.isEmpty() ? L.t("변경 사항 설명이 없습니다.", "No release notes.") : notes);
+        if (apk == null) {
+            m.append("\n\n").append(L.t("이 릴리스에는 NewSwipe+ 설치 파일이 없어 GitHub 페이지에서 받아야 합니다.",
+                    "This release has no NewSwipe+ install file, so get it from the GitHub page."));
+        }
+        com.alternative_studios.newswipe.AppDialog.Builder b = AppTheme.dialogBuilder(activity)
+                .setTitle(L.t("새 버전이 있습니다", "Update available"))
+                .setMessage(m.toString())
+                .setNegativeButton(L.t("나중에", "Later"), null);
+        if (apk != null) {
+            b.setPositiveButton(L.t("다운로드", "Download"), (d, w) -> downloadUpdate(activity, r, apk));
+            b.setNeutralButton(L.t("GitHub에서 보기", "View on GitHub"), (d, w) -> openPage(activity, r.pageUrl));
+        } else {
+            b.setPositiveButton(L.t("GitHub에서 보기", "View on GitHub"), (d, w) -> openPage(activity, r.pageUrl));
+        }
+        b.show();
+    }
+
+    /** NewSwipe+ APK를 앱 캐시에 받고 확인한 뒤 설치한다. */
+    private void downloadUpdate(Activity activity, Releases.Release r, Releases.Asset apk) {
+        ProgressBox box = new ProgressBox(activity, L.t("업데이트 받기", "Downloading update"), apk.name);
+        box.status(apk.name);
+        Context app = activity.getApplicationContext();
+        background(() -> {
+            File dir = new File(app.getCacheDir(), "update");
+            File file = new File(dir, "NewSwipe-Plus.apk");
+            try {
+                deleteChildren(dir);
+                if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException(L.t("임시 폴더를 만들지 못했습니다", "Couldn't create a temporary folder"));
+                try (GitHub.Download in = GitHub.download(apk); OutputStream out = new FileOutputStream(file)) {
+                    box.track(in);
+                    byte[] buf = new byte[64 * 1024];
+                    for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                }
+                ApkInstaller.verify(app, file);
+                activity.runOnUiThread(() -> {
+                    if (box.cancelled() || !box.alive()) return;
+                    box.finish();
+                    ApkInstaller.install(activity, file);
+                });
+            } catch (IOException e) {
+                file.delete();
+                fail(activity, box, e);
+            }
+        });
+    }
+
+    @Override
+    public void onResume(Activity activity) {
+        ApkInstaller.onResume(activity);
+    }
+
+    // ---------------------------------------------------------------- 사전·언어 팩
+
+    @Override
+    public <T> void downloadPack(Activity activity, String assetPrefix, String title,
+                                 Function<InputStream, T> install, Consumer<T> done) {
+        ProgressBox box = new ProgressBox(activity, title, L.t("GitHub에서 최신 팩을 찾는 중입니다…", "Looking for the latest pack on GitHub…"));
+        background(() -> {
+            try {
+                Releases.Pick pick = Releases.latestPack(GitHub.recent(), assetPrefix);
+                if (pick == null) throw new IOException(L.t("GitHub 릴리스에서 팩을 찾지 못했습니다", "No pack found in the GitHub releases"));
+                if (box.cancelled()) return;
+                box.status(pick.asset.name);
+                T result;
+                try (GitHub.Download in = GitHub.download(pick.asset)) {
+                    box.track(in);
+                    result = install.apply(in);   // 받으면서 설치한다 (팩 검사에 실패하면 지금 팩은 그대로 남는다)
+                }
+                activity.runOnUiThread(() -> {
+                    if (box.cancelled()) {
+                        if (box.alive()) Toast.makeText(activity, L.t("받기를 취소했습니다", "Download cancelled"), Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    box.finish();
+                    done.accept(result);
+                });
+            } catch (IOException e) {
+                fail(activity, box, e);
+            }
+        });
+    }
+
+    // ---------------------------------------------------------------- 공통
+
+    private static void background(Runnable r) {
+        new Thread(r, "NewSwipe-online").start();
+    }
+
+    /** 실패를 알린다 (사용자가 취소했으면 조용히 닫는다). */
+    private static void fail(Activity activity, ProgressBox box, IOException e) {
+        activity.runOnUiThread(() -> {
+            if (!box.alive()) return;
+            boolean cancelled = box.cancelled() || e instanceof GitHub.Cancelled;
+            box.finish();
+            if (cancelled) return;
+            Toast.makeText(activity, e.getMessage(), Toast.LENGTH_LONG).show();
+        });
+    }
+
+    private static void openPage(Activity activity, String url) {
+        try {
+            activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url.isEmpty() ? GitHub.PAGE + "/releases/latest" : url)));
+        } catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(activity, L.t("웹 브라우저를 열 수 없습니다: ", "Can't open a web browser: ") + url, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private static String versionName(Context c) {
+        try {
+            String v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+            return v == null ? "" : v;
+        } catch (PackageManager.NameNotFoundException e) {
+            return "";
+        }
+    }
+
+    private static void deleteChildren(File dir) {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File f : files) f.delete();
+    }
+}

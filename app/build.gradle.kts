@@ -21,6 +21,21 @@ android {
         versionName = "2.6.0"
     }
 
+    // 한 번 빌드하면 두 판이 함께 나온다 (assembleRelease → apk/standard/…, apk/plus/…).
+    // - standard: NewSwipe. 인터넷 권한이 없다. 업데이트·팩은 웹 브라우저로 릴리스 페이지를 연다.
+    // - plus: NewSwipe+. 인터넷 권한이 있어 업데이트·팩을 GitHub에서 직접 받아 설치한다.
+    // 인터넷을 쓰는 코드는 src/plus에만 두고, 공통 코드는 Edition(판마다 src/standard·src/plus에 하나씩)으로만 부른다.
+    // 두 판은 applicationId가 같아 서로 덮어 설치하면 설정을 그대로 이어 쓴다 (같은 키로 서명했을 때).
+    flavorDimensions += "edition"
+    productFlavors {
+        create("standard") {
+            dimension = "edition"
+        }
+        create("plus") {
+            dimension = "edition"
+        }
+    }
+
     signingConfigs {
         if (releaseKeystore != null) {
             create("release") {
@@ -66,7 +81,7 @@ android {
     }
 }
 
-// Robolectric(Android 프레임워크를 JVM에서 흉내 냄)은 필요할 때만 켠다: ./gradlew testDebugUnitTest -Probolectric
+// Robolectric(Android 프레임워크를 JVM에서 흉내 냄)은 필요할 때만 켠다: ./gradlew testStandardDebugUnitTest -Probolectric
 // 켜지 않으면 Robolectric 의존성(수백 MB)을 받지도 않고, src/testRobolectric의 테스트(스크린샷 등)도 돌지 않는다.
 // Robolectric은 테스트 도중 android-all jar를 직접 내려받는데, 클라우드 세션에서는 이 단계가 자주 막힌다.
 // 그래서 jar를 Gradle 의존성으로 받아(Gradle 캐시에 남는다) 폴더에 모아 두고, Robolectric은 오프라인 모드로 그 폴더만 보게 한다.
@@ -102,6 +117,14 @@ if (robolectricEnabled) {
         systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
         systemProperty("newswipe.screenshotDir", screenshotDir.get().asFile.absolutePath)
     }
+}
+
+// 판이 둘이라 단위 테스트도 판마다 있다 (testStandardDebugUnitTest, testPlusDebugUnitTest: 공통 src/test에 더해 src/testPlus).
+// 예전 이름 testDebugUnitTest는 두 판을 모두 돌린다. --tests로 골라 돌릴 때는 판의 작업 이름을 직접 쓴다.
+tasks.register("testDebugUnitTest") {
+    group = "verification"
+    description = "Runs the debug unit tests of both editions (NewSwipe and NewSwipe+)."
+    dependsOn("testStandardDebugUnitTest", "testPlusDebugUnitTest")
 }
 
 // 단위 테스트가 실패하면 CI 로그에 실패한 확인 문의 메시지와 위치를 모두 보인다.

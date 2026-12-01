@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NewSwipe+에만 더하는 것 (src/main/AndroidManifest.xml과 합쳐진다). NewSwipe(standard)에는 인터넷 권한이 없다. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- GitHub 릴리스에서 업데이트·사전 팩·언어 팩을 받는다. 설정 화면에서 버튼을 눌렀을 때만 쓰고, 키보드(입력 내용)는 쓰지 않는다. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 받은 업데이트를 시스템 설치 도구로 설치한다. 설치할 때마다 시스템이 사용자에게 확인을 받는다. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application>
+        <!-- 업데이트 설치 결과(확인 창 띄우기·실패 알림)를 받는다. 시스템 설치 도구만 PendingIntent로 부른다. -->
+        <receiver
+            android:name=".online.InstallReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

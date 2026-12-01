@@ -18,7 +18,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * 사전 팩: 앱에 들어 있는 기본 사전 대신 쓰는 한국어 사전. 사용자가 파일로 받아 설정에서 가져온다 (앱은 인터넷을 쓰지 않는다).
+ * 사전 팩: 앱에 들어 있는 기본 사전 대신 쓰는 한국어 사전. 사용자가 파일로 받아 설정에서 가져오거나, NewSwipe+는 GitHub에서 바로 받는다.
  * 팩은 zip 파일 하나이며 다음을 담는다 (dict/build/make_dict_pack.py가 만든다).
  * <ul>
  *   <li>{@code manifest.properties} (필수, UTF-8): format, lang=ko, name, version, description, license, attribution,
@@ -33,6 +33,9 @@ import java.util.zip.ZipInputStream;
  * 안드로이드에 기대지 않는 순수 자바 클래스라 단위 테스트로 검증한다.
  */
 public final class DictionaryPack {
+    /** GitHub 릴리스에 올리는 표준 사전 팩 파일 이름의 앞부분 (ko-standard-2026.10.3.zip의 ko-standard, dict-pack.yml). */
+    public static final String RELEASE_NAME = "ko-standard";
+
     /** 이 앱이 읽을 수 있는 가장 높은 팩 형식. */
     public static final int FORMAT = 1;
     static final String MANIFEST = "manifest.properties", DICT = "dict_ko.bin", NEXT = "dict_ko_next.bin",

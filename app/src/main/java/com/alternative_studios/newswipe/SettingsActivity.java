@@ -227,6 +227,8 @@ public final class SettingsActivity extends Activity {
         refreshLayoutPreview();   // 기능키 순서·유무 화면에서 돌아왔을 때 미리보기에 바로 반영한다
         refreshOneHandPreview();
         refreshEditorPanel();   // 언어 순서·기능키 순서 화면 등에서 돌아왔을 때
+        Online online = Edition.online(prefs);
+        if (online != null) online.onResume(this);   // NewSwipe+: 앱 설치를 허용하고 돌아왔으면 받아 둔 업데이트를 설치한다
     }
 
     /**
@@ -1370,7 +1372,9 @@ public final class SettingsActivity extends Activity {
             android.content.pm.PackageInfo info =
                     getPackageManager().getPackageInfo(getPackageName(), 0);
             // 화면 언어가 바뀌면 이름도 바뀌므로 언어마다 따로 모은다.
-            return "v" + info.getLongVersionCode() + "-t" + info.lastUpdateTime + "-" + (L.ko() ? "ko" : "en");
+            // NewSwipe+에서 인터넷 연결을 켜고 끄면 팩 받기 버튼 이름이 바뀌므로 따로 모은다.
+            return "v" + info.getLongVersionCode() + "-t" + info.lastUpdateTime + "-" + (L.ko() ? "ko" : "en")
+                    + (Edition.online(prefs) != null ? "-net" : "");
         } catch (PackageManager.NameNotFoundException e) {
             return "v?";
         }
@@ -3206,8 +3210,25 @@ public final class SettingsActivity extends Activity {
             box.addView(note(L.t("업데이트된 언어 팩을 설치하면 자동으로 해당 언어가 새 팩으로 바뀝니다.",
                     "Installing an updated language pack automatically replaces that language's pack.")));
         }
-        box.addView(button(L.t("언어 팩 받기", "Get language packs"),
-                v -> openUrl(SOURCE_URL + "/releases?q=ja-standard&expanded=true")));   // 일본어·중국어 팩이 함께 든 릴리스
+        Online online = Edition.online(prefs);
+        if (online != null) {
+            // NewSwipe+: 받을 언어를 고르면 그 언어의 최신 팩을 GitHub에서 받아 설치하고 자판을 켠다.
+            box.addView(button(L.t("언어 팩 받기", "Get language packs"), v -> {
+                String[] names = new String[langs.length];
+                for (int i = 0; i < langs.length; i++) {
+                    names[i] = com.alternative_studios.newswipe.cjk.CjkPack.languageName(langs[i])
+                            + (com.alternative_studios.newswipe.cjk.CjkPack.installed(getFilesDir(), langs[i]) != null
+                            ? L.t(" (설치됨, 최신 팩으로 바꾸기)", " (installed, update to latest)") : "");
+                }
+                DropdownMenu.of(v, names, -1).show(i -> online.downloadPack(this, com.alternative_studios.newswipe.cjk.CjkPack.releaseName(langs[i]),
+                        L.t(com.alternative_studios.newswipe.cjk.CjkPack.languageName(langs[i]) + " 언어 팩 받기",
+                                "Get " + com.alternative_studios.newswipe.cjk.CjkPack.languageName(langs[i]) + " language pack"),
+                        in -> installLanguagePack(in, langs[i]), this::onLanguagePackInstalled));
+            }));
+        } else {
+            box.addView(button(L.t("언어 팩 받기", "Get language packs"),
+                    v -> openUrl(SOURCE_URL + "/releases?q=ja-standard&expanded=true")));   // 일본어·중국어 팩이 함께 든 릴리스
+        }
         box.addView(iconButton(L.t("언어 팩 설치하기", "Install language pack"), Icons.IMPORT, v -> SettingsImport.pick(this, REQ_LANG_PACK)));
     }
 
@@ -3317,35 +3338,46 @@ public final class SettingsActivity extends Activity {
         Toast.makeText(this, L.t("언어 팩을 확인하는 중입니다…", "Checking language pack…"), Toast.LENGTH_SHORT).show();
         android.content.Context app = getApplicationContext();
         new Thread(() -> {
-            String message, lang = null;
-            boolean ok = false;
+            PackResult r;
             try (java.io.InputStream in = app.getContentResolver().openInputStream(uri)) {
-                if (in == null) throw new java.io.IOException(L.t("파일을 열지 못했습니다", "Couldn't open the file"));
-                com.alternative_studios.newswipe.cjk.CjkPack.Info info =
-                        com.alternative_studios.newswipe.cjk.CjkPack.install(in, app.getFilesDir(), null);
-                lang = info.lang;
-                String langName = com.alternative_studios.newswipe.cjk.CjkPack.languageName(lang);
-                message = L.t("'" + info.name + "'을 설치해 " + langName + " 자판을 켰습니다. 지구본 키로 바꿀 수 있습니다",
-                        "Installed '" + info.name + "' and turned on the " + langName + " keyboard. Switch to it with the globe key");
-                ok = true;
-            } catch (com.alternative_studios.newswipe.cjk.CjkPack.OtherLanguageException e) {
-                message = "ko".equals(e.lang)
-                        ? L.t("한국어 사전 팩은 여기서 설치할 수 없습니다. 설정 › 추천, 학습 및 완성 › 한국어 사전에서 가져와 주세요",
-                        "Korean dictionary packs can't be installed here. Import it from Settings › Suggestions, learning & autofill › Korean dictionary")
-                        : L.t("설치할 수 없는 언어 팩입니다: ", "Can't install this language pack: ") + e.getMessage();
-            } catch (com.alternative_studios.newswipe.cjk.CjkPack.InvalidPackException e) {
-                message = L.t("설치할 수 없는 언어 팩입니다: ", "Can't install this language pack: ") + e.getMessage();
+                r = in == null ? new PackResult(false, L.t("언어 팩을 설치하지 못했습니다: ", "Couldn't install the language pack: ")
+                        + L.t("파일을 열지 못했습니다", "Couldn't open the file"), null) : installLanguagePack(in, null);
             } catch (Exception e) {
-                message = L.t("언어 팩을 설치하지 못했습니다: ", "Couldn't install the language pack: ") + e.getMessage();
+                r = new PackResult(false, L.t("언어 팩을 설치하지 못했습니다: ", "Couldn't install the language pack: ") + e.getMessage(), null);
             }
-            String m = message, installedLang = lang;
-            boolean done = ok;
-            runOnUiThread(() -> {
-                if (done) prefs.setCjkEnabled(installedLang, true);
-                Toast.makeText(app, m, Toast.LENGTH_LONG).show();
-                if (done && !isFinishing()) recreateQuietly(false);
-            });
+            PackResult result = r;
+            runOnUiThread(() -> onLanguagePackInstalled(result));
         }).start();
+    }
+
+    /**
+     * 언어 팩 zip(파일이나 NewSwipe+가 받는 중인 것)을 검사해 설치한다. 백그라운드 스레드에서 부른다.
+     *
+     * @param expectLang 이 언어의 팩만 받는다 (null이면 팩에 적힌 언어로 설치한다)
+     */
+    private PackResult installLanguagePack(java.io.InputStream in, String expectLang) {
+        try {
+            com.alternative_studios.newswipe.cjk.CjkPack.Info info =
+                    com.alternative_studios.newswipe.cjk.CjkPack.install(in, getApplicationContext().getFilesDir(), expectLang);
+            String langName = com.alternative_studios.newswipe.cjk.CjkPack.languageName(info.lang);
+            return new PackResult(true, L.t("'" + info.name + "'을 설치해 " + langName + " 자판을 켰습니다. 지구본 키로 바꿀 수 있습니다",
+                    "Installed '" + info.name + "' and turned on the " + langName + " keyboard. Switch to it with the globe key"), info.lang);
+        } catch (com.alternative_studios.newswipe.cjk.CjkPack.OtherLanguageException e) {
+            return new PackResult(false, "ko".equals(e.lang)
+                    ? L.t("한국어 사전 팩은 여기서 설치할 수 없습니다. 설정 › 추천, 학습 및 완성 › 한국어 사전에서 가져와 주세요",
+                    "Korean dictionary packs can't be installed here. Import it from Settings › Suggestions, learning & autofill › Korean dictionary")
+                    : L.t("설치할 수 없는 언어 팩입니다: ", "Can't install this language pack: ") + e.getMessage(), null);
+        } catch (com.alternative_studios.newswipe.cjk.CjkPack.InvalidPackException e) {
+            return new PackResult(false, L.t("설치할 수 없는 언어 팩입니다: ", "Can't install this language pack: ") + e.getMessage(), null);
+        } catch (Exception e) {
+            return new PackResult(false, L.t("언어 팩을 설치하지 못했습니다: ", "Couldn't install the language pack: ") + e.getMessage(), null);
+        }
+    }
+
+    private void onLanguagePackInstalled(PackResult r) {
+        if (r.ok) prefs.setCjkEnabled(r.lang, true);
+        Toast.makeText(getApplicationContext(), r.message, Toast.LENGTH_LONG).show();
+        if (r.ok && !isFinishing()) recreateQuietly(false);
     }
 
     /** 실험실 '외장 키보드': 블루투스·USB 키보드의 한·영 전환 키, 언어 전환 알림, 도구 막대. */
@@ -4085,14 +4117,17 @@ public final class SettingsActivity extends Activity {
         }
 
         LinearLayout about = section(L.t("개인 정보", "Privacy"));
-        about.addView(note(L.t("모든 처리는 기기 안에서만 하며 인터넷을 쓰지 않습니다. 비밀번호·이메일 입력란에서는 학습을 하지 않습니다.", "Everything is processed on your device, without the internet. Nothing is learned on password or email fields.")));
+        about.addView(note(Edition.PLUS
+                ? L.t("입력과 학습은 모두 기기 안에서만 처리하며 인터넷을 쓰지 않습니다. 비밀번호·이메일 입력란에서는 학습을 하지 않습니다.",
+                "Typing and learning are processed only on your device, without the internet. Nothing is learned on password or email fields.")
+                : L.t("모든 처리는 기기 안에서만 하며 인터넷을 쓰지 않습니다. 비밀번호·이메일 입력란에서는 학습을 하지 않습니다.", "Everything is processed on your device, without the internet. Nothing is learned on password or email fields.")));
 
         buildDictionaryPack();
     }
 
     /**
      * 한국어 사전: 앱에 든 기본 사전 대신 쓸 사전 팩을 가져오거나 지운다. 팩은 사용자가 브라우저로 받은 zip 파일이며
-     * (앱은 인터넷을 쓰지 않는다) 파일 고르기 창으로 가져온다.
+     * 파일 고르기 창으로 가져온다. NewSwipe+는 '사전 팩 받기'로 GitHub의 최신 팩을 바로 받아 설치한다.
      */
     private void buildDictionaryPack() {
         LinearLayout dict = section(L.t("한국어 사전", "Korean dictionary"));
@@ -4114,7 +4149,13 @@ public final class SettingsActivity extends Activity {
             }
             dict.addView(note(b.toString()));
         }
-        dict.addView(button(L.t("사전 팩 받는 곳", "Get dictionary packs"), v -> openUrl(SOURCE_URL + "/releases?q=ko-standard&expanded=true")));   // 사전 팩 릴리스만 (검색은 태그가 아니라 제목·설명에서 찾는다)
+        Online online = Edition.online(prefs);
+        if (online != null) {
+            dict.addView(button(L.t("사전 팩 받기", "Get dictionary pack"), v -> online.downloadPack(this, DictionaryPack.RELEASE_NAME,
+                    L.t("사전 팩 받기", "Get dictionary pack"), this::installDictionaryPack, this::onDictionaryPackInstalled)));
+        } else {
+            dict.addView(button(L.t("사전 팩 받는 곳", "Get dictionary packs"), v -> openUrl(SOURCE_URL + "/releases?q=ko-standard&expanded=true")));   // 사전 팩 릴리스만 (검색은 태그가 아니라 제목·설명에서 찾는다)
+        }
         dict.addView(iconButton(L.t("사전 팩 가져오기", "Import dictionary pack"), Icons.IMPORT, v -> SettingsImport.pick(this, REQ_DICT)));
         if (info != null) {
             if (!info.licenseText.isEmpty()) {
@@ -4138,30 +4179,50 @@ public final class SettingsActivity extends Activity {
         dict.addView(note(L.t("사전 팩마다 데이터의 출처와 라이선스가 다르니 가져오기 전에 확인하세요.", "Each dictionary pack has its own data source and license, so check them before importing.")));
     }
 
-    /** 고른 사전 팩을 검사해 설치한다 (크기가 커서 따로 처리한다). */
+    /** 팩 설치 결과: 성공했는지, 알릴 말, 설치한 언어(언어 팩만). */
+    private static final class PackResult {
+        final boolean ok;
+        final String message, lang;
+
+        PackResult(boolean ok, String message, String lang) {
+            this.ok = ok;
+            this.message = message;
+            this.lang = lang;
+        }
+    }
+
+    /** 고른 사전 팩 파일을 검사해 설치한다 (크기가 커서 따로 처리한다). */
     private void importDictionaryPack(android.net.Uri uri) {
         Toast.makeText(this, L.t("사전 팩을 확인하는 중입니다…", "Checking dictionary pack…"), Toast.LENGTH_SHORT).show();
         android.content.Context app = getApplicationContext();
         new Thread(() -> {
-            String message;
-            boolean ok = false;
+            PackResult r;
             try (java.io.InputStream in = app.getContentResolver().openInputStream(uri)) {
-                if (in == null) throw new java.io.IOException(L.t("파일을 열지 못했습니다", "Couldn't open the file"));
-                DictionaryPack.Info info = DictionaryPack.install(in, app.getFilesDir());
-                message = L.t("'" + info.name + "' 사전을 가져왔습니다", "Imported the '" + info.name + "' dictionary");
-                ok = true;
-            } catch (DictionaryPack.InvalidPackException e) {
-                message = L.t("가져올 수 없는 사전 팩입니다: ", "Can't import this dictionary pack: ") + e.getMessage();
+                r = in == null ? new PackResult(false, L.t("사전 팩을 가져오지 못했습니다: ", "Couldn't import the dictionary pack: ")
+                        + L.t("파일을 열지 못했습니다", "Couldn't open the file"), null) : installDictionaryPack(in);
             } catch (Exception e) {
-                message = L.t("사전 팩을 가져오지 못했습니다: ", "Couldn't import the dictionary pack: ") + e.getMessage();
+                r = new PackResult(false, L.t("사전 팩을 가져오지 못했습니다: ", "Couldn't import the dictionary pack: ") + e.getMessage(), null);
             }
-            String m = message;
-            boolean done = ok;
-            runOnUiThread(() -> {
-                Toast.makeText(app, m, Toast.LENGTH_LONG).show();
-                if (done && !isFinishing()) recreateQuietly(false);
-            });
+            PackResult result = r;
+            runOnUiThread(() -> onDictionaryPackInstalled(result));
         }).start();
+    }
+
+    /** 사전 팩 zip(파일이나 NewSwipe+가 받는 중인 것)을 검사해 설치한다. 백그라운드 스레드에서 부른다. */
+    private PackResult installDictionaryPack(java.io.InputStream in) {
+        try {
+            DictionaryPack.Info info = DictionaryPack.install(in, getApplicationContext().getFilesDir());
+            return new PackResult(true, L.t("'" + info.name + "' 사전을 가져왔습니다", "Imported the '" + info.name + "' dictionary"), null);
+        } catch (DictionaryPack.InvalidPackException e) {
+            return new PackResult(false, L.t("가져올 수 없는 사전 팩입니다: ", "Can't import this dictionary pack: ") + e.getMessage(), null);
+        } catch (Exception e) {
+            return new PackResult(false, L.t("사전 팩을 가져오지 못했습니다: ", "Couldn't import the dictionary pack: ") + e.getMessage(), null);
+        }
+    }
+
+    private void onDictionaryPackInstalled(PackResult r) {
+        Toast.makeText(getApplicationContext(), r.message, Toast.LENGTH_LONG).show();
+        if (r.ok && !isFinishing()) recreateQuietly(false);
     }
 
     /** 학습한 단어·학습하지 않는 단어 화면의 검색어 (비어 있으면 모두 보인다). */
@@ -4941,16 +5002,41 @@ public final class SettingsActivity extends Activity {
         ilp.bottomMargin = Ui.dp(this, 20);
         if (!Metro.on) about.addView(icon, ilp);   // Metro: 꾸밈 그림 없이 글과 버튼만 (콘텐츠 우선)
 
-        // 최신 앱 릴리스 페이지 (사전 팩 릴리스는 'Latest'로 표시하지 않으므로 앱 릴리스가 열린다)
-        about.addView(button(L.t("업데이트 확인하기", "Check for updates"), v -> openUrl(SOURCE_URL + "/releases/latest")));
+        // NewSwipe+: GitHub에서 새 버전을 확인해 변경 사항과 함께 보이고 받아 설치한다.
+        // NewSwipe: 최신 앱 릴리스 페이지를 연다 (사전 팩 릴리스는 'Latest'로 표시하지 않으므로 앱 릴리스가 열린다).
+        about.addView(button(L.t("업데이트 확인하기", "Check for updates"), v -> {
+            Online online = Edition.online(prefs);
+            if (online != null) online.checkForUpdate(this);
+            else openUrl(SOURCE_URL + "/releases/latest");
+        }));
         about.addView(button(L.t("개인정보 처리방침", "Privacy policy"), v -> openSection(PRIVACY)));
         about.addView(button(L.t("오픈소스 라이선스", "Open source licenses"), v -> openSection(LICENSES)));
         about.addView(button(L.t("소스 코드", "Source code"), v -> openUrl(SOURCE_URL)));
         about.addView(button(L.t("문의", "Contact"), v -> openUrl(ISSUES_URL)));
         about.addView(hallOfFameButton());
 
+        if (Edition.PLUS) addInternetAccess();
+
         LinearLayout app = section(L.t("앱 아이콘", "App icon"));
         app.addView(launcherToggle());
+    }
+
+    /**
+     * 정보 '인터넷 연결 권한' (NewSwipe+에만). 끄면 NewSwipe+도 NewSwipe처럼 인터넷을 쓰지 않는다:
+     * 업데이트 확인·사전 팩·언어 팩 받기가 GitHub 페이지를 웹 브라우저로 여는 것으로 돌아간다. 버튼 이름도 바뀌므로 화면을 다시 그린다.
+     */
+    private void addInternetAccess() {
+        LinearLayout net = section(L.t("인터넷 연결 권한", "Internet access"));
+        net.addView(toggle(L.t("인터넷 연결 허용", "Allow internet access"),
+                L.t("업데이트 확인, 사전 팩 받기, 언어 팩 받기를 누르면 GitHub에서 바로 받아 설치합니다. "
+                        + "끄면 NewSwipe처럼 인터넷을 쓰지 않고 웹 브라우저로 GitHub 페이지를 엽니다. 키보드는 이 설정과 관계없이 인터넷을 쓰지 않습니다.",
+                        "Check for updates, Get dictionary pack and Get language packs download and install directly from GitHub. "
+                                + "When off, NewSwipe+ works like NewSwipe without the internet and opens the GitHub page in your web browser. "
+                                + "The keyboard never uses the internet, whatever this setting."),
+                prefs.internet(), on -> {
+                    prefs.raw().edit().putBoolean(Prefs.INTERNET, on).apply();
+                    recreateQuietly(false);
+                }));
     }
 
     /**
