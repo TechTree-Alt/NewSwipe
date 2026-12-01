@@ -61,8 +61,8 @@ public class DeepLRequestsTest {
 
     @Test
     public void translatorNeedsAValidKey() {
-        assertEquals(null, GitHubOnline.INSTANCE.translator(TranslateEngines.DEEPL, "", ""));
-        assertEquals(null, GitHubOnline.INSTANCE.translator(TranslateEngines.DEEPL, "bad key here", ""));
-        assertTrue(GitHubOnline.INSTANCE.translator(TranslateEngines.DEEPL, " 0123abcd-0000-1111:fx ", "") instanceof DeepL);
+        assertEquals(null, NetOnline.translatorFor(TranslateEngines.DEEPL, "", ""));
+        assertEquals(null, NetOnline.translatorFor(TranslateEngines.DEEPL, "bad key here", ""));
+        assertTrue(NetOnline.translatorFor(TranslateEngines.DEEPL, " 0123abcd-0000-1111:fx ", "") instanceof DeepL);
     }
 }

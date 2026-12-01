@@ -5316,7 +5316,7 @@ public final class SettingsActivity extends Activity {
         // 오프라인 판(또는 인터넷 연결을 끔): 최신 앱 릴리스 페이지를 연다 (사전 팩 릴리스는 'Latest'로 표시하지 않으므로 앱 릴리스가 열린다).
         about.addView(button(L.t("업데이트 확인하기", "Check for updates"), v -> {
             Online online = Edition.online(prefs);
-            if (installedFromPlay()) openPlayStore();
+            if (PlayStore.installedFrom(this)) PlayStore.open(this);
             else if (online != null) online.checkForUpdate(this);
             else openUrl(SOURCE_URL + "/releases/latest");
         }));
@@ -5340,8 +5340,8 @@ public final class SettingsActivity extends Activity {
     private void addInternetAccess() {
         LinearLayout net = section(L.t("인터넷 연결 권한", "Internet access"));
         net.addView(toggle(L.t("인터넷 연결 허용", "Allow internet access"),
-                L.t("NewSwipe가 인터넷에 접속하도록 허용합니다 (업데이트·사전 팩·언어 팩 받기, 키보드의 번역). 끄면 인터넷 접속이 필요한 모든 기능이 꺼지고, 어떤 인터넷 접속도 사용하지 않게 합니다.",
-                        "Allows NewSwipe to access the internet (downloading updates, dictionary and language packs, and translation in the keyboard). When off, every feature that needs internet access is turned off, and no internet access is used at all."),
+                L.t("NewSwipe가 인터넷에 접속하도록 허용합니다 (사전·언어 팩 받기, 키보드의 번역 등). 끄면 인터넷 접속이 필요한 모든 기능이 꺼지고, 어떤 인터넷 접속도 사용하지 않게 합니다.",
+                        "Allows NewSwipe to access the internet (downloading dictionary and language packs, translation in the keyboard and more). When off, every feature that needs internet access is turned off, and no internet access is used at all."),
                 prefs.internet(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.INTERNET, on).apply();
                     recreateQuietly(false);
@@ -5528,32 +5528,6 @@ public final class SettingsActivity extends Activity {
         @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
         @Override public void setColorFilter(android.graphics.ColorFilter cf) { paint.setColorFilter(cf); }
         @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
-    }
-
-    private static final String PLAY_STORE = "com.android.vending";
-
-    /** Google Play 스토어에서 설치한 앱인지 (설치한 앱이 Play 스토어). 알 수 없으면 false. */
-    @SuppressWarnings("deprecation")   // Android 10 이하에는 getInstallSourceInfo가 없다
-    private boolean installedFromPlay() {
-        try {
-            PackageManager pm = getPackageManager();
-            String installer = Build.VERSION.SDK_INT >= 30
-                    ? pm.getInstallSourceInfo(getPackageName()).getInstallingPackageName()
-                    : pm.getInstallerPackageName(getPackageName());
-            return PLAY_STORE.equals(installer);
-        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
-            return false;
-        }
-    }
-
-    /** Play 스토어 앱에서 NewSwipe 페이지를 연다. Play 스토어 앱이 없으면 웹 브라우저로 Play 웹 페이지를 연다. */
-    private void openPlayStore() {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + getPackageName()))
-                    .setPackage(PLAY_STORE));
-        } catch (android.content.ActivityNotFoundException e) {
-            openUrl("https://play.google.com/store/apps/details?id=" + getPackageName());
-        }
     }
 
     private void openUrl(String url) {

@@ -1,7 +1,7 @@
 name: Build offline
 
 # NewSwipe (오프라인)(offline flavor, 인터넷 권한 없음)만 만든다. Actions 탭에서 수동(workflow_dispatch)으로 돌린다.
-# NewSwipe(온라인 판)는 'Build' 워크플로(build.yml)가 만들고, v* 태그 릴리스는 Build가 두 판을 모두 만들어 게시한다.
+# NewSwipe(온라인 판)는 'Build'(build.yml), Google Play 판은 'Build play'(build-play.yml)가 만든다. v* 태그 릴리스는 Build가 만들어 게시한다.
 on:
   workflow_dispatch:
 
@@ -13,8 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-      # AAB(Google Play용)는 main 브랜치에서 돌릴 때 만든다.
-      BUILD_AAB: ${{ github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -25,7 +23,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      # Secrets에 키스토어가 있으면 그 키로 릴리스 APK·AAB에 서명한다.
+      # Secrets에 키스토어가 있으면 그 키로 릴리스 APK에 서명한다.
       - name: Prepare signing key
         if: ${{ env.KEYSTORE_BASE64 != '' }}
         run: |
@@ -41,13 +39,11 @@ jobs:
           NEWSWIPE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           NEWSWIPE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          tasks="testOfflineDebugUnitTest assembleOfflineRelease"   # 공통 테스트(src/test)도 함께 돈다
-          if [ "$BUILD_AAB" = "true" ]; then tasks="$tasks bundleOfflineRelease"; fi
-          ./gradlew --no-daemon $tasks
+          ./gradlew --no-daemon testOfflineDebugUnitTest assembleOfflineRelease   # 공통 테스트(src/test)도 함께 돈다
 
       - name: Warn if built without the release key
         if: ${{ env.KEYSTORE_BASE64 == '' }}
-        run: echo "::warning::KEYSTORE_BASE64 시크릿이 없어 디버그 키로 서명했습니다. 이 APK/AAB는 배포하거나 Play에 올리지 마세요."
+        run: echo "::warning::KEYSTORE_BASE64 시크릿이 없어 디버그 키로 서명했습니다. 이 APK는 배포하지 마세요."
 
       - name: Collect APK
         run: |
@@ -55,21 +51,7 @@ jobs:
           cp app/build/outputs/apk/offline/release/app-offline-release.apk "out/NewSwipe-Offline-${GITHUB_REF_NAME//\//-}.apk"
           ls -la out
 
-      - name: Collect AAB
-        if: ${{ env.BUILD_AAB == 'true' }}
-        run: |
-          mkdir -p aab-out
-          cp app/build/outputs/bundle/offlineRelease/app-offline-release.aab "aab-out/NewSwipe-${GITHUB_REF_NAME//\//-}.aab"
-          ls -la aab-out
-
       - uses: actions/upload-artifact@v7
         with:
           name: NewSwipe-Offline-apk
           path: out/*.apk
-
-      # Google Play에 올리는 파일 (main에서 돌렸을 때만).
-      - uses: actions/upload-artifact@v7
-        if: ${{ env.BUILD_AAB == 'true' }}
-        with:
-          name: NewSwipe-aab
-          path: aab-out/*.aab

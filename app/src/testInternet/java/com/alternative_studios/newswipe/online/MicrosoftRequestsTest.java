@@ -79,10 +79,10 @@ public class MicrosoftRequestsTest {
 
     @Test
     public void translatorNeedsValidKeyAndRegion() {
-        assertTrue(GitHubOnline.INSTANCE.translator(TranslateEngines.MICROSOFT, KEY, "koreacentral") instanceof MicrosoftTranslator);
-        assertTrue(GitHubOnline.INSTANCE.translator(TranslateEngines.MICROSOFT, " " + KEY + " ", "") != null);
-        assertNull(GitHubOnline.INSTANCE.translator(TranslateEngines.MICROSOFT, "", "koreacentral"));
-        assertNull(GitHubOnline.INSTANCE.translator(TranslateEngines.MICROSOFT, "short", ""));
-        assertNull(GitHubOnline.INSTANCE.translator(TranslateEngines.MICROSOFT, KEY, "bad/region"));
+        assertTrue(NetOnline.translatorFor(TranslateEngines.MICROSOFT, KEY, "koreacentral") instanceof MicrosoftTranslator);
+        assertTrue(NetOnline.translatorFor(TranslateEngines.MICROSOFT, " " + KEY + " ", "") != null);
+        assertNull(NetOnline.translatorFor(TranslateEngines.MICROSOFT, "", "koreacentral"));
+        assertNull(NetOnline.translatorFor(TranslateEngines.MICROSOFT, "short", ""));
+        assertNull(NetOnline.translatorFor(TranslateEngines.MICROSOFT, KEY, "bad/region"));
     }
 }

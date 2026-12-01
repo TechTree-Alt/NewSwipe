@@ -21,11 +21,12 @@ android {
         versionName = "2.6.0"
     }
 
-    // 한 번 빌드하면 두 판이 함께 나온다 (assembleRelease → apk/online/…, apk/offline/…).
-    // - online: NewSwipe. 인터넷 권한이 있어 업데이트·팩을 GitHub에서 직접 받아 설치한다.
+    // 판은 셋이다 (assembleRelease → apk/online/…, apk/offline/…, apk/play/…).
+    // - online: NewSwipe (GitHub 릴리스 APK). 인터넷 권한이 있어 업데이트·팩을 GitHub에서 직접 받아 설치하고 번역을 쓴다.
     // - offline: NewSwipe (오프라인). 인터넷 권한이 없다. 업데이트·팩은 웹 브라우저로 릴리스 페이지를 연다.
-    // 인터넷을 쓰는 코드는 src/online에만 두고, 공통 코드는 Edition(판마다 src/online·src/offline에 하나씩)으로만 부른다.
-    // 두 판은 applicationId가 같아 서로 덮어 설치하면 설정을 그대로 이어 쓴다 (같은 키로 서명했을 때).
+    // - play: NewSwipe (Google Play AAB). online과 같되 앱 안 업데이트 설치 기능과 그 권한이 없다 (업데이트는 Play 스토어가 한다).
+    // 인터넷을 쓰는 코드는 src/internet(online·play 공통)과 src/online·src/play에만 두고, 공통 코드는 Edition(판마다 하나씩)으로만 부른다.
+    // 세 판은 applicationId가 같아 서로 덮어 설치하면 설정을 그대로 이어 쓴다 (같은 키로 서명했을 때).
     flavorDimensions += "edition"
     productFlavors {
         create("offline") {
@@ -34,6 +35,17 @@ android {
         create("online") {
             dimension = "edition"
         }
+        create("play") {
+            dimension = "edition"
+        }
+    }
+
+    // 인터넷 판(online·play)이 함께 쓰는 코드와 그 시험: 팩 받기(GitHub), 번역(Microsoft Translator·DeepL).
+    sourceSets {
+        getByName("online") { java.srcDir("src/internet/java") }
+        getByName("play") { java.srcDir("src/internet/java") }
+        getByName("testOnline") { java.srcDir("src/testInternet/java") }
+        getByName("testPlay") { java.srcDir("src/testInternet/java") }
     }
 
     signingConfigs {
@@ -119,12 +131,13 @@ if (robolectricEnabled) {
     }
 }
 
-// 판이 둘이라 단위 테스트도 판마다 있다 (testOnlineDebugUnitTest, testOfflineDebugUnitTest: 공통 src/test에 더해 src/testOnline).
-// 예전 이름 testDebugUnitTest는 두 판을 모두 돌린다. --tests로 골라 돌릴 때는 판의 작업 이름을 직접 쓴다.
+// 판마다 단위 테스트가 있다 (testOnlineDebugUnitTest, testOfflineDebugUnitTest, testPlayDebugUnitTest: 공통 src/test에 더해
+// 인터넷 판은 src/testInternet, 온라인 판은 src/testOnline). testDebugUnitTest는 세 판을 모두 돌린다.
+// --tests로 골라 돌릴 때는 판의 작업 이름을 직접 쓴다.
 tasks.register("testDebugUnitTest") {
     group = "verification"
-    description = "Runs the debug unit tests of both editions (NewSwipe and NewSwipe (Offline))."
-    dependsOn("testOnlineDebugUnitTest", "testOfflineDebugUnitTest")
+    description = "Runs the debug unit tests of all editions (NewSwipe, NewSwipe (Offline) and the Google Play edition)."
+    dependsOn("testOnlineDebugUnitTest", "testOfflineDebugUnitTest", "testPlayDebugUnitTest")
 }
 
 // 단위 테스트가 실패하면 CI 로그에 실패한 확인 문의 메시지와 위치를 모두 보인다.

@@ -18,16 +18,18 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
   429, 연결 끊김, 타임아웃) 재시도는 한 번까지만 하고, 그래도 안 되면 멈춘 뒤 무엇이 막혔는지 사용자에게 알린다.
   오래 걸리는 명령에는 `timeout`을 걸고, 백그라운드로 돌렸다면 끝없이 폴링하지 않는다.
 
-## 두 판 (NewSwipe / NewSwipe (오프라인))
+## 세 판 (NewSwipe / NewSwipe (오프라인) / Google Play 판)
 
-- 한 번 빌드하면 NewSwipe(온라인 판, `online`)와 NewSwipe (오프라인)(오프라인 판, `offline`, 인터넷 권한 없음)이 함께 나온다. 자세한 것은 BUILDING.md '두 판'.
-- **인터넷을 쓰는 코드는 `app/src/online`에만 둔다.** `src/main`에 네트워크 코드나 `INTERNET` 권한을 넣지 않는다.
+- 판은 NewSwipe(온라인 판, `online`, GitHub APK), NewSwipe (오프라인)(`offline`, 인터넷 권한 없음), Google Play 판(`play`, Play에 올리는 AAB:
+  온라인 판과 같되 앱 안 업데이트 설치 기능과 `REQUEST_INSTALL_PACKAGES`가 없다) 셋이다. 자세한 것은 BUILDING.md '세 판'.
+- **인터넷을 쓰는 코드는 인터넷 판에만 둔다**: online·play가 함께 쓰는 것은 `app/src/internet`, 온라인 판만의 앱 안 업데이트(APK 설치)는
+  `app/src/online`, Play 판만의 것은 `app/src/play`. `src/main`에 네트워크 코드나 `INTERNET` 권한을 넣지 않는다.
 - **온라인 기능(번역, 이미지 검색 등)은 `Edition.online(prefs)` 하나로만 연다.** `Online`에 메서드를 더하고 구현은
-  `src/online`에 둔다. `Edition.online(prefs)`가 null이면(오프라인 판, 또는 온라인 판에서 '인터넷 연결 권한'을 끔) 오프라인 판과 똑같아야 한다:
+  `src/internet`(`NetOnline`)에 둔다. `Edition.online(prefs)`가 null이면(오프라인 판, 또는 온라인 판에서 '인터넷 연결 권한'을 끔) 오프라인 판과 똑같아야 한다:
   온라인 기능은 설정 항목·키보드 버튼·도구 막대·기능 목록 어디에도 보이지 않고, 오프라인 판에도 있는 기능은 웹 브라우저로 URL을 연다.
   `Edition.ONLINE`이나 `Prefs.INTERNET`을 따로 보고 기능을 켜지 않는다 (`Edition.ONLINE`은 '인터넷 연결 권한' 섹션처럼 판 자체를 가리는 데만 쓴다).
 - 키보드(`NewSwipeIME`)가 인터넷을 쓰는 곳은 번역 줄(Microsoft Translator·DeepL, `Online.translator`)뿐이다. 키보드에서 인터넷을 쓰는 기능을 더하거나 바꾸면
-  `src/online/assets/guide/privacy.txt`(와 `en/`)와 '인터넷 연결 권한' 설명을 함께 고친다.
+  `src/online/assets/guide/privacy.txt`·`src/play/assets/guide/privacy.txt`(와 `en/`)와 '인터넷 연결 권한' 설명을 함께 고친다.
 
 ## 환경
 
@@ -38,8 +40,8 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
 
 ## 이렇게 확인한다
 
-1. **단위 테스트**: `./gradlew testDebugUnitTest` (`app/src/test`와 온라인 판 전용 `app/src/testOnline`, 순수 JUnit). 두 판을 모두 돌린다.
-   하나만 고르거나 `--tests`를 쓸 때는 `testOnlineDebugUnitTest`·`testOfflineDebugUnitTest`를 쓴다.
+1. **단위 테스트**: `./gradlew testDebugUnitTest` (`app/src/test`, 인터넷 판 `app/src/testInternet`, 온라인 판 `app/src/testOnline`, 순수 JUnit).
+   세 판을 모두 돌린다. 하나만 고르거나 `--tests`를 쓸 때는 `testOnlineDebugUnitTest`·`testOfflineDebugUnitTest`·`testPlayDebugUnitTest`를 쓴다.
    사전, 자동 수정, 한글 조합, 레이아웃 계산 등 로직은 여기서 검증한다.
    새 로직은 가능하면 Android API와 분리해 순수 JUnit으로 테스트할 수 있게 만든다.
 2. **빌드 확인**: `./gradlew assembleDebug`로 컴파일·리소스 오류가 없는지 본다.
@@ -60,5 +62,6 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
 - 커밋을 만들면 곧바로 작업 브랜치에 `git push` 한다.
 - `.claude/settings.json`의 PostToolUse 훅(`.claude/hooks/dispatch-build.sh`)이 `git push`가 끝나면
   GitHub Actions의 Build 워크플로(`build.yml`, 수동 실행은 온라인 판만 빌드)를 그 브랜치에서 `workflow_dispatch`로 실행한다.
-  직접 다시 실행하지 않는다. 오프라인 판은 사용자가 요청할 때만 'Build offline'(`build-offline.yml`)으로 빌드한다.
+  직접 다시 실행하지 않는다. 오프라인 판('Build offline', `build-offline.yml`)과 Google Play 판('Build play', `build-play.yml`)은
+  사용자가 요청할 때만 빌드한다.
 - 훅이 알려 준 실행 결과(성공/실패)를 사용자에게 전한다.
