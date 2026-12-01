@@ -200,11 +200,6 @@ public final class Prefs {
      * 따로 기억한다 ({@link #FLOAT_ON_PREFIX}). 끄면 한 손 모드 상태(ONE_HAND)에 함께 둔다.
      */
     public static final String FLOAT_PER_SCREEN = "float_per_screen";
-    /**
-     * 정보 '인터넷 연결 권한' (온라인 판에만 보임, 기본 켜짐). 끄면 온라인 판도 오프라인 판과 똑같이 동작한다: 온라인 기능은
-     * 모두 숨고 인터넷을 쓰지 않으며, 업데이트·팩은 웹 브라우저로 릴리스 페이지를 연다. 직접 읽지 말고 {@link Edition#online}으로 묻는다.
-     */
-    public static final String INTERNET = "internet";
     /** 화면마다 떠 있는 키보드를 켰는지: 이 말 + {@link #floatScreen}. */
     public static final String FLOAT_ON_PREFIX = "float_on_";
     /** 예전 실험실 '떠 있는 키보드' 스위치. 이제 쓰지 않는다 (남은 값은 실험실 되돌리기가 지운다). */
@@ -683,9 +678,6 @@ public final class Prefs {
 
     /** 실험실 '상태를 방향마다 기억'. */
     public boolean floatPerScreen() { return sp.getBoolean(FLOAT_PER_SCREEN, false); }
-
-    /** 정보 '인터넷 연결 권한' (온라인 판). */
-    public boolean internet() { return sp.getBoolean(INTERNET, true); }
 
     /**
      * '상태를 방향마다 기억'을 켜고 끈다. 켤 때 떠 있는 키보드였으면 지금 화면에서만 켜 두고, 끌 때는 지금 화면의 상태를 모든 화면에 쓴다.

@@ -149,7 +149,7 @@ public final class Nothing {
     public static boolean dotCovers(CharSequence s) {
         for (int i = 0; i < s.length(); i++) {
             char ch = s.charAt(i);
-            boolean ok = ch == ' ' || ch == '%' || ch == '+' || ch == '(' || ch == ')' || (ch >= '-' && ch <= ':') || (ch >= 'A' && ch <= 'Z')
+            boolean ok = ch == ' ' || ch == '%' || ch == '+' || (ch >= '-' && ch <= ':') || (ch >= 'A' && ch <= 'Z')
                     || ch == '[' || ch == ']' || ch == '_';
             if (!ok) return false;
         }
