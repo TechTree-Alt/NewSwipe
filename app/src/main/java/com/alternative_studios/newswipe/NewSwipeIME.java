@@ -698,7 +698,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         emojiPanel = null;
         clipPanel = null;
         textEditPanel = null;
-        messageView = null;
         if (panel == PANEL_TRANSLATE) closeTranslate();   // 넣어 둔 번역문을 확정한다 (새 화면은 자판으로 시작한다)
         releaseImages();   // 예전 화면의 결과 창 (새 화면은 자판으로 시작한다)
         panel = PANEL_KEYBOARD;
@@ -6136,7 +6135,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             copyPending = true;
             main.postDelayed(copyRefused, COPY_WAIT_MS);
         } else if (selected != null && selected.length() > 0) {
-            showMessage(L.t("복사했습니다", "Copied"));
+            notice(L.t("복사했습니다", "Copied"));
         }
     }
 
@@ -6146,48 +6145,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private static final long COPY_WAIT_MS = 300;
     private final Runnable copyRefused = () -> {
         copyPending = false;
-        showMessage(L.t("복사가 제한되는 내용입니다.", "This content can't be copied."));
+        notice(L.t("복사가 제한되는 내용입니다", "This content can't be copied"));
     };
-
-    /** 안내 문구를 보여 주는 칸 (키보드 위쪽 가운데). */
-    private TextView messageView;
-    private final Runnable hideMessage = () -> {
-        if (messageView != null) messageView.animate().alpha(0f).setDuration(150)
-                .withEndAction(() -> { if (messageView != null) messageView.setVisibility(View.GONE); }).start();
-    };
-
-    /**
-     * 키보드 위에 짧은 안내 문구를 잠깐 보여 준다. 시스템 토스트는 다른 앱 위에서 보이지 않는 경우가 있어
-     * (알림·토스트 설정, 기기 정책) 키보드 창 안에 직접 그린다.
-     */
-    private void showMessage(String text) {
-        if (content == null) return;
-        if (messageView == null || messageView.getParent() != content) {
-            TextView v = new TextView(this);
-            v.setTextColor(0xFFFFFFFF);
-            v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            v.setGravity(Gravity.CENTER);
-            int h = Ui.dp(this, 16), vv = Ui.dp(this, 9);
-            v.setPadding(h, vv, h, vv);
-            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-            bg.setColor(0xE6202124);
-            bg.setCornerRadius(Ui.dp(this, 20));
-            v.setBackground(bg);
-            v.setVisibility(View.GONE);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-            lp.topMargin = Ui.dp(this, 10);
-            content.addView(v, lp);
-            messageView = v;
-        }
-        main.removeCallbacks(hideMessage);
-        messageView.animate().cancel();
-        messageView.setText(text);
-        messageView.setAlpha(1f);
-        messageView.setVisibility(View.VISIBLE);
-        messageView.bringToFront();
-        main.postDelayed(hideMessage, 1200);
-    }
 
     /**
      * 커서가 있는 줄의 글자를 모두 지운다 (줄바꿈은 남겨 빈 줄이 된다).
@@ -7459,7 +7418,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             // 비밀번호 입력란에서 요청한 복사가 실제로 됐다.
             copyPending = false;
             main.removeCallbacks(copyRefused);
-            showMessage(L.t("복사했습니다", "Copied"));
+            notice(L.t("복사했습니다", "Copied"));
         }
         boolean history = prefs.clipboardHistory(), chip = prefs.clipboardChip();
         if ((!history && !chip) || clipboard == null) return;
