@@ -7,13 +7,14 @@ For keyboard features, the information below is kept in on-device storage that o
 · Learned words: when 'Learn typed words' is on, words you type often and how many times you typed them
 · Korean typing history: when 'Learn typed words' is on, how often you used Korean words and two-word sequences (previous word, or the last syllable of the previous word → next word), to order suggestions (up to {USAGE_WORDS} words and {USAGE_PAIRS} word pairs; the least recently used are deleted first), and how often you typed something else instead of a shown next-word prediction. Whole sentences are never stored, and this history is not included in settings export files. To favor words repeated in the current conversation, a few dozen recently typed words are kept in memory only and never written to a file.
 · Recent and pinned emoji
+· Japanese and Chinese conversion history: when 'Learn typed words' is on, the readings, the candidates you picked and how often, to show the candidates you pick often first (up to {CJK_LEARN} per language; the least recently used are deleted first). Deleting a language pack deletes that language's history too.
 · Installed language packs: Japanese and Chinese language packs installed in 'Additional languages' (the file you chose, or the pack downloaded from GitHub with 'Get language packs')
 · Imported Korean dictionary pack: the dictionary data from the file you chose in 'Korean dictionary > Import dictionary pack' (the file you chose, or the pack downloaded from GitHub with 'Get dictionary pack')
 · Translation engine API key: the key you entered in 'Translation' (and the resource's region for Microsoft Translator). It is stored apart from the settings file, so it is not included in settings export files, and you can remove it on the same screen.
 · Clipboard history: when 'Save clipboard history' is on, up to {CLIP_MAX} recently copied or cut texts and images (up to {CLIP_IMAGES} images when 'Save images' is on, each kept as the original and a small preview). Unpinned items, including image files, are deleted after {CLIP_HOURS} hours, and copies marked as sensitive, such as passwords, are not saved.
-· Images pasted from image search: kept in the app's cache folder so the receiving app can read them; ones older than an hour are deleted the next time you paste an image (the system may also delete them when storage runs low).
+· Images pasted from image search: kept in the app's cache folder so the receiving app can read them; ones older than an hour are deleted when you close the results or leave the keyboard hidden (the system may also delete them when storage runs low).
 
-System app data backup (cloud backup) is also turned off, so this information never leaves through backups.
+System app data backup (cloud backup) and device-to-device transfer of app data when you switch phones are also turned off, so this information never leaves your device.
 
 ## Internet use
 NewSwipe connects to GitHub (github.com, api.github.com, and objects.githubusercontent.com, where GitHub serves files) only when you tap 'Get dictionary pack' or 'Get language packs' in settings. It doesn't sign in and only downloads public release information and files; all it sends is the request address and the app name. What you type, learned words, clipboard history and settings are never sent. Like any website, GitHub can see your device's IP address when you connect, and GitHub's privacy policy applies to that.
@@ -28,7 +29,7 @@ Image search: only when you press Enter in the keyboard's image search box, the 
 On password and email fields, word suggestions, autocorrect and word learning are turned off. Words are also not learned in fields that ask apps not to learn, such as a browser's incognito mode.
 
 ## Deleting it yourself
-· Learned words: one by one in 'Suggestions, learning & autofill > View learned words', or all at once with 'Delete all learned words' (Korean typing history is deleted too). You can also long-press a word on the suggestion bar to delete it.
+· Learned words: one by one in 'Suggestions, learning & autofill > View learned words', or all at once with 'Delete all learned words' (Korean typing history and Japanese/Chinese conversion history are deleted too). You can also long-press a word on the suggestion bar to delete it.
 · Clipboard history: 'Clipboard & emoji > Delete all clipboard history'
 · Translation engine API key: 'Remove' in 'Translation > API key'
 · All information: System settings > Apps > NewSwipe > Storage > Clear data

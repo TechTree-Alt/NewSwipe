@@ -32,7 +32,7 @@ public class ImageRequestsTest {
     @Test
     public void onlyWebUrlsAreFetched() {
         assertTrue(ImageRequests.isWeb("https://a.b/c.jpg"));
-        assertTrue(ImageRequests.isWeb("http://a.b/c.jpg"));
+        assertFalse(ImageRequests.isWeb("http://a.b/c.jpg"));   // 평문 통신은 받지 않는다
         assertFalse(ImageRequests.isWeb("file:///data/data/x"));
         assertFalse(ImageRequests.isWeb("content://x/y"));
         assertFalse(ImageRequests.isWeb("javascript:alert(1)"));

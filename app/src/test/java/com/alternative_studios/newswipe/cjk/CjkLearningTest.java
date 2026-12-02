@@ -1,7 +1,9 @@
 package com.alternative_studios.newswipe.cjk;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -63,6 +65,21 @@ public class CjkLearningTest {
         l.save();
         CjkLearning back = new CjkLearning(f);
         assertEquals("昨日", back.reorder("きのう", cands(3, "機能", "昨日"), 80).get(0).text);
+    }
+
+    @Test
+    public void forgetDeletesFileAndSharedHistory() throws Exception {
+        File dir = tmp.getRoot();
+        CjkLearning l = CjkLearning.shared(dir, "ja");
+        assertSame(l, CjkLearning.shared(dir, "ja"));   // 키보드와 설정 화면이 같은 기록을 본다
+        l.record("きのう", "昨日");
+        l.save();
+        File f = CjkLearning.file(dir, "ja");
+        assertTrue(f.isFile());
+        CjkLearning.forget(dir, "ja");
+        assertFalse(f.exists());   // 빈 기록은 파일을 남기지 않는다
+        List<Candidate> c = cands(3, "機能", "昨日");
+        assertSame(c, l.reorder("きのう", c, 80));   // 키보드가 들고 있던 기록도 비었다
     }
 
     @Test

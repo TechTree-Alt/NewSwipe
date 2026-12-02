@@ -19,8 +19,9 @@ import java.util.Locale;
  * 키보드 프로세스의 메모리 내역 (정보 › 메모리 사용량). ADB 없이도 어디에 메모리를 쓰는지 볼 수 있게 한다.
  *
  * <p>키보드는 내려가 있는 동안 1분이 지나면 다시 만들 수 있는 것(사전, 이모지·클립보드 창, 그림자 비트맵 등)을 놓아 준다
- * ({@code NewSwipeIME.releaseWhileHidden}). 그때 놓기 전과, 놓고 GC를 돌린 뒤를 한 번씩 재어 여기에 남긴다 (내려간 동안 한 번,
- * 백그라운드 스레드에서). 설정 화면은 키보드와 같은 프로세스라서 화면을 연 채 잰 '지금' 값에는 설정 화면의 몫도 들어간다.
+ * ({@code NewSwipeIME.releaseWhileHidden}). 사용자가 메모리 사용량 창에서 기록을 켰으면({@link Prefs#memoryLog}) 그때 놓기 전과,
+ * 놓고 GC를 돌린 뒤를 한 번씩 재어 여기에 남긴다 (내려간 동안 한 번, 백그라운드 스레드에서). 재는 데 /proc를 읽어 시간이 걸리므로
+ * 기록을 켜지 않으면 재지 않는다. 설정 화면은 키보드와 같은 프로세스라서 화면을 연 채 잰 '지금' 값에는 설정 화면의 몫도 들어간다.
  *
  * <p>기록은 이 앱만 읽는 파일에 최근 {@link #KEEP}개만 둔다 (설정 내보내기·백업에 섞이지 않는다). 숫자는 KB.
  */
@@ -106,6 +107,14 @@ public final class MemoryReport {
         }
         //noinspection ResultOfMethodCallIgnored
         tmp.renameTo(f);
+    }
+
+    /** 남겨 둔 기록을 지운다 (기록을 끌 때). */
+    public static synchronized void clear(File filesDir) {
+        //noinspection ResultOfMethodCallIgnored
+        new File(filesDir, FILE).delete();
+        //noinspection ResultOfMethodCallIgnored
+        new File(filesDir, FILE + ".tmp").delete();
     }
 
     /** 남겨 둔 기록 (오래된 것부터). */
