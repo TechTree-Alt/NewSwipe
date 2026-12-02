@@ -47,8 +47,11 @@ final class ImageRequests {
         return "https://duckduckgo.com/i.js?l=" + region + "&o=json&q=" + enc(query) + "&vqd=" + enc(vqd) + "&f=,,,,,&p=1";
     }
 
-    /** 받아도 되는 주소인지: http·https만 (결과는 남의 서버가 준 것이라 file: 등은 받지 않는다). */
+    /**
+     * 받아도 되는 주소인지: https만 (결과는 남의 서버가 준 것이라 file: 등은 받지 않는다). http는 시스템도 막지만(평문 통신 금지),
+     * 그 설정에 기대지 않고 여기서 거른다. 원본이 http면 미리보기(https)를 원본 대신 쓴다.
+     */
     static boolean isWeb(String url) {
-        return url != null && (url.startsWith("https://") || url.startsWith("http://")) && url.length() < 4096;
+        return url != null && url.startsWith("https://") && url.length() < 4096;
     }
 }

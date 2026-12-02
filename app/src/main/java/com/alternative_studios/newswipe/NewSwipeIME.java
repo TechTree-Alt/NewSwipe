@@ -419,7 +419,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return !(Prefs.LANGUAGE.equals(key) || Prefs.RECENT_EMOJI.equals(key) || Prefs.PINNED_EMOJI.equals(key)
                 || Prefs.CLIPBOARD_HISTORY.equals(key) || Prefs.CLIPBOARD_IMAGES.equals(key) || Prefs.CLIPBOARD_SENSITIVE.equals(key) || Prefs.CLIPBOARD_CLOSE_ON_USE.equals(key) || Prefs.CLIPBOARD_SPLIT_PINNED.equals(key) || Prefs.CLIPBOARD_CHIP.equals(key) || Prefs.isClipboardLimitKey(key) || Prefs.AUTO_CAP.equals(key)
                 || Prefs.DOUBLE_SPACE_PERIOD.equals(key) || Prefs.CONFIRM_LEARNED_DELETE.equals(key)
-                || Prefs.ONE_HAND_LAST.equals(key) || Prefs.ENGLISH_FIELDS.equals(key)
+                || Prefs.ONE_HAND_LAST.equals(key) || Prefs.ENGLISH_FIELDS.equals(key) || Prefs.MEMORY_LOG.equals(key)
                 || key.startsWith(Prefs.HW_PREFIX)   // 외장 키보드 설정은 키를 누를 때 읽는다
                 || key.contains(Prefs.FLOAT_POS_PREFIX));   // 떠 있는 키보드 자리는 끌기를 마칠 때 바로 반영한다
     }
@@ -472,7 +472,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     private final Runnable releaseWhileHidden = () -> {
         if (isInputViewShown()) return;
-        // 놓기 전에 한 번 재어 둔다 (정보 › 메모리 사용량). 재는 일은 백그라운드에서 하고, 다 재면 놓는다.
+        if (!prefs.memoryLog()) {
+            this.releaseNow.run();   // this.: 아래에 선언한 필드
+            return;
+        }
+        // 기록을 켰으면 놓기 전에 한 번 재어 둔다 (정보 › 메모리 사용량). 재는 일은 백그라운드에서 하고, 다 재면 놓는다.
         String held = heldParts();
         runIo(() -> {
             MemoryReport.record(getFilesDir(), MemoryReport.measure(
@@ -507,6 +511,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         releaseClipboard();
         releaseTextEdit();
         pruneClipboard();
+        runIo(() -> ImageFiles.prune(this));   // 붙여 넣으려고 받아 둔 이미지 중 한 시간이 지난 것
         suggester.release();
         warmingKo = warmingEn = false;
         releaseCjk();
@@ -519,7 +524,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         // 네이티브 메모리가 다음에 키보드를 쓸 때까지 그대로 잡혀 있다. 위에서 맡긴 학습 기록·클립보드 놓기 뒤에 돌도록 같은 줄에 넣는다.
         runIo(NewSwipeIME::reclaimHeap);
         main.removeCallbacks(this.recordIdleMemory);
-        main.postDelayed(this.recordIdleMemory, IDLE_MEASURE_DELAY_MS);
+        if (prefs.memoryLog()) main.postDelayed(this.recordIdleMemory, IDLE_MEASURE_DELAY_MS);
     };
 
     /** GC 뒤 힙을 줄이고(트림) 비트맵의 네이티브 메모리를 놓는 데 걸리는 시간을 넉넉히 두고 잰다. */
@@ -527,7 +532,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     /** 놓은 뒤의 메모리를 재어 남긴다 (정보 › 메모리 사용량: 키보드를 쓰지 않을 때의 값). */
     private final Runnable recordIdleMemory = () -> {
-        if (isInputViewShown()) return;
+        if (isInputViewShown() || !prefs.memoryLog()) return;
         runIo(() -> MemoryReport.record(getFilesDir(), MemoryReport.measure(
                 L.t("키보드를 쓰지 않을 때 (놓은 뒤)", "While the keyboard isn't used (after release)"))));
     };
@@ -1787,6 +1792,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         cfgAutoCorrect = prefs.autoCorrect();   // 단어 추천과 따로 켜고 끈다
         cfgWords = cfgSuggest || cfgAutoCorrect;
         cfgLearn = cfgWords && prefs.learnWords();
+        applyCjkLearning();
         cfgPredict = prefs.predictNext();
         suggester.setUserEnabled(cfgLearn);
         suggester.setSuggestEnabled(cfgSuggest);   // 자동 수정만 쓰면 추천에만 쓰는 초성 색인을 만들지 않는다
@@ -2695,6 +2701,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         passwordField = passwordFieldFor(info);
         // 시크릿 모드 등 앱이 학습하지 말라고 표시한 입력란에서는 단어를 학습하지 않는다 (추천은 그대로).
         learnAllowed = (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0;
+        applyCjkLearning();
         mirror.start(info.initialSelStart, info.initialSelEnd);
         typingWord = false;   // 새 입력란: 아직 아무것도 입력하지 않았다
         if (initialTextFresh) seedMirror(info);
@@ -2729,7 +2736,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     @Override
     public void onFinishInputView(boolean finishingInput) {
         finishComposingOnLeave();
-        if (searchText != null) searchText.setCaretActive(false);   // 내려가 있는 동안 깜빡이며 다시 그리지 않게
+        // 내려가 있는 동안 깜빡이며 다시 그리지 않게 (번역 줄은 위에서 원문을 비우며 커서를 다시 켜므로 그 뒤에 끈다)
+        if (searchText != null) searchText.setCaretActive(false);
+        if (translateText != null) translateText.setCaretActive(false);
         super.onFinishInputView(finishingInput);
         // 내려가 있는 동안 미리보기를 붙잡지 않는다.
         if (panel == PANEL_IMAGES || (panel == PANEL_SEARCH && searchImages)) showPanel(PANEL_KEYBOARD);
@@ -4299,16 +4308,28 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             com.alternative_studios.newswipe.cjk.ConversionDictionary d = CjkPack.load(dir, lang);
             CjkComposer c = d == null ? null : new CjkComposer(lang, d);   // 병음 음절표도 여기서 만든다
             com.alternative_studios.newswipe.cjk.CjkLearning learn = needLearning
-                    ? new com.alternative_studios.newswipe.cjk.CjkLearning(new File(dir, "cjk_learn_" + lang + ".txt")) : null;
+                    ? com.alternative_studios.newswipe.cjk.CjkLearning.shared(dir, lang) : null;
             main.post(() -> {
                 cjkLoading.remove(lang);
                 if (learn != null) cjkLearnings.putIfAbsent(lang, learn);
                 if (c != null && gen == CjkPack.changes()) {
-                    c.setLearning(cjkLearnings.get(lang));   // 자주 고른 후보를 앞에 (늘 켜져 있다)
                     cjkComposers.put(lang, c);
+                    applyCjkLearning();
                 }
             });
         });
+    }
+
+    /**
+     * 조합기마다 자주 고른 후보의 기록을 쓸지 정한다: '입력한 단어 학습'을 끄면 기록을 쓰지 않고, 시크릿 모드 등 앱이 학습하지 말라고
+     * 표시한 입력란과 비밀번호 입력란에서는 있는 기록으로 순서만 정하고 고른 것을 더하지 않는다 (한글·영어 단어 학습과 같다).
+     */
+    private void applyCjkLearning() {
+        boolean learn = prefs.learnWords();
+        for (java.util.Map.Entry<String, CjkComposer> e : cjkComposers.entrySet()) {
+            e.getValue().setLearning(learn ? cjkLearnings.get(e.getKey()) : null);
+            e.getValue().setRecording(learnAllowed && !passwordField);
+        }
     }
 
     /** 자주 고른 변환 후보의 기록을 바뀐 것이 있으면 파일에 쓴다 (백그라운드). */
@@ -6676,6 +6697,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             // 저절로는 GC가 드물게 돌고, 그동안 다 쓴 메모리를 그대로 붙잡고 있다).
             main.removeCallbacks(reclaimImageMemory);
             main.postDelayed(reclaimImageMemory, 1500);
+            runIo(() -> ImageFiles.prune(this));   // 한 시간이 지난 받은 이미지 (다시 검색하지 않으면 남아 있었다)
         }
         imageSearch = null;
     }

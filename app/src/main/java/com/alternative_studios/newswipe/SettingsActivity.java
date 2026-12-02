@@ -3328,16 +3328,25 @@ public final class SettingsActivity extends Activity {
         }
         box.addView(trashButton(L.t(langName + " 언어 팩 지우기", "Delete " + langName + " language pack"), v -> AppTheme.dialogBuilder(this)
                 .setTitle(L.t(langName + " 언어 팩 지우기", "Delete " + langName + " language pack"))
-                .setMessage(L.t("설치한 " + langName + " 언어 팩을 지우고 " + name + "을 끕니다. 다시 쓰려면 팩을 다시 설치해야 합니다.",
-                        "Deletes the installed " + langName + " language pack and turns off the " + name + ". To use it again, install the pack again."))
+                .setMessage(L.t("설치한 " + langName + " 언어 팩과 " + langName + "에서 자주 고른 변환 후보의 기록을 지우고 " + name + "을 끕니다. 다시 쓰려면 팩을 다시 설치해야 합니다.",
+                        "Deletes the installed " + langName + " language pack and the " + langName + " conversion candidates you picked often, and turns off the " + name + ". To use it again, install the pack again."))
                 .setPositiveButton(L.t("지우기", "Delete"), (d, w) -> {
                     prefs.setCjkEnabled(lang, false);
                     com.alternative_studios.newswipe.cjk.CjkPack.remove(getFilesDir(), lang);
+                    forgetCjkLearning(lang);
                     Toast.makeText(this, L.t(langName + " 언어 팩을 지웠습니다", langName + " language pack deleted"), Toast.LENGTH_SHORT).show();
                     recreateQuietly(false);
                 })
                 .setNegativeButton(L.t("취소", "Cancel"), null)
                 .show()));
+    }
+
+    /** 일본어·중국어에서 자주 고른 변환 후보의 기록을 지운다 (키보드가 쓰는 것과 같은 기록, 파일은 백그라운드에서 지운다). */
+    private void forgetCjkLearning(String... langs) {
+        java.io.File dir = getFilesDir();
+        new Thread(() -> {
+            for (String lang : langs) com.alternative_studios.newswipe.cjk.CjkLearning.forget(dir, lang);
+        }, "NewSwipe-forget").start();
     }
 
     /**
@@ -4146,12 +4155,13 @@ public final class SettingsActivity extends Activity {
         learn.addView(trashButton(L.t("학습한 단어 모두 지우기", "Delete all learned words"), v -> AppTheme.dialogBuilder(this)
                 .setTitle(L.t("학습한 단어 모두 지우기", "Delete all learned words"))
                 .setMessage(L.t("키보드가 기억한 단어와, 추천 순서에 쓰는 입력 기록(자주 쓴 단어·이어 쓴 단어), "
-                        + "추천란에서 골라 자동 수정하게 된 단어를 모두 지웁니다. "
-                        + "되돌릴 수 없습니다.", "Deletes the words the keyboard remembers, the typing history used to order suggestions (frequent words and word pairs), and words picked from suggestions for autocorrect. This can't be undone."))
+                        + "추천란에서 골라 자동 수정하게 된 단어, 일본어·중국어에서 자주 고른 변환 후보를 모두 지웁니다. "
+                        + "되돌릴 수 없습니다.", "Deletes the words the keyboard remembers, the typing history used to order suggestions (frequent words and word pairs), words picked from suggestions for autocorrect, and the Japanese/Chinese conversion candidates you picked often. This can't be undone."))
                 .setPositiveButton(L.t("모두 지우기", "Delete all"), (d, w) -> {
                     UserDictionary.shared(getFilesDir()).clear();
                     UsageHistory.shared(getFilesDir()).clear();
                     CorrectionMemory.shared(getFilesDir()).clear();
+                    forgetCjkLearning(com.alternative_studios.newswipe.cjk.CjkComposer.JA, com.alternative_studios.newswipe.cjk.CjkComposer.ZH);
                     Toast.makeText(this, L.t("학습한 단어를 지웠습니다", "Learned words deleted"), Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton(L.t("취소", "Cancel"), null)
@@ -5347,7 +5357,8 @@ public final class SettingsActivity extends Activity {
 
     /**
      * 정보 '메모리 사용량': 키보드 프로세스가 어디에 메모리를 쓰는지 (ADB 없이 보도록). 지금 값(이 설정 화면의 몫이 함께 들어간다)과,
-     * 키보드가 내려가 1분이 지났을 때 놓기 전·놓은 뒤에 잰 기록 ({@link MemoryReport}). 같은 앱의 다른 프로세스(번역)도 보인다.
+     * 기록을 켰으면 키보드가 내려가 1분이 지났을 때 놓기 전·놓은 뒤에 잰 기록 ({@link MemoryReport}). 같은 앱의 다른 프로세스(번역)도 보인다.
+     * 기록은 이 창에서 켜고 끈다 (기본 꺼짐: 재는 데 전력을 쓰므로).
      */
     private void showMemoryReport() {
         java.io.File dir = getFilesDir();
@@ -5365,9 +5376,16 @@ public final class SettingsActivity extends Activity {
                             .append(kb > 0 ? L.t("  합계 ", "  Total ") + MemoryReport.mb(kb) : "");
                 }
             }
+            boolean logging = prefs.memoryLog();
+            if (!logging) MemoryReport.clear(dir);   // 기록을 끈 동안에는 남겨 두지 않는다 (예전 판이 늘 남기던 기록도)
             java.util.List<MemoryReport.Snapshot> history = MemoryReport.history(dir);
             b.append("\n\n").append(L.t("키보드가 남긴 기록 (최근 것이 아래)", "Recorded by the keyboard (newest last)"));
-            if (history.isEmpty()) {
+            if (!logging) {
+                b.append("\n").append(L.t("기록이 꺼져 있습니다. '기록 켜기'를 누르면 키보드를 내리고 1분쯤 지날 때마다 메모리를 재어 남깁니다 "
+                                + "(재는 동안 잠깐 전력을 쓰므로 필요할 때만 켜 두세요).",
+                        "Recording is off. Tap 'Start recording' and the keyboard measures its memory about a minute after each time you hide it "
+                                + "(measuring uses a little power, so turn it on only when you need it)."));
+            } else if (history.isEmpty()) {
                 b.append("\n").append(L.t("아직 없습니다. 키보드를 쓰고 내린 뒤 1분쯤 지나면 남습니다.",
                         "Nothing yet. It's recorded about a minute after you use and hide the keyboard."));
             }
@@ -5382,6 +5400,12 @@ public final class SettingsActivity extends Activity {
                         .setNeutralButton(L.t("복사", "Copy"), (d, w) -> {
                             android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
                             if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("NewSwipe memory", text));
+                        })
+                        .setNegativeButton(logging ? L.t("기록 끄기", "Stop recording") : L.t("기록 켜기", "Start recording"), (d, w) -> {
+                            prefs.raw().edit().putBoolean(Prefs.MEMORY_LOG, !logging).apply();
+                            if (logging) new Thread(() -> MemoryReport.clear(dir), "NewSwipe-memory").start();   // 끄면 남긴 기록도 지운다
+                            Toast.makeText(this, logging ? L.t("메모리 기록을 끄고 남긴 기록을 지웠습니다", "Memory recording stopped and the records deleted")
+                                    : L.t("메모리 기록을 켰습니다", "Memory recording started"), Toast.LENGTH_SHORT).show();
                         })
                         .show();
             });
@@ -5626,6 +5650,7 @@ public final class SettingsActivity extends Activity {
         values.put("CLIP_HOURS", String.valueOf(prefs.clipboardExpireHours()));
         values.put("USAGE_WORDS", String.valueOf(UsageHistory.MAX_WORDS));
         values.put("USAGE_PAIRS", String.valueOf(UsageHistory.MAX_PAIRS));
+        values.put("CJK_LEARN", String.valueOf(com.alternative_studios.newswipe.cjk.CjkLearning.MAX_ENTRIES));
         values.put("ISSUES_URL", ISSUES_URL);
         String text;
         try {

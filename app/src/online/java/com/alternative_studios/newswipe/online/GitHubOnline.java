@@ -125,11 +125,11 @@ public final class GitHubOnline extends NetOnline {
         ProgressBox box = new ProgressBox(activity, L.t("업데이트 받기", "Downloading update"), apk.name);
         box.status(apk.name);
         Context app = activity.getApplicationContext();
+        File file = ApkInstaller.begin(app);
         background(() -> {
-            File dir = new File(app.getCacheDir(), "update");
-            File file = new File(dir, "NewSwipe.apk");
+            File dir = file.getParentFile();
             try {
-                deleteChildren(dir);
+                ApkInstaller.sweep(app);   // 예전에 받아 둔 것
                 if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException(L.t("임시 폴더를 만들지 못했습니다", "Couldn't create a temporary folder"));
                 try (GitHub.Download in = GitHub.download(apk); OutputStream out = new FileOutputStream(file)) {
                     box.track(in);
@@ -138,12 +138,15 @@ public final class GitHubOnline extends NetOnline {
                 }
                 ApkInstaller.verify(app, file);
                 activity.runOnUiThread(() -> {
-                    if (box.cancelled() || !box.alive()) return;
+                    if (box.cancelled() || !box.alive()) {
+                        ApkInstaller.discard(file);
+                        return;
+                    }
                     box.finish();
                     ApkInstaller.install(activity, file);
                 });
             } catch (IOException e) {
-                file.delete();
+                activity.runOnUiThread(() -> ApkInstaller.discard(file));
                 fail(activity, box, e);
             }
         });
@@ -152,6 +155,8 @@ public final class GitHubOnline extends NetOnline {
     @Override
     public void onResume(Activity activity) {
         ApkInstaller.onResume(activity);
+        Context app = activity.getApplicationContext();
+        background(() -> ApkInstaller.sweep(app));   // 설치하고 남은 APK 등 (받는 중·설치를 기다리는 것은 남긴다)
     }
 
     private static void openPage(Activity activity, String url) {
@@ -169,11 +174,5 @@ public final class GitHubOnline extends NetOnline {
         } catch (PackageManager.NameNotFoundException e) {
             return "";
         }
-    }
-
-    private static void deleteChildren(File dir) {
-        File[] files = dir.listFiles();
-        if (files == null) return;
-        for (File f : files) f.delete();
     }
 }

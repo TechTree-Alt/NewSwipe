@@ -19,7 +19,8 @@ import java.util.function.Predicate;
  * 이미지 검색에서 고른 이미지를 붙여 넣을 파일로 둔다. 원본은 메모리에 통째로 두지 않고 캐시 폴더(cache/imagesearch)로 바로 받고,
  * 형식을 바꾸거나 줄일 때만 목표 크기로 바로 디코딩한다 (ImageDecoder). 파일은
  * {@link com.alternative_studios.newswipe.clipboard.ClipImageProvider}가 받는 앱에만 잠깐 읽기 권한을 주어 건넨다.
- * 받는 앱이 나중에 읽을 수 있도록 한 시간은 남겨 두고, 그보다 오래된 것은 새로 받을 때 지운다.
+ * 받는 앱이 나중에 읽을 수 있도록 한 시간은 남겨 두고, 그보다 오래된 것은 새로 받을 때와 결과 창을 닫거나 키보드를 내려 둘 때
+ * ({@link #prune(Context)}) 지운다.
  */
 public final class ImageFiles {
     private ImageFiles() {
@@ -236,6 +237,15 @@ public final class ImageFiles {
     }
 
     /** 한 시간보다 오래된 파일을 지운다. */
+    /** 한 시간이 지난 파일을 지우고, 폴더가 비면 폴더도 지운다. 파일을 보므로 백그라운드 스레드에서 부른다. */
+    public static void prune(Context context) {
+        File dir = dir(context);
+        prune(dir, System.currentTimeMillis());
+        String[] left = dir.list();
+        //noinspection ResultOfMethodCallIgnored
+        if (left != null && left.length == 0) dir.delete();
+    }
+
     private static void prune(File dir, long now) {
         File[] files = dir.listFiles();
         if (files == null) return;

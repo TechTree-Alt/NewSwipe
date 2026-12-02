@@ -205,6 +205,11 @@ public final class Prefs {
      * 모두 숨고 인터넷을 쓰지 않으며, 업데이트·팩은 웹 브라우저로 릴리스 페이지를 연다. 직접 읽지 말고 {@link Edition#online}으로 묻는다.
      */
     public static final String INTERNET = "internet";
+    /**
+     * 정보 '메모리 사용량'의 '기록 켜기' (기본 꺼짐). 켜면 키보드를 내리고 1분이 지날 때마다 메모리를 재어 남긴다 ({@link MemoryReport}).
+     * 재는 데 /proc를 읽어 시간이 걸리므로 사용자가 켰을 때만 잰다. 설정 내보내기에 담지 않는다.
+     */
+    public static final String MEMORY_LOG = "memory_log";
     /** 화면마다 떠 있는 키보드를 켰는지: 이 말 + {@link #floatScreen}. */
     public static final String FLOAT_ON_PREFIX = "float_on_";
     /** 예전 실험실 '떠 있는 키보드' 스위치. 이제 쓰지 않는다 (남은 값은 실험실 되돌리기가 지운다). */
@@ -698,6 +703,9 @@ public final class Prefs {
 
     /** 정보 '인터넷 연결 권한' (온라인 판). */
     public boolean internet() { return sp.getBoolean(INTERNET, true); }
+
+    /** 정보 › 메모리 사용량의 '기록 켜기'. */
+    public boolean memoryLog() { return sp.getBoolean(MEMORY_LOG, false); }
 
     /**
      * '상태를 방향마다 기억'을 켜고 끈다. 켤 때 떠 있는 키보드였으면 지금 화면에서만 켜 두고, 끌 때는 지금 화면의 상태를 모든 화면에 쓴다.

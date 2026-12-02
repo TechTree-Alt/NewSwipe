@@ -34,6 +34,8 @@ public final class CjkComposer {
     private List<Candidate> cached = Collections.emptyList();
     /** 자주 고른 후보를 앞에 놓는 기록. null이면 쓰지 않는다. */
     private CjkLearning learning;
+    /** 고른 후보를 기록에 더하는지 (시크릿 모드 입력란 등에서는 기록을 읽기만 한다). */
+    private boolean recording = true;
 
     public CjkComposer(String lang, ConversionDictionary dict) {
         this.lang = lang;
@@ -52,6 +54,11 @@ public final class CjkComposer {
             learning = l;
             cachedFor = null;
         }
+    }
+
+    /** 고른 후보를 기록에 더할지 (false면 있는 기록으로 순서만 정한다). */
+    public void setRecording(boolean on) {
+        recording = on;
     }
 
     public boolean chinese() {
@@ -187,7 +194,7 @@ public final class CjkComposer {
         String r = convertible();
         int used = Math.min(x.consumed, r.length());
         picked.add(new String[]{x.text, r.substring(0, used)});
-        if (learning != null) {
+        if (learning != null && recording) {
             learning.record(r.substring(0, used), x.text);
             cachedFor = null;   // 고른 순서가 바뀌었다
         }

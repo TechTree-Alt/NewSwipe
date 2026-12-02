@@ -21,9 +21,33 @@ import java.util.TreeMap;
  * 변환 후보에서 고른 글자의 기록 (읽기 → 고른 글자 → 횟수). 같은 읽기를 치면 자주 고른 글자를 후보 맨 앞에 놓고,
  * 친 읽기로 시작하는 더 긴 읽기에서 자주 고른 글자도 그 뒤에 놓는다 (예측). 언어(ja·zh)마다 파일 하나에 저장한다.
  *
- * <p>안드로이드에 기대지 않는다. 파일은 부르는 쪽이 정한 때에 {@link #save()}로 쓴다.
+ * <p>안드로이드에 기대지 않는다. 파일은 부르는 쪽이 정한 때에 {@link #save()}로 쓴다. 키보드와 설정 화면(학습한 단어 지우기)이
+ * 같은 기록을 보도록 {@link #shared}로 얻는다.
  */
 public final class CjkLearning {
+    /** 언어마다 하나 (키보드와 설정 화면이 같은 프로세스에서 함께 쓴다). 파일 경로 → 기록. */
+    private static final Map<String, CjkLearning> SHARED = new HashMap<>();
+
+    /** filesDir에 저장하는 lang(ja·zh)의 기록. 처음 부를 때 파일을 읽으므로 백그라운드 스레드에서 부른다. */
+    public static CjkLearning shared(File filesDir, String lang) {
+        File f = file(filesDir, lang);
+        synchronized (SHARED) {
+            return SHARED.computeIfAbsent(f.getPath(), k -> new CjkLearning(f));
+        }
+    }
+
+    /** lang의 기록 파일. */
+    static File file(File filesDir, String lang) {
+        return new File(filesDir, "cjk_learn_" + lang + ".txt");
+    }
+
+    /** lang의 기록을 모두 지운다 (메모리에 올려 둔 것과 파일 모두). 파일을 쓰므로 백그라운드 스레드에서 부르는 것이 좋다. */
+    public static void forget(File filesDir, String lang) {
+        CjkLearning l = shared(filesDir, lang);
+        l.clear();
+        l.save();
+    }
+
     /** 기억하는 (읽기, 글자) 쌍의 상한. 넘으면 오래전에 쓴 것부터 지운다. */
     public static final int MAX_ENTRIES = 3000;
     /** 예측으로 앞에 놓는 후보 수. */
@@ -69,7 +93,7 @@ public final class CjkLearning {
         dirty = true;
     }
 
-    /** 이 읽기에서 고른 기록을 모두 지운다. */
+    /** 고른 기록을 모두 지운다 (파일은 다음 {@link #save()}에서 지운다). */
     public synchronized void clear() {
         byReading.clear();
         size = 0;
@@ -171,12 +195,28 @@ public final class CjkLearning {
         while (size > MAX_ENTRIES) evictOldest();
     }
 
-    /** 바뀐 것이 있으면 파일에 쓴다. */
+    /** 파일 쓰기를 하나씩 한다: 쓰던 예전 기록이 지운 뒤에 파일로 되살아나지 않게 (키보드의 저장과 설정 화면의 지우기가 겹칠 때). */
+    private final Object writeLock = new Object();
+
+    /** 바뀐 것이 있으면 파일에 쓴다. 기록이 비었으면 파일을 지운다. */
     public void save() {
+        synchronized (writeLock) {
+            write();
+        }
+    }
+
+    private void write() {
         List<String[]> rows = new ArrayList<>();
         synchronized (this) {
             if (file == null || !dirty) return;
             dirty = false;
+            if (size == 0) {
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+                //noinspection ResultOfMethodCallIgnored
+                new File(file.getPath() + ".tmp").delete();
+                return;
+            }
             List<Object[]> all = new ArrayList<>();
             for (Map.Entry<String, Map<String, Entry>> r : byReading.entrySet()) {
                 for (Map.Entry<String, Entry> x : r.getValue().entrySet()) all.add(new Object[]{r.getKey(), x.getKey(), x.getValue()});

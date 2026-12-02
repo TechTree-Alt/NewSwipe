@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 이상에서 앱 데이터를 밖으로 옮기지 않는다. allowBackup="false"는 클라우드 백업만 막고, 폰을 바꿀 때 케이블·무선으로
+     옮기는 기기 간 이전(device-transfer)은 막지 않는다. 그래서 학습한 단어, 클립보드 기록, 번역 엔진의 API 키 등이 새 기기로
+     복사되지 않게 두 경우 모두 모든 저장 공간을 뺀다. 설정은 '백업 및 복원'으로 사용자가 직접 옮긴다. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>
