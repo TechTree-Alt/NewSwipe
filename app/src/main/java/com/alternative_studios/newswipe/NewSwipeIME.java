@@ -6638,7 +6638,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             return;
         }
         cancelImagePick();
-        imageSearch = online.imageSearch();
+        imageSearch = online.imageSearch(this);
         imagePanel.search(imageSearch, imageQuery);
     }
 

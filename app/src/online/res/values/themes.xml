@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 업데이트 화면 (online.UpdateActivity): 설정 화면 위에 창(대화상자)만 보이도록 투명하다. 다크 모드 색은 Theme.NewSwipe를 따른다. -->
+    <style name="Theme.NewSwipe.Update">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

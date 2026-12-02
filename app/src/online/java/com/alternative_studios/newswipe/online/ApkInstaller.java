@@ -26,7 +26,9 @@ import java.io.OutputStream;
  * 이 앱에 '알 수 없는 앱 설치'가 허용되지 않았으면 먼저 시스템 설정을 열고, 돌아오면({@link #onResume}) 이어서 설치한다.
  *
  * <p>APK는 앱 캐시(cache/update)에 받는다. 설치 세션에 옮겨 쓰고 나면 시스템이 그 사본으로 설치하므로 바로 지우고, 받기에 실패하거나
- * 설치를 그만두어도 지운다 ({@link #discard}). 그 밖에 남은 것(예전 판이 남긴 APK 등)은 설정 화면이 보일 때 지운다 ({@link #sweep}).
+ * 설치를 그만두어도 지운다 ({@link #discard}). 그 밖에 남은 것(예전 판이 남긴 APK 등)은 업데이트 화면을 열 때 지운다 ({@link #sweep}).
+ *
+ * <p>업데이트 화면({@link UpdateActivity})과 같은 ":update" 프로세스에서만 쓴다.
  */
 final class ApkInstaller {
     private ApkInstaller() {
@@ -36,6 +38,8 @@ final class ApkInstaller {
     private static volatile File inUse;
     /** 설치 허용을 기다리는 APK (설정 화면에서 돌아오면 설치한다). */
     private static File pending;
+    /** {@link #pending}을 처리한 뒤 부를 것. */
+    private static Runnable pendingDone;
 
     private static File dir(Context context) {
         return new File(context.getCacheDir(), "update");
@@ -52,7 +56,10 @@ final class ApkInstaller {
     static void discard(File apk) {
         if (apk == null) return;
         if (inUse == apk) inUse = null;
-        if (pending == apk) pending = null;
+        if (pending == apk) {
+            pending = null;
+            pendingDone = null;
+        }
         //noinspection ResultOfMethodCallIgnored
         apk.delete();
         File dir = apk.getParentFile();
@@ -94,10 +101,15 @@ final class ApkInstaller {
         }
     }
 
-    /** 설치를 시작한다. UI 스레드에서 부른다. */
-    static void install(Activity activity, File apk) {
+    /**
+     * 설치를 시작한다. UI 스레드에서 부른다.
+     *
+     * @param done 이 앱이 할 일이 끝나면(설치 세션에 넘겼거나, 설치를 그만두었거나) 부른다
+     */
+    static void install(Activity activity, File apk, Runnable done) {
         if (activity.getPackageManager().canRequestPackageInstalls()) {
             commit(activity, apk);
+            done.run();
             return;
         }
         AppTheme.dialogBuilder(activity)
@@ -108,18 +120,23 @@ final class ApkInstaller {
                                 + "Come back after allowing it and the install continues."))
                 .setPositiveButton(L.t("설정 열기", "Open settings"), (d, w) -> {
                     pending = apk;
+                    pendingDone = done;
                     try {
                         activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                 Uri.parse("package:" + activity.getPackageName())));
                     } catch (android.content.ActivityNotFoundException e) {
                         pending = null;
-                        Toast.makeText(activity, L.t("설정을 열 수 없습니다", "Can't open settings"), Toast.LENGTH_LONG).show();
+                        pendingDone = null;
+                        Toast.makeText(activity.getApplicationContext(), L.t("설정을 열 수 없습니다", "Can't open settings"), Toast.LENGTH_LONG).show();
                     }
                 })
                 .setNegativeButton(L.t("취소", "Cancel"), null)
                 // 설정을 열러 가지 않았으면(취소, 창 밖을 누름) 받은 파일은 쓸 일이 없다
                 .setOnDismissListener(d -> {
-                    if (pending != apk) discard(apk);
+                    if (pending != apk) {
+                        discard(apk);
+                        done.run();
+                    }
                 })
                 .show();
     }
@@ -128,23 +145,25 @@ final class ApkInstaller {
     static void onResume(Activity activity) {
         File apk = pending;
         if (apk == null) return;
+        Runnable done = pendingDone;
         pending = null;
+        pendingDone = null;
         if (!apk.isFile()) {
             discard(apk);
-            return;
-        }
-        if (activity.getPackageManager().canRequestPackageInstalls()) {
+        } else if (activity.getPackageManager().canRequestPackageInstalls()) {
             commit(activity, apk);
         } else {
             discard(apk);
-            Toast.makeText(activity, L.t("앱 설치를 허용하지 않아 업데이트를 설치하지 못했습니다",
+            Toast.makeText(activity.getApplicationContext(), L.t("앱 설치를 허용하지 않아 업데이트를 설치하지 못했습니다",
                     "The update wasn't installed because app installs aren't allowed"), Toast.LENGTH_LONG).show();
         }
+        if (done != null) done.run();
     }
 
     /** APK를 설치 세션에 써서 넘긴다. 확인 창과 결과는 {@link InstallReceiver}가 받는다. */
     private static void commit(Activity activity, File apk) {
         Context app = activity.getApplicationContext();
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         new Thread(() -> {
             try {
                 PackageInstaller installer = app.getPackageManager().getPackageInstaller();
@@ -166,10 +185,10 @@ final class ApkInstaller {
                 }
             } catch (IOException | RuntimeException e) {
                 String m = L.t("업데이트를 설치하지 못했습니다: ", "Couldn't install the update: ") + e.getMessage();
-                activity.runOnUiThread(() -> Toast.makeText(app, m, Toast.LENGTH_LONG).show());
+                main.post(() -> Toast.makeText(app, m, Toast.LENGTH_LONG).show());
             } finally {
                 // 설치 세션에 옮겨 썼으면 시스템이 그 사본으로 설치한다. 실패했으면 다시 받아야 한다. 어느 쪽이든 받은 파일은 필요 없다.
-                activity.runOnUiThread(() -> discard(apk));
+                main.post(() -> discard(apk));
             }
         }, "NewSwipe-install").start();
     }

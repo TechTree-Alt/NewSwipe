@@ -2,6 +2,7 @@ package com.alternative_studios.newswipe.online;
 
 import android.app.Activity;
 import android.content.Context;
+import android.os.Parcel;
 import android.widget.Toast;
 
 import com.alternative_studios.newswipe.AppTheme;
@@ -11,6 +12,8 @@ import com.alternative_studios.newswipe.imagesearch.ImageSearch;
 import com.alternative_studios.newswipe.translate.TranslateEngines;
 import com.alternative_studios.newswipe.translate.Translator;
 
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Locale;
@@ -20,15 +23,16 @@ import java.util.function.Function;
 /**
  * 인터넷 권한이 있는 판(NewSwipe, NewSwipe의 Google Play 판)이 함께 쓰는 인터넷 기능 ({@link Online}): GitHub 릴리스에서
  * 사전·언어 팩을 받고, Microsoft Translator·DeepL로 번역하고, 덕덕고에서 이미지를 찾는다. 앱 업데이트는 판마다 다르다 ({@link #checkForUpdate}:
- * GitHub 판은 APK를 받아 설치하고, Play 판은 Play 스토어를 연다).
- * 네트워크는 백그라운드 스레드에서 쓰고, 결과는 그 화면이 아직 살아 있을 때만 보인다.
+ * GitHub 판은 따로 떨어진 업데이트 화면에서 APK를 받아 설치하고, Play 판은 Play 스토어를 연다).
+ * HTTPS는 모두 인터넷 프로세스({@link NetService})에서 한다: 설정 화면은 키보드와 같은 프로세스라, 여기서 HTTPS를 쓰면 TLS 등의
+ * 메모리가 키보드의 몫으로 계속 남는다. 결과는 그 화면이 아직 살아 있을 때만 보인다.
  */
 public abstract class NetOnline implements Online {
 
     // ---------------------------------------------------------------- 번역
 
     /**
-     * 키·지역의 형식만 여기서 보고, 실제 호출은 번역 프로세스에 맡긴다 ({@link RemoteTranslator}, {@link TranslateService}):
+     * 키·지역의 형식만 여기서 보고, 실제 호출은 인터넷 프로세스에 맡긴다 ({@link RemoteTranslator}, {@link NetService}):
      * HTTPS를 한 번 쓰면 그 프로세스에 TLS·연결 풀 등의 메모리가 계속 남으므로 키보드 프로세스에서는 쓰지 않는다.
      */
     @Override
@@ -36,7 +40,7 @@ public abstract class NetOnline implements Online {
         return translatorFor(engine, apiKey, region) != null ? new RemoteTranslator(context, engine, apiKey, region) : null;
     }
 
-    /** 엔진과 키로 (이 프로세스에서 HTTPS를 쓰는) 번역 엔진을 만든다. 키(나 지역)가 비었거나 형식이 맞지 않으면 null. 번역 프로세스에서 쓴다. */
+    /** 엔진과 키로 (이 프로세스에서 HTTPS를 쓰는) 번역 엔진을 만든다. 키(나 지역)가 비었거나 형식이 맞지 않으면 null. 인터넷 프로세스에서 쓴다. */
     static Translator translatorFor(String engine, String apiKey, String region) {
         if (TranslateEngines.DEEPL.equals(engine)) {
             String key = DeepLRequests.clean(apiKey);
@@ -50,8 +54,8 @@ public abstract class NetOnline implements Online {
     // ---------------------------------------------------------------- 이미지 검색
 
     @Override
-    public final ImageSearch imageSearch() {
-        return DuckDuckGoImages.INSTANCE;
+    public final ImageSearch imageSearch(Context context) {
+        return new RemoteImageSearch(context);
     }
 
     // ---------------------------------------------------------------- 사전·언어 팩
@@ -61,9 +65,10 @@ public abstract class NetOnline implements Online {
                             Function<InputStream, T> install, Consumer<T> done) {
         String title = installedVersion == null ? L.t(packName + " 받기", "Get " + packName) : L.t(packName + " 업데이트 확인", "Check " + packName + " for updates");
         ProgressBox box = new ProgressBox(activity, title, L.t("GitHub에서 최신 팩을 찾는 중입니다…", "Looking for the latest pack on GitHub…"));
+        Context app = activity.getApplicationContext();
         background(() -> {
             try {
-                Releases.Pick pick = Releases.latestPack(GitHub.recent(), assetPrefix);
+                Releases.Pick pick = findPack(app, assetPrefix);
                 if (pick == null) throw new IOException(L.t("GitHub 릴리스에서 팩을 찾지 못했습니다", "No pack found in the GitHub releases"));
                 activity.runOnUiThread(() -> {
                     if (box.cancelled() || !box.alive()) return;
@@ -112,16 +117,60 @@ public abstract class NetOnline implements Online {
                 .show();
     }
 
-    /** 팩을 받으면서 설치한다 (팩 검사에 실패하거나 취소하면 지금 팩은 그대로 남는다). */
+    /** 인터넷 프로세스에서 GitHub 릴리스 중 가장 최근의 팩을 찾는다. 없으면 null. */
+    private static Releases.Pick findPack(Context app, String assetPrefix) throws IOException {
+        return NetLink.run(app, NetService.PACK_FIND, new NetLink.Call<Releases.Pick>() {
+            @Override
+            public void write(Parcel data) {
+                data.writeString(assetPrefix);
+            }
+
+            @Override
+            public Releases.Pick read(Parcel reply) {
+                if (reply.readInt() == 0) return null;
+                String tag = reply.readString(), name = reply.readString(), url = reply.readString();
+                long size = reply.readLong();
+                Releases.Asset asset = new Releases.Asset(name, url, size);
+                return new Releases.Pick(new Releases.Release(tag, null, null, null, null, null,
+                        java.util.Collections.singletonList(asset)), asset);
+            }
+        });
+    }
+
+    /** 팩은 이보다 클 수 없다 (받다가 넘으면 멈춘다). */
+    private static final long MAX_PACK = 256L * 1024 * 1024;
+
+    /**
+     * 팩을 인터넷 프로세스에서 앱 캐시의 임시 파일로 받은 뒤 그 파일로 설치한다 (팩 검사에 실패하거나 취소하면 지금 팩은 그대로 남는다).
+     * 임시 파일은 설치가 끝나면 지운다.
+     */
     private <T> void downloadPack(Activity activity, Releases.Pick pick, String title,
                                   Function<InputStream, T> install, Consumer<T> done) {
         ProgressBox box = new ProgressBox(activity, title, pick.asset.name);
         box.status(pick.asset.name);
+        Context app = activity.getApplicationContext();
         background(() -> {
+            File tmp = new File(app.getCacheDir(), "pack-" + System.nanoTime() + ".zip");
             try {
+                RemoteTransfer transfer = new RemoteTransfer(pick.asset.size);
+                box.track(transfer);
+                NetLink.run(app, NetService.GITHUB_FETCH, new NetLink.Call<Void>() {
+                    @Override
+                    public void write(Parcel data) {
+                        data.writeString(pick.asset.url);
+                        data.writeLong(MAX_PACK);
+                        data.writeString(tmp.getAbsolutePath());
+                        data.writeStrongBinder(new NetLink.ProgressBinder(transfer));
+                    }
+
+                    @Override
+                    public Void read(Parcel reply) {
+                        return null;
+                    }
+                });
+                if (box.cancelled()) throw new GitHub.Cancelled();
                 T result;
-                try (GitHub.Download in = GitHub.download(pick.asset)) {
-                    box.track(in);
+                try (InputStream in = new FileInputStream(tmp)) {
                     result = install.apply(in);
                 }
                 activity.runOnUiThread(() -> {
@@ -134,8 +183,43 @@ public abstract class NetOnline implements Online {
                 });
             } catch (IOException e) {
                 fail(activity, box, e);
+            } finally {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
             }
         });
+    }
+
+    /** 인터넷 프로세스가 받는 파일의 진행 (ProgressBox가 그리고, 창을 닫으면 인터넷 프로세스에 멈추라고 답한다). */
+    private static final class RemoteTransfer implements ProgressBox.Transfer, ImageSearch.Progress {
+        private volatile long read, total;
+        private volatile boolean cancelled;
+
+        RemoteTransfer(long size) {
+            total = size > 0 ? size : -1;
+        }
+
+        @Override
+        public boolean update(long read, long total) {
+            this.read = read;
+            if (total > 0) this.total = total;
+            return !cancelled;
+        }
+
+        @Override
+        public long bytesRead() {
+            return read;
+        }
+
+        @Override
+        public long total() {
+            return total;
+        }
+
+        @Override
+        public void cancel() {
+            cancelled = true;
+        }
     }
 
     // ---------------------------------------------------------------- 공통
@@ -148,7 +232,8 @@ public abstract class NetOnline implements Online {
     static void fail(Activity activity, ProgressBox box, IOException e) {
         activity.runOnUiThread(() -> {
             if (!box.alive()) return;
-            boolean cancelled = box.cancelled() || e instanceof GitHub.Cancelled;
+            boolean cancelled = box.cancelled() || e instanceof GitHub.Cancelled
+                    || (e instanceof NetLink.Failed && ((NetLink.Failed) e).kind == NetService.CANCELLED);
             box.finish();
             if (cancelled) return;
             Toast.makeText(activity, e.getMessage(), Toast.LENGTH_LONG).show();

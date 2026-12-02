@@ -1,15 +1,19 @@
 package com.alternative_studios.newswipe.online;
 
 import com.alternative_studios.newswipe.L;
+import com.alternative_studios.newswipe.imagesearch.ImageSearch;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -18,7 +22,8 @@ import java.util.List;
 
 /**
  * GitHub 릴리스 API와 파일 받기. 로그인 없이 공개 API만 쓰며, 보내는 것은 요청 주소와 앱 이름(User-Agent)뿐이다.
- * 모든 메서드는 네트워크를 쓰므로 백그라운드 스레드에서 부른다.
+ * 모든 메서드는 네트워크를 쓰므로 백그라운드 스레드에서 부른다. HTTPS의 메모리가 키보드 프로세스에 남지 않게, 인터넷 프로세스
+ * ({@link NetService}: 사전·언어 팩)나 따로 떨어진 업데이트 화면의 프로세스(온라인 판: 앱 업데이트)에서만 부른다.
  */
 final class GitHub {
     private GitHub() {
@@ -95,6 +100,25 @@ final class GitHub {
         return new Download(c, length > 0 ? length : asset.size);
     }
 
+    /**
+     * 파일을 dest로 받는다 (인터넷 프로세스에서 사전·언어 팩을 받을 때). maxBytes를 넘으면 IOException, progress가 false를 돌려주면
+     * {@link Cancelled}. 실패하면 받던 파일을 지운다.
+     */
+    static void downloadTo(String url, File dest, long maxBytes, ImageSearch.Progress progress) throws IOException {
+        try (Download in = download(new Releases.Asset("", url, -1)); OutputStream out = new FileOutputStream(dest)) {
+            byte[] buf = new byte[64 * 1024];
+            for (int n; (n = in.read(buf)) > 0; ) {
+                out.write(buf, 0, n);
+                if (in.bytesRead() > maxBytes) throw new IOException(L.t("파일이 너무 큽니다", "The file is too large"));
+                if (progress != null && !progress.update(in.bytesRead(), in.total)) throw new Cancelled();
+            }
+        } catch (IOException | RuntimeException e) {
+            //noinspection ResultOfMethodCallIgnored
+            dest.delete();
+            throw e;
+        }
+    }
+
     /** 연결을 열고 응답 코드를 확인한다. 받는 파일은 objects.githubusercontent.com으로 넘겨지며 HttpURLConnection이 따라간다. */
     private static HttpURLConnection open(String url, String accept) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
@@ -123,7 +147,7 @@ final class GitHub {
     }
 
     /** 받는 중인 파일. 읽은 양을 세고, 취소하면 다음 읽기에서 {@link Cancelled}를 던진다. */
-    static final class Download extends FilterInputStream {
+    static final class Download extends FilterInputStream implements ProgressBox.Transfer {
         private final HttpURLConnection connection;
         /** 전체 크기 (모르면 -1). */
         final long total;
@@ -136,11 +160,18 @@ final class GitHub {
             this.total = total;
         }
 
-        long bytesRead() {
+        @Override
+        public long bytesRead() {
             return read;
         }
 
-        void cancel() {
+        @Override
+        public long total() {
+            return total;
+        }
+
+        @Override
+        public void cancel() {
             cancelled = true;
         }
 

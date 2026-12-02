@@ -30,7 +30,8 @@ final class ProgressBox {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile boolean cancelled;
     private boolean finished;
-    private GitHub.Download download;
+    private Transfer download;
+    private Runnable onCancel;
     private String label = "";
 
     ProgressBox(Activity activity, String title, String text) {
@@ -64,6 +65,20 @@ final class ProgressBox {
                 .show();
     }
 
+    /** 받는 중인 것: 받은 양과 전체 크기(모르면 -1)를 읽고, 취소할 수 있다. */
+    interface Transfer {
+        long bytesRead();
+
+        long total();
+
+        void cancel();
+    }
+
+    /** 사용자가 창을 닫아 취소하면 할 일 (UI 스레드에서). */
+    void onCancel(Runnable r) {
+        onCancel = r;
+    }
+
     /** 사용자가 취소했는지 (창을 닫았는지). 백그라운드 스레드에서도 읽는다. */
     boolean cancelled() {
         return cancelled;
@@ -76,9 +91,10 @@ final class ProgressBox {
 
     private void cancel() {
         cancelled = true;
-        GitHub.Download d = download;
+        Transfer d = download;
         if (d != null) d.cancel();
         ui.removeCallbacksAndMessages(null);
+        if (onCancel != null) onCancel.run();
     }
 
     /** 상태 글을 바꾼다 (아무 스레드에서나). */
@@ -90,14 +106,14 @@ final class ProgressBox {
     }
 
     /** 받는 양을 진행 막대와 상태 글(받은 MB / 전체 MB)로 보인다 (아무 스레드에서나). */
-    void track(GitHub.Download d) {
+    void track(Transfer d) {
         download = d;
         if (cancelled) d.cancel();
         ui.post(new Runnable() {
             @Override
             public void run() {
                 if (finished || cancelled) return;
-                long done = d.bytesRead(), total = d.total;
+                long done = d.bytesRead(), total = d.total();
                 String mb = total > 0
                         ? String.format(Locale.ROOT, "%.1f / %.1fMB", done / 1048576.0, total / 1048576.0)
                         : String.format(Locale.ROOT, "%.1fMB", done / 1048576.0);
