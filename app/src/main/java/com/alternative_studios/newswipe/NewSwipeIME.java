@@ -5,7 +5,6 @@ import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.inputmethodservice.InputMethodService;
@@ -7650,8 +7649,18 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     public void onClipThumbnail(ClipboardHistory.Item item, java.util.function.Consumer<Bitmap> done) {
         File f = ClipboardHistory.thumbnail(clipHistory.imageDir(), item.text);
         runIo(() -> {
-            Bitmap b = BitmapFactory.decodeFile(f.getPath());
-            main.post(() -> done.accept(b));
+            Bitmap b;
+            try {
+                // 불투명한 미리보기(JPEG)는 픽셀당 2바이트로 (클립보드 카드의 작은 미리보기라 색 차이가 보이지 않는다).
+                b = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(f), (decoder, info, src) -> {
+                    decoder.setMemorySizePolicy(android.graphics.ImageDecoder.MEMORY_POLICY_LOW_RAM);
+                    decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+                });
+            } catch (java.io.IOException | RuntimeException | OutOfMemoryError e) {
+                b = null;
+            }
+            final Bitmap bitmap = b;
+            main.post(() -> done.accept(bitmap));
         });
     }
 
