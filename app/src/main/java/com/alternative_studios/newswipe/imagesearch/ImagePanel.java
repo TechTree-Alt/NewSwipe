@@ -28,7 +28,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -69,14 +69,12 @@ public final class ImagePanel extends FrameLayout {
     private final TextView note;
     private final Adapter adapter = new Adapter();
     private final Handler main = new Handler(Looper.getMainLooper());
-    /** 미리보기 받기·디코딩. 나중에 맡긴 것(지금 보이는 칸)부터 한다. */
-    private final ThreadPoolExecutor io = new ThreadPoolExecutor(0, 3, 10, TimeUnit.SECONDS,
-            new LinkedBlockingDeque<Runnable>() {
-                @Override
-                public boolean offer(Runnable r) {
-                    return offerFirst(r);
-                }
-            }, r -> new Thread(() -> {
+    /**
+     * 미리보기 받기·디코딩 (셋까지 함께). 맡긴 차례대로 한다: 격자는 칸을 왼쪽 위부터 오른쪽 아래로 그리므로 그 순서로 보인다.
+     * 스크롤해 지나간 칸의 일은 차례가 와도 받지 않고 바로 끝난다 ({@link #load}). 쉬는 스레드는 10초 뒤 끝난다.
+     */
+    private final ThreadPoolExecutor io = new ThreadPoolExecutor(3, 3, 10, TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(), r -> new Thread(() -> {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
                 r.run();
             }, "NewSwipe-images"));
@@ -101,6 +99,7 @@ public final class ImagePanel extends FrameLayout {
 
     public ImagePanel(Context context, KeyboardTheme theme, Listener listener) {
         super(context);
+        io.allowCoreThreadTimeOut(true);   // 쉬면 스레드를 남기지 않는다
         this.theme = theme;
         this.listener = listener;
         // 칸 하나가 보통 200KB 안팎(픽셀당 2바이트)이라 6MB면 두세 화면 분이다.
