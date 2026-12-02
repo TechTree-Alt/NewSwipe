@@ -23,7 +23,7 @@ import java.util.List;
 /**
  * GitHub 릴리스 API와 파일 받기. 로그인 없이 공개 API만 쓰며, 보내는 것은 요청 주소와 앱 이름(User-Agent)뿐이다.
  * 모든 메서드는 네트워크를 쓰므로 백그라운드 스레드에서 부른다. HTTPS의 메모리가 키보드 프로세스에 남지 않게, 인터넷 프로세스
- * ({@link NetService}: 사전·언어 팩)나 따로 떨어진 업데이트 화면의 프로세스(온라인 판: 앱 업데이트)에서만 부른다.
+ * ({@link NetService}: 사전·언어 팩, 앱 업데이트)에서만 부른다.
  */
 final class GitHub {
     private GitHub() {
@@ -39,8 +39,7 @@ final class GitHub {
     /** 'Latest'로 표시된 앱 릴리스 (사전·언어 팩 릴리스는 Latest로 표시하지 않는다). */
     static Releases.Release latestApp() throws IOException {
         try {
-            // full+json: 마크다운 원문(body)과 함께 GitHub가 바꿔 준 HTML(body_html)도 받는다 (변경 사항 창이 웹처럼 그린다).
-            return release(new JSONObject(getText(API + "/releases/latest", "application/vnd.github.full+json")));
+            return release(new JSONObject(getText(API + "/releases/latest", "application/vnd.github+json")));
         } catch (JSONException e) {
             throw new IOException(L.t("GitHub 응답을 읽지 못했습니다", "Couldn't read GitHub's response"), e);
         }
@@ -75,7 +74,7 @@ final class GitHub {
             }
         }
         return new Releases.Release(r.optString("tag_name", ""), r.optString("name", ""), r.optString("body", ""),
-                r.optString("body_html", ""), r.optString("html_url", ""), r.optString("published_at", ""), assets);
+                r.optString("html_url", ""), r.optString("published_at", ""), assets);
     }
 
     private static String getText(String url, String accept) throws IOException {

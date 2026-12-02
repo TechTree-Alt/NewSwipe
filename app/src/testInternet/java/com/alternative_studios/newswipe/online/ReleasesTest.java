@@ -1,5 +1,6 @@
 package com.alternative_studios.newswipe.online;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -20,7 +21,7 @@ public class ReleasesTest {
     private static Releases.Release release(String tag, String published, String... assets) {
         Releases.Asset[] a = new Releases.Asset[assets.length];
         for (int i = 0; i < assets.length; i++) a[i] = asset(assets[i]);
-        return new Releases.Release(tag, tag, "", "", "", published, Arrays.asList(a));
+        return new Releases.Release(tag, tag, "", "", published, Arrays.asList(a));
     }
 
     @Test
@@ -95,10 +96,26 @@ public class ReleasesTest {
         assertEquals("```\n\n---\n```", Releases.markdownAfterFirstRule("```\n\n---\n```"));
         assertEquals("끝", Releases.markdownAfterFirstRule("* * *\n끝"));
         assertEquals("구분선 없음", Releases.markdownAfterFirstRule("구분선 없음"));
+    }
 
-        String html = "<p><a href=\"https://x/a.apk\">다운로드</a></p>\n<hr>\n<h2>새 기능</h2>\n<hr />\n<p>끝</p>";
-        assertEquals("<h2>새 기능</h2>\n<hr />\n<p>끝</p>", Releases.htmlAfterFirstRule(html));
-        assertEquals("<p>구분선 없음</p>", Releases.htmlAfterFirstRule("<p>구분선 없음</p>"));
-        assertEquals("", Releases.htmlAfterFirstRule(null));
+    @Test
+    public void splitsNotesIntoSimpleStructure() {
+        String md = "## 새 기능\n\n* **한글** 자판: 설명 by @a in https://github.com/x/pull/1\n  - 안쪽 `항목`\n1. 첫째\n\n\n<img src=\"a.png\">\n그냥 글";
+        java.util.List<Releases.NoteLine> l = Releases.noteLines(md);
+        assertEquals(7, l.size());
+        assertEquals(Releases.NoteLine.HEADING, l.get(0).kind);
+        assertEquals("새 기능", l.get(0).text);
+        assertEquals(Releases.NoteLine.BLANK, l.get(1).kind);
+        assertEquals(Releases.NoteLine.BULLET, l.get(2).kind);
+        assertEquals("한글 자판: 설명", l.get(2).text);
+        assertArrayEquals(new int[]{0, 2}, l.get(2).bold);
+        assertEquals(0, l.get(2).depth);
+        assertEquals("안쪽 항목", l.get(3).text);
+        assertEquals(1, l.get(3).depth);
+        assertEquals(Releases.NoteLine.NUMBERED, l.get(4).kind);
+        assertEquals("1.", l.get(4).marker);
+        assertEquals(Releases.NoteLine.BLANK, l.get(5).kind);   // 빈 줄 여럿과 태그만 있던 줄은 빈 줄 하나로
+        assertEquals("그냥 글", l.get(6).text);
+        assertEquals("새 기능\n\n• 한글 자판: 설명\n• 안쪽 항목\n1. 첫째\n\n그냥 글", Releases.notes(md));
     }
 }

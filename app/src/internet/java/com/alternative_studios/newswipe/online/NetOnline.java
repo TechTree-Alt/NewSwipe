@@ -23,7 +23,7 @@ import java.util.function.Function;
 /**
  * 인터넷 권한이 있는 판(NewSwipe, NewSwipe의 Google Play 판)이 함께 쓰는 인터넷 기능 ({@link Online}): GitHub 릴리스에서
  * 사전·언어 팩을 받고, Microsoft Translator·DeepL로 번역하고, 덕덕고에서 이미지를 찾는다. 앱 업데이트는 판마다 다르다 ({@link #checkForUpdate}:
- * GitHub 판은 따로 떨어진 업데이트 화면에서 APK를 받아 설치하고, Play 판은 Play 스토어를 연다).
+ * GitHub 판은 APK를 받아 설치하고, Play 판은 Play 스토어를 연다).
  * HTTPS는 모두 인터넷 프로세스({@link NetService})에서 한다: 설정 화면은 키보드와 같은 프로세스라, 여기서 HTTPS를 쓰면 TLS 등의
  * 메모리가 키보드의 몫으로 계속 남는다. 결과는 그 화면이 아직 살아 있을 때만 보인다.
  */
@@ -131,7 +131,7 @@ public abstract class NetOnline implements Online {
                 String tag = reply.readString(), name = reply.readString(), url = reply.readString();
                 long size = reply.readLong();
                 Releases.Asset asset = new Releases.Asset(name, url, size);
-                return new Releases.Pick(new Releases.Release(tag, null, null, null, null, null,
+                return new Releases.Pick(new Releases.Release(tag, null, null, null, null,
                         java.util.Collections.singletonList(asset)), asset);
             }
         });
@@ -152,23 +152,7 @@ public abstract class NetOnline implements Online {
         background(() -> {
             File tmp = new File(app.getCacheDir(), "pack-" + System.nanoTime() + ".zip");
             try {
-                RemoteTransfer transfer = new RemoteTransfer(pick.asset.size);
-                box.track(transfer);
-                NetLink.run(app, NetService.GITHUB_FETCH, new NetLink.Call<Void>() {
-                    @Override
-                    public void write(Parcel data) {
-                        data.writeString(pick.asset.url);
-                        data.writeLong(MAX_PACK);
-                        data.writeString(tmp.getAbsolutePath());
-                        data.writeStrongBinder(new NetLink.ProgressBinder(transfer));
-                    }
-
-                    @Override
-                    public Void read(Parcel reply) {
-                        return null;
-                    }
-                });
-                if (box.cancelled()) throw new GitHub.Cancelled();
+                githubFetch(app, pick.asset.url, pick.asset.size, MAX_PACK, tmp, box);
                 T result;
                 try (InputStream in = new FileInputStream(tmp)) {
                     result = install.apply(in);
@@ -186,6 +170,49 @@ public abstract class NetOnline implements Online {
             } finally {
                 //noinspection ResultOfMethodCallIgnored
                 tmp.delete();
+            }
+        });
+    }
+
+    /**
+     * 인터넷 프로세스에서 GitHub 릴리스 파일을 dest(앱 캐시 폴더 안)로 받는다. 진행을 box에 그리고, box를 닫으면 멈춘다
+     * ({@link GitHub.Cancelled}). 실패하면 dest는 인터넷 프로세스가 지운다. 백그라운드에서 부른다.
+     */
+    static void githubFetch(Context app, String url, long size, long max, File dest, ProgressBox box) throws IOException {
+        RemoteTransfer transfer = new RemoteTransfer(size);
+        box.track(transfer);
+        NetLink.run(app, NetService.GITHUB_FETCH, new NetLink.Call<Void>() {
+            @Override
+            public void write(Parcel data) {
+                data.writeString(url);
+                data.writeLong(max);
+                data.writeString(dest.getAbsolutePath());
+                data.writeStrongBinder(new NetLink.ProgressBinder(transfer));
+            }
+
+            @Override
+            public Void read(Parcel reply) {
+                return null;
+            }
+        });
+        if (box.cancelled()) throw new GitHub.Cancelled();
+    }
+
+    /** 인터넷 프로세스에서 'Latest'로 표시된 앱 릴리스를 받아 온다 (온라인 판의 업데이트 확인). 백그라운드에서 부른다. */
+    static Releases.Release latestApp(Context app) throws IOException {
+        return NetLink.run(app, NetService.APP_LATEST, new NetLink.Call<Releases.Release>() {
+            @Override
+            public void write(Parcel data) {
+            }
+
+            @Override
+            public Releases.Release read(Parcel reply) {
+                String tag = reply.readString(), name = reply.readString(), body = reply.readString(),
+                        page = reply.readString(), published = reply.readString();
+                int n = reply.readInt();
+                java.util.List<Releases.Asset> assets = new java.util.ArrayList<>();
+                for (int i = 0; i < n; i++) assets.add(new Releases.Asset(reply.readString(), reply.readString(), reply.readLong()));
+                return new Releases.Release(tag, name, body, page, published, assets);
             }
         });
     }

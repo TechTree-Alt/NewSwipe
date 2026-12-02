@@ -63,4 +63,8 @@ public interface Online {
      * 받은 미리보기·원본은 앱 캐시 폴더의 파일로 넘겨받는다 (키보드 프로세스에 TLS 등의 메모리가 남지 않게).
      */
     ImageSearch imageSearch(Context context);
+
+    /** 설정 화면이 다시 보일 때 (예: 시스템 설정에서 앱 설치를 허용하고 돌아왔을 때 받아 둔 업데이트를 이어서 설치한다). */
+    default void onResume(Activity activity) {
+    }
 }

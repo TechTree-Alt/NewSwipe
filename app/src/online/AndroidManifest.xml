@@ -10,20 +10,11 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application>
-        <!-- 앱 업데이트 확인·변경 사항·받기·설치 (설정 화면의 '업데이트 확인하기'). 업데이트 확인에 쓰는 HTTPS와 변경 사항을
-             그리는 WebView가 키보드 프로세스에 남지 않도록 떨어진 프로세스에서 돌고, 닫히면 시스템이 그 프로세스를 거둬 간다. -->
-        <activity
-            android:name=".online.UpdateActivity"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:process=":update"
-            android:theme="@style/Theme.NewSwipe.Update" />
         <!-- 업데이트 설치 결과(확인 창 띄우기·실패 알림)를 받는다. 시스템 설치 도구만 PendingIntent로 부른다. -->
         <receiver
             android:name=".online.InstallReceiver"
-            android:exported="false"
-            android:process=":update" />
-        <!-- 키보드·설정 화면이 쓰는 HTTPS(번역, 이미지 검색, 사전·언어 팩 받기)를 모두 떨어진 프로세스에서 한다
+            android:exported="false" />
+        <!-- 키보드·설정 화면이 쓰는 HTTPS(번역, 이미지 검색, 사전·언어 팩 받기, 앱 업데이트 확인·받기)를 모두 떨어진 프로세스에서 한다
              (online.NetService). HTTPS를 쓰면 TLS 등의 메모리가 그 프로세스가 끝날 때까지 남으므로, 잠시 쓰지 않으면
              이 프로세스를 끝내 메모리를 돌려준다. 키보드 프로세스는 인터넷에 직접 연결하지 않는다. -->
         <service

@@ -18,14 +18,13 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * 인터넷 프로세스: 앱이 HTTPS로 하는 일(번역, 이미지 검색, 사전·언어 팩 받기)을 키보드·설정 화면과 따로 떨어진 프로세스(":net",
+ * 인터넷 프로세스: 앱이 HTTPS로 하는 일(번역, 이미지 검색, 사전·언어 팩 받기, 앱 업데이트 확인·받기)을 키보드·설정 화면과 따로 떨어진 프로세스(":net",
  * 매니페스트)에서 한다.
  *
  * <p>HTTPS를 한 번이라도 쓰면 그 프로세스에 TLS(Conscrypt·BoringSSL)와 인증서 저장소, 연결 풀(keep-alive), 그 코드의 JIT 결과,
  * 커진 Java·네이티브 힙이 프로세스가 끝날 때까지 남는다 (돌려줄 방법이 없다). 키보드 프로세스는 키보드를 쓰는 동안 끝나지 않으므로,
  * 번역이나 이미지 검색을 한 번만 써도 그 메모리가 계속 키보드의 몫으로 잡혔다. 그래서 HTTPS는 모두 이 프로세스에서 하고, 잠시 쓰지
  * 않으면 ({@link NetLink}가 연결을 끊으면) 프로세스를 끝내 그 메모리를 모두 돌려준다. 인터넷을 쓰지 않으면 이 프로세스는 만들어지지도 않는다.
- * (앱 업데이트 확인·변경 사항·APK 받기는 따로 떨어진 업데이트 화면의 프로세스에서 한다: 온라인 판의 UpdateActivity.)
  *
  * <p>내보내지 않은 서비스라 이 앱만 묶을 수 있고, 부른 쪽이 이 앱인지도 확인한다. 요청은 동기 Binder 호출이며 ({@link NetLink}),
  * 호출한 쪽의 백그라운드 스레드가 응답을 기다린다. 응답은 {@link #OK} 다음에 결과, 또는 {@link #FAILED} 다음에 실패 종류와 메시지.
@@ -45,8 +44,10 @@ public final class NetService extends Service {
     static final int PACK_FIND = IBinder.FIRST_CALL_TRANSACTION + 4;
     /** GitHub 릴리스 파일 받기. 요청: 주소, 최대 크기, 받을 파일, 진행(IBinder, null 가능). */
     static final int GITHUB_FETCH = IBinder.FIRST_CALL_TRANSACTION + 5;
+    /** 최신 앱 릴리스 (온라인 판의 업데이트 확인). 요청: 없음. 응답: 태그, 이름, 설명(마크다운), 페이지, 게시 시각, 파일 수, 파일마다 이름·주소·크기. */
+    static final int APP_LATEST = IBinder.FIRST_CALL_TRANSACTION + 6;
     /** 진행 알림 (인터넷 프로세스 → 부른 쪽의 {@link NetLink.ProgressBinder}). 요청: 받은 양, 전체 크기. 응답: 계속할지(1/0). */
-    static final int PROGRESS = IBinder.FIRST_CALL_TRANSACTION + 6;
+    static final int PROGRESS = IBinder.FIRST_CALL_TRANSACTION + 7;
 
     static final int OK = 0, FAILED = 1;
     /** 실패 종류: 번역은 Translator.Failure의 종류를 그대로 쓰고, 그 밖의 실패는 OTHER, 사용자가 취소했으면 CANCELLED. */
@@ -57,7 +58,7 @@ public final class NetService extends Service {
     private final Binder binder = new Binder() {
         @Override
         protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
-            if (code < TRANSLATE || code > GITHUB_FETCH) return super.onTransact(code, data, reply, flags);
+            if (code < TRANSLATE || code > APP_LATEST) return super.onTransact(code, data, reply, flags);
             data.enforceInterface(DESCRIPTOR);
             if (Binder.getCallingUid() != Process.myUid()) throw new SecurityException("not this app");
             L.init(NetService.this);   // 실패 메시지를 앱 언어로
@@ -72,6 +73,9 @@ public final class NetService extends Service {
                         break;
                     case PACK_FIND:
                         packFind(data, reply);
+                        break;
+                    case APP_LATEST:
+                        appLatest(reply);
                         break;
                     default:
                         fetch(code, data, reply);
@@ -146,6 +150,28 @@ public final class NetService extends Service {
         reply.writeString(pick.asset.name);
         reply.writeString(pick.asset.url);
         reply.writeLong(pick.asset.size);
+    }
+
+    /** 릴리스 설명의 최대 길이 (Binder 응답을 작게 둔다. 실제 릴리스 노트는 몇 KB다). */
+    private static final int MAX_BODY = 200_000;
+
+    private static void appLatest(Parcel reply) throws IOException {
+        Releases.Release r = GitHub.latestApp();
+        reply.writeInt(OK);
+        reply.writeString(r.tag);
+        reply.writeString(r.name);
+        reply.writeString(r.body.length() > MAX_BODY ? r.body.substring(0, MAX_BODY) : r.body);
+        reply.writeString(r.pageUrl);
+        reply.writeString(r.publishedAt);
+        int n = 0;
+        for (Releases.Asset a : r.assets) if (a.url.length() < MAX_FIELD && a.name.length() < MAX_FIELD) n++;
+        reply.writeInt(n);
+        for (Releases.Asset a : r.assets) {
+            if (a.url.length() >= MAX_FIELD || a.name.length() >= MAX_FIELD) continue;
+            reply.writeString(a.name);
+            reply.writeString(a.url);
+            reply.writeLong(a.size);
+        }
     }
 
     /** 주소의 내용을 부른 쪽이 정한 파일로 받는다. 파일은 이 앱의 캐시 폴더 안이어야 한다. */
