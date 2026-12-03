@@ -51,15 +51,18 @@ public interface Online {
      * 번역 엔진 ({@link com.alternative_studios.newswipe.translate.TranslateEngines}: Microsoft Translator, DeepL).
      * 사용자가 설정에 넣은 자기 API 키를 쓴다. 키가 비었거나 형식이 맞지 않으면 (공백·제어 문자 등) null.
      * 키가 실제로 맞는지는 {@link Translator#check()}를 불러 봐야 안다. 만드는 데 드는 일은 없다 (연결은 부를 때 맺는다).
-     * 실제 HTTPS 호출은 따로 떨어진 번역 프로세스에서 하고, 잠시 쓰지 않으면 그 프로세스를 끝낸다 (키보드 프로세스에 TLS 등의
+     * 실제 HTTPS 호출은 따로 떨어진 인터넷 프로세스에서 하고, 잠시 쓰지 않으면 그 프로세스를 끝낸다 (키보드 프로세스에 TLS 등의
      * 메모리가 남지 않게).
      *
      * @param region Microsoft Translator 리소스의 지역 (예: "koreacentral". 전역 리소스면 ""). 다른 엔진은 쓰지 않는다.
      */
     Translator translator(Context context, String engine, String apiKey, String region);
 
-    /** 이미지 검색 (덕덕고). 붙잡는 것이 없어 닫을 필요가 없다. */
-    ImageSearch imageSearch();
+    /**
+     * 이미지 검색 (덕덕고). 붙잡는 것이 없어 닫을 필요가 없다. 번역처럼 실제 HTTPS 호출은 따로 떨어진 인터넷 프로세스에서 하고,
+     * 받은 미리보기·원본은 앱 캐시 폴더의 파일로 넘겨받는다 (키보드 프로세스에 TLS 등의 메모리가 남지 않게).
+     */
+    ImageSearch imageSearch(Context context);
 
     /** 설정 화면이 다시 보일 때 (예: 시스템 설정에서 앱 설치를 허용하고 돌아왔을 때 받아 둔 업데이트를 이어서 설치한다). */
     default void onResume(Activity activity) {

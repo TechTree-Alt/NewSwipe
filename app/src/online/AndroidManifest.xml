@@ -14,11 +14,12 @@
         <receiver
             android:name=".online.InstallReceiver"
             android:exported="false" />
-        <!-- 번역 엔진에 HTTPS로 묻는 일을 키보드와 떨어진 프로세스에서 한다 (online.TranslateService). HTTPS를 쓰면 TLS 등의
-             메모리가 그 프로세스가 끝날 때까지 남으므로, 번역을 잠시 쓰지 않으면 이 프로세스를 끝내 메모리를 돌려준다. -->
+        <!-- 키보드·설정 화면이 쓰는 HTTPS(번역, 이미지 검색, 사전·언어 팩 받기, 앱 업데이트 확인·받기)를 모두 떨어진 프로세스에서 한다
+             (online.NetService). HTTPS를 쓰면 TLS 등의 메모리가 그 프로세스가 끝날 때까지 남으므로, 잠시 쓰지 않으면
+             이 프로세스를 끝내 메모리를 돌려준다. 키보드 프로세스는 인터넷에 직접 연결하지 않는다. -->
         <service
-            android:name=".online.TranslateService"
+            android:name=".online.NetService"
             android:exported="false"
-            android:process=":translate" />
+            android:process=":net" />
     </application>
 </manifest>

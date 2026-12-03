@@ -5357,7 +5357,7 @@ public final class SettingsActivity extends Activity {
 
     /**
      * 정보 '메모리 사용량': 키보드 프로세스가 어디에 메모리를 쓰는지 (ADB 없이 보도록). 지금 값(이 설정 화면의 몫이 함께 들어간다)과,
-     * 기록을 켰으면 키보드가 내려가 1분이 지났을 때 놓기 전·놓은 뒤에 잰 기록 ({@link MemoryReport}). 같은 앱의 다른 프로세스(번역)도 보인다.
+     * 기록을 켰으면 키보드가 내려가 1분이 지났을 때 놓기 전·놓은 뒤에 잰 기록 ({@link MemoryReport}). 같은 앱의 다른 프로세스(인터넷 :net)도 보인다.
      * 기록은 이 창에서 켜고 끈다 (기본 꺼짐: 재는 데 전력을 쓰므로).
      */
     private void showMemoryReport() {

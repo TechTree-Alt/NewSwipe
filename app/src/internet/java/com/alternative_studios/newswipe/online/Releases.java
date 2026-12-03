@@ -33,18 +33,16 @@ public final class Releases {
     }
 
     /**
-     * 릴리스 하나. body는 마크다운 원문, bodyHtml은 GitHub가 바꿔 준 HTML(요청했을 때만, 아니면 빈 문자열).
-     * publishedAt은 ISO 8601(UTC) 문자열이라 문자열 순서가 곧 시간 순서다.
+     * 릴리스 하나. body는 마크다운 원문. publishedAt은 ISO 8601(UTC) 문자열이라 문자열 순서가 곧 시간 순서다.
      */
     public static final class Release {
-        public final String tag, name, body, bodyHtml, pageUrl, publishedAt;
+        public final String tag, name, body, pageUrl, publishedAt;
         public final List<Asset> assets;
 
-        public Release(String tag, String name, String body, String bodyHtml, String pageUrl, String publishedAt, List<Asset> assets) {
+        public Release(String tag, String name, String body, String pageUrl, String publishedAt, List<Asset> assets) {
             this.tag = tag == null ? "" : tag;
             this.name = name == null ? "" : name;
             this.body = body == null ? "" : body;
-            this.bodyHtml = bodyHtml == null ? "" : bodyHtml;
             this.pageUrl = pageUrl == null ? "" : pageUrl;
             this.publishedAt = publishedAt == null ? "" : publishedAt;
             this.assets = assets == null ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(assets));
@@ -160,16 +158,8 @@ public final class Releases {
      * 앱 안에서는 필요 없으므로 첫 구분선과 그 위를 떼고 보인다. 구분선이 없으면 모두 보인다.
      */
 
-    private static final Pattern HR_TAG = Pattern.compile("<hr\\b[^>]*>", Pattern.CASE_INSENSITIVE);
     private static final Pattern MD_RULE = Pattern.compile("^ {0,3}([-*_])(?:[ \\t]*\\1){2,}[ \\t]*$");
     private static final Pattern MD_FENCE = Pattern.compile("^ {0,3}(```|~~~)");
-
-    /** GitHub가 바꿔 준 HTML에서 첫 &lt;hr&gt;과 그 앞을 뗀다. */
-    public static String htmlAfterFirstRule(String html) {
-        if (html == null) return "";
-        Matcher m = HR_TAG.matcher(html);
-        return m.find() ? html.substring(m.end()).trim() : html;
-    }
 
     /**
      * 마크다운에서 첫 구분선 줄(---, ***, ___)과 그 위를 뗀다. 글 바로 아래의 ---는 구분선이 아니라 제목 밑줄이므로
@@ -193,31 +183,127 @@ public final class Releases {
     }
 
     private static final Pattern PR_CREDIT = Pattern.compile(" by @[\\w.-]+ in https?://\\S+");
-    private static final Pattern BOLD = Pattern.compile("\\*\\*(.+?)\\*\\*");
-    private static final Pattern LINK = Pattern.compile("\\[([^\\]]+)]\\((https?://[^)]+)\\)");
+    private static final Pattern BOLD = Pattern.compile("\\*\\*(.+?)\\*\\*|__(.+?)__");
+    private static final Pattern LINK = Pattern.compile("!?\\[([^\\]]*)]\\((https?://[^)]+|[^)\\s]+)\\)");
+    private static final Pattern CODE = Pattern.compile("`([^`]+)`");
+    private static final Pattern TAG = Pattern.compile("</?[a-zA-Z][^>]*>");
     private static final Pattern COMMENT = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
+    private static final Pattern HEADING = Pattern.compile("^#{1,6}\\s*");
+    private static final Pattern BULLET = Pattern.compile("^[*+-]\\s+");
+    private static final Pattern NUMBERED = Pattern.compile("^(\\d{1,3})[.)]\\s+");
 
     /**
-     * 릴리스 설명(마크다운)을 대화상자에 그대로 보일 글로 다듬는다: 첫 구분선과 그 위를 떼고, 제목 기호·굵게·링크 문법과 GitHub가 자동으로 붙이는
-     * 'by @사람 in 링크', 'Full Changelog' 줄을 뺀다. 남는 것이 없으면 빈 문자열.
+     * 변경 사항의 한 줄: 마크다운을 간단히 나눈 결과 (제목, 글머리표 목록, 번호 목록, 구분선, 빈 줄, 그냥 글).
+     * text에서는 마크다운 문법을 걷어 냈고, bold는 굵게 쓴 곳의 [시작, 끝) 위치 쌍이다.
      */
-    public static String notes(String body) {
-        if (body == null) return "";
-        String s = COMMENT.matcher(markdownAfterFirstRule(body)).replaceAll("");
-        StringBuilder out = new StringBuilder();
-        for (String line : s.split("\n", -1)) {
-            String t = line.trim();
-            if (t.startsWith("**Full Changelog**") || t.startsWith("Full Changelog:")) continue;
-            if (t.startsWith("#")) {
-                t = t.replaceFirst("^#+\\s*", "");
-            } else if (t.startsWith("* ") || t.startsWith("- ") || t.startsWith("+ ")) {
-                t = "• " + t.substring(2).trim();
-            }
-            t = PR_CREDIT.matcher(t).replaceAll("");
-            t = BOLD.matcher(t).replaceAll("$1");
-            t = LINK.matcher(t).replaceAll("$1");
-            out.append(t).append('\n');
+    public static final class NoteLine {
+        public static final int TEXT = 0, HEADING = 1, BULLET = 2, NUMBERED = 3, RULE = 4, BLANK = 5;
+        public final int kind;
+        /** 목록이 안으로 들어간 깊이 (0부터, 공백 두 칸마다 하나, 최대 3). */
+        public final int depth;
+        /** 목록 기호 ("•", "1." 등). 목록이 아니면 "". */
+        public final String marker;
+        public final String text;
+        public final int[] bold;
+
+        NoteLine(int kind, int depth, String marker, String text, int[] bold) {
+            this.kind = kind;
+            this.depth = depth;
+            this.marker = marker;
+            this.text = text;
+            this.bold = bold;
         }
-        return out.toString().replaceAll("\n{3,}", "\n\n").trim();
+    }
+
+    /**
+     * 릴리스 설명(마크다운)을 줄마다 나눈다: 첫 구분선과 그 위를 떼고, 링크·코드·HTML 태그 문법과 GitHub가 자동으로 붙이는
+     * 'by @사람 in 링크', 'Full Changelog' 줄을 뺀다. 빈 줄은 이어지면 하나로 줄이고 앞뒤의 빈 줄은 뺀다.
+     */
+    public static List<NoteLine> noteLines(String body) {
+        List<NoteLine> out = new ArrayList<>();
+        if (body == null) return out;
+        String s = COMMENT.matcher(markdownAfterFirstRule(body)).replaceAll("");
+        boolean fence = false;
+        for (String raw : s.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1)) {
+            String t = raw.trim();
+            if (MD_FENCE.matcher(raw).find()) {
+                fence = !fence;
+                continue;
+            }
+            if (fence) {
+                if (!t.isEmpty()) out.add(new NoteLine(NoteLine.TEXT, 0, "", t, new int[0]));
+                continue;
+            }
+            if (t.startsWith("**Full Changelog**") || t.startsWith("Full Changelog:")) continue;
+            int indent = 0;
+            while (indent < raw.length() && (raw.charAt(indent) == ' ' || raw.charAt(indent) == '\t')) {
+                indent += raw.charAt(indent) == '\t' ? 4 : 1;
+            }
+            int depth = Math.min(3, indent / 2);
+            int kind = NoteLine.TEXT;
+            String marker = "";
+            Matcher m;
+            if (t.isEmpty()) {
+                kind = NoteLine.BLANK;
+            } else if (MD_RULE.matcher(t).matches()) {
+                kind = NoteLine.RULE;
+                t = "";
+            } else if ((m = HEADING.matcher(t)).find() && t.startsWith("#")) {
+                kind = NoteLine.HEADING;
+                t = t.substring(m.end());
+            } else if ((m = BULLET.matcher(t)).find()) {
+                kind = NoteLine.BULLET;
+                marker = "•";
+                t = t.substring(m.end());
+            } else if ((m = NUMBERED.matcher(t)).find()) {
+                kind = NoteLine.NUMBERED;
+                marker = m.group(1) + ".";
+                t = t.substring(m.end());
+            } else if (t.startsWith(">")) {
+                t = t.replaceFirst("^>+\\s*", "");
+            }
+            if (kind != NoteLine.BULLET && kind != NoteLine.NUMBERED) depth = 0;
+            t = PR_CREDIT.matcher(t).replaceAll("");
+            t = LINK.matcher(t).replaceAll("$1");
+            t = CODE.matcher(t).replaceAll("$1");
+            t = TAG.matcher(t).replaceAll("").trim();
+            if (t.isEmpty() && kind != NoteLine.RULE) kind = NoteLine.BLANK;
+            // 굵게: 기호를 떼고 그 자리를 기억한다
+            StringBuilder plain = new StringBuilder();
+            List<Integer> bold = new ArrayList<>();
+            Matcher b = BOLD.matcher(t);
+            int last = 0;
+            while (b.find()) {
+                plain.append(t, last, b.start());
+                String inner = b.group(1) != null ? b.group(1) : b.group(2);
+                bold.add(plain.length());
+                plain.append(inner);
+                bold.add(plain.length());
+                last = b.end();
+            }
+            plain.append(t.substring(last));
+            int[] ranges = new int[bold.size()];
+            for (int i = 0; i < ranges.length; i++) ranges[i] = bold.get(i);
+            if (kind == NoteLine.BLANK) {
+                if (out.isEmpty() || out.get(out.size() - 1).kind == NoteLine.BLANK) continue;
+                out.add(new NoteLine(NoteLine.BLANK, 0, "", "", new int[0]));
+            } else {
+                out.add(new NoteLine(kind, depth, marker, plain.toString(), ranges));
+            }
+        }
+        while (!out.isEmpty() && out.get(out.size() - 1).kind == NoteLine.BLANK) out.remove(out.size() - 1);
+        return out;
+    }
+
+    /** {@link #noteLines}를 그대로 보일 글로 잇는다 (꾸밈 없이: 제목은 그냥 줄, 목록은 기호를 앞에 붙인다). 남는 것이 없으면 빈 문자열. */
+    public static String notes(String body) {
+        StringBuilder out = new StringBuilder();
+        for (NoteLine l : noteLines(body)) {
+            if (out.length() > 0) out.append('\n');
+            if (l.kind == NoteLine.RULE) out.append("---");
+            else if (!l.marker.isEmpty()) out.append(l.marker).append(' ').append(l.text);
+            else out.append(l.text);
+        }
+        return out.toString();
     }
 }

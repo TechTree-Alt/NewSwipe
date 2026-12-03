@@ -28,7 +28,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -36,9 +36,10 @@ import java.util.concurrent.TimeUnit;
 /**
  * 이미지 검색 결과 창: 자판 자리에 미리보기 격자를 보인다. 누르면 {@link Listener#onImagePicked}로 알린다 (받아서 붙여 넣는 것은 키보드가 한다).
  *
- * <p>가볍게 두려고: 격자는 화면에 보이는 칸만 만들어 다시 쓰고(GridView), 미리보기는 보이는 칸의 것만 칸을 덮을 크기로 바로
- * 디코딩하며 (불투명한 사진은 픽셀당 2바이트), 디코딩한 것은 크기를 정한 캐시에만 둔다. 미리보기를 받는 스레드는 쉬면 남기지 않는다.
- * 키보드는 결과 창을 닫을 때 이 창을 통째로 버린다 ({@link #release}).
+ * <p>가볍게 두려고: 격자는 화면에 보이는 칸만 만들어 다시 쓰고(GridView), 미리보기는 칸을 덮을 크기로 바로 디코딩하며
+ * (불투명한 사진은 픽셀당 2바이트), 디코딩한 것은 크기를 정한 캐시(두세 화면 분)에만 둔다. 받은 미리보기 파일(압축된 JPEG 등, 하나에
+ * 수십 KB)은 창이 열려 있는 동안 모두 메모리에 남겨, 스크롤해 캐시에서 밀려난 칸이 다시 보이면 다시 받지 않고 그 자리에서 디코딩만
+ * 한다. 미리보기를 받는 스레드는 쉬면 남기지 않는다. 키보드는 결과 창을 닫을 때 이 창을 통째로 버린다 ({@link #release}).
  */
 public final class ImagePanel extends FrameLayout {
 
@@ -58,6 +59,8 @@ public final class ImagePanel extends FrameLayout {
     private static final int COLUMNS = 3;
     /** 미리보기 하나의 최대 크기. */
     private static final int MAX_THUMB_BYTES = 2 * 1024 * 1024;
+    /** 받은 미리보기 파일을 남겨 두는 최대 크기 (결과 100개가 보통 2~3MB라 넘을 일이 드물다. 넘으면 오래된 것부터 버린다). */
+    private static final int MAX_RAW_BYTES = 16 * 1024 * 1024;
 
     private final KeyboardTheme theme;
     private final Listener listener;
@@ -66,14 +69,12 @@ public final class ImagePanel extends FrameLayout {
     private final TextView note;
     private final Adapter adapter = new Adapter();
     private final Handler main = new Handler(Looper.getMainLooper());
-    /** 미리보기 받기·디코딩. 나중에 맡긴 것(지금 보이는 칸)부터 한다. */
-    private final ThreadPoolExecutor io = new ThreadPoolExecutor(0, 3, 10, TimeUnit.SECONDS,
-            new LinkedBlockingDeque<Runnable>() {
-                @Override
-                public boolean offer(Runnable r) {
-                    return offerFirst(r);
-                }
-            }, r -> new Thread(() -> {
+    /**
+     * 미리보기 받기·디코딩 (셋까지 함께). 맡긴 차례대로 한다: 격자는 칸을 왼쪽 위부터 오른쪽 아래로 그리므로 그 순서로 보인다.
+     * 스크롤해 지나간 칸의 일은 차례가 와도 받지 않고 바로 끝난다 ({@link #load}). 쉬는 스레드는 10초 뒤 끝난다.
+     */
+    private final ThreadPoolExecutor io = new ThreadPoolExecutor(3, 3, 10, TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(), r -> new Thread(() -> {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
                 r.run();
             }, "NewSwipe-images"));
@@ -88,6 +89,9 @@ public final class ImagePanel extends FrameLayout {
     private List<ImageSearch.Result> results = Collections.emptyList();
     /** 검색할 때마다(와 비울 때) 올린다. 늦게 끝난 이전 일의 결과는 버린다. */
     private volatile int generation;
+    /** 받은 미리보기 파일 (주소 → 압축된 내용, 넣은 순서). 창을 닫거나 다시 검색할 때 비운다. 화면 스레드에서만. */
+    private final java.util.LinkedHashMap<String, byte[]> raw = new java.util.LinkedHashMap<>();
+    private int rawBytes;
     /** 받는 중인 미리보기 주소 (같은 칸을 다시 그려도 두 번 받지 않게). 화면 스레드에서만. */
     private final java.util.HashSet<String> pending = new java.util.HashSet<>();
     /** 받는 중인 결과 (그 칸을 흐리게 보인다). */
@@ -95,6 +99,7 @@ public final class ImagePanel extends FrameLayout {
 
     public ImagePanel(Context context, KeyboardTheme theme, Listener listener) {
         super(context);
+        io.allowCoreThreadTimeOut(true);   // 쉬면 스레드를 남기지 않는다
         this.theme = theme;
         this.listener = listener;
         // 칸 하나가 보통 200KB 안팎(픽셀당 2바이트)이라 6MB면 두세 화면 분이다.
@@ -241,6 +246,8 @@ public final class ImagePanel extends FrameLayout {
         orphans.clear();
         io.getQueue().clear();
         pending.clear();
+        raw.clear();
+        rawBytes = 0;
         progress.setVisibility(GONE);
         note.setVisibility(GONE);
     }
@@ -251,7 +258,7 @@ public final class ImagePanel extends FrameLayout {
         io.shutdownNow();
     }
 
-    /** 메모리가 모자랄 때: 칸에 보이지 않는 미리보기를 놓는다 (다시 보이면 다시 받는다). */
+    /** 메모리가 모자랄 때: 칸에 보이지 않는 디코딩한 미리보기를 놓는다 (다시 보이면 받아 둔 파일에서 다시 디코딩한다). */
     public void trimMemory() {
         cache.evictAll();
     }
@@ -370,16 +377,22 @@ public final class ImagePanel extends FrameLayout {
         }
     }
 
-    /** 미리보기를 받아 칸 크기로 줄여 디코딩한다. 그사이 칸이 다른 결과에 쓰이면 넣지 않는다. */
+    /**
+     * 미리보기를 칸 크기로 줄여 디코딩한다. 받아 둔 파일이 있으면 그것으로, 없으면 받아서 (받은 파일은 남겨 둔다).
+     * 그사이 칸이 다른 결과에 쓰이면 넣지 않는다.
+     */
     private void load(ImageView v, String url, int targetW, int targetH) {
         final ImageSearch s = search;
         final int gen = generation;
         if (s == null || !pending.add(url)) return;
+        final byte[] kept = raw.get(url);
         run(() -> {
             Bitmap b = null;
+            byte[] fetched = null;
             if (gen == generation && url.equals(v.getTag())) {   // 아니면 이미 지나간 칸
                 try {
-                    byte[] data = s.fetch(url, MAX_THUMB_BYTES);
+                    byte[] data = kept;
+                    if (data == null) data = fetched = s.fetch(url, MAX_THUMB_BYTES);
                     b = android.graphics.ImageDecoder.decodeBitmap(
                             android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(data)), (decoder, info, src) -> {
                                 int[] size = ImageFiles.cover(info.getSize().getWidth(), info.getSize().getHeight(), targetW, targetH);
@@ -392,17 +405,30 @@ public final class ImagePanel extends FrameLayout {
                 }
             }
             final Bitmap bitmap = b;
+            final byte[] got = bitmap != null ? fetched : null;   // 디코딩할 수 없는 파일은 남기지 않는다
             main.post(() -> {
                 if (gen != generation) {   // 그사이 비웠거나 버렸다: 쓰지 않을 미리보기는 바로 놓는다
                     if (bitmap != null) bitmap.recycle();
                     return;
                 }
                 pending.remove(url);
+                if (got != null) keep(url, got);
                 if (bitmap == null) return;
                 cache.put(url, bitmap);
                 if (url.equals(v.getTag())) bind(v, bitmap);
             });
         });
+    }
+
+    /** 받은 미리보기 파일을 남겨 둔다. 모두 합쳐 {@link #MAX_RAW_BYTES}를 넘으면 오래된 것부터 버린다. */
+    private void keep(String url, byte[] data) {
+        byte[] old = raw.put(url, data);
+        rawBytes += data.length - (old != null ? old.length : 0);
+        java.util.Iterator<byte[]> it = raw.values().iterator();
+        while (rawBytes > MAX_RAW_BYTES && it.hasNext()) {
+            rawBytes -= it.next().length;
+            it.remove();
+        }
     }
 
     /** 결과 칸: 미리보기, 원본이 GIF면 오른쪽 아래에 'GIF' 라벨 (뷰를 더 만들지 않고 칸이 직접 그린다). */

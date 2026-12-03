@@ -5,28 +5,20 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.webkit.WebView;
 import android.widget.Toast;
 
 import com.alternative_studios.newswipe.AppDialog;
 import com.alternative_studios.newswipe.AppTheme;
 import com.alternative_studios.newswipe.L;
-import com.alternative_studios.newswipe.Online;
-import com.alternative_studios.newswipe.translate.TranslateEngines;
-import com.alternative_studios.newswipe.translate.Translator;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.Locale;
-import java.util.function.Consumer;
-import java.util.function.Function;
 
 /**
- * NewSwipe(GitHub에서 받는 온라인 판)의 인터넷 기능. 팩 받기·번역은 {@link NetOnline}과 같고, 앱 업데이트는 GitHub 릴리스에서
- * 새 버전을 확인해 변경 사항과 함께 보이고 APK를 받아 시스템 설치 도구로 설치한다.
+ * NewSwipe(GitHub에서 받는 온라인 판)의 인터넷 기능. 팩 받기·번역·이미지 검색은 {@link NetOnline}과 같고, 앱 업데이트는 GitHub
+ * 릴리스에서 새 버전을 확인해 변경 사항과 함께 보이고 APK를 받아 시스템 설치 도구로 설치한다. 확인과 받기의 HTTPS는 다른 인터넷 기능처럼
+ * 인터넷 프로세스에서 한다 (설정 화면은 키보드와 같은 프로세스라, 여기서 HTTPS를 쓰면 그 메모리가 키보드에 남는다).
  */
 public final class GitHubOnline extends NetOnline {
     public static final GitHubOnline INSTANCE = new GitHubOnline();
@@ -41,9 +33,10 @@ public final class GitHubOnline extends NetOnline {
         ProgressBox box = new ProgressBox(activity, L.t("업데이트 확인하기", "Check for updates"),
                 L.t("GitHub에서 최신 버전을 확인하는 중입니다…", "Checking GitHub for the latest version…"));
         String current = versionName(activity);
+        Context app = activity.getApplicationContext();
         background(() -> {
             try {
-                Releases.Release r = GitHub.latestApp();
+                Releases.Release r = latestApp(app);   // HTTPS는 인터넷 프로세스에서
                 activity.runOnUiThread(() -> {
                     if (box.cancelled() || !box.alive()) return;
                     box.finish();
@@ -102,23 +95,13 @@ public final class GitHubOnline extends NetOnline {
         b.show();
     }
 
-    /**
-     * 변경 사항을 담은 창: GitHub 웹에서처럼 WebView로 그린다 ({@link ReleaseNotesView}). WebView를 쓸 수 없거나 HTML이 없으면
-     * 마크다운 문법을 걷어 낸 글로 보인다.
-     *
-     * @param header 노트 위에 둘 글 (없으면 null)
-     */
+    /** 변경 사항을 담은 창: 릴리스 노트를 간단히 꾸민 글로 보인다 ({@link ReleaseNotesText}). header는 노트 위에 둘 글 (없으면 null). */
     private static AppDialog.Builder notesDialog(Activity activity, String title, String header, Releases.Release r) {
-        AppDialog.Builder b = AppTheme.dialogBuilder(activity).setTitle(title);
-        String notes = Releases.notes(r.body);
-        if (notes.isEmpty()) notes = L.t("변경 사항 설명이 없습니다.", "No release notes.");
-        // 맨 위(첫 구분선까지)의 다운로드·의견 보내기 링크와 배지는 GitHub 웹에서 보는 사람을 위한 것이라 뗀다 (글로 보일 때도: notes).
-        WebView web = ReleaseNotesView.create(activity, header, Releases.htmlAfterFirstRule(r.bodyHtml), notes);
-        if (web != null) {
-            return b.setView(ReleaseNotesView.framed(activity, web)).setOnDismissListener(d -> ReleaseNotesView.destroy(web));
-        }
-        return b.setMessage(header == null ? notes : header + "\n\n" + notes);
+        return AppTheme.dialogBuilder(activity).setTitle(title).setMessage(ReleaseNotesText.build(activity, header, r.body));
     }
+
+    /** APK는 이보다 클 수 없다 (받다가 넘으면 멈춘다). */
+    private static final long MAX_APK = 200L * 1024 * 1024;
 
     /** NewSwipe(온라인 판) APK를 앱 캐시에 받고 확인한 뒤 설치한다. */
     private void downloadUpdate(Activity activity, Releases.Release r, Releases.Asset apk) {
@@ -131,11 +114,7 @@ public final class GitHubOnline extends NetOnline {
             try {
                 ApkInstaller.sweep(app);   // 예전에 받아 둔 것
                 if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException(L.t("임시 폴더를 만들지 못했습니다", "Couldn't create a temporary folder"));
-                try (GitHub.Download in = GitHub.download(apk); OutputStream out = new FileOutputStream(file)) {
-                    box.track(in);
-                    byte[] buf = new byte[64 * 1024];
-                    for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-                }
+                githubFetch(app, apk.url, apk.size, MAX_APK, file, box);   // 인터넷 프로세스가 앱 캐시에 받는다
                 ApkInstaller.verify(app, file);
                 activity.runOnUiThread(() -> {
                     if (box.cancelled() || !box.alive()) {
