@@ -2948,6 +2948,11 @@ public final class SettingsActivity extends Activity {
         return new String[]{L.t("없음", "None"), L.t("글자 키 위로 밀기", "Swipe up on letter keys"), L.t("스페이스바 위로 밀기", "Swipe up on space bar")};
     }
 
+    /** 드롭다운 줄에 보이는 고른 방식의 짧은 이름 (메뉴에는 pickSwipeModes의 긴 이름). */
+    private static String pickSwipeShort(int mode) {
+        return new String[]{L.t("없음", "None"), L.t("글자 키", "Letter keys"), L.t("스페이스바", "Space bar")}[mode];
+    }
+
     private static String pickSwipeNote(int mode) {
         return mode == Prefs.PICK_SPACE
                 ? L.t("추천 단어가 떠 있을 때 스페이스바의 왼쪽·가운데·오른쪽에서 위로 밀면 첫째·둘째·셋째 추천 단어를 입력합니다. "
@@ -2968,10 +2973,10 @@ public final class SettingsActivity extends Activity {
         TextView desc = note(pickSwipeNote(mode));
         desc.setVisibility(mode == Prefs.PICK_NONE ? View.GONE : View.VISIBLE);
         SettingsWidgets.ValueRow[] row = new SettingsWidgets.ValueRow[1];
-        row[0] = widgets.dropdownRow(L.t("위로 밀어서 추천 단어 입력", "Swipe up to pick suggestions"), pickSwipeModes()[mode], v ->
+        row[0] = widgets.dropdownRow(L.t("위로 밀어서 추천 단어 입력", "Swipe up to pick suggestions"), pickSwipeShort(mode), v ->
                 DropdownMenu.of(v, pickSwipeModes(), prefs.swipePickMode()).defaultIndex(Prefs.PICK_NONE).show(i -> {
                     prefs.raw().edit().putInt(Prefs.SWIPE_PICK_MODE, i).apply();
-                    row[0].set(pickSwipeModes()[i]);
+                    row[0].set(pickSwipeShort(i));
                     desc.setText(pickSwipeNote(i));
                     Ui.setVisibleAnimated(desc, i != Prefs.PICK_NONE);
                 }));
