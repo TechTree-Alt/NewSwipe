@@ -221,7 +221,9 @@ public final class KeyboardView extends View {
     private float keySpeedH = 1f, keySpeedV = 1f;
     /** 키보드 밀기 (한 손가락·두 손가락). 쓰지 않으면 null. */
     private KeyboardSwipes kbSwipes;
-    private boolean pickSwipe;
+    /** 위로 밀어서 추천 단어 입력의 방식 (Prefs.PICK_*와 같은 값): 없음, 글자 키 위로 밀기, 스페이스바 위로 밀기. */
+    public static final int PICK_NONE = 0, PICK_LETTER = 1, PICK_SPACE = 2;
+    private int pickSwipe;
     /**
      * 두 손가락 밀기를 기다리는 중: 앞 손가락(deferred)의 입력을 미루고 두 번째 손가락(second)과 함께 지켜본다.
      * 둘이 같은 방향으로 충분히 움직이면 두 손가락 밀기, 아니면 어느 한 손가락을 뗄 때 평소처럼 앞 키부터 입력한다.
@@ -656,9 +658,12 @@ public final class KeyboardView extends View {
         kbSwipes = k;
     }
 
-    /** 자판 왼쪽·가운데·오른쪽을 위로 밀어 첫째·둘째·셋째 추천 단어를 입력할지. */
-    public void setPickSwipe(boolean on) {
-        pickSwipe = on;
+    /**
+     * 위로 밀어 첫째·둘째·셋째 추천 단어를 입력하는 방식 (PICK_*): 글자 키는 자판의 왼쪽·가운데·오른쪽,
+     * 스페이스바는 스페이스바의 왼쪽·가운데·오른쪽에서 밀기 시작한 자리로 고른다.
+     */
+    public void setPickSwipe(int mode) {
+        pickSwipe = mode;
     }
 
     /** 숫자 키(1~0)에는 길게 눌러 입력할 문자 힌트를 그리지 않을지. */
@@ -1943,7 +1948,7 @@ public final class KeyboardView extends View {
                         p.swipeDir = dir;
                     } else if (p.mode == SWIPED && swipeDistance(p.swipeDir, dx, dy) > swipeThreshold * 0.5f) {
                         // 한번 스와이프로 들어가면 문턱의 절반까지 되돌려도 유지한다.
-                    } else if (pickSwipe && p.mode == NORMAL && deferred == null && !letterThere && dir == Key.SWIPE_UP
+                    } else if (pickSwipe == PICK_LETTER && p.mode == NORMAL && deferred == null && !letterThere && dir == Key.SWIPE_UP
                             && swipeDistance(dir, dx, dy) > fnSwipeThreshold && listener != null
                             && listener.suggestionsShown()) {
                         // 추천 단어가 떠 있으면 위로 밀기는 추천 단어 입력이 먼저다 (커서 이동·키보드 밀기보다).
@@ -2184,6 +2189,17 @@ public final class KeyboardView extends View {
         boolean horizontal = Math.abs(dx) > Math.abs(dy);
         int dir = horizontal ? (dx > 0 ? Key.SWIPE_RIGHT : Key.SWIPE_LEFT) : (dy > 0 ? Key.SWIPE_DOWN : Key.SWIPE_UP);
         float need = fnSwipeThreshold * (slot == FunctionSwipes.SPACE && !horizontal ? 1.5f : 1f);
+        if (pickSwipe == PICK_SPACE && p.key.type == Key.SPACE && dir == Key.SWIPE_UP && deferred == null
+                && swipeDistance(dir, dx, dy) > need && listener != null && listener.suggestionsShown()) {
+            // 추천 단어가 떠 있으면 스페이스바 위로 밀기는 추천 단어 입력이 먼저다 (스페이스바 위로 밀기에 정한 기능보다).
+            // 밀기 시작한 자리가 스페이스바의 왼쪽·가운데·오른쪽 3분의 1 중 어디인지로 고른다.
+            RectF r = p.key.rect;
+            p.mode = PICK_SWIPE;
+            p.swipeDir = dir;
+            p.pickSlot = Math.max(0, Math.min(2, (int) ((p.downX - r.left) * 3 / Math.max(1f, r.width()))));
+            cancelLongPress(p);
+            return;
+        }
         String action = swipeDistance(dir, dx, dy) > need ? fnSwipes.action(slot, dir) : null;
         if (SwipeAction.LANGUAGE_PICK.equals(action)) {
             // 🌐︎를 위로 밀었다: 켜 둔 언어를 세로로 늘어놓은 말풍선을 띄운다. 손가락을 위아래로 옮겨 고르고 떼면 바꾼다.

@@ -905,7 +905,7 @@ public final class SettingsActivity extends Activity {
             {KEYBOARD, L.t("입력 언어", "Input languages"), L.t("지구본 언어 차례 순서 바꾸기 한국어 영어 일본어 중국어", "globe language order switch korean english japanese chinese")},
             {LANGUAGES, L.t("입력 언어", "Input languages"), L.t("지구본 언어 차례 순서 바꾸기 한국어 영어 일본어 중국어 자판 끄기 켜기", "globe language order switch korean english japanese chinese keyboard on off")},
             {LANGUAGES, L.t("앱 언어", "App language"), L.t("인터페이스 언어 화면 언어 표시 언어 한국어 영어 English 시스템", "interface language display language ui korean english system")},
-            {KEYBOARD, L.t("위로 밀어서 추천 단어 입력", "Swipe up to pick suggestions"), L.t("추천 단어 스와이프 고르기 자판 위로", "suggestions swipe pick keyboard up")},
+            {"words", L.t("위로 밀어서 추천 단어 입력", "Swipe up to pick suggestions"), L.t("추천 단어 스와이프 고르기 자판 글자 키 스페이스바 위로", "suggestions swipe pick keyboard letter keys space bar up")},
             {"words", L.t("도구 막대 전체를 쓰기", "Use full toolbar"), L.t("추천 툴바 전체", "suggestions toolbar full width")},
             {"words", L.t("추천 단어 뒤에 공백 포함", "Add space after suggestions"), L.t("띄어쓰기 스페이스", "space after word")},
             {"words", L.t("단어 추천", "Word suggestions"), L.t("자동 완성 예측 추천", "autocomplete prediction suggestions")},
@@ -2938,12 +2938,46 @@ public final class SettingsActivity extends Activity {
         return slider(L.t("기능키 미는 거리", "Function key swipe distance"), Prefs.FN_SWIPE_THRESHOLD, prefs.fnSwipeThresholdDp(), 12, 48, 2, "dp");
     }
 
-    /** 키보드 밀기(한 손가락·두 손가락)와 위로 밀어서 추천 단어 입력. */
+    /** 키보드 밀기(한 손가락·두 손가락). */
     private void addKeyboardSwipe(LinearLayout board) {
         board.addView(KeyboardSwipeCards.create(this, prefs, this::markItem));
-        board.addView(toggle(L.t("위로 밀어서 추천 단어 입력", "Swipe up to pick suggestions"),
-                L.t("추천 단어가 떠 있을 때 자판의 왼쪽·가운데·오른쪽에서 위로 밀면 첫째·둘째·셋째 추천 단어를 입력합니다. ", "When suggestions are shown, swipe up from the left, center, or right of the keyboard to type the first, second, or third suggestion. "),
-                Prefs.SWIPE_PICK_SUGGESTION, prefs.swipePickSuggestion()));
+    }
+
+    /** 위로 밀어서 추천 단어 입력의 방식 이름 (Prefs.PICK_* 차례). */
+    private static String[] pickSwipeModes() {
+        return new String[]{L.t("없음", "None"), L.t("글자 키", "Letter keys"), L.t("스페이스바", "Space bar")};
+    }
+
+    private static String pickSwipeNote(int mode) {
+        return mode == Prefs.PICK_SPACE
+                ? L.t("추천 단어가 떠 있을 때 스페이스바의 왼쪽·가운데·오른쪽에서 위로 밀면 첫째·둘째·셋째 추천 단어를 입력합니다. "
+                        + "그동안에는 스페이스바 위로 밀기에 정한 기능 대신 추천 단어를 입력합니다.",
+                        "When suggestions are shown, swipe up from the left, center, or right of the space bar to type the first, second, or third suggestion. "
+                        + "This takes the place of the space bar's swipe-up action while suggestions are shown.")
+                : L.t("추천 단어가 떠 있을 때 자판의 왼쪽·가운데·오른쪽에서 글자 키를 위로 밀면 첫째·둘째·셋째 추천 단어를 입력합니다. "
+                        + "위로 밀어 입력하는 글자가 있는 키는 그 글자를 입력합니다.",
+                        "When suggestions are shown, swipe up on a letter key on the left, center, or right of the keyboard to type the first, second, or third suggestion. "
+                        + "Keys with a swipe-up character still type that character.");
+    }
+
+    /** 단어 추천의 하위 항목: 위로 밀어서 추천 단어 입력 (없음·글자 키 위로 밀기·스페이스바 위로 밀기). */
+    private View pickSwipeRow() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int mode = prefs.swipePickMode();
+        TextView desc = note(pickSwipeNote(mode));
+        desc.setVisibility(mode == Prefs.PICK_NONE ? View.GONE : View.VISIBLE);
+        SettingsWidgets.ValueRow[] row = new SettingsWidgets.ValueRow[1];
+        row[0] = widgets.dropdownRow(L.t("위로 밀어서 추천 단어 입력", "Swipe up to pick suggestions"), pickSwipeModes()[mode], v ->
+                DropdownMenu.of(v, pickSwipeModes(), prefs.swipePickMode()).defaultIndex(Prefs.PICK_NONE).show(i -> {
+                    prefs.raw().edit().putInt(Prefs.SWIPE_PICK_MODE, i).apply();
+                    row[0].set(pickSwipeModes()[i]);
+                    desc.setText(pickSwipeNote(i));
+                    Ui.setVisibleAnimated(desc, i != Prefs.PICK_NONE);
+                }));
+        box.addView(row[0].view);
+        box.addView(desc);
+        return box;
     }
 
     /** 이모지 창의 이모지 크기 (기본·크게·더 크게). 고르면 아래 견본 글자도 같은 크기로 바뀐다. */
@@ -4128,7 +4162,8 @@ public final class SettingsActivity extends Activity {
                         Prefs.SUGGEST_SPACE, prefs.suggestSpace()),
                 toggle(L.t("다음 단어 예측", "Next-word prediction"),
                         L.t("앞 단어 다음에 자주 오는 단어를 미리 보여 줍니다 (예: '좋은' 다음에 하루·아침). ", "Shows words that often come after the previous word (e.g. after '좋은': 하루, 아침). "),
-                        Prefs.PREDICT_NEXT, prefs.predictNext()));
+                        Prefs.PREDICT_NEXT, prefs.predictNext()),
+                pickSwipeRow());
         suggest.addView(toggle(L.t("단어 추천", "Word suggestions"), L.t("입력 중에 예측되는 단어를 도구 막대에 보여 줍니다. ", "Shows predicted words on the toolbar as you type. "),
                 Prefs.SUGGEST_WORDS, prefs.suggestWords(), fullBar));
         suggest.addView(fullBar);

@@ -295,7 +295,12 @@ public final class Prefs {
     public static final int DELETE_REPEAT_RATE_MIN = 5, DELETE_REPEAT_RATE_MAX = 40, DELETE_REPEAT_RATE_DEFAULT = 20;
     public static final int DELETE_WORD_REPEAT_RATE_MIN = 1, DELETE_WORD_REPEAT_RATE_MAX = 15, DELETE_WORD_REPEAT_RATE_DEFAULT = 5;
     public static final String SELECTION_CHIPS = "selection_chips";           // 글자를 선택하면 도구 막대에 편집 칩
-    public static final String SWIPE_PICK_SUGGESTION = "swipe_pick_suggestion"; // 자판 왼쪽·가운데·오른쪽을 위로 밀어 추천 단어 입력
+    public static final String SWIPE_PICK_SUGGESTION = "swipe_pick_suggestion"; // (예전) 켜면 글자 키 위로 밀기. SWIPE_PICK_MODE가 없을 때만 읽는다
+    public static final String SWIPE_PICK_MODE = "swipe_pick_mode"; // 위로 밀어서 추천 단어 입력: PICK_*
+    /** 위로 밀어서 추천 단어 입력: 없음, 글자 키(자판 왼쪽·가운데·오른쪽) 위로 밀기, 스페이스바(왼쪽·가운데·오른쪽) 위로 밀기. */
+    public static final int PICK_NONE = com.alternative_studios.newswipe.keyboard.KeyboardView.PICK_NONE,
+            PICK_LETTER = com.alternative_studios.newswipe.keyboard.KeyboardView.PICK_LETTER,
+            PICK_SPACE = com.alternative_studios.newswipe.keyboard.KeyboardView.PICK_SPACE;
     /** 🌐︎를 위로 밀었을 때 말풍선의 언어 차례 (위에서 아래, "ko,en,ja,zh"). 일본어·중국어는 켰을 때만 보인다. */
     public static final String LANGUAGE_ORDER = "language_order";
     /** 언어 ID: 한국어, 영어, 일본어, 중국어 (기본 차례). */
@@ -993,7 +998,7 @@ public final class Prefs {
                     keys(AREA_PAD_PREFIX + PAD_AREAS[1] + "_")),
             // 글자 키: 세 자판이 함께 쓰는 값(높이·길게 누르기·밀기·여백)과 한글·영어 글자 키에만 있는 값.
             new EditorScope(AREA_SCOPES[2], L.t("글자 키 공통 (높이·길게 누르기·밀기·여백)", "Letter keys, common (height · long press · swipe · padding)"), keys(KEYBOARD_HEIGHT, LONG_PRESS_MS,
-                    POPUP_HINT_HIDDEN, POPUP_HINT_POSITION, POPUP_HINT_KEY_COLOR, POPUP_HINT_LARGE, SWIPE_THRESHOLD, SWIPE_PICK_SUGGESTION, PORTRAIT_PREFIX + SPLIT_REACH_COLUMN),
+                    POPUP_HINT_HIDDEN, POPUP_HINT_POSITION, POPUP_HINT_KEY_COLOR, POPUP_HINT_LARGE, SWIPE_THRESHOLD, PORTRAIT_PREFIX + SPLIT_REACH_COLUMN),
                     keys(AREA_PAD_PREFIX + PAD_AREAS[2] + "_", "swipe_kb_", PORTRAIT_PREFIX + "balanced_",
                             PORTRAIT_PREFIX + SPLIT_REACH_COLUMN + "_")),
             new EditorScope(SCOPE_LETTERS_KO, L.t("한글 글자 키 (자판 배열·상세 배열·쌍자음·이중모음 입력)", "Korean letter keys (layout · advanced layout · double consonant and Y-vowel input)"), keys(KOREAN_LAYOUT,
@@ -1640,7 +1645,11 @@ public final class Prefs {
     }
     public boolean selectionChips() { return sp.getBoolean(SELECTION_CHIPS, true); }
     public boolean translateSelectionChip() { return sp.getBoolean(TRANSLATE_SELECTION_CHIP, false); }
-    public boolean swipePickSuggestion() { return sp.getBoolean(SWIPE_PICK_SUGGESTION, false); }
+    /** 위로 밀어서 추천 단어 입력 (PICK_*). 예전 토글을 켜 두었으면 글자 키 위로 밀기. */
+    public int swipePickMode() {
+        if (sp.contains(SWIPE_PICK_MODE)) return clamp(sp.getInt(SWIPE_PICK_MODE, PICK_NONE), PICK_NONE, PICK_SPACE);
+        return sp.getBoolean(SWIPE_PICK_SUGGESTION, false) ? PICK_LETTER : PICK_NONE;
+    }
 
     public boolean popupHintHidden() { return sp.getBoolean(POPUP_HINT_HIDDEN, false); }
     /** 글자 키 힌트의 자리 (HINT_POS_*, 기본 오른쪽 위). */
