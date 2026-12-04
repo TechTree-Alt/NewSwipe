@@ -1,6 +1,7 @@
 name: Preset gallery
 
-# 프리셋 갤러리 (앱의 '설정 › 프리셋 › 갤러리'):
+# 프리셋 갤러리 (앱의 '설정 › 프리셋 › 갤러리'). 지금은 앱에서 프리셋 메뉴를 숨겨 두었고(SettingsActivity.PRESETS_SHOWN),
+# 이슈 양식도 tools/presets/preset.yml로 빼 두었다. 다시 열 때 그 파일을 .github/ISSUE_TEMPLATE/로 옮긴다.
 # - 프리셋 코드가 든 이슈가 열리거나 고쳐지면 코드를 검사해 결과를 댓글로 단다.
 # - 관리자가 이슈에 '프리셋(Presets)' 라벨을 달면 presets 브랜치의 gallery.json에 싣고 이슈를 닫는다.
 #   '프리셋 내림(Preset removed)' 라벨을 달면 갤러리에서 뺀다. 실린 뒤 코드를 고쳤으면 '프리셋(Presets)'를 뗐다가 다시 달면 반영된다.

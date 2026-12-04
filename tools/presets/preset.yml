@@ -6,11 +6,11 @@ body:
   - type: markdown
     attributes:
       value: |
-        NewSwipe의 **설정 › 프리셋 › 내 설정으로 프리셋 만들기**에서 이름과 설명을 적고 **프리셋 코드 복사**를 누른 뒤, 아래에 붙여 넣어 주세요.
+        NewSwipe의 **설정 › 프리셋 › 내 프리셋 갤러리에 올리기**로 열면 아래 칸에 프리셋 코드가 채워져 있습니다. 비어 있으면 앱이 복사해 둔 코드를 붙여 넣어 주세요.
         제출하면 봇이 코드를 확인해 댓글로 알려 줍니다. 관리자가 확인하면 앱의 갤러리에 실립니다.
         갤러리에는 코드에 담긴 이름·설명·제작자·제작일과, 이 이슈를 연 GitHub 아이디가 보입니다.
 
-        In NewSwipe, open **Settings › Presets › Make a preset from my settings**, enter a name and description, tap **Copy preset code** and paste it below.
+        If you opened this from **Settings › Presets › Share my preset in the gallery** in NewSwipe, the preset code below is already filled in. If it's empty, paste the code the app copied for you.
         A bot checks the code and replies. Once a maintainer approves it, it appears in the in-app gallery with the name, description, author and date from the code, and your GitHub username.
   - type: textarea
     id: code

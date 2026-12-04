@@ -302,6 +302,12 @@ public final class SettingsActivity extends Activity {
     static final String LANGUAGES = "languages";
     /** 프리셋 화면. 메뉴와 검색에서 설정 화면 대신 PresetActivity를 연다. */
     static final String PRESETS = "presets";
+    /**
+     * 프리셋 메뉴를 보일지. 지금은 숨긴다 (설정 메뉴·타일·검색 어디에도 나오지 않는다). 프리셋 코드(Preset·PresetCode·PresetParts·
+     * PresetActivity)는 나중에 사용자 테마를 저장하고 나누는 데 다시 쓰려고 그대로 둔다. 다시 보이려면 true로 하고, 개인정보 처리방침·
+     * README의 프리셋 안내와 GitHub 이슈 양식(tools/presets/preset.yml → .github/ISSUE_TEMPLATE)을 되살린다.
+     */
+    static final boolean PRESETS_SHOWN = false;
 
     /** 하위 메뉴 정의: {id, 제목, 설명}. */
     /**
@@ -316,10 +322,12 @@ public final class SettingsActivity extends Activity {
     private boolean builtOnline;
 
     private static String[][] sections() {
-        String[][] all = sectionsAll();
-        if (translateMenu) return all;
         java.util.List<String[]> out = new java.util.ArrayList<>();
-        for (String[] s : all) if (!SECTION_TRANSLATE.equals(s[0])) out.add(s);
+        for (String[] s : sectionsAll()) {
+            if (SECTION_TRANSLATE.equals(s[0]) && !translateMenu) continue;
+            if (PRESETS.equals(s[0]) && !PRESETS_SHOWN) continue;
+            out.add(s);
+        }
         return out.toArray(new String[0][]);
     }
 
@@ -520,7 +528,7 @@ public final class SettingsActivity extends Activity {
         int size;
         switch (id) {
             case KEYBOARD: size = MetroTiles.WIDE; break;
-            case "onehand": case "backup": case "lab": case "app": case PRESETS: size = MetroTiles.SMALL; break;
+            case "onehand": case "backup": case "lab": case "app": size = MetroTiles.SMALL; break;
             default: size = MetroTiles.MEDIUM; break;
         }
         String shortName = shortTitle(id);

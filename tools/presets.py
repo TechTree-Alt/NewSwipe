@@ -221,8 +221,8 @@ def main(argv):
             print(summary(validate(decode(read(a.body)))))
             return 0
         except PresetError as e:
-            print("### 프리셋 확인 결과 ❌\n\n%s\n\n앱의 '설정 › 프리셋 › 내 설정으로 프리셋 만들기'에서 "
-                  "'프리셋 코드 복사'를 눌러 받은 글 전체를 이슈 본문에 붙여 넣어 주세요." % e)
+            print("### 프리셋 확인 결과 ❌\n\n%s\n\n앱의 '설정 › 프리셋 › 내 설정으로 프리셋 내보내기'에서 "
+                  "'코드 복사'를 눌러 받은 글 전체를 이슈 본문의 '프리셋 코드' 칸에 붙여 넣어 주세요." % e)
             return 1
 
     path = os.path.join(a.gallery_dir, "gallery.json")

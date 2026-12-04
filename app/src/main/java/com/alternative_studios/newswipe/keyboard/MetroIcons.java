@@ -14,7 +14,7 @@ import android.graphics.RectF;
  * Segoe UI Symbol 글리프의 특징을 따라 새로 그렸다:
  * <ul>
  *   <li>모서리는 둥글리지 않는다: 선 끝은 잘린 끝(BUTT), 꺾인 곳은 뾰족하게(MITER). 둥근 모서리 네모는 각진 네모로.</li>
- *   <li>원은 원 그대로 (지구본·시계·돋보기·스마일·정보).</li>
+ *   <li>원은 원 그대로 (지구본·시계·돋보기·스마일·정보·새로 고침).</li>
  *   <li>선은 모두 같은 굵기({@link Icons#draw}가 받은 굵기)이고, WP 글리프처럼 꽉 찬 면(켜진 Shift, 스피커, 고정된 핀, 클립보드의 집게,
  *       플라스크의 액체)을 섞는다. 점은 둥근 점 대신 작은 네모.</li>
  *   <li>가로·세로·45° 선을 쓰고, 좌표는 24칸 안 2~22칸 (원래 아이콘과 같은 크기라 놓인 자리는 그대로다).</li>
@@ -289,17 +289,37 @@ final class MetroIcons {
                 path.lineTo(10.5f, 19.5f);
                 c.drawPath(path, p);
                 break;
-            case Icons.MENU_THEME: {
-                // 테마: 시작 화면의 타일 넷 (하나는 강조색처럼 꽉 차 있다).
+            case Icons.MENU_THEME:
+                // 테마: 넓적한 칠 붓 (꽉 찬 면). 붓털 끝에 V자 홈, 붓털과 쇠테 사이는 조금 띄우고, 쇠테는 어깨가 꺾여 좁은 손잡이로
+                // 이어지며 손잡이 끝에 걸이 구멍이 뚫려 있다. 세워 그린 붓(붓털이 위)을 45도 돌려 붓털이 오른쪽 위로 가게 한다.
+                c.save();
+                c.rotate(45, 12, 12);
                 p.setStyle(Paint.Style.FILL);
-                c.drawRect(3, 3, 11, 11, p);
+                path.moveTo(7, 1);             // 붓털
+                path.lineTo(10.8f, 1);
+                path.lineTo(12.4f, 3.8f);
+                path.lineTo(14, 1);
+                path.lineTo(17, 1);
+                path.lineTo(17, 9.6f);
+                path.lineTo(7, 9.6f);
+                path.close();
+                path.moveTo(7, 10.8f);         // 쇠테와 손잡이
+                path.lineTo(17, 10.8f);
+                path.lineTo(17, 13.6f);
+                path.lineTo(14.2f, 15.8f);
+                path.lineTo(14.2f, 23);
+                path.lineTo(9.8f, 23);
+                path.lineTo(9.8f, 15.8f);
+                path.lineTo(7, 13.6f);
+                path.close();
+                path.addCircle(12, 20.6f, 1.2f, Path.Direction.CW);   // 걸이 구멍 (EVEN_ODD로 뚫는다)
+                path.setFillType(Path.FillType.EVEN_ODD);
+                c.drawPath(path, p);
+                path.reset();
+                path.setFillType(Path.FillType.WINDING);
                 p.setStyle(Paint.Style.STROKE);
-                float h = p.getStrokeWidth() / 2f;
-                c.drawRect(13 + h, 3 + h, 21 - h, 11 - h, p);
-                c.drawRect(3 + h, 13 + h, 11 - h, 21 - h, p);
-                c.drawRect(13 + h, 13 + h, 21 - h, 21 - h, p);
+                c.restore();
                 break;
-            }
             case Icons.MENU_MOVE:
                 // 사방 화살표: 십자 선과 꽉 찬 세모 화살촉 넷.
                 c.drawLine(12, 6, 12, 18, p);
@@ -355,13 +375,29 @@ final class MetroIcons {
                 }
                 break;
             case Icons.MENU_PRESET:
-                // WP 타일처럼 각진 네모 넷 (오른쪽 위는 꽉 찬 타일).
-                c.drawRect(3.5f, 3.5f, 10.5f, 10.5f, p);
-                c.drawRect(3.5f, 13.5f, 10.5f, 20.5f, p);
-                c.drawRect(13.5f, 13.5f, 20.5f, 20.5f, p);
-                p.setStyle(android.graphics.Paint.Style.FILL);
-                c.drawRect(13.5f, 3.5f, 20.5f, 10.5f, p);
-                p.setStyle(android.graphics.Paint.Style.STROKE);
+                // 프리셋: 다른 모드(Icons)와 같은 세 겹. 맨 위 겹은 WP 글리프처럼 꽉 채우되 선 굵기만큼 부풀리지 않고(FILL),
+                // 아래 두 겹은 위 겹의 아랫변과 같은 기울기(5:9)로 꺾는다. 세 겹 사이의 빈틈이 같게 놓는다: 기운 선의 세로 두께는
+                // 1.9 / cos(29°) ≈ 2.17이므로 꼭짓점을 16.4와 20.4에 두면 빈틈이 모두 약 1.8이다.
+                path.moveTo(12, 3.5f);
+                path.lineTo(21, 8.5f);
+                path.lineTo(12, 13.5f);
+                path.lineTo(3, 8.5f);
+                path.close();
+                p.setStyle(Paint.Style.FILL);
+                c.drawPath(path, p);
+                p.setStyle(Paint.Style.STROKE);
+                path.reset();
+                for (float v : new float[]{16.4f, 20.4f}) {
+                    path.moveTo(3, v - 5);
+                    path.lineTo(12, v);
+                    path.lineTo(21, v - 5);
+                }
+                c.drawPath(path, p);
+                path.reset();
+                break;
+            case Icons.REFRESH:
+                // 새로 고침: 다른 모드와 같은 원호와 ㄱ자 화살촉 (잘린 끝, 뾰족한 꺾임).
+                Icons.drawRefresh(c, p, path);
                 break;
             case Icons.MENU_BACKUP:
                 // 받침 위에 나란한 위·아래 화살표 (내보내기와 가져오기). 두 화살표는 y = 8.5를 중심으로 위아래가 정확히
