@@ -1916,6 +1916,7 @@ public final class SettingsActivity extends Activity {
         list = box;
         try {
             // 나머지 설정은 모두 항목을 눌러 여는 창에 있다 (키 모양·키보드 여백은 '키보드 전체 설정' 창).
+            addOrientationIntro();   // 맨 위: 이 화면이 편집하는 키보드와 '세로만' 같은 표시의 뜻
             addEditorEntries();
             addLargeLayoutSection();
         } finally {
@@ -1950,7 +1951,6 @@ public final class SettingsActivity extends Activity {
             if (i > 0) card.addView(divider());
             card.addView(menuRow(-1, rows[i][0], rows[i][1], v -> onPreviewTap(target)));
         }
-        addOrientationIntro();   // 항목들 바로 아래: 이 화면이 편집하는 키보드와 '세로만' 같은 표시의 뜻
     }
 
     /**
@@ -1964,7 +1964,7 @@ public final class SettingsActivity extends Activity {
     }
 
     /**
-     * 키보드 사용자화 목록의 항목들 아래 안내: 지금 화면에서 쓰는 키보드를 편집하고, 다른 키보드의 설정은 기기를 돌리거나 다른 화면에서
+     * 키보드 사용자화 목록 맨 위의 안내: 지금 화면에서 쓰는 키보드를 편집하고, 다른 키보드의 설정은 기기를 돌리거나 다른 화면에서
      * 열면 보인다. 화면마다 따로 정하는 값과 함께 쓰는 값, '세로만' 같은 표시의 뜻을 알린다.
      */
     private void addOrientationIntro() {
@@ -2159,6 +2159,25 @@ public final class SettingsActivity extends Activity {
     private android.animation.ValueAnimator previewHideAnim;
     /** previewHideAnim이 미리보기를 내리는 중인지 (아니면 올리는 중). */
     private boolean previewSlidingOut;
+    /** 미리보기를 화면 아래에 숨긴 채 배치해 두었는지 (preparePreview): 고른 뒤 slidePreview(false)로 올린다. */
+    private boolean previewPrepared;
+
+    /**
+     * 내려가 없던 미리보기를 보이지 않게(투명하게, 제 높이만큼 화면 아래로 밀어) 되살려 배치되게 한다. 영역 자리는 배치가 끝나야
+     * 알 수 있으므로, 그 뒤에 고르고 나서 올린다.
+     */
+    private void preparePreview() {
+        View p = pinnedBottom;
+        if (p.getVisibility() == View.VISIBLE || !(p.getLayoutParams() instanceof LinearLayout.LayoutParams)) return;
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) p.getLayoutParams();
+        p.setAlpha(0f);
+        p.setVisibility(View.VISIBLE);
+        p.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, ((View) p.getParent()).getWidth()), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        lp.bottomMargin = -p.getMeasuredHeight();
+        p.setLayoutParams(lp);
+        previewPrepared = true;
+    }
 
     /**
      * 머리글의 '키보드 숨기기'는 설정 창을 열면 화면을 좌우로 나눌 만큼 공간이 좁을 때만 보인다 (previewTooTall).
@@ -2195,8 +2214,9 @@ public final class SettingsActivity extends Activity {
     private void slidePreview(boolean hide) {
         if (pinnedBottom == null) return;
         boolean gone = pinnedBottom.getVisibility() != View.VISIBLE, moving = previewHideAnim != null;
-        // 이미 그쪽으로 움직이는 중이거나 그 상태로 멈춰 있으면 그대로 둔다.
-        if (moving ? previewSlidingOut == hide : gone == hide) return;
+        // 이미 그쪽으로 움직이는 중이거나 그 상태로 멈춰 있으면 그대로 둔다 (화면 아래에 준비해 둔 미리보기는 올린다).
+        if (moving ? previewSlidingOut == hide : hide ? gone : !gone && !previewPrepared) return;
+        previewPrepared = false;
         previewSlidingOut = hide;
         if (previewHideAnim != null) previewHideAnim.cancel();
         previewHideAnim = null;
@@ -2243,6 +2263,8 @@ public final class SettingsActivity extends Activity {
                 previewHideAnim = null;
                 if (hide) {
                     p.setVisibility(View.GONE);   // 목록이 화면 맨 아래까지 온전히 쓴다
+                    // 창을 닫아 내려갔다: 고른 것은 다 내려간 뒤에 움직임 없이 푼다 (내려가는 동안 전체 모습으로 바뀌지 않게).
+                    if (previewIdle && editorPreview != null && !panelOpen()) editorPreview.select(null, false);
                 }
                 lp.bottomMargin = 0;
                 p.setLayoutParams(lp);
@@ -2360,8 +2382,9 @@ public final class SettingsActivity extends Activity {
             return;
         }
         if (!panelOpen() && pinnedBottom.getVisibility() != View.VISIBLE) {
+            // 목록 전체 모습으로 올라왔다가 영역으로 옮겨 가지 않게: 숨긴 채 배치해 두고, 고른 다음에 올린다.
             previewIdle = false;
-            slidePreview(false);
+            preparePreview();
             android.view.ViewTreeObserver vto = pinnedBottom.getViewTreeObserver();
             vto.addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
                 @Override
@@ -2382,7 +2405,7 @@ public final class SettingsActivity extends Activity {
             if (after != null) after.run();
             return;
         }
-        editorPreview.select(s);
+        editorPreview.select(s, !previewPrepared);   // 아직 화면 아래에 숨어 있으면 움직임 없이 그 영역을 고른 모습으로
         KeyboardPreview.Selection now = editorPreview.selection();
         if (now == null) return;   // 지금 자판에 없는 키
         showSelection(now);
@@ -2706,9 +2729,12 @@ public final class SettingsActivity extends Activity {
      * 미리보기는 가운데로 가져왔던 영역을 제자리로 돌리고 흐림을 걷는다.
      */
     private void closeKeyPanel() {
-        if (editorPreview != null) editorPreview.select(null);
         shownSelection = null;
-        if (!panelOpen()) return;
+        if (!panelOpen()) {
+            if (editorPreview != null) editorPreview.select(null);
+            return;
+        }
+        // 창을 닫을 때는 미리보기를 고른 모습 그대로 내린다 (고른 것은 다 내려간 뒤 slidePreview가 푼다).
         setPanelBack(false);
         setPreviewSplit(false);   // 창이 내려가는 동안 미리보기도 실제 크기로 돌아간다
         sheet.close(() -> {

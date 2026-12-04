@@ -627,7 +627,19 @@ final class KeyboardPreview extends FrameLayout {
      */
     private void updateFocus() {
         int target = focusAreaOf(selection);
-        animateOutline(selection != null && selection.kind == SEL_AREA && target >= 0);
+        boolean outline = selection != null && selection.kind == SEL_AREA && target >= 0;
+        if (jump) {   // 움직이지 않고 바로 그 자리에 (select(s, false))
+            if (outlineAnim != null) outlineAnim.cancel();
+            areaOutline = fromOutline = outline ? 1f : 0f;
+            if (focusAnim != null) focusAnim.cancel();
+            focusAnim = null;
+            focusArea = fromArea = target;
+            holeFromValid = false;
+            focusT = 1f;
+            applyFocus();
+            return;
+        }
+        animateOutline(outline);
         if (target == focusArea) {
             applyFocus();
             return;
@@ -760,6 +772,26 @@ final class KeyboardPreview extends FrameLayout {
      * 고른 것이 속한 영역이 바뀌면 그 영역을 가운데로 가져온다 (null이면 기본 상태로 돌아온다).
      */
     void select(Selection s) {
+        select(s, true);
+    }
+
+    /** select(s, false)가 진행 중인지: 영역을 가운데로 가져오는 움직임 없이 바로 그 자리에 둔다. */
+    private boolean jump;
+
+    /**
+     * select와 같고, animate가 false면 가운데로 가져오는 움직임 없이 바로 그 상태로 둔다 (미리보기가 화면에 없는 동안 고를 때:
+     * 올라올 때 이미 그 영역을 고른 모습이고, 내려간 뒤 고른 것을 풀 때도 움직이지 않는다).
+     */
+    void select(Selection s, boolean animate) {
+        jump = !animate;
+        try {
+            selectNow(s);
+        } finally {
+            jump = false;
+        }
+    }
+
+    private void selectNow(Selection s) {
         boolean wasBoard = boardSelected();
         selection = s;
         if (wasBoard != boardSelected()) refresh();   // 꺼 둔 영역의 빈 칸을 빼거나 되살린다
