@@ -72,9 +72,9 @@ public final class Icons {
     public static final int TRANSLATE = 66;
     /** 이미지 검색 (사진 틀 안의 산과 해). */
     public static final int IMAGE_SEARCH = 67;
-    /** 프리셋 (네 칸으로 나뉜 갤러리: 둥근 네모 넷, 오른쪽 위는 겹쳐 놓인 한 장). */
+    /** 프리셋 (설정 값을 맞춰 둔 가로 슬라이더 셋: 손잡이가 저마다 다른 자리에 있다). */
     public static final int MENU_PRESET = 68;
-    /** 새로 고침 (시계 방향으로 돌아 오른쪽 위에서 끝나는 화살표). */
+    /** 새로 고침 (시계 방향으로 돌아 오른쪽 위에서 끝나는 원호와 ㄱ자 화살촉). */
     public static final int REFRESH = 69;
     /** 위쪽을 향한 겹친 꺾쇠 (돌리기 전의 모양). 패키지 밖에서 쓰지 않는다 (MetroIcons도 그린다). */
     static final int WORD_UP = 1001;
@@ -123,6 +123,22 @@ public final class Icons {
         path.lineTo(20.5f, 21);
         c.drawPath(path, p);
         c.drawLine(14, 17.5f, 19, 17.5f, p);
+    }
+
+    /** 프리셋 아이콘의 슬라이더 손잡이 자리 (위·가운데·아래 줄의 x). MetroIcons도 같은 자리를 쓴다. */
+    static final float[] PRESET_KNOBS = {15, 8, 13};
+    private static final RectF REFRESH_ARC = new RectF(4, 4, 20, 20);
+
+    /** 새로 고침 아이콘 (MetroIcons도 같은 모양: 선 끝·꺾인 곳만 Paint 설정대로 다르다). */
+    static void drawRefresh(Canvas c, Paint p, Path path) {
+        path.reset();
+        path.arcTo(REFRESH_ARC, 0, 315, true);
+        path.lineTo(20, 8.5f);
+        path.moveTo(20, 3.5f);
+        path.lineTo(20, 8.5f);
+        path.lineTo(15, 8.5f);
+        c.drawPath(path, p);
+        path.reset();
     }
 
     /** 이미지 검색 아이콘: 둥근 사진 틀, 그 안의 산 두 봉우리와 해. (Metro는 각진 모양을 따로 그린다: MetroIcons) */
@@ -521,23 +537,17 @@ public final class Icons {
                 c.drawPath(path, p);
                 break;
             case MENU_PRESET:
-                // 갤러리: 둥근 네모 넷이 2×2로 놓이고, 오른쪽 위 한 칸은 동그라미 (고를 수 있는 여러 모양).
-                oval.set(3.5f, 3.5f, 10.5f, 10.5f);
-                c.drawRoundRect(oval, 2, 2, p);
-                c.drawCircle(17, 7, 3.6f, p);
-                oval.set(3.5f, 13.5f, 10.5f, 20.5f);
-                c.drawRoundRect(oval, 2, 2, p);
-                oval.set(13.5f, 13.5f, 20.5f, 20.5f);
-                c.drawRoundRect(oval, 2, 2, p);
+                // 가로 슬라이더 셋: 선은 둥근 손잡이 앞뒤에서 끊긴다 (손잡이 속이 비어 보이게).
+                for (int i = 0; i < 3; i++) {
+                    float y = 6 + i * 6, k = PRESET_KNOBS[i];
+                    c.drawLine(3.5f, y, k - 2.4f, y, p);
+                    c.drawLine(k + 2.4f, y, 20.5f, y, p);
+                    c.drawCircle(k, y, 2.4f, p);
+                }
                 break;
             case REFRESH:
-                // 오른쪽 아래에서 시계 방향으로 290도 돌아 오른쪽 위(330도)에서 끝나는 원호와, 그 끝에서 아래로 향하는 화살촉.
-                oval.set(4.5f, 4.5f, 19.5f, 19.5f);
-                c.drawArc(oval, 40, 290, false, p);
-                path.moveTo(19.2f, 4.3f);
-                path.lineTo(18.5f, 8.25f);
-                path.lineTo(14.7f, 6.9f);
-                c.drawPath(path, p);
+                // 오른쪽(0도)에서 시계 방향으로 315도 돈 원호가 오른쪽 위로 이어지고, 그 끝에 ㄱ자 화살촉 (위에서 내려와 왼쪽으로 꺾인다).
+                drawRefresh(c, p, path);
                 break;
             case MENU_BACKUP:
                 // 받침 위에 나란히 선 위쪽 화살표(내보내기)와 아래쪽 화살표(가져오기).
