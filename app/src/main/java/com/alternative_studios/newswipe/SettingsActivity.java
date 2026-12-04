@@ -1934,10 +1934,10 @@ public final class SettingsActivity extends Activity {
         String[] names = KeyboardPreview.areaNames();
         String[][] rows = {
                 {L.t("키보드 전체 설정", "Whole keyboard settings"), L.t("키 모양, 글자 크기, 키 간격, 키보드 여백", "Key look, text size, key gaps, keyboard padding")},
-                {names[KeyboardPreview.AREA_TOOLBAR] + L.t(" 설정", " settings"), L.t("도구 막대 버튼, 높이, 여백", "Toolbar buttons, height, padding")},
+                {names[KeyboardPreview.AREA_TOOLBAR] + L.t(" 설정", " settings"), L.t("도구 막대 버튼 배치, 위치, 높이", "Toolbar button layout, position, height")},
                 {names[KeyboardPreview.AREA_NUMBER] + L.t(" 설정", " settings"), L.t("숫자 줄 표시, 높이, 여백", "Show number row, height, padding")},
-                {names[KeyboardPreview.AREA_LETTERS] + L.t(" 설정", " settings"), L.t("자판 배열, 입력, 길게 누르기, 밀기", "Layout, input, long press, swipe")},
-                {names[KeyboardPreview.AREA_FUNCTION] + L.t(" 설정", " settings"), L.t("기능키 배치, 높이, 길게 누르기, 밀기", "Function key layout, height, long press, swipe")},
+                {names[KeyboardPreview.AREA_LETTERS] + L.t(" 설정", " settings"), L.t("배열(레이아웃), 크기, 쌍자음/이중모음 입력 방식, 힌트 표시, 밀기", "Layout, size, double consonant/vowel input, hints, swipe")},
+                {names[KeyboardPreview.AREA_FUNCTION] + L.t(" 설정", " settings"), L.t("기능키 배치, 높이, 격자 정렬", "Function key layout, height, grid alignment")},
         };
         KeyboardPreview.Selection[] targets = {
                 KeyboardPreview.Selection.board(),
