@@ -72,6 +72,8 @@ public final class Icons {
     public static final int TRANSLATE = 66;
     /** 이미지 검색 (사진 틀 안의 산과 해). */
     public static final int IMAGE_SEARCH = 67;
+    /** 프리셋 (네 칸으로 나뉜 갤러리: 둥근 네모 넷, 오른쪽 위는 겹쳐 놓인 한 장). */
+    public static final int MENU_PRESET = 68;
     /** 위쪽을 향한 겹친 꺾쇠 (돌리기 전의 모양). 패키지 밖에서 쓰지 않는다 (MetroIcons도 그린다). */
     static final int WORD_UP = 1001;
 
@@ -515,6 +517,16 @@ public final class Icons {
                 path.moveTo(7.2f, 14.5f);
                 path.lineTo(16.8f, 14.5f);
                 c.drawPath(path, p);
+                break;
+            case MENU_PRESET:
+                // 갤러리: 둥근 네모 넷이 2×2로 놓이고, 오른쪽 위 한 칸은 동그라미 (고를 수 있는 여러 모양).
+                oval.set(3.5f, 3.5f, 10.5f, 10.5f);
+                c.drawRoundRect(oval, 2, 2, p);
+                c.drawCircle(17, 7, 3.6f, p);
+                oval.set(3.5f, 13.5f, 10.5f, 20.5f);
+                c.drawRoundRect(oval, 2, 2, p);
+                oval.set(13.5f, 13.5f, 20.5f, 20.5f);
+                c.drawRoundRect(oval, 2, 2, p);
                 break;
             case MENU_BACKUP:
                 // 받침 위에 나란히 선 위쪽 화살표(내보내기)와 아래쪽 화살표(가져오기).

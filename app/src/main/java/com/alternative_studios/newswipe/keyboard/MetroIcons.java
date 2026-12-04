@@ -354,6 +354,15 @@ final class MetroIcons {
                     arrowHead(c, p, 12, 15, 90, 4.5f);
                 }
                 break;
+            case Icons.MENU_PRESET:
+                // WP 타일처럼 각진 네모 넷 (오른쪽 위는 꽉 찬 타일).
+                c.drawRect(3.5f, 3.5f, 10.5f, 10.5f, p);
+                c.drawRect(3.5f, 13.5f, 10.5f, 20.5f, p);
+                c.drawRect(13.5f, 13.5f, 20.5f, 20.5f, p);
+                p.setStyle(android.graphics.Paint.Style.FILL);
+                c.drawRect(13.5f, 3.5f, 20.5f, 10.5f, p);
+                p.setStyle(android.graphics.Paint.Style.STROKE);
+                break;
             case Icons.MENU_BACKUP:
                 // 받침 위에 나란한 위·아래 화살표 (내보내기와 가져오기). 두 화살표는 y = 8.5를 중심으로 위아래가 정확히
                 // 뒤집힌 모양이라 같은 높이(3.5 ~ 13.5)를 차지한다. 촉의 날개는 길게(4.6) 두어 굵은 선(타일)에서도 촉 안쪽이

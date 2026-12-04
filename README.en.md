@@ -66,6 +66,7 @@ Build an input system that is truly your own, one that fits you perfectly.
 - **Text editing** · A panel opened from the toolbar moves the cursor up, down, left, right or by word, and swipes send it to the line or text edge, and its selection mode lets you select, cut, copy and paste.
 - **Floating keyboard** · Place a floating keyboard anywhere you like for comfortable typing on large screens.
 - **Backup & restore** · Export all your settings to a file and import them back. When the file contains personal content, you can encrypt it with a password.
+- **Presets** · Bundle your layout and size, key actions and theme into a one-line preset code or a file and share it. Preview presets others made in the gallery on the Korean, English and symbol keyboards, and apply just the parts you want. Personal settings are never included.
 
 ### ✨ Word suggestions, autocorrect & learning
 - **Suggestions that understand Korean** · Builds and suggests words based on what you type, even words that aren't in the dictionary. Supports initial-consonant search, words typed without spaces, ordering by the previous word, and next-word prediction.
@@ -79,7 +80,7 @@ Build an input system that is truly your own, one that fits you perfectly.
 
 Privacy and security are the core value of a sound input system. NewSwipe does not collect personal information or send it off your device.
 - **NewSwipe** downloads and installs updates, dictionary packs and language packs straight from GitHub (`NewSwipe-*.apk` in the GitHub releases).
-  It connects to GitHub only when you tap one of those buttons in settings, and never sends what you type. Turn off 'Internet access' on the About screen and all online features are hidden; it doesn't use the internet at all.
+  It connects to GitHub only when you tap one of those buttons (or 'Presets › Load the gallery') in settings, and never sends what you type. Turn off 'Internet access' on the About screen and all online features are hidden; it doesn't use the internet at all.
 - **NewSwipe (Offline)** has no internet permission, so no data is ever sent anywhere (`NewSwipe-Offline-*.apk` in the GitHub releases).
 - Learned words and clipboard history (text and images) are kept only in the app's private storage and are not included in system backups (`allowBackup=false`).
   You can turn off saving or delete everything in Settings.

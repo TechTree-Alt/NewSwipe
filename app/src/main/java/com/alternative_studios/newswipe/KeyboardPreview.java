@@ -707,7 +707,26 @@ final class KeyboardPreview extends FrameLayout {
     }
 
     KeyboardPreview(Context context, Prefs prefs, Listener listener) {
+        this(context, prefs, listener, null);
+    }
+
+    /**
+     * 보기 전용 미리보기 (프리셋 갤러리): 영역 윤곽선·이름표·손잡이·꺼 둔 영역의 빈 칸 없이 실제 키보드 모양만 그리고, 누를 수 없다
+     * (누르면 둘러싼 뷰가 받는다). 색은 지금 앱의 테마 대신 theme으로 그린다 ({@link AppTheme#keyboardThemeFor}).
+     */
+    static KeyboardPreview display(Context context, Prefs prefs, KeyboardTheme theme) {
+        return new KeyboardPreview(context, prefs, null, theme);
+    }
+
+    /** 보기 전용 미리보기인지 ({@link #display}). */
+    private final boolean displayOnly;
+    /** 보기 전용 미리보기의 색 (아니면 null: 지금 앱의 테마). */
+    private final KeyboardTheme fixedTheme;
+
+    private KeyboardPreview(Context context, Prefs prefs, Listener listener, KeyboardTheme fixedTheme) {
         super(context);
+        this.fixedTheme = fixedTheme;
+        this.displayOnly = fixedTheme != null;
         this.prefs = prefs;
         this.basePrefs = prefs;
         this.listener = listener;
@@ -726,7 +745,19 @@ final class KeyboardPreview extends FrameLayout {
         column.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> applyFocus());
         overlay = new Overlay(context);
         addView(overlay, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (displayOnly) overlay.setVisibility(GONE);
         refresh();
+    }
+
+    /** 보기 전용이면 안의 자판이 누름을 받지 않게 가로채고, 처리하지 않아 둘러싼 뷰(목록의 카드 등)가 받게 한다. */
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent e) {
+        return displayOnly || super.onInterceptTouchEvent(e);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        return !displayOnly && super.onTouchEvent(e);
     }
 
     /**
@@ -821,7 +852,7 @@ final class KeyboardPreview extends FrameLayout {
         // 키보드 사용자화: 상세 배열(자·모음 균형 배열·분리 키보드)은 한글·영어·기호 자판이 따로 정한다 (영어·기호 자판은 한글 자판
         // 따라가기면 한글 자판의 보기). 손잡이도 그 자판의 값을 바꾼다.
         prefs = basePrefs.boardView(tab == TAB_ENGLISH ? Prefs.BOARD_ENGLISH : tab == TAB_SYMBOLS ? Prefs.BOARD_SYMBOLS : Prefs.BOARD_KOREAN);
-        theme = KeyboardTheme.of(c);
+        theme = fixedTheme != null ? fixedTheme : KeyboardTheme.of(c);
         setBackgroundColor(theme.background);
         keys.setTheme(theme);
         keys.configure(prefs.longPressMs(), prefs.swipeThresholdDp(), false,
@@ -1003,7 +1034,7 @@ final class KeyboardPreview extends FrameLayout {
         // 키보드 사용자화에서 숫자 줄을 꺼 두면 그 자리에 빈 칸을 남겨 다시 눌러 켤 수 있게 한다. 기호 자판도 숫자 줄을 켜면 첫 줄이
         // 숫자 줄 영역이라 한글·영어 자판과 똑같이 빈 칸을 둔다 (숫자 줄을 끈 기호 자판의 1~0 줄은 글자 키다).
         // 키보드 전체를 고른 동안은 빈 칸을 두지 않는다: 실제 키보드와 같은 모양에 키보드 전체 윤곽선만 그린다.
-        boolean board = boardSelected();
+        boolean board = boardSelected() || displayOnly;   // 보기 전용: 실제 키보드처럼 꺼 둔 영역의 빈 칸 없이
         boolean numberGap = !prefs.numberRow() && !board;
         String colSig = board + "," + shown + "," + bottom + "," + height + "," + lift + "," + raise + "," + barT + "," + barB + "," + numberGap;
         if (colSig.equals(columnSignature)) return;
@@ -2178,7 +2209,7 @@ final class KeyboardPreview extends FrameLayout {
 
         /** 화면 양옆의 손잡이(키보드 여백, 바깥쪽 묶음 경계)를 끌 때 시스템 '뒤로 가기' 몸짓이 가로채지 않게 한다 (Android 10+). */
         private void updateExclusion() {
-            if (android.os.Build.VERSION.SDK_INT < 29) return;
+            if (android.os.Build.VERSION.SDK_INT < 29 || displayOnly) return;
             exclusion.clear();
             int half = Ui.dp(getContext(), 36), wide = Ui.dp(getContext(), 32);
             float shift = column.getTranslationY();

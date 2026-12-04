@@ -252,6 +252,42 @@ public abstract class NetOnline implements Online {
         }
     }
 
+    // ---------------------------------------------------------------- 프리셋 갤러리
+
+    /** 갤러리 파일은 이보다 클 수 없다. */
+    private static final long MAX_GALLERY = 8L * 1024 * 1024;
+
+    /** 갤러리 파일을 인터넷 프로세스에서 앱 캐시의 임시 파일로 받아 읽는다. 임시 파일은 읽은 뒤 지운다. */
+    @Override
+    public void getPresetGallery(Activity activity, Consumer<String> done) {
+        ProgressBox box = new ProgressBox(activity, L.t("프리셋 갤러리", "Preset gallery"),
+                L.t("GitHub에서 프리셋 목록을 받는 중입니다…", "Getting the preset list from GitHub…"));
+        Context app = activity.getApplicationContext();
+        background(() -> {
+            File tmp = new File(app.getCacheDir(), "gallery-" + System.nanoTime() + ".json");
+            try {
+                githubFetch(app, GitHub.PRESET_GALLERY, -1, MAX_GALLERY, tmp, box);
+                String text;
+                try (InputStream in = new FileInputStream(tmp)) {
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[16 * 1024];
+                    for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                    text = new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                }
+                activity.runOnUiThread(() -> {
+                    if (box.cancelled() || !box.alive()) return;
+                    box.finish();
+                    done.accept(text);
+                });
+            } catch (IOException e) {
+                fail(activity, box, e);
+            } finally {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+            }
+        });
+    }
+
     // ---------------------------------------------------------------- 앱 변경 사항
 
     /** 'Latest' 앱 릴리스를 GitHub에서 받아 와 그 변경 사항을 보인다 (업데이트 확인의 '변경사항'과 같은 창). */

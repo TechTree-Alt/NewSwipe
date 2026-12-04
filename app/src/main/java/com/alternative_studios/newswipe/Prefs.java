@@ -1017,7 +1017,7 @@ public final class Prefs {
                     PORTRAIT_PREFIX + SPLIT_GAP_SPEED), keys("swipe_gap_portrait_")),
             // 목록의 '폴더블 내부 화면 별도 키보드' 스위치 (폴더블 내부 화면의 값은 아래 landscape 범위에 있다).
             new EditorScope("large", L.t("폴더블 내부 화면 별도 키보드·판정 기준", "Separate inner screen keyboard · threshold"), keys(LARGE_LAYOUT, LARGE_SCREEN_DP), NONE),
-            new EditorScope("keys", L.t("키마다 정한 설정 (길게 누르기·밀기·키 창의 누르기 항목)", "Per-key settings (long press · swipe · tap options in key panels)"), keys(NUMBER_PAD_SYMBOLS,
+            new EditorScope(SCOPE_KEYS, L.t("키마다 정한 설정 (길게 누르기·밀기·키 창의 누르기 항목)", "Per-key settings (long press · swipe · tap options in key panels)"), keys(NUMBER_PAD_SYMBOLS,
                     DOUBLE_SPACE_PERIOD, SPACE_HIT_SHRINK, SPACE_HIT_SHRINK_PCT, SPACE_LANG_LABEL, SPACE_CURSOR_SPEED_H,
                     SPACE_CURSOR_SPEED_V, CURSOR_STICK, CURSOR_STICK_SENSITIVITY, CURSOR_STICK_DEADZONE, CURSOR_KEY_SPEED_H, CURSOR_KEY_SPEED_V, DELETE_HIT_SHRINK, DELETE_HIT_SHRINK_PCT, SHIFT_HIT_SHRINK, SHIFT_HIT_SHRINK_PCT, DELETE_REPEAT_RATE, DELETE_WORD_REPEAT_RATE,
                     LANGUAGE_ORDER), keys("popup_", "popupkept_", "repeat_", "swipe_custom_", SYMBOL_CHAR_PREFIX, "swipe_final_", "swipe_vowel_",
@@ -1060,6 +1060,29 @@ public final class Prefs {
     }
 
     /** 키보드 사용자화가 다루는 값인지: 키보드 사용자화의 '되돌리기'가 이 값들의 변경을 기억한다. */
+    /** 키보드 사용자화의 '키마다 정한 설정' 범위 id ({@link #editorScopeOf}가 돌려준다). */
+    public static final String SCOPE_KEYS = "keys";
+
+    /**
+     * 키보드 사용자화가 다루는 값이면 그 범위 id (AREA_SCOPES, SCOPE_*, "large", "landscape" 등), 아니면 null.
+     * 여러 범위의 앞말에 걸리면 목록에서 먼저 나오는 범위다 ({@link #isEditorKey}와 같은 차례). 프리셋(PresetParts)이 값을 나눌 때 쓴다.
+     */
+    public static String editorScopeOf(String key) {
+        for (EditorScope sc : editorScopes()) {
+            for (String k : sc.keys) if (k.equals(key)) return sc.id;
+            for (String p : sc.prefixes) if (key.startsWith(p)) return sc.id;
+        }
+        return null;
+    }
+
+    /**
+     * 저장된 설정 대신 values만 읽는 보기 (프리셋 미리보기처럼 아직 적용하지 않은 설정을 그려 볼 때). 쓰면 이 보기 안에만 남는다.
+     * 예전 설정을 옮기는 일(마이그레이션)은 하지 않는다.
+     */
+    static Prefs detached(java.util.Map<String, ?> values) {
+        return new Prefs(new SafePrefs(new MapPrefs(values)), false, PROFILE_PORTRAIT, false);
+    }
+
     public static boolean isEditorKey(String key) {
         for (EditorScope sc : editorScopes()) {
             for (String k : sc.keys) if (k.equals(key)) return true;
