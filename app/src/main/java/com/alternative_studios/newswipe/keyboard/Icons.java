@@ -434,7 +434,15 @@ public final class Icons {
                 // 키 하나(둥근 네모)에 ㄱ (영어 화면은 A)
                 oval.set(3.5f, 3.5f, 20.5f, 20.5f);
                 c.drawRoundRect(oval, 3, 3, p);
-                drawLabel(c, p, com.alternative_studios.newswipe.L.t("ㄱ", "A"), 12, 12, 11);
+                if (com.alternative_studios.newswipe.L.ko()) {
+                    // ㄱ은 글꼴의 낱자모가 작게 그려져서 선으로 직접 그린다
+                    path.moveTo(8, 8);
+                    path.lineTo(15.5f, 8);
+                    path.quadTo(15.5f, 13.5f, 13, 16.5f);
+                    c.drawPath(path, p);
+                } else {
+                    drawLabel(c, p, "A", 12, 12, 11);
+                }
                 break;
             case MENU_FUNCTION_KEY:
                 // 키 하나(둥근 네모)에 엔터 화살표

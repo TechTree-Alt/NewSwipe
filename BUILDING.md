@@ -27,7 +27,7 @@ Robolectric은 Android 프레임워크(SDK 36)를 JVM에서 흉내 내 에뮬레
 `-Probolectric` 없이 돌리면 Robolectric을 받지도 않고 `app/src/testRobolectric`의 테스트도 돌지 않습니다.
 Robolectric이 쓰는 `android-all-instrumented` jar(약 220MB)는 테스트 도중에 Robolectric이 직접 받지 않고, Gradle이 의존성으로 받아
 `app/build/robolectric-jars`에 모은 뒤 Robolectric을 오프라인 모드로 돌립니다(`app/build.gradle.kts`). Maven Central이 이 큰 jar를
-IP별 다운로드 한도로 막는 일이 잦아(429), `org.robolectric`은 Google이 운영하는 Maven Central 미러에서 받습니다(`settings.gradle.kts`).
+IP별 다운로드 한도로 막는 일이 잦아(429), `org.robolectric`은 Google이 운영하는 Maven Central 미러에서만 받고, 딸려 오는 다른 라이브러리도 이 미러에서 먼저 받습니다(`settings.gradle.kts`).
 Robolectric 버전을 올릴 때는 `gradle/libs.versions.toml`의 `robolectric-android-all`도 그 버전이 SDK 36에 쓰는 값으로 맞춰야 합니다.
 
 ## 세 판: NewSwipe, NewSwipe (오프라인), Google Play 판

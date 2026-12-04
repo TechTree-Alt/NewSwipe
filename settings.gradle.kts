@@ -24,6 +24,9 @@ dependencyResolutionManagement {
             }
             filter { includeGroup("org.robolectric") }
         }
+        // Robolectric이 딸려 받는 다른 라이브러리(guava 등)도 Maven Central 대신 같은 Google 미러에서 먼저 찾는다.
+        // 미러에 없을 때만 아래 Maven Central로 간다.
+        maven("https://maven-central.storage-download.googleapis.com/maven2") { name = "MavenCentralGoogleMirrorAll" }
         mavenCentral()
     }
 }
