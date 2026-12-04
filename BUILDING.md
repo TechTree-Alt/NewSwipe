@@ -46,6 +46,7 @@ Robolectric 버전을 올릴 때는 `gradle/libs.versions.toml`의 `robolectric-
   Play 판만의 것(`PlayOnline`: 업데이트 확인은 Play 스토어)은 `app/src/play`에 둡니다. 공통 코드는 `Online` 인터페이스와 판마다 하나씩 있는
   `Edition`(`src/online`, `src/offline`, `src/play`)으로만 부르므로, 오프라인 판 APK에는 인터넷 코드도 권한도 들어가지 않습니다.
 - 어느 판이든 Google Play 스토어에서 설치했으면 '업데이트 확인하기'는 Play 스토어 페이지를 엽니다 (`PlayStore`).
+- 업데이트한 뒤 앱을 처음 열면 '업데이트 완료' 창이 뜹니다 (`UpdateNotice`, 마지막으로 연 버전은 `Prefs.LAST_VERSION_CODE`). 온라인 기능이 켜져 있으면(`Edition.online`) '변경사항 보기'로 최신 릴리스의 변경 사항을 보입니다 (`Online.showReleaseNotes`, 구현은 `NetOnline`).
 - 앱 이름(`app_name`)은 오프라인 판이 `src/offline/res`에서, 개인정보 처리방침(`assets/guide/privacy.txt`)은 온라인 판이 `src/online/assets`,
   Play 판이 `src/play/assets`에서 덮습니다.
 - 온라인 판의 업데이트 확인은 'Latest' 릴리스에서 이름에 `Offline`이 없는 APK를, 팩 받기는 릴리스 목록에서 `ko-standard-<버전>.zip`,

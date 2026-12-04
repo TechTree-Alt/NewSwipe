@@ -2,9 +2,12 @@ package com.alternative_studios.newswipe.online;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Parcel;
 import android.widget.Toast;
 
+import com.alternative_studios.newswipe.AppDialog;
 import com.alternative_studios.newswipe.AppTheme;
 import com.alternative_studios.newswipe.L;
 import com.alternative_studios.newswipe.Online;
@@ -246,6 +249,50 @@ public abstract class NetOnline implements Online {
         @Override
         public void cancel() {
             cancelled = true;
+        }
+    }
+
+    // ---------------------------------------------------------------- 앱 변경 사항
+
+    /** 'Latest' 앱 릴리스를 GitHub에서 받아 와 그 변경 사항을 보인다 (업데이트 확인의 '변경사항'과 같은 창). */
+    @Override
+    public void showReleaseNotes(Activity activity) {
+        ProgressBox box = new ProgressBox(activity, L.t("변경사항", "What's new"),
+                L.t("GitHub에서 최신 변경사항을 가져오는 중입니다…", "Getting the latest release notes from GitHub…"));
+        Context app = activity.getApplicationContext();
+        background(() -> {
+            try {
+                Releases.Release r = latestApp(app);   // HTTPS는 인터넷 프로세스에서
+                activity.runOnUiThread(() -> {
+                    if (box.cancelled() || !box.alive()) return;
+                    box.finish();
+                    showNotes(activity, r);
+                });
+            } catch (IOException e) {
+                fail(activity, box, e);
+            }
+        });
+    }
+
+    /** 릴리스의 변경 사항 (GitHub에서 받아 온 릴리스의 설명). */
+    static void showNotes(Activity activity, Releases.Release r) {
+        String version = r.tag.startsWith("v") ? r.tag.substring(1) : r.tag;
+        notesDialog(activity, L.t("변경사항 (" + version + ")", "What's new (" + version + ")"), null, r)
+                .setPositiveButton(L.t("확인", "OK"), null)
+                .setNeutralButton(L.t("GitHub에서 보기", "View on GitHub"), (d, w) -> openPage(activity, r.pageUrl))
+                .show();
+    }
+
+    /** 변경 사항을 담은 창: 릴리스 노트를 간단히 꾸민 글로 보인다 ({@link ReleaseNotesText}). header는 노트 위에 둘 글 (없으면 null). */
+    static AppDialog.Builder notesDialog(Activity activity, String title, String header, Releases.Release r) {
+        return AppTheme.dialogBuilder(activity).setTitle(title).setMessage(ReleaseNotesText.build(activity, header, r.body));
+    }
+
+    static void openPage(Activity activity, String url) {
+        try {
+            activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url == null || url.isEmpty() ? GitHub.PAGE + "/releases/latest" : url)));
+        } catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(activity, L.t("웹 브라우저를 열 수 없습니다: ", "Can't open a web browser: ") + url, Toast.LENGTH_LONG).show();
         }
     }
 

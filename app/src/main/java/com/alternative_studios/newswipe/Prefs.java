@@ -432,6 +432,7 @@ public final class Prefs {
     public static final String HIT_SHRINK_PREFIX = "hit_shrink_";
     public static final String SETUP_DONE = "setup_done";   // 시작하기를 한 번 마쳤는지 (그전까지 설정 메뉴를 막는다)
     public static final String ONBOARDING_DONE = "onboarding_done";   // 첫 시작 가이드를 끝까지 봤는지
+    public static final String LAST_VERSION_CODE = "last_version_code";   // 마지막으로 앱을 연 버전 (versionCode, long). '업데이트 완료' 창
     public static final String EMOJI_SUGGEST = "emoji_suggest";           // 이모지 창을 열 때 입력한 글에 맞는 이모지 추천
     public static final String SUGGEST_WORDS = "suggest_words";           // 입력 중인 단어에 맞는 추천 단어
     public static final String SUGGEST_FULL_BAR = "suggest_full_bar";     // 추천이 뜨는 동안 도구 막대 전체를 추천에 쓴다
