@@ -14,7 +14,7 @@ import android.graphics.RectF;
  * Segoe UI Symbol 글리프의 특징을 따라 새로 그렸다:
  * <ul>
  *   <li>모서리는 둥글리지 않는다: 선 끝은 잘린 끝(BUTT), 꺾인 곳은 뾰족하게(MITER). 둥근 모서리 네모는 각진 네모로.</li>
- *   <li>원은 원 그대로 (지구본·시계·돋보기·스마일·정보).</li>
+ *   <li>원은 원 그대로 (지구본·시계·돋보기·스마일·정보·새로 고침). 테마의 팔레트처럼 곡선이 그 물건의 모양이면 곡선도 그대로 둔다.</li>
  *   <li>선은 모두 같은 굵기({@link Icons#draw}가 받은 굵기)이고, WP 글리프처럼 꽉 찬 면(켜진 Shift, 스피커, 고정된 핀, 클립보드의 집게,
  *       플라스크의 액체)을 섞는다. 점은 둥근 점 대신 작은 네모.</li>
  *   <li>가로·세로·45° 선을 쓰고, 좌표는 24칸 안 2~22칸 (원래 아이콘과 같은 크기라 놓인 자리는 그대로다).</li>
@@ -289,17 +289,24 @@ final class MetroIcons {
                 path.lineTo(10.5f, 19.5f);
                 c.drawPath(path, p);
                 break;
-            case Icons.MENU_THEME: {
-                // 테마: 시작 화면의 타일 넷 (하나는 강조색처럼 꽉 차 있다).
+            case Icons.MENU_THEME:
+                // 테마: 다른 모드(Icons)와 같은 화가의 팔레트. 판의 곡선은 그대로 두고, 물감 자리는 WP 글리프처럼 네모로.
+                path.moveTo(12, 3);
+                path.cubicTo(6.5f, 3, 3, 7, 3, 12);
+                path.cubicTo(3, 17, 7, 21, 12, 21);
+                path.cubicTo(13.6f, 21, 14.6f, 20, 14.6f, 18.6f);
+                path.cubicTo(14.6f, 17, 15.8f, 16, 17.2f, 16);
+                path.cubicTo(19.5f, 16, 21, 14.5f, 21, 12);
+                path.cubicTo(21, 7, 17, 3, 12, 3);
+                path.close();
+                c.drawPath(path, p);
                 p.setStyle(Paint.Style.FILL);
-                c.drawRect(3, 3, 11, 11, p);
+                for (float[] d : new float[][]{{6.9f, 10.2f}, {9.8f, 7.2f}, {14.4f, 6.9f}, {17.2f, 10.3f}}) {
+                    c.drawRect(d[0] - 1.25f, d[1] - 1.25f, d[0] + 1.25f, d[1] + 1.25f, p);
+                }
                 p.setStyle(Paint.Style.STROKE);
-                float h = p.getStrokeWidth() / 2f;
-                c.drawRect(13 + h, 3 + h, 21 - h, 11 - h, p);
-                c.drawRect(3 + h, 13 + h, 11 - h, 21 - h, p);
-                c.drawRect(13 + h, 13 + h, 21 - h, 21 - h, p);
+                c.drawCircle(8.6f, 15, 2, p);      // 엄지 구멍
                 break;
-            }
             case Icons.MENU_MOVE:
                 // 사방 화살표: 십자 선과 꽉 찬 세모 화살촉 넷.
                 c.drawLine(12, 6, 12, 18, p);
@@ -355,13 +362,17 @@ final class MetroIcons {
                 }
                 break;
             case Icons.MENU_PRESET:
-                // WP 타일처럼 각진 네모 넷 (오른쪽 위는 꽉 찬 타일).
+                // 프리셋: 다른 모드(Icons)와 같은 2×2 갤러리 (네모 셋과 오른쪽 위의 동그라미), 네모는 각지게.
                 c.drawRect(3.5f, 3.5f, 10.5f, 10.5f, p);
+                c.drawCircle(17, 7, 3.6f, p);
                 c.drawRect(3.5f, 13.5f, 10.5f, 20.5f, p);
                 c.drawRect(13.5f, 13.5f, 20.5f, 20.5f, p);
-                p.setStyle(android.graphics.Paint.Style.FILL);
-                c.drawRect(13.5f, 3.5f, 20.5f, 10.5f, p);
-                p.setStyle(android.graphics.Paint.Style.STROKE);
+                break;
+            case Icons.REFRESH:
+                // 새로 고침: 다른 모드와 같은 원호와 뾰족한 화살촉 (60도 = 오른쪽 아래를 가리킨다).
+                rect.set(4.5f, 4.5f, 19.5f, 19.5f);
+                c.drawArc(rect, 40, 286, false, p);
+                arrowHead(c, p, 18.9f, 8.9f, 60, 4.5f);
                 break;
             case Icons.MENU_BACKUP:
                 // 받침 위에 나란한 위·아래 화살표 (내보내기와 가져오기). 두 화살표는 y = 8.5를 중심으로 위아래가 정확히

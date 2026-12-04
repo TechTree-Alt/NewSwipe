@@ -520,7 +520,7 @@ public final class SettingsActivity extends Activity {
         int size;
         switch (id) {
             case KEYBOARD: size = MetroTiles.WIDE; break;
-            case "onehand": case "backup": case "lab": case "app": case PRESETS: size = MetroTiles.SMALL; break;
+            case "onehand": case "backup": case "lab": case "app": size = MetroTiles.SMALL; break;
             default: size = MetroTiles.MEDIUM; break;
         }
         String shortName = shortTitle(id);

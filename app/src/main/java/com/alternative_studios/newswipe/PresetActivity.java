@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -26,26 +27,23 @@ import com.alternative_studios.newswipe.keyboard.Icons;
 import com.alternative_studios.newswipe.ui.Metro;
 import com.alternative_studios.newswipe.ui.Ui;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
- * 프리셋 화면 ({@link Preset}). 두 가지로 쓴다.
+ * 프리셋 화면 ({@link Preset}). 프리셋은 한 줄짜리 프리셋 코드({@link PresetCode})로만 주고받는다. 두 가지로 쓴다.
  * <ul>
- *   <li>목록 (설정 › 프리셋): 내 설정으로 프리셋 만들기(글자 복사·공유·파일), 글자·파일로 받은 프리셋 가져오기, 마지막 적용 되돌리기,
- *       그리고 갤러리. 갤러리는 온라인 기능이라 {@link Edition#online}이 있을 때만 앱 안에서 받아 카드(키보드 미리보기·이름·제작자·제작일)로
- *       보이고, 없으면(오프라인 판, 인터넷 연결 권한을 끔) 웹 브라우저로 갤러리 페이지를 연다. 프리셋을 올리는 곳(GitHub 이슈 양식)은
- *       두 경우 모두 웹 브라우저로 연다.</li>
- *   <li>자세히 ({@link #EXTRA_PRESET}): 이름·제작자·제작일·설명, 한글·영어·기호 자판을 오가는 미리보기, 적용할 부분 고르기와 적용.</li>
+ *   <li>목록 (설정 › 프리셋): 위에는 '프리셋 코드'(복사한 코드 열기, 내 설정을 코드로 만들기, 마지막 적용 되돌리기), 아래에는 갤러리.
+ *       갤러리는 온라인 기능이라 {@link Edition#online}이 있을 때만 앱 안에서 받아 카드(키보드 미리보기·이름·제작자·제작일)로
+ *       보이고, 없으면(오프라인 판, 인터넷 연결 권한을 끔) 웹 브라우저로 갤러리 페이지를 연다. 갤러리에 올리기는 두 경우 모두
+ *       프리셋 코드를 채운 GitHub 이슈 양식을 웹 브라우저로 연다.</li>
+ *   <li>자세히 ({@link #EXTRA_PRESET}): 이름·제작자·제작일·설명(과 GitHub 링크), 한글·영어·기호 자판을 오가는 미리보기,
+ *       적용할 부분 고르기(미리보기가 바로 따라 바뀐다)와 적용.</li>
  * </ul>
- * 갤러리는 사용자가 '갤러리 불러오기'를 누를 때만 받는다 (화면을 열기만 해서는 인터넷을 쓰지 않는다).
+ * 갤러리는 사용자가 '갤러리 불러오기'·'새로 고침'을 누를 때만 받는다 (화면을 열기만 해서는 인터넷을 쓰지 않는다).
  */
 public final class PresetActivity extends Activity {
 
@@ -56,8 +54,9 @@ public final class PresetActivity extends Activity {
     static final String SUBMIT_URL = "https://github.com/TechTree-Alt/NewSwipe/issues/new?template=preset.yml";
     /** 웹 브라우저로 보는 갤러리: 승인된(라벨 '프리셋(Presets)') 프리셋 이슈 목록 (오프라인 판, 인터넷 연결 권한을 껐을 때). */
     static final String GALLERY_WEB_URL = "https://github.com/TechTree-Alt/NewSwipe/issues?q=is%3Aissue%20label%3A%22%ED%94%84%EB%A6%AC%EC%85%8B%28Presets%29%22";
+    /** 제출 양식 주소에 코드를 채워 넣는 최대 길이 (더 길면 양식만 열고 코드는 클립보드로: 주소가 너무 길면 GitHub가 받지 않는다). */
+    private static final int MAX_PREFILL = 6000;
 
-    private static final int REQ_IMPORT = 1, REQ_EXPORT = 2;
     /** 갤러리에서 한 번에 더 그리는 카드 수 (카드마다 키보드 미리보기를 그리므로 나눠 그린다). */
     private static final int PAGE = 8;
 
@@ -66,20 +65,20 @@ public final class PresetActivity extends Activity {
     private SettingsWidgets widgets;
     private LinearLayout list;
     private String themeSignature;
-    private int bg, textColor, hintColor, accentColor;
 
     /** 자세히 보는 프리셋 (목록이면 null). */
     private Preset detail;
 
     /** 받은 갤러리 (받기 전이면 null). 화면을 다시 만들어도 다시 받지 않게 프로세스 안에 둔다. */
-    private static List<Preset> gallery;
+    private static Preset.Gallery gallery;
     /** 갤러리 거르기: 0 전체, 1 자판, 2 키 동작, 3 테마. */
     private static int filter;
     private int shown;
     private LinearLayout galleryBox;
 
-    /** 파일로 내보내려고 고른 프리셋 (저장할 곳을 고르는 동안). */
-    private Preset pendingExport;
+    /** 프리셋을 적용하거나 되돌린 횟수 (프로세스 안). 목록은 그린 뒤에 이것이 바뀌었으면 돌아왔을 때 다시 그린다. */
+    private static int changes;
+    private int renderedChanges;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -93,17 +92,12 @@ public final class PresetActivity extends Activity {
         prefs = new Prefs(this);
         colors = AppTheme.of(this);
         themeSignature = AppTheme.signature(this);
-        bg = colors.bg;
-        textColor = colors.text;
-        hintColor = colors.hint;
-        accentColor = colors.accent;
         widgets = new SettingsWidgets(this, colors, null);
 
         String json = getIntent().getStringExtra(EXTRA_PRESET);
         if (json != null) {
-            try {
-                detail = Preset.fromText(json);
-            } catch (IllegalArgumentException e) {
+            detail = Preset.fromJson(json);
+            if (detail == null) {
                 finish();
                 return;
             }
@@ -111,24 +105,19 @@ public final class PresetActivity extends Activity {
 
         ScrollView scroll = new ScrollView(this);
         Metro.scrollIndicator(scroll);
-        scroll.setBackgroundColor(bg);
+        scroll.setBackgroundColor(colors.bg);
         scroll.setFillViewport(true);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         int pad = Metro.pagePad(this, 16);
         list.setPadding(pad, 0, pad, Ui.dp(this, 32));
         scroll.addView(list);
-        String title = detail != null ? (detail.name.isEmpty() ? L.t("이름 없는 프리셋", "Untitled preset") : detail.name)
-                : L.t("프리셋", "Presets");
+        String title = detail != null ? displayName(detail) : L.t("프리셋", "Presets");
         setContentView(new SettingsFrame(this, title, getString(R.string.app_name)).wrap(scroll));
         if (detail != null) renderDetail();
         else renderList();
         renderedChanges = changes;
     }
-
-    /** 프리셋을 적용하거나 되돌린 횟수 (프로세스 안). 목록은 그린 뒤에 이것이 바뀌었으면 돌아왔을 때 다시 그린다. */
-    private static int changes;
-    private int renderedChanges;
 
     @Override
     protected void onResume() {
@@ -149,46 +138,51 @@ public final class PresetActivity extends Activity {
         if (!SettingsFrame.consumeBack(this) && !SettingsFrame.metroBack(this)) super.onBackPressed();
     }
 
+    private static String displayName(Preset p) {
+        return p.name.isEmpty() ? L.t("이름 없는 프리셋", "Untitled preset") : p.name;
+    }
+
     // ---------------------------------------------------------------- 목록
 
     private void renderList() {
         list.removeAllViews();
-        TextView intro = widgets.note(L.t("프리셋은 자판 배열·크기, 키 동작(길게 누르기·밀기), 테마를 묶은 설정입니다. "
-                + "다른 사람이 만든 프리셋을 받아 적용하거나, 내 설정을 프리셋으로 만들어 나눌 수 있습니다. "
+        TextView intro = widgets.note(L.t("프리셋은 자판 배열·크기, 키 동작(길게 누르기·밀기), 테마를 묶은 한 줄짜리 코드입니다. "
                 + "단축어, 학습한 단어, 클립보드 기록, 소리·진동, 번역 키 같은 개인 설정은 담기지 않습니다.",
-                "A preset bundles your layout and size, key actions (long press and swipe) and theme. "
-                + "Apply presets others have made, or turn your own setup into a preset and share it. "
+                "A preset is a one-line code that bundles your layout and size, key actions (long press and swipe) and theme. "
                 + "Personal settings such as text shortcuts, learned words, clipboard history, sound and vibration, "
                 + "and translation keys are never included."));
         intro.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), 0, 0);
         list.addView(intro);
 
-        LinearLayout share = widgets.section(list, L.t("내 설정 나누기", "Share your setup"));
-        share.addView(iconButton(L.t("내 설정으로 프리셋 만들기", "Make a preset from my settings"), Icons.EXPORT, v -> askExport()));
-
-        LinearLayout get = widgets.section(list, L.t("프리셋 가져오기", "Import a preset"));
-        get.addView(iconButton(L.t("텍스트로 가져오기", "Import from text"), Icons.IMPORT, v -> askImportText()));
-        get.addView(iconButton(L.t("파일에서 가져오기", "Import from a file"), Icons.IMPORT, v -> pickFile()));
+        LinearLayout code = widgets.section(list, L.t("프리셋 코드", "Preset code"));
+        code.addView(iconButton(L.t("복사한 프리셋 코드 열기", "Open a copied preset code"), Icons.PASTE, v -> openCopiedCode()));
+        code.addView(iconButton(L.t("내 설정으로 프리셋 코드 만들기", "Make a preset code from my settings"), Icons.COPY,
+                v -> askMake(false, null)));
         if (Preset.canUndo(this)) {
-            get.addView(iconButton(L.t("마지막 프리셋 적용 되돌리기", "Undo the last preset"), Icons.UNDO, v -> askUndo()));
+            code.addView(iconButton(L.t("마지막 프리셋 적용 되돌리기", "Undo the last preset"), Icons.UNDO, v -> askUndo()));
         }
 
         LinearLayout box = widgets.section(list, L.t("갤러리", "Gallery"));
         Online online = Edition.online(prefs);
         if (online == null) {
-            box.addView(widgets.note(L.t("다른 사람들이 만들어 올린 프리셋을 웹 브라우저로 둘러봅니다. "
-                    + "마음에 드는 프리셋의 코드를 복사해 '텍스트로 가져오기'에 붙여 넣으세요.",
+            box.addView(widgets.note(L.t("다른 사람들이 올린 프리셋을 웹 브라우저로 둘러봅니다. "
+                    + "마음에 드는 프리셋의 코드를 복사한 뒤 '복사한 프리셋 코드 열기'를 누르세요.",
                     "Browse presets others have shared in your web browser. "
-                    + "Copy the code of a preset you like and paste it into 'Import from text'.")));
+                    + "Copy the code of a preset you like, then tap 'Open a copied preset code'.")));
             box.addView(iconButton(L.t("웹 브라우저로 갤러리 보기", "Open the gallery in a browser"), Icons.SEARCH,
                     v -> openUrl(GALLERY_WEB_URL)));
         } else if (gallery == null) {
-            box.addView(widgets.note(L.t("다른 사람들이 만들어 올린 프리셋을 둘러보고 미리 본 뒤 적용합니다. 누르면 GitHub에서 목록을 받습니다.",
-                    "Browse, preview and apply presets others have shared. Tapping downloads the list from GitHub.")));
-            box.addView(iconButton(L.t("갤러리 불러오기", "Load the gallery"), Icons.SEARCH,
-                    v -> online.getPresetGallery(this, this::onGallery)));
+            box.addView(widgets.note(L.t("다른 사람들이 올린 프리셋을 미리 보고 적용합니다. 누르면 GitHub에서 목록을 받습니다.",
+                    "Preview and apply presets others have shared. Tapping downloads the list from GitHub.")));
+            box.addView(iconButton(L.t("갤러리 불러오기", "Load the gallery"), Icons.SEARCH, v -> loadGallery(online)));
+        } else {
+            String count = L.t("프리셋 " + gallery.presets.size() + "개", gallery.presets.size() + " presets");
+            box.addView(widgets.note(gallery.updated.isEmpty() ? count
+                    : count + L.t(" · " + gallery.updated + " 업데이트", " · updated " + gallery.updated)));
+            box.addView(iconButton(L.t("새로 고침", "Refresh"), Icons.REFRESH, v -> loadGallery(online)));
         }
-        box.addView(iconButton(L.t("내 프리셋 갤러리에 올리기", "Share my preset in the gallery"), Icons.SEND, v -> explainSubmit()));
+        box.addView(iconButton(L.t("내 프리셋 갤러리에 올리기", "Share my preset in the gallery"), Icons.SEND,
+                v -> askMake(true, null)));
 
         galleryBox = new LinearLayout(this);
         galleryBox.setOrientation(LinearLayout.VERTICAL);
@@ -196,14 +190,16 @@ public final class PresetActivity extends Activity {
         if (online != null && gallery != null) renderGallery(true);
     }
 
-    private void onGallery(String json) {
-        try {
-            gallery = Preset.parseGallery(json);
-        } catch (org.json.JSONException e) {
-            Toast.makeText(this, L.t("갤러리를 읽지 못했습니다", "Couldn't read the gallery"), Toast.LENGTH_LONG).show();
-            return;
-        }
-        renderList();
+    private void loadGallery(Online online) {
+        online.getPresetGallery(this, json -> {
+            try {
+                gallery = Preset.parseGallery(json);
+            } catch (org.json.JSONException e) {
+                Toast.makeText(this, L.t("갤러리를 읽지 못했습니다", "Couldn't read the gallery"), Toast.LENGTH_LONG).show();
+                return;
+            }
+            renderList();
+        });
     }
 
     private static String filterPart(int f) {
@@ -215,67 +211,67 @@ public final class PresetActivity extends Activity {
         }
     }
 
-    private List<Preset> filtered() {
-        String part = filterPart(filter);
-        List<Preset> out = new ArrayList<>();
-        for (Preset p : gallery) if (part == null || p.has(part)) out.add(p);
-        return out;
-    }
-
-    /** 갤러리 카드들을 그린다. reset이면 거르기를 바꾼 것으로 보고 처음 몇 장만. */
+    /** 갤러리 카드들을 그린다. reset이면 처음 몇 장만 (거르기를 바꿨거나 새로 받았다). */
     private void renderGallery(boolean reset) {
         galleryBox.removeAllViews();
         if (reset) shown = PAGE;
-        if (gallery.isEmpty()) {
-            TextView empty = widgets.note(L.t("아직 갤러리에 프리셋이 없습니다. 첫 프리셋을 올려 주세요!",
-                    "There are no presets in the gallery yet. Be the first to share one!"));
-            empty.setGravity(Gravity.CENTER);
-            empty.setPadding(0, Ui.dp(this, 24), 0, Ui.dp(this, 24));
-            galleryBox.addView(empty);
+        if (gallery.presets.isEmpty()) {
+            galleryBox.addView(centerNote(L.t("아직 갤러리에 프리셋이 없습니다. 첫 프리셋을 올려 주세요!",
+                    "There are no presets in the gallery yet. Be the first to share one!")));
             return;
         }
+        LinearLayout.LayoutParams flp = SettingsWidgets.matchWrap();
+        flp.topMargin = Ui.dp(this, 12);
         galleryBox.addView(Ui.choiceRow(this, new String[]{L.t("전체", "All"), PresetParts.shortLabel(PresetParts.LAYOUT),
                 PresetParts.shortLabel(PresetParts.KEYS), PresetParts.shortLabel(PresetParts.THEME)}, filter,
-                colors.accent, colors.onAccent, textColor, hintColor, 0, i -> {
+                colors.accent, colors.onAccent, colors.text, colors.hint, 0, i -> {
                     filter = i;
                     renderGallery(true);
-                }));
-        List<Preset> items = filtered();
+                }), flp);
+        String part = filterPart(filter);
+        List<Preset> items = new ArrayList<>();
+        for (Preset p : gallery.presets) if (part == null || p.has(part)) items.add(p);
         if (items.isEmpty()) {
-            TextView none = widgets.note(L.t("이 종류의 프리셋은 아직 없습니다.", "No presets of this kind yet."));
-            none.setGravity(Gravity.CENTER);
-            none.setPadding(0, Ui.dp(this, 24), 0, Ui.dp(this, 24));
-            galleryBox.addView(none);
+            galleryBox.addView(centerNote(L.t("이 종류의 프리셋은 아직 없습니다.", "No presets of this kind yet.")));
             return;
         }
         int n = Math.min(shown, items.size());
         for (int i = 0; i < n; i++) galleryBox.addView(galleryCard(items.get(i)));
         if (n < items.size()) {
+            int left = items.size() - n;
             LinearLayout more = widgets.card(galleryBox);
-            more.addView(widgets.button(L.t("더 보기 (" + (items.size() - n) + "개 남음)", "Show more (" + (items.size() - n) + " left)"), v -> {
+            more.addView(widgets.button(L.t("더 보기 (" + left + "개 남음)", "Show more (" + left + " left)"), v -> {
                 shown += PAGE;
                 renderGallery(false);
             }));
         }
     }
 
-    /** 갤러리의 프리셋 하나: 키보드 미리보기, 이름, 제작자·제작일, 담은 부분. 누르면 자세히 본다. */
+    private TextView centerNote(String s) {
+        TextView t = widgets.note(s);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, Ui.dp(this, 24), 0, Ui.dp(this, 24));
+        return t;
+    }
+
+    /** 갤러리의 프리셋 하나: 키보드 미리보기, 이름, 제작자·제작일·담은 부분, 설명 두 줄. 누르면 자세히 본다. */
     private View galleryCard(Preset p) {
         LinearLayout card = widgets.card(new LinearLayout(this));
         ((ViewGroup) card.getParent()).removeView(card);
         card.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 14));
-        card.addView(preview(p, KeyboardPreview.TAB_KOREAN));
-        TextView name = widgets.text(p.name.isEmpty() ? L.t("이름 없는 프리셋", "Untitled preset") : p.name, 17, textColor);
+        card.addView(preview(p, new HashSet<>(p.parts), L.ko() ? KeyboardPreview.TAB_KOREAN : KeyboardPreview.TAB_ENGLISH));
+        TextView name = widgets.text(displayName(p), 17, colors.text);
         name.setTypeface(Ui.bold(this));
         name.setPadding(Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4), 0);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         card.addView(name);
-        TextView meta = widgets.text(metaLine(p), 13, hintColor);
-        meta.setPadding(Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 4), 0);
-        card.addView(meta);
+        String meta = metaLine(p);
+        TextView metaView = widgets.text(meta, 13, colors.hint);
+        metaView.setPadding(Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 4), 0);
+        card.addView(metaView);
         if (!p.description.isEmpty()) {
-            TextView desc = widgets.text(p.description, 14, textColor);
+            TextView desc = widgets.text(p.description, 14, colors.text);
             desc.setMaxLines(2);
             desc.setEllipsize(TextUtils.TruncateAt.END);
             desc.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), 0);
@@ -283,8 +279,8 @@ public final class PresetActivity extends Activity {
         }
         card.setClickable(true);
         card.setFocusable(true);
-        card.setContentDescription(p.name + ", " + metaLine(p));
-        card.setOnClickListener(v -> openDetail(p));
+        card.setContentDescription(displayName(p) + ", " + meta);
+        card.setOnClickListener(v -> startActivity(new Intent(this, PresetActivity.class).putExtra(EXTRA_PRESET, p.toJson(true))));
         if (Metro.on) Metro.tilt(card);
         LinearLayout.LayoutParams lp = SettingsWidgets.matchWrap();
         lp.topMargin = Ui.dp(this, 12);
@@ -296,17 +292,21 @@ public final class PresetActivity extends Activity {
     private static String metaLine(Preset p) {
         StringBuilder b = new StringBuilder(p.byline());
         if (!p.created.isEmpty()) b.append(" · ").append(p.created);
-        StringBuilder parts = new StringBuilder();
-        for (String part : p.parts) {
-            if (parts.length() > 0) parts.append('·');
-            parts.append(PresetParts.shortLabel(part));
-        }
-        return b.append(" · ").append(parts).toString();
+        return b.append(" · ").append(partsLine(p.parts, "·")).toString();
     }
 
-    /** 프리셋을 적용했을 때의 키보드 (보기 전용, 둥근 모서리). */
-    private KeyboardPreview preview(Preset p, int tab) {
-        Prefs view = p.previewPrefs(this);
+    private static String partsLine(List<String> parts, String sep) {
+        StringBuilder b = new StringBuilder();
+        for (String part : parts) {
+            if (b.length() > 0) b.append(sep);
+            b.append(PresetParts.shortLabel(part));
+        }
+        return b.toString();
+    }
+
+    /** 프리셋의 부분 chosen을 적용했을 때의 키보드 (보기 전용, 둥근 모서리). */
+    private KeyboardPreview preview(Preset p, Set<String> chosen, int tab) {
+        Prefs view = p.previewPrefs(this, chosen);
         KeyboardPreview kp = KeyboardPreview.display(this, view, AppTheme.keyboardThemeFor(this, view));
         kp.setTab(tab);
         float r = Ui.dp(this, Metro.on ? 0 : 12);
@@ -321,77 +321,94 @@ public final class PresetActivity extends Activity {
         return kp;
     }
 
-    private void openDetail(Preset p) {
-        startActivity(new Intent(this, PresetActivity.class).putExtra(EXTRA_PRESET, p.toJson(true)));
-    }
-
     // ---------------------------------------------------------------- 자세히
 
-    private KeyboardPreview detailPreview;
+    private LinearLayout previewBox;
+    private int previewTab = KeyboardPreview.TAB_KOREAN;
     private final Set<String> chosen = new HashSet<>();
 
     private void renderDetail() {
         list.removeAllViews();
         Preset p = detail;
+        chosen.clear();
+        chosen.addAll(p.parts);
+
+        // 이 프리셋에 대한 것: 이름, 제작자, 제작일, 담은 부분, 설명, 올린 곳(GitHub).
         LinearLayout info = widgets.card(list);
         ((LinearLayout.LayoutParams) info.getLayoutParams()).topMargin = Ui.dp(this, 12);
         info.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
-        TextView name = widgets.text(p.name.isEmpty() ? L.t("이름 없는 프리셋", "Untitled preset") : p.name, 20, textColor);
+        TextView name = widgets.text(displayName(p), 20, colors.text);
         name.setTypeface(Ui.bold(this));
         info.addView(name);
         info.addView(infoRow(L.t("제작자", "Made by"), p.byline()));
         if (!p.created.isEmpty()) info.addView(infoRow(L.t("제작일", "Made on"), p.created));
+        info.addView(infoRow(L.t("담은 부분", "Includes"), partsLine(p.parts, ", ")));
         if (!p.appVersion.isEmpty()) info.addView(infoRow(L.t("앱 버전", "App version"), "NewSwipe " + p.appVersion));
+        if (!p.description.isEmpty()) {
+            TextView t = widgets.text(p.description, 15, colors.text);
+            t.setLineSpacing(Ui.dp(this, 3), 1f);
+            t.setTextIsSelectable(true);
+            t.setPadding(0, Ui.dp(this, 12), 0, 0);
+            info.addView(t);
+        }
+        if (!p.url.isEmpty()) {
+            LinearLayout.LayoutParams glp = SettingsWidgets.matchWrap();
+            glp.topMargin = Ui.dp(this, 12);
+            info.addView(widgets.button(L.t("GitHub에서 보기", "View on GitHub"), v -> openUrl(p.url)), glp);
+        }
 
-        // 미리보기: 한글·영어·기호 자판을 오간다.
+        // 미리보기: 한글·영어·기호 자판을 오가고, 아래에서 고른 부분만 적용한 모습을 보인다.
         widgets.sectionHeader(list, L.t("미리보기", "Preview"));
-        list.addView(Ui.choiceRow(this, new String[]{L.t("한글", "Korean"), L.t("영어", "English"), L.t("기호", "Symbols")}, 0,
-                colors.accent, colors.onAccent, textColor, hintColor, 0, i -> detailPreview.setTab(i)));
-        detailPreview = preview(p, KeyboardPreview.TAB_KOREAN);
+        previewTab = L.ko() ? KeyboardPreview.TAB_KOREAN : KeyboardPreview.TAB_ENGLISH;
+        list.addView(Ui.choiceRow(this, new String[]{L.t("한글", "Korean"), L.t("영어", "English"), L.t("기호", "Symbols")}, previewTab,
+                colors.accent, colors.onAccent, colors.text, colors.hint, 0, i -> {
+                    previewTab = i;
+                    View kp = previewBox.getChildAt(0);
+                    if (kp instanceof KeyboardPreview) ((KeyboardPreview) kp).setTab(i);
+                }));
+        previewBox = new LinearLayout(this);
+        previewBox.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams plp = SettingsWidgets.matchWrap();
         plp.topMargin = Ui.dp(this, 8);
-        list.addView(detailPreview, plp);
-        TextView previewNote = widgets.note(L.t("고른 부분을 모두 적용했을 때의 모습입니다. 실제 키보드는 기기의 화면 크기에 따라 조금 다를 수 있습니다.",
-                "This is how the keyboard looks with every part applied. The real keyboard may look slightly different depending on your screen size."));
+        list.addView(previewBox, plp);
+        refreshPreview();
+        TextView previewNote = widgets.note(L.t("아래에서 고른 부분을 적용했을 때의 모습입니다. 실제 키보드는 화면 크기에 따라 조금 다를 수 있습니다.",
+                "How your keyboard will look with the parts chosen below. The real keyboard may differ slightly depending on your screen size."));
         previewNote.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), 0, 0);
         list.addView(previewNote);
 
-        if (!p.description.isEmpty()) {
-            LinearLayout desc = widgets.section(list, L.t("설명", "Description"));
-            TextView t = widgets.text(p.description, 15, textColor);
-            t.setLineSpacing(Ui.dp(this, 3), 1f);
-            t.setTextIsSelectable(true);
-            t.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
-            desc.addView(t);
+        LinearLayout apply = widgets.section(list, L.t("적용하기", "Apply"));
+        if (p.parts.size() > 1) {
+            for (String part : p.parts) {
+                int n = p.count(part);
+                String desc = n == 0 ? L.t("모두 기본값", "All defaults") : L.t("바꾼 설정 " + n + "개", n + " changed settings");
+                apply.addView(widgets.toggle(PresetParts.label(part), desc, true, on -> {
+                    if (on) chosen.add(part);
+                    else chosen.remove(part);
+                    refreshPreview();
+                }));
+            }
         }
+        apply.addView(widgets.note(L.t("적용하면 " + (p.parts.size() > 1 ? "고른 부분의" : PresetParts.label(p.parts.get(0)) + "의")
+                        + " 지금 설정이 이 프리셋의 설정으로 바뀝니다. 마음에 들지 않으면 '마지막 프리셋 적용 되돌리기'로 되돌릴 수 있습니다.",
+                "Applying replaces your current settings in " + (p.parts.size() > 1 ? "the chosen parts" : PresetParts.label(p.parts.get(0)))
+                        + ". If you don't like it, use 'Undo the last preset'.")));
+        apply.addView(widgets.button(L.t("이 프리셋 적용하기", "Apply this preset"), v -> apply()));
+    }
 
-        LinearLayout parts = widgets.section(list, L.t("적용할 부분", "Parts to apply"));
-        chosen.clear();
-        for (String part : p.parts) {
-            chosen.add(part);
-            int n = p.count(part);
-            String desc = n == 0 ? L.t("모두 기본값", "All defaults") : L.t("바꾼 설정 " + n + "개", n + " changed settings");
-            parts.addView(widgets.toggle(PresetParts.label(part), desc, true, on -> {
-                if (on) chosen.add(part);
-                else chosen.remove(part);
-            }));
-        }
-        parts.addView(widgets.note(L.t("적용하면 고른 부분의 지금 설정이 이 프리셋의 설정으로 바뀝니다. 바로 전 설정은 '마지막 프리셋 적용 되돌리기'로 되돌릴 수 있습니다.",
-                "Applying replaces your current settings in the chosen parts. You can go back with 'Undo the last preset'.")));
-        parts.addView(widgets.button(L.t("이 프리셋 적용하기", "Apply this preset"), v -> apply()));
-
-        LinearLayout more = widgets.section(list, L.t("나누기", "Share"));
-        more.addView(iconButton(L.t("프리셋 코드 복사", "Copy preset code"), Icons.COPY, v -> copyCode(p)));
-        if (!p.url.isEmpty()) more.addView(iconButton(L.t("GitHub에서 보기", "View on GitHub"), Icons.SEARCH, v -> openUrl(p.url)));
+    /** 고른 부분에 맞춰 미리보기를 다시 그린다 (보던 자판 그대로). */
+    private void refreshPreview() {
+        previewBox.removeAllViews();
+        previewBox.addView(preview(detail, chosen, previewTab));
     }
 
     private View infoRow(String label, String value) {
         LinearLayout row = new LinearLayout(this);
         row.setPadding(0, Ui.dp(this, 6), 0, 0);
-        TextView l = widgets.text(label, 14, hintColor);
+        TextView l = widgets.text(label, 14, colors.hint);
         l.setMinWidth(Ui.dp(this, 72));
         row.addView(l);
-        TextView v = widgets.text(value, 14, textColor);
+        TextView v = widgets.text(value, 14, colors.text);
         v.setTextIsSelectable(true);
         row.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         return row;
@@ -403,12 +420,9 @@ public final class PresetActivity extends Activity {
             return;
         }
         StringBuilder names = new StringBuilder();
-        for (String part : detail.parts) {
-            if (!chosen.contains(part)) continue;
-            names.append("\n· ").append(PresetParts.label(part));
-        }
+        for (String part : detail.parts) if (chosen.contains(part)) names.append("\n· ").append(PresetParts.label(part));
         AppTheme.dialogBuilder(this)
-                .setTitle(L.t("프리셋 적용", "Apply preset"))
+                .setTitle(L.t("'" + displayName(detail) + "' 적용", "Apply '" + displayName(detail) + "'"))
                 .setMessage(L.t("아래 부분의 지금 설정을 이 프리셋의 설정으로 바꿉니다.", "These parts of your settings will be replaced by the preset:")
                         + "\n" + names)
                 .setPositiveButton(L.t("적용", "Apply"), (d, w) -> {
@@ -422,55 +436,89 @@ public final class PresetActivity extends Activity {
                 .show();
     }
 
-    // ---------------------------------------------------------------- 만들기 (내보내기)
+    // ---------------------------------------------------------------- 만들기
 
-    private void askExport() {
+    /** 만들기 창에 적은 것 (창을 다시 열 때 그대로 채운다). */
+    private static final class Draft {
+        String name = "", author = "", description = "";
+        final Set<String> parts = new HashSet<>(Arrays.asList(PresetParts.ALL));
+    }
+
+    private SharedPreferences store() {
+        return getSharedPreferences("presets", MODE_PRIVATE);
+    }
+
+    /**
+     * 내 설정으로 프리셋을 만드는 창. 이름·제작자·설명과 담을 부분을 고른다.
+     * forGallery가 false면 코드를 복사하거나 공유하고, true면 코드를 채운 GitHub 제출 양식을 연다.
+     */
+    private void askMake(boolean forGallery, Draft draft) {
+        Draft in = draft != null ? draft : new Draft();
+        if (draft == null) in.author = store().getString("author", "");
         Context dc = AppTheme.dialogContext(this);
         SettingsWidgets dw = new SettingsWidgets(dc, colors, null);
         LinearLayout box = new LinearLayout(dc);
         box.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(this, 20);
         box.setPadding(pad, Ui.dp(this, 4), pad, 0);
-        EditText name = field(dc, L.t("프리셋 이름", "Preset name"), Preset.MAX_NAME, false);
-        EditText author = field(dc, L.t("제작자 (선택)", "Made by (optional)"), Preset.MAX_AUTHOR, false);
-        EditText desc = field(dc, L.t("설명 (선택)", "Description (optional)"), Preset.MAX_DESCRIPTION, true);
+        if (forGallery) {
+            box.addView(dw.note(L.t("프리셋 코드를 만들어 GitHub의 제출 양식에 채워 엽니다. 제출하려면 GitHub 계정이 필요하고, "
+                    + "관리자가 확인하면 갤러리에 실립니다. 제작자 옆에 GitHub 아이디도 함께 보입니다.",
+                    "This makes a preset code and opens GitHub's submission form with it filled in. You need a GitHub account to submit. "
+                    + "Once a maintainer reviews it, it appears in the gallery with your GitHub username.")));
+        }
+        EditText name = field(dc, L.t(forGallery ? "프리셋 이름" : "프리셋 이름 (선택)", forGallery ? "Preset name" : "Preset name (optional)"),
+                Preset.MAX_NAME, false, in.name);
+        EditText author = field(dc, L.t("제작자 (선택)", "Made by (optional)"), Preset.MAX_AUTHOR, false, in.author);
+        EditText desc = field(dc, L.t("설명 (선택)", "Description (optional)"), Preset.MAX_DESCRIPTION, true, in.description);
         box.addView(name);
         box.addView(author);
         box.addView(desc);
-        Set<String> parts = new HashSet<>(java.util.Arrays.asList(PresetParts.ALL));
         TextView head = dw.text(L.t("담을 부분", "Include"), 14, colors.accent);
         head.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 2));
         box.addView(head);
         for (String part : PresetParts.ALL) {
-            box.addView(dw.toggle(PresetParts.label(part), null, true, on -> {
-                if (on) parts.add(part);
-                else parts.remove(part);
+            box.addView(dw.toggle(PresetParts.label(part), null, in.parts.contains(part), on -> {
+                if (on) in.parts.add(part);
+                else in.parts.remove(part);
             }));
         }
-        TextView note = dw.note(L.t("길게 누르기에 넣은 상용구도 '키 동작'에 함께 담깁니다. 개인 정보가 들어 있지 않은지 확인하세요.",
-                "Phrases you added to long press are included in 'Key actions'. Make sure they contain no personal information."));
-        box.addView(note);
+        box.addView(dw.note(L.t("길게 누르기에 넣은 상용구도 '키 동작'에 함께 담깁니다. 개인 정보가 들어 있지 않은지 확인하세요.",
+                "Phrases you added to long press are included in 'Key actions'. Make sure they contain no personal information.")));
         ScrollView scroll = new ScrollView(dc);
         scroll.addView(box);
-        AppTheme.accentBuilder(dc)
-                .setTitle(L.t("프리셋 만들기", "Make a preset"))
+
+        // 버튼을 누르면 창이 닫히므로, 고칠 것이 있으면 적은 것을 그대로 채워 다시 연다.
+        java.util.function.Consumer<java.util.function.Consumer<Preset>> make = then -> {
+            in.name = name.getText().toString().trim();
+            in.author = author.getText().toString().trim();
+            in.description = desc.getText().toString().trim();
+            String problem = in.parts.isEmpty() ? L.t("담을 부분을 하나 이상 골라 주세요", "Choose at least one part")
+                    : forGallery && in.name.isEmpty() ? L.t("갤러리에 올릴 프리셋의 이름을 적어 주세요", "Give your preset a name for the gallery")
+                    : null;
+            if (problem != null) {
+                Toast.makeText(this, problem, Toast.LENGTH_SHORT).show();
+                askMake(forGallery, in);
+                return;
+            }
+            store().edit().putString("author", in.author).apply();
+            then.accept(Preset.fromCurrent(this, in.name.isEmpty() ? L.t("내 프리셋", "My preset") : in.name,
+                    in.author, in.description, in.parts));
+        };
+        AppDialog.Builder b = AppTheme.accentBuilder(dc)
+                .setTitle(forGallery ? L.t("갤러리에 올리기", "Share in the gallery") : L.t("프리셋 코드 만들기", "Make a preset code"))
                 .setView(scroll)
-                .setPositiveButton(L.t("다음", "Next"), (d, w) -> {
-                    if (parts.isEmpty()) {
-                        Toast.makeText(this, L.t("담을 부분을 하나 이상 골라 주세요", "Choose at least one part"), Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    String n = name.getText().toString().trim();
-                    if (n.isEmpty()) n = L.t("내 프리셋", "My preset");
-                    Preset p = Preset.fromCurrent(this, n, author.getText().toString(), desc.getText().toString(), parts);
-                    d.dismiss();
-                    chooseExport(p);
-                })
-                .setNegativeButton(L.t("취소", "Cancel"), null)
-                .show();
+                .setNegativeButton(L.t("취소", "Cancel"), null);
+        if (forGallery) {
+            b.setPositiveButton(L.t("GitHub에서 제출", "Submit on GitHub"), (d, w) -> make.accept(this::submit));
+        } else {
+            b.setPositiveButton(L.t("코드 복사", "Copy code"), (d, w) -> make.accept(this::copyCode));
+            b.setNeutralButton(L.t("공유", "Share"), (d, w) -> make.accept(this::shareCode));
+        }
+        b.show();
     }
 
-    private static EditText field(Context dc, String hint, int max, boolean multiLine) {
+    private static EditText field(Context dc, String hint, int max, boolean multiLine, String text) {
         EditText e = new EditText(dc);
         e.setHint(hint);
         e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});
@@ -483,50 +531,19 @@ public final class PresetActivity extends Activity {
             e.setSingleLine(true);
             e.setInputType(InputType.TYPE_CLASS_TEXT);
         }
+        e.setText(text);
         return e;
     }
 
-    /** 만든 프리셋을 어떻게 내보낼지: 코드 복사, 공유, 파일로 저장. */
-    private void chooseExport(Preset p) {
-        Context dc = AppTheme.dialogContext(this);
-        SettingsWidgets dw = new SettingsWidgets(dc, colors, null);
-        LinearLayout box = new LinearLayout(dc);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int pad = Ui.dp(this, 20);
-        box.setPadding(pad, 0, pad, 0);
-        box.addView(dw.note(L.t("프리셋 코드는 한 줄 글자라 메신저·메모에 붙여 넣어 나눌 수 있습니다. 갤러리에 올릴 때도 이 코드를 씁니다.",
-                "The preset code is a single line of text you can paste into messages or notes. You also use it to share in the gallery.")));
-        AppDialog[] dialog = new AppDialog[1];
-        View copy = dw.button(L.t("프리셋 코드 복사", "Copy preset code"), v -> {
-            copyCode(p);
-            if (dialog[0] != null) dialog[0].dismiss();
-        });
-        View send = dw.button(L.t("공유", "Share"), v -> {
-            shareCode(p);
-            if (dialog[0] != null) dialog[0].dismiss();
-        });
-        View save = dw.button(L.t("파일로 저장", "Save as a file"), v -> {
-            saveFile(p);
-            if (dialog[0] != null) dialog[0].dismiss();
-        });
-        for (View b : new View[]{copy, send, save}) {
-            LinearLayout.LayoutParams lp = SettingsWidgets.matchWrap();
-            lp.topMargin = Ui.dp(this, 8);
-            box.addView(b, lp);
-        }
-        dialog[0] = AppTheme.dialogBuilder(this)
-                .setTitle(L.t("프리셋 내보내기", "Export preset"))
-                .setView(box)
-                .setNegativeButton(L.t("닫기", "Close"), null)
-                .create();
-        dialog[0].show();
+    private void putClip(Preset p) {
+        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText(L.t("NewSwipe 프리셋", "NewSwipe preset"), p.toCode()));
     }
 
     private void copyCode(Preset p) {
-        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        if (cm == null) return;
-        cm.setPrimaryClip(ClipData.newPlainText(L.t("NewSwipe 프리셋", "NewSwipe preset"), p.toCode()));
-        Toast.makeText(this, L.t("프리셋 코드를 복사했습니다", "Preset code copied"), Toast.LENGTH_SHORT).show();
+        putClip(p);
+        Toast.makeText(this, L.t("프리셋 코드를 복사했습니다. 메신저나 메모에 붙여 넣어 나눠 보세요",
+                "Preset code copied. Paste it into a message or note to share it"), Toast.LENGTH_LONG).show();
     }
 
     private void shareCode(Preset p) {
@@ -539,21 +556,39 @@ public final class PresetActivity extends Activity {
         }
     }
 
-    private void saveFile(Preset p) {
-        pendingExport = p;
-        String file = "NewSwipe-preset-" + p.name.replaceAll("[\\\\/:*?\"<>|\\s]+", "_") + ".json";
-        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("application/json").putExtra(Intent.EXTRA_TITLE, file);
-        try {
-            startActivityForResult(i, REQ_EXPORT);
-        } catch (android.content.ActivityNotFoundException e) {
-            Toast.makeText(this, L.t("파일을 저장할 수 없습니다", "Can't save files"), Toast.LENGTH_LONG).show();
+    /** 코드를 채운 GitHub 제출 양식을 연다. 코드가 너무 길어 주소에 넣지 못하면 클립보드에 두고 붙여 넣게 한다. */
+    private void submit(Preset p) {
+        String code = p.toCode();
+        putClip(p);   // 양식이 채워지지 않았거나 로그인하느라 지워져도 붙여 넣을 수 있게
+        String url = SUBMIT_URL + "&title=" + Uri.encode(L.t("[프리셋] ", "[Preset] ") + p.name);
+        if (code.length() <= MAX_PREFILL) {
+            url += "&code=" + Uri.encode(code);
+            Toast.makeText(this, L.t("양식에 코드를 채웠습니다 (클립보드에도 복사했습니다)", "The form is filled in (the code is also copied)"),
+                    Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(this, L.t("프리셋 코드를 복사했습니다. 양식의 '프리셋 코드' 칸에 붙여 넣어 주세요",
+                    "Preset code copied. Paste it into the 'Preset code' field"), Toast.LENGTH_LONG).show();
         }
+        openUrl(url);
     }
 
-    // ---------------------------------------------------------------- 가져오기
+    // ---------------------------------------------------------------- 코드 열기
 
-    private void askImportText() {
+    /** 클립보드에 프리셋 코드가 있으면 바로 열고, 없거나 읽지 못하면 붙여 넣는 창을 연다. */
+    private void openCopiedCode() {
+        String clip = clipboardText();
+        if (PresetCode.contains(clip)) {
+            try {
+                openDetail(Preset.fromCode(clip));
+                return;
+            } catch (IllegalArgumentException e) {
+                Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        }
+        askPaste(PresetCode.contains(clip) ? clip : "");
+    }
+
+    private void askPaste(String text) {
         Context dc = AppTheme.dialogContext(this);
         LinearLayout box = new LinearLayout(dc);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -567,19 +602,28 @@ public final class PresetActivity extends Activity {
         input.setGravity(Gravity.TOP | Gravity.START);
         input.setTypeface(Typeface.MONOSPACE);
         input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
-        String clip = clipboardText();
-        if (PresetCode.contains(clip)) input.setText(clip);   // 복사해 둔 프리셋 코드를 미리 넣는다
+        input.setText(text);
         box.addView(input);
         AppTheme.accentBuilder(dc)
-                .setTitle(L.t("텍스트로 가져오기", "Import from text"))
-                .setMessage(L.t("프리셋 코드(" + PresetCode.PREFIX + "로 시작)나 프리셋 파일의 내용을 붙여 넣으세요.",
-                        "Paste a preset code (starting with " + PresetCode.PREFIX + ") or the contents of a preset file."))
+                .setTitle(L.t("프리셋 코드 열기", "Open a preset code"))
+                .setMessage(L.t("받은 프리셋 코드(" + PresetCode.PREFIX + "로 시작하는 글)를 붙여 넣으세요. 앞뒤에 다른 글이 있어도 됩니다.",
+                        "Paste the preset code you received (the text starting with " + PresetCode.PREFIX + "). Other text around it is fine."))
                 .setView(box)
-                .setPositiveButton(L.t("가져오기", "Import"), (d, w) -> {
-                    if (openImported(input.getText().toString())) d.dismiss();
+                .setPositiveButton(L.t("열기", "Open"), (d, w) -> {
+                    String t = input.getText().toString();
+                    try {
+                        openDetail(Preset.fromCode(t));
+                    } catch (IllegalArgumentException e) {
+                        Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+                        askPaste(t);   // 버튼을 누르면 창이 닫히므로 적은 것을 그대로 두고 다시 연다
+                    }
                 })
                 .setNegativeButton(L.t("취소", "Cancel"), null)
                 .show();
+    }
+
+    private void openDetail(Preset p) {
+        startActivity(new Intent(this, PresetActivity.class).putExtra(EXTRA_PRESET, p.toJson(true)));
     }
 
     private String clipboardText() {
@@ -591,62 +635,6 @@ public final class PresetActivity extends Activity {
         if (data == null || data.getItemCount() == 0) return null;
         CharSequence t = data.getItemAt(0).getText();
         return t == null ? null : t.toString();
-    }
-
-    /** 받은 글을 읽어 자세히 본다. 읽지 못하면 알리고 false. */
-    private boolean openImported(String text) {
-        try {
-            openDetail(Preset.fromText(text));
-            return true;
-        } catch (IllegalArgumentException e) {
-            Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
-            return false;
-        }
-    }
-
-    private void pickFile() {
-        try {
-            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
-                    REQ_IMPORT);
-        } catch (android.content.ActivityNotFoundException e) {
-            Toast.makeText(this, L.t("파일을 열 수 없습니다", "Can't open files"), Toast.LENGTH_LONG).show();
-        }
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        Uri uri = data == null ? null : data.getData();
-        if (resultCode != RESULT_OK || uri == null) return;
-        if (requestCode == REQ_IMPORT) {
-            try {
-                openImported(readText(uri));
-            } catch (IOException e) {
-                Toast.makeText(this, L.t("가져오지 못했습니다: ", "Couldn't import: ") + e.getMessage(), Toast.LENGTH_LONG).show();
-            }
-        } else if (requestCode == REQ_EXPORT && pendingExport != null) {
-            try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
-                if (out == null) throw new IOException(L.t("파일을 열 수 없습니다", "Can't open the file"));
-                out.write(pendingExport.toJson(false).getBytes(StandardCharsets.UTF_8));
-                Toast.makeText(this, L.t("프리셋을 저장했습니다", "Preset saved"), Toast.LENGTH_SHORT).show();
-            } catch (IOException e) {
-                Toast.makeText(this, L.t("저장하지 못했습니다: ", "Couldn't save: ") + e.getMessage(), Toast.LENGTH_LONG).show();
-            }
-            pendingExport = null;
-        }
-    }
-
-    private String readText(Uri uri) throws IOException {
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
-            if (in == null) throw new IOException(L.t("파일을 열 수 없습니다", "Can't open the file"));
-            ByteArrayOutputStream buf = new ByteArrayOutputStream();
-            byte[] chunk = new byte[8192];
-            for (int n; (n = in.read(chunk)) > 0; ) {
-                buf.write(chunk, 0, n);
-                if (buf.size() > PresetCode.MAX_JSON) throw new IOException(L.t("파일이 너무 큽니다", "The file is too large"));
-            }
-            return new String(buf.toByteArray(), StandardCharsets.UTF_8);
-        }
     }
 
     private void askUndo() {
@@ -666,22 +654,6 @@ public final class PresetActivity extends Activity {
                         renderedChanges = changes;
                     }
                 })
-                .setNegativeButton(L.t("취소", "Cancel"), null)
-                .show();
-    }
-
-    // ---------------------------------------------------------------- 갤러리에 올리기
-
-    private void explainSubmit() {
-        AppTheme.dialogBuilder(this)
-                .setTitle(L.t("갤러리에 올리기", "Share in the gallery"))
-                .setMessage(L.t("1. '내 설정으로 프리셋 만들기'에서 이름과 설명을 적고 '프리셋 코드 복사'를 누릅니다.\n"
-                        + "2. 아래 버튼으로 GitHub의 프리셋 제출 양식을 열고, 코드를 붙여 넣어 제출합니다 (GitHub 계정이 필요합니다).\n"
-                        + "3. 관리자가 확인하면 갤러리에 실립니다. 제작자에는 적은 이름과 GitHub 아이디가 함께 보입니다.",
-                        "1. In 'Make a preset from my settings', enter a name and description, then tap 'Copy preset code'.\n"
-                        + "2. Open the preset form on GitHub with the button below, paste the code and submit it (you need a GitHub account).\n"
-                        + "3. Once a maintainer reviews it, it appears in the gallery with your name and GitHub username."))
-                .setPositiveButton(L.t("GitHub 열기", "Open GitHub"), (d, w) -> openUrl(SUBMIT_URL))
                 .setNegativeButton(L.t("취소", "Cancel"), null)
                 .show();
     }
@@ -709,7 +681,7 @@ public final class PresetActivity extends Activity {
 
             @Override
             protected void onDraw(android.graphics.Canvas c) {
-                p.setColor(accentColor);
+                p.setColor(colors.accent);
                 Icons.draw(c, icon, getWidth() / 2f, getHeight() / 2f, Ui.dp(getContext(), 22), p);
             }
         };

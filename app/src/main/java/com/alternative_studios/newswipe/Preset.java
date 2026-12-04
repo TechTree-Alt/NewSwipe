@@ -25,7 +25,8 @@ import java.util.Set;
  * 프리셋: 다른 사람과 나눌 수 있는 설정 묶음 (자판 배열·크기, 키 동작, 테마 가운데 몇 부분: {@link PresetParts}).
  * 개인적인 값(단축어, 학습한 단어, 클립보드, 번역 키 등)은 담지 않는다.
  *
- * <p>파일(.json)과 한 줄 글자({@link PresetCode})로 주고받고, 갤러리(GitHub의 presets 브랜치의 gallery.json)에도 같은 형식으로 실린다.
+ * <p>한 줄 글자({@link PresetCode})로 주고받는다. 그 안의 JSON은 아래 형식이고, 갤러리(GitHub의 presets 브랜치의 gallery.json)에도
+ * 같은 형식으로 실린다.
  * <pre>
  * {
  *   "app": "newswipe-preset", "version": 1,
@@ -46,7 +47,7 @@ final class Preset {
     static final int MAX_NAME = 60, MAX_AUTHOR = 40, MAX_DESCRIPTION = 2000;
     private static final int MAX_KEYS = 4000, MAX_STRING = 4000;
 
-    /** 갤러리의 id (파일·글자로 받은 프리셋은 ""). */
+    /** 갤러리의 id (코드로 받은 프리셋은 ""). */
     final String id;
     final String name, author, description;
     /** 만든 날 (yyyy-MM-dd, 모르면 ""). */
@@ -95,21 +96,29 @@ final class Preset {
     // ---------------------------------------------------------------- 읽기
 
     /**
-     * 사용자가 붙여 넣은 글이나 파일의 내용을 읽는다: 프리셋 코드({@link PresetCode})가 들어 있으면 그것을, 아니면 JSON 그대로.
+     * 사용자가 붙여 넣은 글에서 프리셋 코드({@link PresetCode})를 찾아 읽는다.
      *
-     * @throws IllegalArgumentException 프리셋이 아니거나 깨졌을 때 (메시지는 화면에 보인다)
+     * @throws IllegalArgumentException 코드가 없거나 깨졌을 때 (메시지는 화면에 보인다)
      */
-    static Preset fromText(String text) {
+    static Preset fromCode(String text) {
         String json = PresetCode.decode(text);
-        if (json == null) json = text == null ? "" : text.trim();
+        if (json == null) {
+            throw new IllegalArgumentException(L.t("프리셋 코드를 찾지 못했습니다. " + PresetCode.PREFIX + "로 시작하는 글 전체를 붙여 넣어 주세요",
+                    "No preset code found. Paste the whole text starting with " + PresetCode.PREFIX));
+        }
         try {
             return parse(new JSONObject(json));
         } catch (JSONException e) {
-            if (json.startsWith("{") && json.contains("newswipe-settings")) {
-                throw new IllegalArgumentException(L.t("설정 백업 파일입니다. '백업 및 복원'에서 가져와 주세요",
-                        "This is a settings backup file. Import it in 'Backup & restore'"));
-            }
             throw new IllegalArgumentException(L.t("NewSwipe 프리셋이 아닙니다", "Not a NewSwipe preset"));
+        }
+    }
+
+    /** 앱 안에서 넘긴 JSON ({@link #toJson}). 읽지 못하면 null. */
+    static Preset fromJson(String json) {
+        try {
+            return json == null ? null : parse(new JSONObject(json));
+        } catch (JSONException e) {
+            return null;
         }
     }
 
@@ -175,23 +184,34 @@ final class Preset {
         return url.startsWith("https://github.com/TechTree-Alt/NewSwipe/") && url.length() < 200 ? url : "";
     }
 
-    /** 갤러리 파일(gallery.json)을 읽는다. 읽지 못하는 프리셋은 건너뛴다. 새 것부터. */
-    static List<Preset> parseGallery(String json) throws JSONException {
+    /** 받은 갤러리: 프리셋들(새 것부터)과 갤러리를 마지막으로 고친 날 (yyyy-MM-dd, 모르면 ""). */
+    static final class Gallery {
+        final List<Preset> presets;
+        final String updated;
+
+        Gallery(List<Preset> presets, String updated) {
+            this.presets = Collections.unmodifiableList(presets);
+            this.updated = updated;
+        }
+    }
+
+    /** 갤러리 파일(gallery.json)을 읽는다. 읽지 못하는 프리셋(더 새 버전만 읽는 것 등)은 건너뛴다. */
+    static Gallery parseGallery(String json) throws JSONException {
         JSONObject root = new JSONObject(json);
         if (!GALLERY_APP.equals(root.optString("app"))) throw new JSONException("not a gallery");
         JSONArray a = root.optJSONArray("presets");
         List<Preset> out = new ArrayList<>();
-        if (a == null) return out;
-        for (int i = 0; i < a.length(); i++) {
+        for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             if (o == null) continue;
             try {
                 out.add(parse(o));
             } catch (JSONException ignored) {
-                // 더 새 버전만 읽는 프리셋 등
+                // 건너뛴다
             }
         }
-        return out;
+        String updated = root.optString("updated", "");
+        return new Gallery(out, updated.matches("\\d{4}-\\d{2}-\\d{2}.*") ? updated.substring(0, 10) : "");
     }
 
     // ---------------------------------------------------------------- 만들기
@@ -226,7 +246,7 @@ final class Preset {
     }
 
     /**
-     * JSON (사람이 읽을 수 있게 들여 쓴다). gallery가 false면(파일·코드로 내보낼 때) 갤러리에서만 쓰는 값(id·GitHub 아이디·주소)은 넣지 않고,
+     * JSON. gallery가 false면(코드로 내보낼 때) 갤러리에서만 쓰는 값(id·GitHub 아이디·주소)은 넣지 않고,
      * true면(앱 안에서 자세히 보기 화면에 넘길 때) 함께 넣는다.
      */
     String toJson(boolean gallery) {
@@ -257,7 +277,7 @@ final class Preset {
                 s.put(e.getKey(), item);
             }
             o.put("settings", s);
-            return o.toString(2);
+            return o.toString();
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
@@ -278,9 +298,9 @@ final class Preset {
         return PresetParts.merge(current, settings, parts, chosen);
     }
 
-    /** 담은 부분을 모두 적용했을 때의 설정 보기 (미리보기). 저장된 설정은 바꾸지 않는다. */
-    Prefs previewPrefs(Context context) {
-        return Prefs.detached(merged(new Prefs(context).raw().getAll(), new java.util.HashSet<>(parts)));
+    /** 부분 chosen을 적용했을 때의 설정 보기 (미리보기). 저장된 설정은 바꾸지 않는다. */
+    Prefs previewPrefs(Context context, Set<String> chosen) {
+        return Prefs.detached(merged(new Prefs(context).raw().getAll(), chosen));
     }
 
     /**
