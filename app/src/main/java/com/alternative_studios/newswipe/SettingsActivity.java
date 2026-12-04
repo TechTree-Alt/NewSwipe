@@ -1932,7 +1932,7 @@ public final class SettingsActivity extends Activity {
         LinearLayout card = menuCard(card());
         String[] names = KeyboardPreview.areaNames();
         String[][] rows = {
-                {L.t("키보드 전체 설정", "Whole keyboard settings"), L.t("키 모양, 키보드 여백", "Key look, keyboard padding")},
+                {L.t("키보드 전체 설정", "Whole keyboard settings"), L.t("키 모양, 글자 크기, 키 간격, 키보드 여백", "Key look, text size, key gaps, keyboard padding")},
                 {names[KeyboardPreview.AREA_TOOLBAR] + L.t(" 설정", " settings"), L.t("도구 막대 버튼, 높이, 여백", "Toolbar buttons, height, padding")},
                 {names[KeyboardPreview.AREA_NUMBER] + L.t(" 설정", " settings"), L.t("숫자 줄 표시, 높이, 여백", "Show number row, height, padding")},
                 {names[KeyboardPreview.AREA_LETTERS] + L.t(" 설정", " settings"), L.t("자판 배열, 입력, 길게 누르기, 밀기", "Layout, input, long press, swipe")},
@@ -1950,25 +1950,21 @@ public final class SettingsActivity extends Activity {
             if (i > 0) card.addView(divider());
             card.addView(menuRow(-1, rows[i][0], rows[i][1], v -> onPreviewTap(target)));
         }
-        list.addView(note(L.t("항목을 누르면 설정 창과 함께 아래에 키보드 미리보기가 열립니다. 미리보기에서 키나 버튼을 누르면 "
-                        + "그 하나의 설정으로 바뀝니다.",
-                "Tap an item to open its settings with a keyboard preview below. Tap a key or button in the preview "
-                        + "to change just that one.")));
+        addOrientationIntro();   // 항목들 바로 아래: 이 화면이 편집하는 키보드와 '세로만' 같은 표시의 뜻
     }
 
     /**
-     * '키보드 전체 설정' 창의 내용: 세로·가로 안내, 키 모양, 키보드 여백, 키보드 사용자화 전체의 '기본값으로 되돌리기'.
+     * '키보드 전체 설정' 창의 내용: 키 모양, 키보드 여백, 키보드 사용자화 전체의 '기본값으로 되돌리기'.
      * 어느 영역·키 창에도 없고 키보드 전체에 걸리는 것만 둔다.
      */
     private void buildBoard() {
-        addOrientationIntro();
         buildLook();
         buildPad(-1);   // 미리보기 윤곽선 가장자리의 여백 손잡이를 끌면 이 슬라이더도 따라 움직인다
         if (!harvesting) list.addView(editorResetButton());
     }
 
     /**
-     * '키보드 전체 설정' 창 맨 위의 안내: 지금 화면에서 쓰는 키보드를 편집하고, 다른 키보드의 설정은 기기를 돌리거나 다른 화면에서
+     * 키보드 사용자화 목록의 항목들 아래 안내: 지금 화면에서 쓰는 키보드를 편집하고, 다른 키보드의 설정은 기기를 돌리거나 다른 화면에서
      * 열면 보인다. 화면마다 따로 정하는 값과 함께 쓰는 값, '세로만' 같은 표시의 뜻을 알린다.
      */
     private void addOrientationIntro() {

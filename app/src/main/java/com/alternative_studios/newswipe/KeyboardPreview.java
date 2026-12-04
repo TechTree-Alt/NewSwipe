@@ -28,7 +28,7 @@ import com.alternative_studios.newswipe.ui.Ui;
  *   <li>기본 상태: 영역(도구 막대·숫자 줄·글자 키·기능키)마다 윤곽선과 이름표를 그린다.
  *       영역을 누르면 그 영역을 고른 것으로 알린다 (설정 화면이 그 영역의 설정 창을 연다).</li>
  *   <li>키보드 전체를 고르면(SEL_BOARD, '키보드 전체 설정' 창) 키보드 전체를 굵은 윤곽선으로 감싸고, 그 네 변 안쪽에
- *       상·하·좌·우 여백 손잡이를 둔다.</li>
+ *       상·하·좌·우 여백 손잡이를 둔다. 그동안 영역 윤곽선·이름표·꺼 둔 영역의 빈 칸은 보이지 않고, 눌러도 아무것도 고르지 않는다.</li>
  *   <li>영역을 고르면 그 영역이 미리보기의 세로 가운데로 미끄러져 오고 위아래의 다른 영역은 흐려진다. 그 영역의 키·도구 막대 버튼마다
  *       윤곽선이 그려져 하나씩 눌러 고를 수 있다 (설정 화면이 그 키·버튼의 설정 창을 연다). 흐린 다른 영역을 누르면 그 영역으로 옮겨 간다.</li>
  *   <li>손잡이를 끌어 크기를 바로 바꾼다: 고른 영역의 위 가장자리 = 높이,
@@ -760,7 +760,9 @@ final class KeyboardPreview extends FrameLayout {
      * 고른 것이 속한 영역이 바뀌면 그 영역을 가운데로 가져온다 (null이면 기본 상태로 돌아온다).
      */
     void select(Selection s) {
+        boolean wasBoard = boardSelected();
         selection = s;
+        if (wasBoard != boardSelected()) refresh();   // 꺼 둔 영역의 빈 칸을 빼거나 되살린다
         resolveSelection();
         updateFocus();
         overlay.invalidate();
@@ -859,6 +861,11 @@ final class KeyboardPreview extends FrameLayout {
 
     private boolean barLifted() {
         return barShown() && prefs.toolbarBottom();
+    }
+
+    /** 키보드 전체를 골랐는지 ('키보드 전체 설정' 창): 그 윤곽선과 여백 손잡이만 보인다. */
+    private boolean boardSelected() {
+        return selection != null && selection.kind == SEL_BOARD;
     }
 
     /** 도구 막대 줄이 아예 없을 때 그 자리를 알리는 띠 (실제 키보드에는 없다): 눌러서 도구 막대 설정을 연다. */
@@ -963,8 +970,10 @@ final class KeyboardPreview extends FrameLayout {
         int barB = Ui.dp(c, prefs.areaPadDp(AREA_TOOLBAR, Prefs.SIDE_BOTTOM));
         // 키보드 사용자화에서 숫자 줄을 꺼 두면 그 자리에 빈 칸을 남겨 다시 눌러 켤 수 있게 한다. 기호 자판도 숫자 줄을 켜면 첫 줄이
         // 숫자 줄 영역이라 한글·영어 자판과 똑같이 빈 칸을 둔다 (숫자 줄을 끈 기호 자판의 1~0 줄은 글자 키다).
-        boolean numberGap = !prefs.numberRow();
-        String colSig = shown + "," + bottom + "," + height + "," + lift + "," + raise + "," + barT + "," + barB + "," + numberGap;
+        // 키보드 전체를 고른 동안은 빈 칸을 두지 않는다: 실제 키보드와 같은 모양에 키보드 전체 윤곽선만 그린다.
+        boolean board = boardSelected();
+        boolean numberGap = !prefs.numberRow() && !board;
+        String colSig = board + "," + shown + "," + bottom + "," + height + "," + lift + "," + raise + "," + barT + "," + barB + "," + numberGap;
         if (colSig.equals(columnSignature)) return;
         columnSignature = colSig;
         column.removeAllViews();
@@ -974,7 +983,7 @@ final class KeyboardPreview extends FrameLayout {
         blp.topMargin = raise + barT;     // 자판 위에 두면 위쪽 여백이 도구 막대 위에 온다
         LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        if (!shown) {
+        if (!shown && !board) {
             column.addView(placeholder(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 30)));
         } else if (!bottom) {
             column.addView(bar, blp);
@@ -1051,6 +1060,7 @@ final class KeyboardPreview extends FrameLayout {
      * (키가 아닌 곳이면 그 영역 자체를), 그 밖이면 누른 곳의 영역을 고른다. 영역 밖의 빈 곳이면 고른 것을 푼다.
      */
     private void tapAt(float x, float y) {
+        if (boardSelected()) return;   // 키보드 전체 설정: 눌러도 다른 것을 고르지 않는다 (여백 손잡이만 끈다)
         // 조이스틱은 기능키 영역의 키지만 윗줄(글자 키)에 걸쳐 있다: 글자 키를 끌어온 때가 아니면 기능키 영역 쪽으로 친다.
         if (focusArea != AREA_LETTERS) {
             for (Key joy : joysticks()) {
@@ -1065,10 +1075,7 @@ final class KeyboardPreview extends FrameLayout {
             listener.onTap(pickInFocus(x, y));
             return;
         }
-        Selection at = areaAt(x, y);
-        // 키보드 전체를 고른 동안 영역 밖의 빈 곳(여백 등)을 누르면 그대로 둔다.
-        if (at == null && selection != null && selection.kind == SEL_BOARD) at = selection;
-        listener.onTap(at);
+        listener.onTap(areaAt(x, y));
     }
 
     /** 가운데로 끌어온 영역 안에서 누른 키·도구 막대 버튼. 키가 아닌 곳(여백·빈틈)이면 그 영역 자체. */
@@ -2031,8 +2038,10 @@ final class KeyboardPreview extends FrameLayout {
             // 자판과 같은 거리만큼 내려 그린다: 아래의 모든 자리는 자판 좌표다.
             c.save();
             c.translate(0, shift);
-            drawAreas(c, dim);
-            drawOffStrips(c);
+            if (!boardSelected()) {   // 키보드 전체 설정: 영역 윤곽선·이름표·꺼 둔 영역의 띠는 그리지 않는다
+                drawAreas(c, dim);
+                drawOffStrips(c);
+            }
             drawScrim(c, shift, dim);
             drawBoard(c, 1f - dim);
             // 키 윤곽선은 흐림 위에 그린다: 영역 윤곽선보다 조금 밖으로 나오는 위·아래 줄 키의 테두리가 흐림에 덮이지 않게.
