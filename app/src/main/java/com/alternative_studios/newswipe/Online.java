@@ -33,6 +33,12 @@ public interface Online {
     void checkForUpdate(Activity activity);
 
     /**
+     * 최신 앱 릴리스의 변경 사항을 GitHub에서 받아 보인다 (업데이트한 뒤 처음 열 때 뜨는 '업데이트 완료' 창의 '변경사항 보기').
+     * 판과 상관없이 같다.
+     */
+    void showReleaseNotes(Activity activity);
+
+    /**
      * 이름이 {@code assetPrefix-<버전>.zip}인 최신 팩을 GitHub 릴리스에서 찾아, 확인 창을 거쳐 받으면서 install에 흘려 넣는다.
      * <ul>
      *   <li>설치하지 않았으면 (installedVersion이 null): 버전과 크기를 보이고 받을지 묻는다.</li>

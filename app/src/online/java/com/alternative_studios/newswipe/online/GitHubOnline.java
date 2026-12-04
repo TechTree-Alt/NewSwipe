@@ -2,10 +2,7 @@ package com.alternative_studios.newswipe.online;
 
 import android.app.Activity;
 import android.content.Context;
-import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.net.Uri;
-import android.widget.Toast;
 
 import com.alternative_studios.newswipe.AppDialog;
 import com.alternative_studios.newswipe.AppTheme;
@@ -64,15 +61,6 @@ public final class GitHubOnline extends NetOnline {
                 .show();
     }
 
-    /** 릴리스의 변경 사항 (위에서 GitHub에서 받아 온 최신 릴리스의 설명). */
-    private void showNotes(Activity activity, Releases.Release r) {
-        String version = r.tag.startsWith("v") ? r.tag.substring(1) : r.tag;
-        notesDialog(activity, L.t("변경사항 (" + version + ")", "What's new (" + version + ")"), null, r)
-                .setPositiveButton(L.t("확인", "OK"), null)
-                .setNeutralButton(L.t("GitHub에서 보기", "View on GitHub"), (d, w) -> openPage(activity, r.pageUrl))
-                .show();
-    }
-
     /** 새 버전 안내: 버전, 크기, 변경 사항과 다운로드 버튼. */
     private void showUpdate(Activity activity, Releases.Release r, String current) {
         Releases.Asset apk = Releases.onlineApk(r);
@@ -93,11 +81,6 @@ public final class GitHubOnline extends NetOnline {
             b.setPositiveButton(L.t("GitHub에서 보기", "View on GitHub"), (d, w) -> openPage(activity, r.pageUrl));
         }
         b.show();
-    }
-
-    /** 변경 사항을 담은 창: 릴리스 노트를 간단히 꾸민 글로 보인다 ({@link ReleaseNotesText}). header는 노트 위에 둘 글 (없으면 null). */
-    private static AppDialog.Builder notesDialog(Activity activity, String title, String header, Releases.Release r) {
-        return AppTheme.dialogBuilder(activity).setTitle(title).setMessage(ReleaseNotesText.build(activity, header, r.body));
     }
 
     /** APK는 이보다 클 수 없다 (받다가 넘으면 멈춘다). */
@@ -136,14 +119,6 @@ public final class GitHubOnline extends NetOnline {
         ApkInstaller.onResume(activity);
         Context app = activity.getApplicationContext();
         background(() -> ApkInstaller.sweep(app));   // 설치하고 남은 APK 등 (받는 중·설치를 기다리는 것은 남긴다)
-    }
-
-    private static void openPage(Activity activity, String url) {
-        try {
-            activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url.isEmpty() ? GitHub.PAGE + "/releases/latest" : url)));
-        } catch (android.content.ActivityNotFoundException e) {
-            Toast.makeText(activity, L.t("웹 브라우저를 열 수 없습니다: ", "Can't open a web browser: ") + url, Toast.LENGTH_LONG).show();
-        }
     }
 
     private static String versionName(Context c) {

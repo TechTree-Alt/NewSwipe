@@ -208,6 +208,8 @@ public final class SettingsActivity extends Activity {
         }
         build();
         installSectionPivot(sectionId);
+        // 업데이트한 뒤 처음 열었으면 '업데이트 완료' 창을 띄운다 (첫 화면에서만. 버전을 적어 두므로 한 번만 뜬다).
+        if (sectionId == null) UpdateNotice.maybeShow(this, prefs);
         // 검색 결과에서 들어왔으면 그 항목까지 스크롤하고 깜빡여 알려 준다.
         String highlight = getIntent().getStringExtra(EXTRA_HIGHLIGHT);
         String target = getIntent().getStringExtra(EXTRA_TARGET);
