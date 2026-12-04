@@ -25,8 +25,10 @@ import com.alternative_studios.newswipe.ui.Ui;
 /**
  * '키보드 사용자화' 화면 아래에 붙는, 실제 키보드와 같은 크기·모양의 미리보기 (도구 막대 + 자판).
  * <ul>
- *   <li>기본 상태: 영역(도구 막대·숫자 줄·글자 키·기능키)마다 윤곽선과 이름표를 그린다. 키보드 전체 여백은 설정 목록의 슬라이더로만 바꾼다.
+ *   <li>기본 상태: 영역(도구 막대·숫자 줄·글자 키·기능키)마다 윤곽선과 이름표를 그린다.
  *       영역을 누르면 그 영역을 고른 것으로 알린다 (설정 화면이 그 영역의 설정 창을 연다).</li>
+ *   <li>키보드 전체를 고르면(SEL_BOARD, '키보드 전체 설정' 창) 키보드 전체를 굵은 윤곽선으로 감싸고, 그 네 변 안쪽에
+ *       상·하·좌·우 여백 손잡이를 둔다.</li>
  *   <li>영역을 고르면 그 영역이 미리보기의 세로 가운데로 미끄러져 오고 위아래의 다른 영역은 흐려진다. 그 영역의 키·도구 막대 버튼마다
  *       윤곽선이 그려져 하나씩 눌러 고를 수 있다 (설정 화면이 그 키·버튼의 설정 창을 연다). 흐린 다른 영역을 누르면 그 영역으로 옮겨 간다.</li>
  *   <li>손잡이를 끌어 크기를 바로 바꾼다: 고른 영역의 위 가장자리 = 높이,
@@ -42,7 +44,7 @@ final class KeyboardPreview extends FrameLayout {
     static final int TAB_KOREAN = 0, TAB_ENGLISH = 1, TAB_SYMBOLS = 2;
 
     /** 고른 것의 종류. */
-    static final int SEL_KEY = 0, SEL_TOOL_BUTTON = 1, SEL_TOOLBAR = 2, SEL_AREA = 3;
+    static final int SEL_KEY = 0, SEL_TOOL_BUTTON = 1, SEL_TOOLBAR = 2, SEL_AREA = 3, SEL_BOARD = 4;
 
     /** 미리보기의 영역. */
     static final int AREA_TOOLBAR = 0, AREA_NUMBER = 1, AREA_LETTERS = 2, AREA_FUNCTION = 3, AREAS = 4;
@@ -113,6 +115,11 @@ final class KeyboardPreview extends FrameLayout {
             return new Selection(SEL_AREA, id, null, 0, null, -1);
         }
 
+        /** 키보드 전체 ('키보드 전체 설정' 창): 키보드 전체 윤곽선과 여백 손잡이. */
+        static Selection board() {
+            return new Selection(SEL_BOARD, -1, null, 0, null, -1);
+        }
+
         /** SEL_AREA의 영역 (AREA_*). */
         int area() {
             return keyType;
@@ -135,13 +142,19 @@ final class KeyboardPreview extends FrameLayout {
     // ---------------------------------------------------------------- 손잡이
 
     /**
-     * 미리보기의 손잡이: 고른 영역의 높이(위 가장자리: 도구 막대·숫자 줄·글자 키·기능키), 두 묶음의 왼쪽·오른쪽 경계(묶음의 양 옆 가장자리). 모두 가장자리에 붙은 막대 모양이다.
+     * 미리보기의 손잡이: 고른 영역의 높이(위 가장자리: 도구 막대·숫자 줄·글자 키·기능키), 키보드 전체 여백(키보드 전체를 골랐을 때),
+     * 두 묶음의 왼쪽·오른쪽 경계(묶음의 양 옆 가장자리). 모두 가장자리에 붙은 막대 모양이다.
      * 손잡이마다 끄는 방향·이름·저장 키를 한곳에 둔다.
      */
     enum Handle {
         TOOLBAR(true, L.t("도구 막대 높이", "Toolbar height"), Prefs.TOOLBAR_HEIGHT),
         NUMBER_ROW(true, L.t("숫자 줄 높이", "Number row height"), Prefs.NUMBER_ROW_HEIGHT),
         HEIGHT(true, L.t("글자 키 높이", "Letter key height"), Prefs.KEYBOARD_HEIGHT),
+        // 키보드 전체 여백: 키보드 전체 윤곽선의 네 변. 저장 키는 편집하는 키보드(세로·가로 등)마다 다르다 (handleKey).
+        PAD_LEFT(false, L.t("왼쪽 여백", "Left padding"), Prefs.PAD_LEFT),
+        PAD_RIGHT(false, L.t("오른쪽 여백", "Right padding"), Prefs.PAD_RIGHT),
+        PAD_BOTTOM(true, L.t("아래쪽 여백", "Bottom padding"), Prefs.PAD_BOTTOM),
+        PAD_TOP(true, L.t("위쪽 여백", "Top padding"), Prefs.PAD_TOP),
         FN_ROW(true, L.t("기능키 높이", "Function key height"), Prefs.FN_ROW_HEIGHT),
         // 자·모음 균형 배열·분리 키보드의 두 묶음: 왼쪽(자음) 묶음과 오른쪽(모음) 묶음의 왼쪽·오른쪽 가장자리.
         // 끌면 그 경계만 움직여 묶음의 폭·가로 위치가 함께 바뀐다. 저장 키는 한글 배열마다 다르다.
@@ -176,6 +189,11 @@ final class KeyboardPreview extends FrameLayout {
             return this == B_LEFT_MOVE || this == B_RIGHT_MOVE;
         }
 
+        /** 키보드 전체 여백 손잡이인지. */
+        boolean pad() {
+            return this == PAD_LEFT || this == PAD_RIGHT || this == PAD_TOP || this == PAD_BOTTOM;
+        }
+
         /** 왼쪽(자음) 묶음의 손잡이인지. */
         boolean leftBlock() {
             return this == B_LEFT_START || this == B_LEFT_END || this == B_LEFT_MOVE;
@@ -184,7 +202,7 @@ final class KeyboardPreview extends FrameLayout {
         /** 값 뒤에 붙는 단위: 높이와 묶음 폭은 %, 여백은 dp, 묶음 가로 위치는 없음. */
         String unit() {
             if (knob()) return "";
-            return "%";
+            return pad() ? "dp" : "%";
         }
     }
 
@@ -202,6 +220,11 @@ final class KeyboardPreview extends FrameLayout {
             case FN_ROW: return ownSizes() ? prefs.fnRowHeightKey() : h.key;
             case NUMBER_ROW: return ownSizes() ? prefs.numberRowHeightKey() : h.key;
             case TOOLBAR: return ownSizes() ? prefs.toolbarHeightKey() : h.key;
+            // 키보드 여백: 가로 모드·폴더블 내부 화면은 그 프로필의 키 (세로 모드는 예전 키 그대로).
+            case PAD_LEFT: return prefs.padKey(Prefs.SIDE_LEFT);
+            case PAD_RIGHT: return prefs.padKey(Prefs.SIDE_RIGHT);
+            case PAD_TOP: return prefs.padKey(Prefs.SIDE_TOP);
+            case PAD_BOTTOM: return prefs.padKey(Prefs.SIDE_BOTTOM);
             default: return h.key;
         }
     }
@@ -964,7 +987,7 @@ final class KeyboardPreview extends FrameLayout {
     /** 고른 키를 지금 자판에서 다시 찾는다. 없으면 고르지 않은 것으로 돌린다. */
     private void resolveSelection() {
         selectedKey = null;
-        if (selection == null) return;
+        if (selection == null || selection.kind == SEL_BOARD) return;
         if (selection.kind == SEL_AREA && selection.area() == AREA_MIDDLE) {
             if (!editorSplit() || !splitAreaBounds(AREA_MIDDLE, new RectF())) selection = null;   // 분리 키보드를 껐다 등
             return;
@@ -1042,7 +1065,10 @@ final class KeyboardPreview extends FrameLayout {
             listener.onTap(pickInFocus(x, y));
             return;
         }
-        listener.onTap(areaAt(x, y));
+        Selection at = areaAt(x, y);
+        // 키보드 전체를 고른 동안 영역 밖의 빈 곳(여백 등)을 누르면 그대로 둔다.
+        if (at == null && selection != null && selection.kind == SEL_BOARD) at = selection;
+        listener.onTap(at);
     }
 
     /** 가운데로 끌어온 영역 안에서 누른 키·도구 막대 버튼. 키가 아닌 곳(여백·빈틈)이면 그 영역 자체. */
@@ -1127,6 +1153,30 @@ final class KeyboardPreview extends FrameLayout {
 
     // ---------------------------------------------------------------- 끌어서 크기 바꾸기
 
+
+    /** 키보드 전체(도구 막대·자판)를 감싼 테두리 자리 (키보드 전체를 골랐을 때 그리는 윤곽선). */
+    boolean boardBounds(RectF out) {
+        if (column.getChildCount() == 0) return false;
+        // 좌우·아래는 키(와 영역 여백)를 따라가는 안쪽 가장자리, 위는 키보드 전체 여백의 바깥 가장자리.
+        // 어느 쪽이든 그 여백을 바꾸면 손가락을 따라 움직이는 변이다: 미리보기는 화면 아래에 붙어 위로 자라므로
+        // 아래쪽 여백을 늘리면 바깥 가장자리는 제자리이고 키가 위로 올라간다.
+        Context c = getContext();
+        float pad = Ui.dp(c, 2);
+        float left = Float.MAX_VALUE, right = -Float.MAX_VALUE;
+        RectF r = new RectF();
+        for (int a = 0; a < AREAS; a++) {
+            if (!areaBounds(a, r)) continue;
+            left = Math.min(left, r.left - Ui.dp(c, prefs.areaPadDp(a, Prefs.SIDE_LEFT)));
+            right = Math.max(right, r.right + Ui.dp(c, prefs.areaPadDp(a, Prefs.SIDE_RIGHT)));
+        }
+        if (left > right) {
+            left = pad;
+            right = getWidth() - pad;
+        }
+        float bottom = column.getBottom() - Ui.dp(c, prefs.padBottomDp());
+        out.set(Math.max(left, pad), column.getTop() + pad, Math.min(right, getWidth() - pad), Math.min(bottom, column.getBottom() - pad));
+        return out.height() > 0;
+    }
 
     /** 고른 영역의 굵은 윤곽선 굵기. */
     static final float THICK_DP = 2.5f;
@@ -1378,6 +1428,8 @@ final class KeyboardPreview extends FrameLayout {
     /** 손잡이 h가 지금 보이는지. */
     private boolean handleShown(Handle h) {
         if (keys.getLayout() == null) return false;
+        // 키보드 여백 손잡이 (위·아래·왼쪽·오른쪽): 키보드 전체를 골랐을 때만.
+        if (h.pad()) return selection != null && selection.kind == SEL_BOARD;
         // 키보드 사용자화의 분리 키보드·자·모음 균형 배열: 글자 키를 고르면 두 묶음의 왼쪽·오른쪽 경계 손잡이.
         if (h.balanced()) return editorBlocksSelected() || editorBalancedSelected();
         if (selection == null || selection.kind != SEL_AREA) return false;
@@ -1417,6 +1469,11 @@ final class KeyboardPreview extends FrameLayout {
         // (굵은 윤곽선은 영역 자리에서 thickExtra만큼 더 나와 있다).
         float in = Ui.dp(getContext(), HANDLE_GAP_DP + THICK_DP / 2f);
         switch (h) {
+            // 키보드 전체 윤곽선은 boardBounds 자리에 그대로 그리므로 더 나온 만큼을 빼지 않는다.
+            case PAD_LEFT: out[0] += in; break;
+            case PAD_RIGHT: out[0] -= in; break;
+            case PAD_TOP: out[1] += in; break;
+            case PAD_BOTTOM: out[1] -= in; break;
             case B_LEFT_START:
             case B_RIGHT_START: out[0] += in - thickExtraX(); break;
             case B_LEFT_END:
@@ -1468,6 +1525,17 @@ final class KeyboardPreview extends FrameLayout {
                 if (!blockBounds(h.leftBlock(), r)) return false;
                 out[0] = h == Handle.B_LEFT_START || h == Handle.B_RIGHT_START ? r.left : r.right;
                 out[1] = r.centerY();
+                return true;
+            }
+            case PAD_TOP:
+            case PAD_LEFT:
+            case PAD_RIGHT:
+            case PAD_BOTTOM: {
+                // 키보드 전체 윤곽선의 각 변 가운데 (손잡이는 윤곽선과 늘 같은 간격을 둔다).
+                RectF r = new RectF();
+                if (!boardBounds(r)) return false;
+                out[0] = h == Handle.PAD_LEFT ? r.left : h == Handle.PAD_RIGHT ? r.right : r.centerX();
+                out[1] = h == Handle.PAD_TOP ? r.top : h == Handle.PAD_BOTTOM ? r.bottom : r.centerY();
                 return true;
             }
             case B_LEFT_MOVE:
@@ -1551,6 +1619,10 @@ final class KeyboardPreview extends FrameLayout {
             case NUMBER_ROW: return prefs.numberRowHeight();
             case HEIGHT:
             case HEIGHT_RIGHT: return prefs.keyboardHeight();
+            case PAD_LEFT: return prefs.padLeftDp();
+            case PAD_RIGHT: return prefs.padRightDp();
+            case PAD_BOTTOM: return prefs.padBottomDp();
+            case PAD_TOP: return prefs.padTopDp();
             default: return prefs.fnRowHeight();   // FN_ROW
         }
     }
@@ -1586,6 +1658,11 @@ final class KeyboardPreview extends FrameLayout {
                 v = clamp(snap5((dragStart - dy) / (Ui.dp(c, 54) * rowUnits()) * 100f),
                         ownSizes() ? Prefs.PROFILE_HEIGHT_MIN : 70, 140);
                 break;
+            // 여백은 1dp 단위. 미리보기는 화면 아래에 붙어 위로 자라므로 위·아래 여백은 위로 끌면 늘어난다.
+            case PAD_LEFT: v = clamp(Math.round(dragStart + dx / density), 0, 24); break;
+            case PAD_RIGHT: v = clamp(Math.round(dragStart - dx / density), 0, 24); break;
+            case PAD_BOTTOM: v = clamp(Math.round(dragStart - dy / density), 0, prefs.padBottomMax()); break;
+            case PAD_TOP: v = clamp(Math.round(dragStart - dy / density), 0, 24); break;
             case B_LEFT_START:
             case B_LEFT_END:
             case B_RIGHT_START:
@@ -1894,6 +1971,16 @@ final class KeyboardPreview extends FrameLayout {
             c.restore();
         }
 
+        /** 키보드 전체를 골랐을 때: 키보드 전체를 감싼 굵은 강조색 윤곽선 (여백 손잡이는 그 안쪽에 있다). */
+        private void drawBoard(Canvas c, float alpha) {
+            if (selection == null || selection.kind != SEL_BOARD || alpha < 0.01f || !boardBounds(area)) return;
+            Context ctx = getContext();
+            stroke.setStrokeWidth(Ui.dp(ctx, THICK_DP));
+            stroke.setColor(withAlpha(theme.active, alpha));
+            float rr = Math.min(Ui.dp(ctx, prefs.keyRadiusDp()) + Ui.dp(ctx, 4), Math.min(area.width(), area.height()) / 2f);
+            Metro.roundRect(c, area, rr, rr, stroke);
+        }
+
         /** 고른 영역 a의 굵은 강조색 윤곽선 (끌어온 만큼). 높이·경계 손잡이가 이 윤곽선에 걸쳐 있다. 꺼 둔 영역은 점선. */
         private void drawSelected(Canvas c, int a, float alpha) {
             if (a < 0 || alpha < 0.01f) return;
@@ -1930,8 +2017,9 @@ final class KeyboardPreview extends FrameLayout {
             else out.set(p[0] - thickHalf, p[1] - lenHalf, p[0] + thickHalf, p[1] + lenHalf);
         }
 
-        /** 손잡이 h를 그릴 진하기: 고른 영역을 끌어온 만큼. */
+        /** 손잡이 h를 그릴 진하기: 여백 손잡이는 흐림이 걷힌 만큼, 고른 영역의 손잡이는 그 영역을 끌어온 만큼. */
         private float handleAlpha(Handle h, float dim) {
+            if (h.pad()) return 1f - dim;
             return selection != null && selection.kind == SEL_AREA ? focusWeight(selection.area()) : 1f;
         }
 
@@ -1946,6 +2034,7 @@ final class KeyboardPreview extends FrameLayout {
             drawAreas(c, dim);
             drawOffStrips(c);
             drawScrim(c, shift, dim);
+            drawBoard(c, 1f - dim);
             // 키 윤곽선은 흐림 위에 그린다: 영역 윤곽선보다 조금 밖으로 나오는 위·아래 줄 키의 테두리가 흐림에 덮이지 않게.
             if (fromArea != focusArea) drawAreaKeys(c, fromArea, focusWeight(fromArea));
             drawAreaKeys(c, focusArea, focusWeight(focusArea));
@@ -1990,8 +2079,9 @@ final class KeyboardPreview extends FrameLayout {
                 float th = fm.descent - fm.ascent;
                 float top = focusArea == AREA_LETTERS && tabsView != null ? tabsView.getMeasuredHeight() : 0f;
                 float areaTop = focusArea >= 0 && focusBounds(focusArea, tmp) ? tmp.top + shift : getHeight() / 2f;
-                // 자리가 이름표보다 좁으면 위쪽에 붙여 잘리지 않게 한다.
-                float cy = Math.max((top + areaTop) / 2f, top + th / 2 + padV + Ui.dp(ctx, 2));
+                // 자리가 이름표보다 좁으면 위쪽에 붙여 잘리지 않게 한다. 여백 손잡이는 자판 한가운데에 보인다.
+                float cy = active.pad() ? shift + keys.getTop() + keys.getHeight() / 2f
+                        : Math.max((top + areaTop) / 2f, top + th / 2 + padV + Ui.dp(ctx, 2));
                 tmp.set(cx - tw / 2 - padH, cy - th / 2 - padV, cx + tw / 2 + padH, cy + th / 2 + padV);
                 fill.setColor(accent);
                 Metro.roundRect(c, tmp, tmp.height() / 2, tmp.height() / 2, fill);
@@ -2051,7 +2141,7 @@ final class KeyboardPreview extends FrameLayout {
             exclusion.clear();
             int half = Ui.dp(getContext(), 36), wide = Ui.dp(getContext(), 32);
             float shift = column.getTranslationY();
-            for (Handle h : new Handle[]{Handle.B_LEFT_START, Handle.B_RIGHT_END}) {
+            for (Handle h : new Handle[]{Handle.PAD_LEFT, Handle.PAD_RIGHT, Handle.B_LEFT_START, Handle.B_RIGHT_END}) {
                 if (!handleCenter(h, point)) continue;
                 int x = Math.round(point[0]), y = Math.round(point[1] + shift);
                 exclusion.add(new Rect(x - wide, y - half, x + wide, y + half));
