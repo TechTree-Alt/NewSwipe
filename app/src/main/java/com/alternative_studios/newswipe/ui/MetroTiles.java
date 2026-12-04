@@ -125,35 +125,57 @@ public final class MetroTiles extends ViewGroup {
         }
     }
 
-    /** 타일마다 {칸, 줄}을 정해 태그처럼 Tile에 적고 쓴 줄 수를 돌려준다. 앞에서부터 들어갈 수 있는 첫 빈 자리 (중간·넓은 타일은 짝수 칸·줄). */
+    /**
+     * 타일마다 {칸, 줄}을 정해 태그처럼 Tile에 적고 쓴 줄 수를 돌려준다. 앞에서부터 들어갈 수 있는 첫 빈 자리 (중간·넓은 타일은 짝수 칸·줄).
+     * 작은 타일은 Windows Phone 8처럼 잇달아 오는 넷씩 중간 타일 한 자리(2×2)에 뭉쳐 놓는다: 그 자리 안에서 왼쪽 위, 오른쪽 위,
+     * 왼쪽 아래, 오른쪽 아래 차례. 화면이 넓어도 한 줄로 늘어서지 않는다.
+     */
     private int place() {
         java.util.List<boolean[]> used = new java.util.ArrayList<>();
-        int rows = 0;
+        java.util.List<Tile> tiles = new java.util.ArrayList<>();
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
-            if (v.getVisibility() == GONE || !(v instanceof Tile)) continue;
-            Tile t = (Tile) v;
-            int[] s = span(t);
-            int w = Math.min(s[0], units), h = s[1];
-            int step = t.size == SMALL ? 1 : 2;
-            boolean placed = false;
-            for (int r = 0; !placed; r += step) {
-                for (int c = 0; c + w <= units; c += step) {
-                    if (free(used, r, c, w, h)) {
-                        for (int y = r; y < r + h; y++) {
-                            while (used.size() <= y) used.add(new boolean[units]);
-                            for (int x = c; x < c + w; x++) used.get(y)[x] = true;
-                        }
-                        t.col = c;
-                        t.row = r;
-                        rows = Math.max(rows, r + h);
-                        placed = true;
-                        break;
-                    }
+            if (v.getVisibility() != GONE && v instanceof Tile) tiles.add((Tile) v);
+        }
+        int rows = 0;
+        for (int i = 0; i < tiles.size(); ) {
+            Tile t = tiles.get(i);
+            if (t.size == SMALL) {
+                // 잇달아 오는 작은 타일 넷까지를 한 묶음으로: 중간 타일 한 자리를 잡고 그 안에 놓는다.
+                int n = 0;
+                while (n < 4 && i + n < tiles.size() && tiles.get(i + n).size == SMALL) n++;
+                int[] at = claim(used, 2, n > 2 ? 2 : 1);
+                for (int k = 0; k < n; k++) {
+                    Tile s = tiles.get(i + k);
+                    s.col = at[0] + k % 2;
+                    s.row = at[1] + k / 2;
                 }
+                rows = Math.max(rows, at[1] + (n > 2 ? 2 : 1));
+                i += n;
+                continue;
             }
+            int[] sp = span(t);
+            int[] at = claim(used, Math.min(sp[0], units), sp[1]);
+            t.col = at[0];
+            t.row = at[1];
+            rows = Math.max(rows, at[1] + sp[1]);
+            i++;
         }
         return rows;
+    }
+
+    /** 짝수 칸·줄에서 시작하는 w×h의 첫 빈 자리를 잡아 {칸, 줄}을 돌려준다. */
+    private int[] claim(java.util.List<boolean[]> used, int w, int h) {
+        for (int r = 0; ; r += 2) {
+            for (int c = 0; c + w <= units; c += 2) {
+                if (!free(used, r, c, w, h)) continue;
+                for (int y = r; y < r + h; y++) {
+                    while (used.size() <= y) used.add(new boolean[units]);
+                    for (int x = c; x < c + w; x++) used.get(y)[x] = true;
+                }
+                return new int[]{c, r};
+            }
+        }
     }
 
     private static boolean free(java.util.List<boolean[]> used, int r, int c, int w, int h) {
