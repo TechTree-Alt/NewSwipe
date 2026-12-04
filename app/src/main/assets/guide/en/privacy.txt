@@ -13,9 +13,6 @@ For keyboard features, the information below is kept in on-device storage that o
 
 System app data backup (cloud backup) and device-to-device transfer of app data when you switch phones are also turned off, so this information never leaves your device.
 
-## Presets
-Presets you make in 'Settings › Presets' contain only your layout and size, key actions (long press and swipe, including phrases you added to long press) and theme. Personal settings such as text shortcuts, learned words, clipboard history, sound and vibration, and translation keys are never included. The gallery opens a GitHub page in your web browser (the app itself never connects to the internet). A preset code leaves your device only when you copy or share it, or open the gallery submission form with it yourself. When you apply a preset, the settings it replaced are kept once in the app's private storage so you can undo it.
-
 ## Sensitive fields
 On password and email fields, word suggestions, autocorrect and word learning are turned off. Words are also not learned in fields that ask apps not to learn, such as a browser's incognito mode.
 
