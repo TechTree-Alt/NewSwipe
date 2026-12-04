@@ -1,0 +1,933 @@
+{
+ "app": "newswipe-gallery",
+ "version": 1,
+ "presets": [
+  {
+   "app": "newswipe-preset",
+   "version": 1,
+   "name": "Test",
+   "author": "Alternative",
+   "description": "Test",
+   "created": "2026-12-04",
+   "app_version": "2.6.0",
+   "parts": [
+    "layout",
+    "theme"
+   ],
+   "settings": {
+    "accent_color": {
+     "type": "int",
+     "value": -366592
+    },
+    "accent_mode": {
+     "type": "string",
+     "value": "custom"
+    },
+    "area_pad_fn_b": {
+     "type": "int",
+     "value": 0
+    },
+    "area_pad_fn_l": {
+     "type": "int",
+     "value": 0
+    },
+    "area_pad_fn_r": {
+     "type": "int",
+     "value": 0
+    },
+    "area_pad_fn_t": {
+     "type": "int",
+     "value": 0
+    },
+    "area_pad_number_b": {
+     "type": "int",
+     "value": 0
+    },
+    "area_pad_number_l": {
+     "type": "int",
+     "value": 0
+    },
+    "area_pad_number_r": {
+     "type": "int",
+     "value": 0
+    },
+    "area_pad_number_t": {
+     "type": "int",
+     "value": 0
+    },
+    "area_pad_toolbar_b": {
+     "type": "int",
+     "value": 0
+    },
+    "area_pad_toolbar_l": {
+     "type": "int",
+     "value": 0
+    },
+    "area_pad_toolbar_r": {
+     "type": "int",
+     "value": 0
+    },
+    "area_pad_toolbar_t": {
+     "type": "int",
+     "value": 0
+    },
+    "balanced_boundary_danmoeum7": {
+     "type": "int",
+     "value": 50
+    },
+    "balanced_boundary_danmoeum8": {
+     "type": "int",
+     "value": 50
+    },
+    "balanced_consonant_edge_danmoeum7": {
+     "type": "int",
+     "value": -5
+    },
+    "balanced_consonant_edge_danmoeum8": {
+     "type": "int",
+     "value": -5
+    },
+    "balanced_consonant_edge_dubeolsik": {
+     "type": "int",
+     "value": -5
+    },
+    "balanced_consonant_edge_english": {
+     "type": "int",
+     "value": -5
+    },
+    "balanced_consonant_edge_land_danmoeum7": {
+     "type": "int",
+     "value": -55
+    },
+    "balanced_consonant_edge_land_danmoeum8": {
+     "type": "int",
+     "value": -55
+    },
+    "balanced_consonant_edge_land_dubeolsik": {
+     "type": "int",
+     "value": -55
+    },
+    "balanced_consonant_edge_symbols": {
+     "type": "int",
+     "value": -5
+    },
+    "balanced_consonant_pos_danmoeum7": {
+     "type": "int",
+     "value": 0
+    },
+    "balanced_consonant_pos_land_danmoeum7": {
+     "type": "int",
+     "value": 10
+    },
+    "balanced_consonant_pos_land_danmoeum8": {
+     "type": "int",
+     "value": 10
+    },
+    "balanced_consonant_pos_land_dubeolsik": {
+     "type": "int",
+     "value": 20
+    },
+    "balanced_consonant_pos_land_nsbalance": {
+     "type": "int",
+     "value": 15
+    },
+    "balanced_consonant_pos_nsbalance": {
+     "type": "int",
+     "value": 50
+    },
+    "balanced_consonant_width_danmoeum7": {
+     "type": "int",
+     "value": 95
+    },
+    "balanced_consonant_width_danmoeum8": {
+     "type": "int",
+     "value": 95
+    },
+    "balanced_consonant_width_dubeolsik": {
+     "type": "int",
+     "value": 95
+    },
+    "balanced_consonant_width_english": {
+     "type": "int",
+     "value": 95
+    },
+    "balanced_consonant_width_land_danmoeum7": {
+     "type": "int",
+     "value": 40
+    },
+    "balanced_consonant_width_land_danmoeum8": {
+     "type": "int",
+     "value": 40
+    },
+    "balanced_consonant_width_land_dubeolsik": {
+     "type": "int",
+     "value": 40
+    },
+    "balanced_consonant_width_land_nsbalance": {
+     "type": "int",
+     "value": 40
+    },
+    "balanced_consonant_width_nsbalance": {
+     "type": "int",
+     "value": 100
+    },
+    "balanced_consonant_width_symbols": {
+     "type": "int",
+     "value": 95
+    },
+    "balanced_layout": {
+     "type": "bool",
+     "value": true
+    },
+    "balanced_vowel_edge_danmoeum7": {
+     "type": "int",
+     "value": 15
+    },
+    "balanced_vowel_edge_danmoeum8": {
+     "type": "int",
+     "value": 5
+    },
+    "balanced_vowel_edge_dubeolsik": {
+     "type": "int",
+     "value": 5
+    },
+    "balanced_vowel_edge_english": {
+     "type": "int",
+     "value": 5
+    },
+    "balanced_vowel_edge_land_danmoeum7": {
+     "type": "int",
+     "value": 55
+    },
+    "balanced_vowel_edge_land_danmoeum8": {
+     "type": "int",
+     "value": 55
+    },
+    "balanced_vowel_edge_land_dubeolsik": {
+     "type": "int",
+     "value": 55
+    },
+    "balanced_vowel_edge_symbols": {
+     "type": "int",
+     "value": 5
+    },
+    "balanced_vowel_pos_danmoeum7": {
+     "type": "int",
+     "value": 100
+    },
+    "balanced_vowel_pos_land_danmoeum7": {
+     "type": "int",
+     "value": 90
+    },
+    "balanced_vowel_pos_land_danmoeum8": {
+     "type": "int",
+     "value": 90
+    },
+    "balanced_vowel_pos_land_dubeolsik": {
+     "type": "int",
+     "value": 80
+    },
+    "balanced_vowel_pos_land_nsbalance": {
+     "type": "int",
+     "value": 85
+    },
+    "balanced_vowel_pos_nsbalance": {
+     "type": "int",
+     "value": 50
+    },
+    "balanced_vowel_width_danmoeum7": {
+     "type": "int",
+     "value": 85
+    },
+    "balanced_vowel_width_danmoeum8": {
+     "type": "int",
+     "value": 95
+    },
+    "balanced_vowel_width_dubeolsik": {
+     "type": "int",
+     "value": 95
+    },
+    "balanced_vowel_width_english": {
+     "type": "int",
+     "value": 95
+    },
+    "balanced_vowel_width_land_danmoeum7": {
+     "type": "int",
+     "value": 40
+    },
+    "balanced_vowel_width_land_danmoeum8": {
+     "type": "int",
+     "value": 40
+    },
+    "balanced_vowel_width_land_dubeolsik": {
+     "type": "int",
+     "value": 40
+    },
+    "balanced_vowel_width_land_nsbalance": {
+     "type": "int",
+     "value": 40
+    },
+    "balanced_vowel_width_nsbalance": {
+     "type": "int",
+     "value": 100
+    },
+    "balanced_vowel_width_symbols": {
+     "type": "int",
+     "value": 95
+    },
+    "bottom_clipboard_key": {
+     "type": "bool",
+     "value": false
+    },
+    "bottom_cursor_key": {
+     "type": "bool",
+     "value": true
+    },
+    "bottom_emoji_key": {
+     "type": "bool",
+     "value": false
+    },
+    "bottom_key_order": {
+     "type": "string",
+     "value": "mode,globe,cursor,comma,space,period,enter,emoji,clipboard,voice"
+    },
+    "bottom_voice_key": {
+     "type": "bool",
+     "value": false
+    },
+    "cursor_key_mode": {
+     "type": "string",
+     "value": "joystick"
+    },
+    "delete_key_hidden": {
+     "type": "bool",
+     "value": false
+    },
+    "delete_press_ms": {
+     "type": "int",
+     "value": 250
+    },
+    "double_tap_consonant": {
+     "type": "bool",
+     "value": false
+    },
+    "double_tap_vowel": {
+     "type": "bool",
+     "value": true
+    },
+    "dubeolsik_hint": {
+     "type": "bool",
+     "value": false
+    },
+    "dubeolsik_hint_key_color": {
+     "type": "bool",
+     "value": false
+    },
+    "dubeolsik_hint_large": {
+     "type": "bool",
+     "value": false
+    },
+    "dubeolsik_hint_position": {
+     "type": "int",
+     "value": 2
+    },
+    "english_balanced": {
+     "type": "bool",
+     "value": true
+    },
+    "english_detail": {
+     "type": "int",
+     "value": 1
+    },
+    "english_swipe_upper": {
+     "type": "bool",
+     "value": false
+    },
+    "enter_key_hidden": {
+     "type": "bool",
+     "value": false
+    },
+    "fn_follow_blocks_land": {
+     "type": "bool",
+     "value": true
+    },
+    "fn_row_height": {
+     "type": "int",
+     "value": 100
+    },
+    "fn_row_height_land": {
+     "type": "int",
+     "value": 100
+    },
+    "fn_swipe_threshold": {
+     "type": "int",
+     "value": 20
+    },
+    "grid_colors": {
+     "type": "bool",
+     "value": false
+    },
+    "grid_detail": {
+     "type": "bool",
+     "value": true
+    },
+    "grid_layout": {
+     "type": "bool",
+     "value": true
+    },
+    "key_gap_x": {
+     "type": "int",
+     "value": 3
+    },
+    "key_gap_y": {
+     "type": "int",
+     "value": 3
+    },
+    "key_preview": {
+     "type": "bool",
+     "value": true
+    },
+    "key_radius": {
+     "type": "int",
+     "value": 5
+    },
+    "key_shadow": {
+     "type": "bool",
+     "value": false
+    },
+    "key_shadow_strength": {
+     "type": "int",
+     "value": 50
+    },
+    "key_text_size": {
+     "type": "int",
+     "value": 95
+    },
+    "keyboard_height": {
+     "type": "int",
+     "value": 80
+    },
+    "keyboard_height_land": {
+     "type": "int",
+     "value": 80
+    },
+    "korean_layout": {
+     "type": "string",
+     "value": "danmoeum7"
+    },
+    "korean_shift_fn": {
+     "type": "bool",
+     "value": true
+    },
+    "korean_shift_hidden": {
+     "type": "bool",
+     "value": true
+    },
+    "land_balanced_consonant_edge_danmoeum7": {
+     "type": "int",
+     "value": -60
+    },
+    "land_balanced_consonant_edge_danmoeum8": {
+     "type": "int",
+     "value": -50
+    },
+    "land_balanced_consonant_width_danmoeum7": {
+     "type": "int",
+     "value": 40
+    },
+    "land_balanced_consonant_width_danmoeum8": {
+     "type": "int",
+     "value": 50
+    },
+    "land_balanced_layout": {
+     "type": "bool",
+     "value": true
+    },
+    "land_balanced_vowel_edge_danmoeum7": {
+     "type": "int",
+     "value": 60
+    },
+    "land_balanced_vowel_edge_danmoeum8": {
+     "type": "int",
+     "value": 60
+    },
+    "land_balanced_vowel_width_danmoeum7": {
+     "type": "int",
+     "value": 40
+    },
+    "land_balanced_vowel_width_danmoeum8": {
+     "type": "int",
+     "value": 40
+    },
+    "land_pad_a0l": {
+     "type": "int",
+     "value": 0
+    },
+    "land_pad_a0t": {
+     "type": "int",
+     "value": 0
+    },
+    "land_pad_a3b": {
+     "type": "int",
+     "value": 0
+    },
+    "land_pad_a3l": {
+     "type": "int",
+     "value": 0
+    },
+    "land_pad_b": {
+     "type": "int",
+     "value": 0
+    },
+    "landscape_split": {
+     "type": "bool",
+     "value": true
+    },
+    "language_key_hidden": {
+     "type": "bool",
+     "value": false
+    },
+    "large_balanced_consonant_edge_port_danmoeum7": {
+     "type": "int",
+     "value": -15
+    },
+    "large_balanced_consonant_pos_land_danmoeum7": {
+     "type": "int",
+     "value": 10
+    },
+    "large_balanced_consonant_pos_land_danmoeum8": {
+     "type": "int",
+     "value": 10
+    },
+    "large_balanced_consonant_pos_port_danmoeum8": {
+     "type": "int",
+     "value": 15
+    },
+    "large_balanced_consonant_pos_port_dubeolsik": {
+     "type": "int",
+     "value": 25
+    },
+    "large_balanced_consonant_width_land_danmoeum7": {
+     "type": "int",
+     "value": 40
+    },
+    "large_balanced_consonant_width_land_danmoeum8": {
+     "type": "int",
+     "value": 60
+    },
+    "large_balanced_consonant_width_port_danmoeum8": {
+     "type": "int",
+     "value": 80
+    },
+    "large_balanced_consonant_width_port_dubeolsik": {
+     "type": "int",
+     "value": 75
+    },
+    "large_balanced_vowel_edge_port_danmoeum7": {
+     "type": "int",
+     "value": 15
+    },
+    "large_balanced_vowel_pos_land_danmoeum7": {
+     "type": "int",
+     "value": 90
+    },
+    "large_balanced_vowel_pos_land_danmoeum8": {
+     "type": "int",
+     "value": 90
+    },
+    "large_balanced_vowel_pos_port_danmoeum8": {
+     "type": "int",
+     "value": 85
+    },
+    "large_balanced_vowel_pos_port_dubeolsik": {
+     "type": "int",
+     "value": 75
+    },
+    "large_balanced_vowel_width_land_danmoeum7": {
+     "type": "int",
+     "value": 40
+    },
+    "large_balanced_vowel_width_land_danmoeum8": {
+     "type": "int",
+     "value": 60
+    },
+    "large_balanced_vowel_width_port_danmoeum7": {
+     "type": "int",
+     "value": 80
+    },
+    "large_balanced_vowel_width_port_danmoeum8": {
+     "type": "int",
+     "value": 80
+    },
+    "large_balanced_vowel_width_port_dubeolsik": {
+     "type": "int",
+     "value": 75
+    },
+    "large_keyboard_height_port": {
+     "type": "int",
+     "value": 80
+    },
+    "large_layout": {
+     "type": "bool",
+     "value": false
+    },
+    "large_split_land": {
+     "type": "bool",
+     "value": true
+    },
+    "large_split_port": {
+     "type": "bool",
+     "value": true
+    },
+    "large_split_reach_column_land": {
+     "type": "bool",
+     "value": true
+    },
+    "large_split_reach_column_port": {
+     "type": "bool",
+     "value": false
+    },
+    "large_split_space_join_land": {
+     "type": "bool",
+     "value": false
+    },
+    "large_split_space_join_port": {
+     "type": "bool",
+     "value": false
+    },
+    "long_press_ms": {
+     "type": "int",
+     "value": 180
+    },
+    "metro_tiles": {
+     "type": "bool",
+     "value": true
+    },
+    "metro_ui": {
+     "type": "bool",
+     "value": false
+    },
+    "mode_key_hidden": {
+     "type": "bool",
+     "value": false
+    },
+    "neumorphism": {
+     "type": "bool",
+     "value": false
+    },
+    "nothing_ui": {
+     "type": "bool",
+     "value": false
+    },
+    "number_hint_hidden": {
+     "type": "bool",
+     "value": true
+    },
+    "number_row": {
+     "type": "bool",
+     "value": true
+    },
+    "number_row_height": {
+     "type": "int",
+     "value": 80
+    },
+    "number_row_height_land": {
+     "type": "int",
+     "value": 80
+    },
+    "pad_bottom": {
+     "type": "int",
+     "value": 24
+    },
+    "pad_left": {
+     "type": "int",
+     "value": 5
+    },
+    "pad_right": {
+     "type": "int",
+     "value": 5
+    },
+    "pad_top": {
+     "type": "int",
+     "value": 0
+    },
+    "period_comma": {
+     "type": "bool",
+     "value": true
+    },
+    "period_key_hidden": {
+     "type": "bool",
+     "value": false
+    },
+    "popup_hint_hidden": {
+     "type": "bool",
+     "value": false
+    },
+    "popup_hint_key_color": {
+     "type": "bool",
+     "value": false
+    },
+    "popup_hint_large": {
+     "type": "bool",
+     "value": false
+    },
+    "popup_hint_position": {
+     "type": "int",
+     "value": 0
+    },
+    "portrait_balanced_consonant_edge_danmoeum7": {
+     "type": "int",
+     "value": -20
+    },
+    "portrait_balanced_consonant_edge_danmoeum8": {
+     "type": "int",
+     "value": -10
+    },
+    "portrait_balanced_consonant_edge_dubeolsik": {
+     "type": "int",
+     "value": -10
+    },
+    "portrait_balanced_consonant_edge_english": {
+     "type": "int",
+     "value": -10
+    },
+    "portrait_balanced_consonant_edge_symbols": {
+     "type": "int",
+     "value": 0
+    },
+    "portrait_balanced_consonant_width_danmoeum7": {
+     "type": "int",
+     "value": 80
+    },
+    "portrait_balanced_consonant_width_danmoeum8": {
+     "type": "int",
+     "value": 90
+    },
+    "portrait_balanced_consonant_width_dubeolsik": {
+     "type": "int",
+     "value": 90
+    },
+    "portrait_balanced_consonant_width_english": {
+     "type": "int",
+     "value": 90
+    },
+    "portrait_balanced_consonant_width_symbols": {
+     "type": "int",
+     "value": 100
+    },
+    "portrait_balanced_vowel_edge_danmoeum7": {
+     "type": "int",
+     "value": 20
+    },
+    "portrait_balanced_vowel_edge_dubeolsik": {
+     "type": "int",
+     "value": 5
+    },
+    "portrait_balanced_vowel_edge_english": {
+     "type": "int",
+     "value": 10
+    },
+    "portrait_balanced_vowel_edge_symbols": {
+     "type": "int",
+     "value": 0
+    },
+    "portrait_balanced_vowel_width_danmoeum7": {
+     "type": "int",
+     "value": 80
+    },
+    "portrait_balanced_vowel_width_dubeolsik": {
+     "type": "int",
+     "value": 95
+    },
+    "portrait_balanced_vowel_width_english": {
+     "type": "int",
+     "value": 90
+    },
+    "portrait_balanced_vowel_width_symbols": {
+     "type": "int",
+     "value": 100
+    },
+    "portrait_split": {
+     "type": "bool",
+     "value": false
+    },
+    "portrait_split_fn_width": {
+     "type": "int",
+     "value": 100
+    },
+    "portrait_split_gap_speed": {
+     "type": "int",
+     "value": 130
+    },
+    "portrait_split_reach_column_danmoeum7": {
+     "type": "bool",
+     "value": false
+    },
+    "portrait_split_reach_column_danmoeum8": {
+     "type": "bool",
+     "value": true
+    },
+    "portrait_split_space_join": {
+     "type": "bool",
+     "value": true
+    },
+    "portrait_toolbar_follow_blocks": {
+     "type": "bool",
+     "value": true
+    },
+    "space_key_hidden": {
+     "type": "bool",
+     "value": false
+    },
+    "split_gap_speed": {
+     "type": "int",
+     "value": 130
+    },
+    "split_reach_column": {
+     "type": "bool",
+     "value": false
+    },
+    "split_reach_column_danmoeum7": {
+     "type": "bool",
+     "value": false
+    },
+    "split_space_join": {
+     "type": "bool",
+     "value": false
+    },
+    "swipe_down_consonant": {
+     "type": "bool",
+     "value": true
+    },
+    "swipe_down_vowel": {
+     "type": "bool",
+     "value": true
+    },
+    "swipe_gap_landscape_down": {
+     "type": "string",
+     "value": "none"
+    },
+    "swipe_gap_landscape_left": {
+     "type": "string",
+     "value": "one_hand_left"
+    },
+    "swipe_gap_landscape_press_long": {
+     "type": "string",
+     "value": "space_select"
+    },
+    "swipe_gap_landscape_right": {
+     "type": "string",
+     "value": "one_hand_right"
+    },
+    "swipe_gap_landscape_up": {
+     "type": "string",
+     "value": "none"
+    },
+    "swipe_gap_portrait_press_long": {
+     "type": "string",
+     "value": "space_select"
+    },
+    "swipe_gap_portrait_press_tap": {
+     "type": "string",
+     "value": "none"
+    },
+    "swipe_kb_one_up": {
+     "type": "string",
+     "value": "none"
+    },
+    "swipe_toolbar_bar_down": {
+     "type": "string",
+     "value": "cursor_move"
+    },
+    "swipe_toolbar_bar_long": {
+     "type": "string",
+     "value": "text_edit_open"
+    },
+    "swipe_toolbar_bar_up": {
+     "type": "string",
+     "value": "cursor_move"
+    },
+    "symbol_globe_key": {
+     "type": "string",
+     "value": "globe"
+    },
+    "symbols_detail": {
+     "type": "int",
+     "value": 1
+    },
+    "theme_mode": {
+     "type": "string",
+     "value": "system"
+    },
+    "tool_button_size": {
+     "type": "int",
+     "value": 90
+    },
+    "tool_emoji": {
+     "type": "bool",
+     "value": true
+    },
+    "tool_float": {
+     "type": "bool",
+     "value": false
+    },
+    "tool_hide": {
+     "type": "bool",
+     "value": false
+    },
+    "tool_image_search": {
+     "type": "bool",
+     "value": false
+    },
+    "tool_one_hand": {
+     "type": "bool",
+     "value": true
+    },
+    "tool_order": {
+     "type": "string",
+     "value": "translate,emoji,clipboard,onehand,float,voice,undo,textedit|settings,hide"
+    },
+    "tool_text_edit": {
+     "type": "bool",
+     "value": false
+    },
+    "tool_translate": {
+     "type": "bool",
+     "value": false
+    },
+    "tool_undo": {
+     "type": "bool",
+     "value": false
+    },
+    "toolbar": {
+     "type": "bool",
+     "value": true
+    },
+    "toolbar_bottom": {
+     "type": "bool",
+     "value": false
+    },
+    "toolbar_follow_blocks_land": {
+     "type": "bool",
+     "value": true
+    },
+    "toolbar_height": {
+     "type": "int",
+     "value": 90
+    },
+    "toolbar_height_land": {
+     "type": "int",
+     "value": 90
+    },
+    "voice_key": {
+     "type": "bool",
+     "value": false
+    }
+   },
+   "id": "179",
+   "github": "TechTree-Alt",
+   "url": "https://github.com/TechTree-Alt/NewSwipe/issues/179"
+  }
+ ],
+ "updated": "2026-12-04T11:53:51Z"
+}
