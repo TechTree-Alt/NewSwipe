@@ -1,7 +1,7 @@
 name: 프리셋 올리기 (Share a preset)
 description: 내 NewSwipe 프리셋을 앱의 프리셋 갤러리에 올립니다. Share your NewSwipe preset in the in-app gallery.
 title: "[프리셋] "
-labels: ["preset-submission"]
+labels: ["프리셋 제출(Preset submission)"]
 body:
   - type: markdown
     attributes:

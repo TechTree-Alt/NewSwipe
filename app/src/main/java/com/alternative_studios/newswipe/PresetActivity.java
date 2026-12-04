@@ -54,8 +54,8 @@ public final class PresetActivity extends Activity {
 
     /** 프리셋을 올리는 곳: GitHub 이슈의 프리셋 양식 (.github/ISSUE_TEMPLATE/preset.yml). */
     static final String SUBMIT_URL = "https://github.com/TechTree-Alt/NewSwipe/issues/new?template=preset.yml";
-    /** 웹 브라우저로 보는 갤러리: 승인된 프리셋 이슈 목록 (오프라인 판, 인터넷 연결 권한을 껐을 때). */
-    static final String GALLERY_WEB_URL = "https://github.com/TechTree-Alt/NewSwipe/issues?q=is%3Aissue+label%3Apreset-approved";
+    /** 웹 브라우저로 보는 갤러리: 승인된(라벨 '프리셋(Presets)') 프리셋 이슈 목록 (오프라인 판, 인터넷 연결 권한을 껐을 때). */
+    static final String GALLERY_WEB_URL = "https://github.com/TechTree-Alt/NewSwipe/issues?q=is%3Aissue%20label%3A%22%ED%94%84%EB%A6%AC%EC%85%8B%28Presets%29%22";
 
     private static final int REQ_IMPORT = 1, REQ_EXPORT = 2;
     /** 갤러리에서 한 번에 더 그리는 카드 수 (카드마다 키보드 미리보기를 그리므로 나눠 그린다). */

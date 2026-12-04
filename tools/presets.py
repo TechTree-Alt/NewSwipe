@@ -2,7 +2,7 @@
 """프리셋 갤러리 관리 (.github/workflows/presets.yml이 부른다).
 
 프리셋은 GitHub 이슈의 '프리셋 올리기' 양식으로 받는다. 이슈 본문에 든 프리셋 코드(NewSwipe-Preset:...)를
-앱(PresetCode.java)과 같은 방식으로 풀어 검사하고, 관리자가 이슈에 preset-approved 꼬리표를 달면 presets 브랜치의
+앱(PresetCode.java)과 같은 방식으로 풀어 검사하고, 관리자가 이슈에 '프리셋(Presets)' 라벨을 달면 presets 브랜치의
 gallery.json에 싣는다. 앱은 그 파일을 raw.githubusercontent.com에서 받아 갤러리로 보인다.
 
     python3 tools/presets.py check BODY_FILE
@@ -160,7 +160,7 @@ def summary(p):
         "",
         "> " + (md(p["description"]).replace("\n", "\n> ") or "(없음)"),
         "",
-        "관리자가 확인한 뒤 `preset-approved` 꼬리표를 달면 앱의 갤러리에 실립니다.",
+        "관리자가 확인한 뒤 `프리셋(Presets)` 라벨을 달면 앱의 갤러리에 실립니다.",
         "프리셋을 고치려면 이 이슈의 코드를 새 코드로 바꿔 주세요 (실린 뒤에 고치면 관리자가 다시 승인해야 반영됩니다).",
     ]
     return "\n".join(lines)

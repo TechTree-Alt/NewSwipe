@@ -2,14 +2,19 @@ name: Preset gallery
 
 # 프리셋 갤러리 (앱의 '설정 › 프리셋 › 갤러리'):
 # - 프리셋 코드가 든 이슈가 열리거나 고쳐지면 코드를 검사해 결과를 댓글로 단다.
-# - 관리자가 이슈에 'preset-approved' 꼬리표를 달면 presets 브랜치의 gallery.json에 싣고 이슈를 닫는다.
-#   'preset-removed' 꼬리표를 달면 갤러리에서 뺀다. 실린 뒤 코드를 고쳤으면 'preset-approved'를 뗐다가 다시 달면 반영된다.
-# 꼬리표는 저장소의 쓰기·분류(triage) 권한이 있는 사람만 달 수 있다. 이슈 본문은 누구나 쓰는 글이므로 실행하지 않고
+# - 관리자가 이슈에 '프리셋(Presets)' 라벨을 달면 presets 브랜치의 gallery.json에 싣고 이슈를 닫는다.
+#   '프리셋 내림(Preset removed)' 라벨을 달면 갤러리에서 뺀다. 실린 뒤 코드를 고쳤으면 '프리셋(Presets)'를 뗐다가 다시 달면 반영된다.
+# 라벨은 저장소의 쓰기·분류(triage) 권한이 있는 사람만 달 수 있다. 이슈 본문은 누구나 쓰는 글이므로 실행하지 않고
 # 파일로 넘겨 tools/presets.py가 읽기만 한다. 앱은 gallery.json을 raw.githubusercontent.com에서 받는다.
 
 on:
   issues:
     types: [opened, edited, labeled]
+
+# 라벨 이름 (저장소의 라벨과 똑같아야 한다. 아래 jobs.publish.if에도 같은 이름이 적혀 있다).
+env:
+  APPROVED: "프리셋(Presets)"
+  REMOVED: "프리셋 내림(Preset removed)"
 
 concurrency:
   group: preset-gallery
@@ -43,7 +48,7 @@ jobs:
   publish:
     if: >-
       github.event.action == 'labeled'
-      && (github.event.label.name == 'preset-approved' || github.event.label.name == 'preset-removed')
+      && (github.event.label.name == '프리셋(Presets)' || github.event.label.name == '프리셋 내림(Preset removed)')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -69,9 +74,15 @@ jobs:
           URL: ${{ github.event.issue.html_url }}
           CREATED: ${{ github.event.issue.created_at }}
         run: |
-          if [ "$LABEL" = preset-approved ]; then
+          echo "PUBLISHED=no" >> "$GITHUB_ENV"
+          if [ "$LABEL" = "$APPROVED" ]; then
             printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
-            python3 tools/presets.py publish gallery "$RUNNER_TEMP/body.md" --issue "$NUMBER" --login "$LOGIN" --url "$URL" --created "$CREATED"
+            # 코드가 없거나 잘못됐으면 싣지 않고 댓글로 알린다 (워크플로는 실패로 두지 않는다).
+            if ! python3 tools/presets.py publish gallery "$RUNNER_TEMP/body.md" --issue "$NUMBER" --login "$LOGIN" --url "$URL" --created "$CREATED" 2> "$RUNNER_TEMP/error.txt"; then
+              echo "PUBLISHED=invalid" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            echo "PUBLISHED=yes" >> "$GITHUB_ENV"
           else
             python3 tools/presets.py remove gallery --issue "$NUMBER"
           fi
@@ -89,7 +100,10 @@ jobs:
           LABEL: ${{ github.event.label.name }}
           NUMBER: ${{ github.event.issue.number }}
         run: |
-          if [ "$LABEL" = preset-approved ]; then
+          if [ "$PUBLISHED" = invalid ]; then
+            MSG="프리셋 코드를 읽지 못해 갤러리에 싣지 않았습니다: $(cat "$RUNNER_TEMP/error.txt")"
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f "body=$MSG" > /dev/null
+          elif [ "$LABEL" = "$APPROVED" ]; then
             MSG="갤러리에 실렸습니다! 앱의 '설정 › 프리셋 › 갤러리'에서 볼 수 있습니다 (몇 분 걸릴 수 있습니다). 고마워요 🎉"
             gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f "body=$MSG" > /dev/null
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$NUMBER" -f state=closed -f state_reason=completed > /dev/null
