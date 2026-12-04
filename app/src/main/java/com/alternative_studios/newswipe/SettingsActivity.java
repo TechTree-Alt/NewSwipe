@@ -1969,10 +1969,11 @@ public final class SettingsActivity extends Activity {
                 KeyboardPreview.Selection.area(KeyboardPreview.AREA_LETTERS),
                 KeyboardPreview.Selection.area(KeyboardPreview.AREA_FUNCTION),
         };
+        int[] icons = {Icons.MENU_KEYBOARD, Icons.MENU_TOOLBAR, Icons.MENU_NUMBER_ROW, Icons.MENU_LETTER_KEY, Icons.MENU_FUNCTION_KEY};
         for (int i = 0; i < rows.length; i++) {
             KeyboardPreview.Selection target = targets[i];
             if (i > 0) card.addView(divider());
-            card.addView(menuRow(-1, rows[i][0], rows[i][1], v -> onPreviewTap(target)));
+            card.addView(menuRow(icons[i], rows[i][0], rows[i][1], v -> onPreviewTap(target)));
         }
     }
 
