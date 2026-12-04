@@ -30,7 +30,7 @@ import java.io.FileOutputStream;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 프리셋 화면(목록·갤러리 카드·자세히), Metro 타일 첫 화면, 설정 메뉴 아이콘을 그려 PNG로 남긴다.
+ * 프리셋 화면(목록·갤러리 카드·자세히, Metro 피벗의 두 페이지), Metro 타일 첫 화면, 설정 메뉴 아이콘을 그려 PNG로 남긴다.
  * 갤러리는 받지 않고 보기용 프리셋 셋을 넣어 그린다. 온라인 판에서 돌린다 (갤러리 카드는 온라인 기능).
  * ./gradlew testOnlineDebugUnitTest -Probolectric --tests '*PresetScreenshotTest' → app/build/screenshots/preset_*.png
  */
@@ -58,7 +58,17 @@ public class PresetScreenshotTest {
     public void metroList() throws Exception {
         prepare(true, false);
         setGallery(sampleGallery());
-        shoot(Robolectric.buildActivity(PresetActivity.class).setup().get(), "preset_list_metro", 2.2f);
+        shoot(Robolectric.buildActivity(PresetActivity.class).setup().get(), "preset_list_metro", 1f);
+    }
+
+    /** Metro 피벗의 두 번째 페이지 (갤러리). */
+    @Test
+    public void metroGallery() throws Exception {
+        prepare(true, false);
+        setGallery(sampleGallery());
+        android.os.Bundle state = new android.os.Bundle();
+        state.putInt("pivot_page", 1);
+        shoot(Robolectric.buildActivity(PresetActivity.class).setup(state).get(), "preset_gallery_metro", 3.2f);
     }
 
     @Test

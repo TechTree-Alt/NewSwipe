@@ -18,6 +18,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -36,11 +37,12 @@ import java.util.Set;
 /**
  * 프리셋 화면 ({@link Preset}). 프리셋은 한 줄짜리 프리셋 코드({@link PresetCode})로만 주고받는다. 두 가지로 쓴다.
  * <ul>
- *   <li>목록 (설정 › 프리셋): 위에는 '프리셋 코드'(복사한 코드 열기, 내 설정을 코드로 만들기, 마지막 적용 되돌리기), 아래에는 갤러리.
+ *   <li>목록 (설정 › 프리셋): '프리셋 가져오기/내보내기'(복사한 코드 가져오기, 내 설정을 코드로 내보내기, 갤러리에 올리기,
+ *       마지막 적용 되돌리기)와 '갤러리'. Metro UI에서는 두 섹션이 피벗의 두 페이지가 된다 (다른 설정 메뉴처럼).
  *       갤러리는 온라인 기능이라 {@link Edition#online}이 있을 때만 앱 안에서 받아 카드(키보드 미리보기·이름·제작자·제작일)로
  *       보이고, 없으면(오프라인 판, 인터넷 연결 권한을 끔) 웹 브라우저로 갤러리 페이지를 연다. 갤러리에 올리기는 두 경우 모두
  *       프리셋 코드를 채운 GitHub 이슈 양식을 웹 브라우저로 연다.</li>
- *   <li>자세히 ({@link #EXTRA_PRESET}): 이름·제작자·제작일·설명(과 GitHub 링크), 한글·영어·기호 자판을 오가는 미리보기,
+ *   <li>자세히 ({@link #EXTRA_PRESET}): 이름·제작자·제작일·설명, 한글·영어·기호 자판을 오가는 미리보기,
  *       적용할 부분 고르기(미리보기가 바로 따라 바뀐다)와 적용.</li>
  * </ul>
  * 갤러리는 사용자가 '갤러리 불러오기'·'새로 고침'을 누를 때만 받는다 (화면을 열기만 해서는 인터넷을 쓰지 않는다).
@@ -71,10 +73,14 @@ public final class PresetActivity extends Activity {
 
     /** 받은 갤러리 (받기 전이면 null). 화면을 다시 만들어도 다시 받지 않게 프로세스 안에 둔다. */
     private static Preset.Gallery gallery;
-    /** 갤러리 거르기: 0 전체, 1 자판, 2 키 동작, 3 테마. */
-    private static int filter;
     private int shown;
     private LinearLayout galleryBox;
+
+    /** 목록의 두 섹션을 놓을 곳. 보통은 둘 다 list, Metro UI에서는 피벗의 두 페이지. */
+    private LinearLayout portHost, galleryHost;
+    /** Metro UI 목록의 피벗 (아니면 null). */
+    private Metro.Pivot pivot;
+    private static final String STATE_PIVOT = "pivot_page";
 
     /** 프리셋을 적용하거나 되돌린 횟수 (프로세스 안). 목록은 그린 뒤에 이것이 바뀌었으면 돌아왔을 때 다시 그린다. */
     private static int changes;
@@ -103,20 +109,70 @@ public final class PresetActivity extends Activity {
             }
         }
 
+        String title = detail != null ? displayName(detail) : L.t("프리셋", "Presets");
+        SettingsFrame frame = new SettingsFrame(this, title, getString(R.string.app_name));
+        if (detail == null && Metro.on) {
+            // Metro UI: 다른 설정 메뉴처럼 섹션마다 피벗 페이지 하나 ('가져오기/내보내기', '갤러리').
+            String[] names = {Metro.lower(L.t("가져오기/내보내기", "import/export")), Metro.lower(L.t("갤러리", "gallery"))};
+            LinearLayout[] pages = new LinearLayout[names.length];
+            ScrollView[] scrolls = new ScrollView[names.length];
+            FrameLayout pager = new FrameLayout(this);
+            for (int i = 0; i < names.length; i++) {
+                scrolls[i] = page(0x5E772001 + i);
+                pages[i] = (LinearLayout) scrolls[i].getChildAt(0);
+                pager.addView(scrolls[i], new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            setContentView(frame.wrap(pager));
+            list = portHost = pages[0];
+            galleryHost = pages[1];
+            renderList();
+            int start = savedInstanceState == null ? 0 : savedInstanceState.getInt(STATE_PIVOT, 0);
+            pivot = frame.installPivot(L.t("프리셋", "presets"), names, scrolls, Math.max(0, Math.min(names.length - 1, start)),
+                    new Metro.Pivot.Host() {
+                        @Override
+                        public boolean canPivot() {
+                            return !isFinishing() && !isDestroyed();
+                        }
+
+                        @Override
+                        public boolean usesHorizontalDrag(View v) {
+                            return false;   // 갤러리의 미리보기는 보기 전용이라 끌어도 피벗이 넘어간다
+                        }
+
+                        @Override
+                        public void onSelected(int index) {
+                        }
+                    });
+        } else {
+            ScrollView scroll = page(View.NO_ID);
+            list = portHost = galleryHost = (LinearLayout) scroll.getChildAt(0);
+            setContentView(frame.wrap(scroll));
+            if (detail != null) renderDetail();
+            else renderList();
+        }
+        renderedChanges = changes;
+    }
+
+    /** 스크롤되는 세로 목록 한 장. */
+    private ScrollView page(int id) {
         ScrollView scroll = new ScrollView(this);
         Metro.scrollIndicator(scroll);
         scroll.setBackgroundColor(colors.bg);
         scroll.setFillViewport(true);
-        list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
+        if (id != View.NO_ID) scroll.setId(id);   // 화면을 다시 만들 때 페이지마다 스크롤 위치를 복원한다
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
         int pad = Metro.pagePad(this, 16);
-        list.setPadding(pad, 0, pad, Ui.dp(this, 32));
-        scroll.addView(list);
-        String title = detail != null ? displayName(detail) : L.t("프리셋", "Presets");
-        setContentView(new SettingsFrame(this, title, getString(R.string.app_name)).wrap(scroll));
-        if (detail != null) renderDetail();
-        else renderList();
-        renderedChanges = changes;
+        content.setPadding(pad, 0, pad, Ui.dp(this, 32));
+        scroll.addView(content);
+        return scroll;
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if (pivot != null) out.putInt(STATE_PIVOT, pivot.index());
     }
 
     @Override
@@ -145,30 +201,33 @@ public final class PresetActivity extends Activity {
     // ---------------------------------------------------------------- 목록
 
     private void renderList() {
-        list.removeAllViews();
+        portHost.removeAllViews();
+        galleryHost.removeAllViews();
         TextView intro = widgets.note(L.t("프리셋은 자판 배열·크기, 키 동작(길게 누르기·밀기), 테마를 묶은 한 줄짜리 코드입니다. "
                 + "단축어, 학습한 단어, 클립보드 기록, 소리·진동, 번역 키 같은 개인 설정은 담기지 않습니다.",
                 "A preset is a one-line code that bundles your layout and size, key actions (long press and swipe) and theme. "
                 + "Personal settings such as text shortcuts, learned words, clipboard history, sound and vibration, "
                 + "and translation keys are never included."));
-        intro.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), 0, 0);
-        list.addView(intro);
+        intro.setPadding(Ui.dp(this, 4), Ui.dp(this, Metro.on ? 0 : 12), 0, 0);
+        portHost.addView(intro);
 
-        LinearLayout code = widgets.section(list, L.t("프리셋 코드", "Preset code"));
-        code.addView(iconButton(L.t("복사한 프리셋 코드 열기", "Open a copied preset code"), Icons.PASTE, v -> openCopiedCode()));
-        code.addView(iconButton(L.t("내 설정으로 프리셋 코드 만들기", "Make a preset code from my settings"), Icons.COPY,
+        LinearLayout port = group(portHost, L.t("프리셋 가져오기/내보내기", "Import & export presets"));
+        port.addView(iconButton(L.t("프리셋 가져오기", "Import a preset"), Icons.IMPORT, v -> importCode()));
+        port.addView(iconButton(L.t("내 설정으로 프리셋 내보내기", "Export my settings as a preset"), Icons.EXPORT,
                 v -> askMake(false, null)));
+        port.addView(iconButton(L.t("내 프리셋 갤러리에 올리기", "Share my preset in the gallery"), Icons.SEND,
+                v -> askMake(true, null)));
         if (Preset.canUndo(this)) {
-            code.addView(iconButton(L.t("마지막 프리셋 적용 되돌리기", "Undo the last preset"), Icons.UNDO, v -> askUndo()));
+            port.addView(iconButton(L.t("마지막 프리셋 적용 되돌리기", "Undo the last preset"), Icons.UNDO, v -> askUndo()));
         }
 
-        LinearLayout box = widgets.section(list, L.t("갤러리", "Gallery"));
+        LinearLayout box = group(galleryHost, L.t("갤러리", "Gallery"));
         Online online = Edition.online(prefs);
         if (online == null) {
             box.addView(widgets.note(L.t("다른 사람들이 올린 프리셋을 웹 브라우저로 둘러봅니다. "
-                    + "마음에 드는 프리셋의 코드를 복사한 뒤 '복사한 프리셋 코드 열기'를 누르세요.",
+                    + "마음에 드는 프리셋의 코드를 복사한 뒤 '프리셋 가져오기'를 누르세요.",
                     "Browse presets others have shared in your web browser. "
-                    + "Copy the code of a preset you like, then tap 'Open a copied preset code'.")));
+                    + "Copy the code of a preset you like, then tap 'Import a preset'.")));
             box.addView(iconButton(L.t("웹 브라우저로 갤러리 보기", "Open the gallery in a browser"), Icons.SEARCH,
                     v -> openUrl(GALLERY_WEB_URL)));
         } else if (gallery == null) {
@@ -181,13 +240,19 @@ public final class PresetActivity extends Activity {
                     : count + L.t(" · " + gallery.updated + " 업데이트", " · updated " + gallery.updated)));
             box.addView(iconButton(L.t("새로 고침", "Refresh"), Icons.REFRESH, v -> loadGallery(online)));
         }
-        box.addView(iconButton(L.t("내 프리셋 갤러리에 올리기", "Share my preset in the gallery"), Icons.SEND,
-                v -> askMake(true, null)));
 
         galleryBox = new LinearLayout(this);
         galleryBox.setOrientation(LinearLayout.VERTICAL);
-        list.addView(galleryBox, SettingsWidgets.matchWrap());
+        galleryHost.addView(galleryBox, SettingsWidgets.matchWrap());
         if (online != null && gallery != null) renderGallery(true);
+    }
+
+    /** 섹션 하나: 보통은 소제목과 카드, Metro 피벗에서는 페이지 이름이 소제목을 대신하므로 카드만. */
+    private LinearLayout group(LinearLayout host, String name) {
+        if (pivot == null && portHost == galleryHost) return widgets.section(host, name);
+        LinearLayout box = widgets.card(host);
+        if (host.getChildCount() == 1) ((LinearLayout.LayoutParams) box.getLayoutParams()).topMargin = 0;
+        return box;
     }
 
     private void loadGallery(Online online) {
@@ -202,16 +267,7 @@ public final class PresetActivity extends Activity {
         });
     }
 
-    private static String filterPart(int f) {
-        switch (f) {
-            case 1: return PresetParts.LAYOUT;
-            case 2: return PresetParts.KEYS;
-            case 3: return PresetParts.THEME;
-            default: return null;
-        }
-    }
-
-    /** 갤러리 카드들을 그린다. reset이면 처음 몇 장만 (거르기를 바꿨거나 새로 받았다). */
+    /** 갤러리 카드들을 그린다. reset이면 처음 몇 장만 (새로 받았거나 다시 그린다). */
     private void renderGallery(boolean reset) {
         galleryBox.removeAllViews();
         if (reset) shown = PAGE;
@@ -220,21 +276,7 @@ public final class PresetActivity extends Activity {
                     "There are no presets in the gallery yet. Be the first to share one!")));
             return;
         }
-        LinearLayout.LayoutParams flp = SettingsWidgets.matchWrap();
-        flp.topMargin = Ui.dp(this, 12);
-        galleryBox.addView(Ui.choiceRow(this, new String[]{L.t("전체", "All"), PresetParts.shortLabel(PresetParts.LAYOUT),
-                PresetParts.shortLabel(PresetParts.KEYS), PresetParts.shortLabel(PresetParts.THEME)}, filter,
-                colors.accent, colors.onAccent, colors.text, colors.hint, 0, i -> {
-                    filter = i;
-                    renderGallery(true);
-                }), flp);
-        String part = filterPart(filter);
-        List<Preset> items = new ArrayList<>();
-        for (Preset p : gallery.presets) if (part == null || p.has(part)) items.add(p);
-        if (items.isEmpty()) {
-            galleryBox.addView(centerNote(L.t("이 종류의 프리셋은 아직 없습니다.", "No presets of this kind yet.")));
-            return;
-        }
+        List<Preset> items = gallery.presets;
         int n = Math.min(shown, items.size());
         for (int i = 0; i < n; i++) galleryBox.addView(galleryCard(items.get(i)));
         if (n < items.size()) {
@@ -351,12 +393,6 @@ public final class PresetActivity extends Activity {
             t.setPadding(0, Ui.dp(this, 12), 0, 0);
             info.addView(t);
         }
-        if (!p.url.isEmpty()) {
-            LinearLayout.LayoutParams glp = SettingsWidgets.matchWrap();
-            glp.topMargin = Ui.dp(this, 12);
-            info.addView(widgets.button(L.t("GitHub에서 보기", "View on GitHub"), v -> openUrl(p.url)), glp);
-        }
-
         // 미리보기: 한글·영어·기호 자판을 오가고, 아래에서 고른 부분만 적용한 모습을 보인다.
         widgets.sectionHeader(list, L.t("미리보기", "Preview"));
         previewTab = L.ko() ? KeyboardPreview.TAB_KOREAN : KeyboardPreview.TAB_ENGLISH;
@@ -506,7 +542,7 @@ public final class PresetActivity extends Activity {
                     in.author, in.description, in.parts));
         };
         AppDialog.Builder b = AppTheme.accentBuilder(dc)
-                .setTitle(forGallery ? L.t("갤러리에 올리기", "Share in the gallery") : L.t("프리셋 코드 만들기", "Make a preset code"))
+                .setTitle(forGallery ? L.t("갤러리에 올리기", "Share in the gallery") : L.t("프리셋 내보내기", "Export a preset"))
                 .setView(scroll)
                 .setNegativeButton(L.t("취소", "Cancel"), null);
         if (forGallery) {
@@ -572,10 +608,10 @@ public final class PresetActivity extends Activity {
         openUrl(url);
     }
 
-    // ---------------------------------------------------------------- 코드 열기
+    // ---------------------------------------------------------------- 가져오기
 
     /** 클립보드에 프리셋 코드가 있으면 바로 열고, 없거나 읽지 못하면 붙여 넣는 창을 연다. */
-    private void openCopiedCode() {
+    private void importCode() {
         String clip = clipboardText();
         if (PresetCode.contains(clip)) {
             try {
@@ -605,11 +641,11 @@ public final class PresetActivity extends Activity {
         input.setText(text);
         box.addView(input);
         AppTheme.accentBuilder(dc)
-                .setTitle(L.t("프리셋 코드 열기", "Open a preset code"))
+                .setTitle(L.t("프리셋 가져오기", "Import a preset"))
                 .setMessage(L.t("받은 프리셋 코드(" + PresetCode.PREFIX + "로 시작하는 글)를 붙여 넣으세요. 앞뒤에 다른 글이 있어도 됩니다.",
                         "Paste the preset code you received (the text starting with " + PresetCode.PREFIX + "). Other text around it is fine."))
                 .setView(box)
-                .setPositiveButton(L.t("열기", "Open"), (d, w) -> {
+                .setPositiveButton(L.t("가져오기", "Import"), (d, w) -> {
                     String t = input.getText().toString();
                     try {
                         openDetail(Preset.fromCode(t));

@@ -72,7 +72,7 @@ public final class Icons {
     public static final int TRANSLATE = 66;
     /** 이미지 검색 (사진 틀 안의 산과 해). */
     public static final int IMAGE_SEARCH = 67;
-    /** 프리셋 (설정 값을 맞춰 둔 가로 슬라이더 셋: 손잡이가 저마다 다른 자리에 있다). */
+    /** 프리셋 (겹쳐 놓인 세 겹: 프리셋에 묶이는 자판·키 동작·테마). */
     public static final int MENU_PRESET = 68;
     /** 새로 고침 (시계 방향으로 돌아 오른쪽 위에서 끝나는 원호와 ㄱ자 화살촉). */
     public static final int REFRESH = 69;
@@ -125,9 +125,34 @@ public final class Icons {
         c.drawLine(14, 17.5f, 19, 17.5f, p);
     }
 
-    /** 프리셋 아이콘의 슬라이더 손잡이 자리 (위·가운데·아래 줄의 x). MetroIcons도 같은 자리를 쓴다. */
-    static final float[] PRESET_KNOBS = {15, 8, 13};
     private static final RectF REFRESH_ARC = new RectF(4, 4, 20, 20);
+
+    /**
+     * 프리셋 아이콘: 납작한 마름모 한 겹과 그 아래 겹친 두 겹(꺾인 선). MetroIcons도 같은 모양을 쓰고, Metro는 맨 위 겹을 꽉 채운다.
+     */
+    static void drawLayers(Canvas c, Paint p, Path path, boolean fillTop) {
+        path.reset();
+        path.moveTo(12, 3);
+        path.lineTo(21, 8);
+        path.lineTo(12, 13);
+        path.lineTo(3, 8);
+        path.close();
+        if (fillTop) {
+            Paint.Style old = p.getStyle();
+            p.setStyle(Paint.Style.FILL_AND_STROKE);
+            c.drawPath(path, p);
+            p.setStyle(old);
+            path.reset();
+        }
+        path.moveTo(3, 12);
+        path.lineTo(12, 17);
+        path.lineTo(21, 12);
+        path.moveTo(3, 16);
+        path.lineTo(12, 21);
+        path.lineTo(21, 16);
+        c.drawPath(path, p);
+        path.reset();
+    }
 
     /** 새로 고침 아이콘 (MetroIcons도 같은 모양: 선 끝·꺾인 곳만 Paint 설정대로 다르다). */
     static void drawRefresh(Canvas c, Paint p, Path path) {
@@ -537,13 +562,7 @@ public final class Icons {
                 c.drawPath(path, p);
                 break;
             case MENU_PRESET:
-                // 가로 슬라이더 셋: 선은 둥근 손잡이 앞뒤에서 끊긴다 (손잡이 속이 비어 보이게).
-                for (int i = 0; i < 3; i++) {
-                    float y = 6 + i * 6, k = PRESET_KNOBS[i];
-                    c.drawLine(3.5f, y, k - 2.4f, y, p);
-                    c.drawLine(k + 2.4f, y, 20.5f, y, p);
-                    c.drawCircle(k, y, 2.4f, p);
-                }
+                drawLayers(c, p, path, false);
                 break;
             case REFRESH:
                 // 오른쪽(0도)에서 시계 방향으로 315도 돈 원호가 오른쪽 위로 이어지고, 그 끝에 ㄱ자 화살촉 (위에서 내려와 왼쪽으로 꺾인다).

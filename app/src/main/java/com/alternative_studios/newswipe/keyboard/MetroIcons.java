@@ -290,20 +290,33 @@ final class MetroIcons {
                 c.drawPath(path, p);
                 break;
             case Icons.MENU_THEME:
-                // 테마: Windows의 '개인 설정'처럼 붓. 45도로 누운 손잡이(선), 꽉 찬 쇠테와 그 아래 뾰족한 붓털 (사이를 조금 띄운다).
-                // 세워 그린 붓을 가운데를 중심으로 돌린다 (붓끝이 왼쪽 아래).
+                // 테마: 넓적한 칠 붓 (꽉 찬 면). 붓털 끝에 V자 홈, 붓털과 쇠테 사이는 조금 띄우고, 쇠테는 어깨가 꺾여 좁은 손잡이로
+                // 이어지며 손잡이 끝에 걸이 구멍이 뚫려 있다. 세워 그린 붓(붓털이 위)을 45도 돌려 붓털이 오른쪽 위로 가게 한다.
                 c.save();
                 c.rotate(45, 12, 12);
-                c.drawLine(12, 0.5f, 12, 10.5f, p);
                 p.setStyle(Paint.Style.FILL);
-                c.drawRect(9.6f, 11, 14.4f, 14, p);
-                path.moveTo(9.6f, 15);
-                path.lineTo(14.4f, 15);
-                path.lineTo(14.4f, 18.5f);
-                path.lineTo(12, 23);
-                path.lineTo(9.6f, 18.5f);
+                path.moveTo(7, 1);             // 붓털
+                path.lineTo(10.8f, 1);
+                path.lineTo(12.4f, 3.8f);
+                path.lineTo(14, 1);
+                path.lineTo(17, 1);
+                path.lineTo(17, 9.6f);
+                path.lineTo(7, 9.6f);
                 path.close();
+                path.moveTo(7, 10.8f);         // 쇠테와 손잡이
+                path.lineTo(17, 10.8f);
+                path.lineTo(17, 13.6f);
+                path.lineTo(14.2f, 15.8f);
+                path.lineTo(14.2f, 23);
+                path.lineTo(9.8f, 23);
+                path.lineTo(9.8f, 15.8f);
+                path.lineTo(7, 13.6f);
+                path.close();
+                path.addCircle(12, 20.6f, 1.2f, Path.Direction.CW);   // 걸이 구멍 (EVEN_ODD로 뚫는다)
+                path.setFillType(Path.FillType.EVEN_ODD);
                 c.drawPath(path, p);
+                path.reset();
+                path.setFillType(Path.FillType.WINDING);
                 p.setStyle(Paint.Style.STROKE);
                 c.restore();
                 break;
@@ -362,14 +375,8 @@ final class MetroIcons {
                 }
                 break;
             case Icons.MENU_PRESET:
-                // 프리셋: 다른 모드(Icons)와 같은 가로 슬라이더 셋. 손잡이는 WP8 슬라이더처럼 꽉 찬 세로 네모이고, 선은 끊지 않는다.
-                for (int i = 0; i < 3; i++) {
-                    float y = 6 + i * 6, k = Icons.PRESET_KNOBS[i];
-                    c.drawLine(3, y, 21, y, p);
-                    p.setStyle(Paint.Style.FILL);
-                    c.drawRect(k - 1.6f, y - 3, k + 1.6f, y + 3, p);
-                    p.setStyle(Paint.Style.STROKE);
-                }
+                // 프리셋: 다른 모드(Icons)와 같은 세 겹. 뾰족하게 꺾고, 맨 위 겹은 WP 글리프처럼 꽉 채운다.
+                Icons.drawLayers(c, p, path, true);
                 break;
             case Icons.REFRESH:
                 // 새로 고침: 다른 모드와 같은 원호와 ㄱ자 화살촉 (잘린 끝, 뾰족한 꺾임).

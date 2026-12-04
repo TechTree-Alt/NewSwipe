@@ -36,7 +36,7 @@ import java.util.Set;
  *   "settings": { "key_radius": {"type": "int", "value": 12}, … }
  * }
  * </pre>
- * 갤러리의 프리셋에는 "id"(이슈 번호), "github"(올린 사람의 GitHub 아이디), "url"(이슈 주소)이 더 붙는다.
+ * 갤러리의 프리셋에는 "id"(이슈 번호)와 "github"(올린 사람의 GitHub 아이디)가 더 붙는다.
  * 모르는 부분(더 새 버전이 더한 부분)과 그 부분의 값, 어느 부분에도 들지 않는 값은 읽을 때 버린다.
  */
 final class Preset {
@@ -54,15 +54,15 @@ final class Preset {
     final String created;
     /** 만든 앱의 버전 (모르면 ""). */
     final String appVersion;
-    /** 갤러리: 올린 사람의 GitHub 아이디와 이슈 주소 (없으면 ""). */
-    final String github, url;
+    /** 갤러리: 올린 사람의 GitHub 아이디 (없으면 ""). */
+    final String github;
     /** 담은 부분 (PresetParts.ALL의 차례, 이 앱이 아는 것만). */
     final List<String> parts;
     /** 담은 값: 키 → Boolean·Integer·Long·Float·String. 모두 parts 가운데 한 부분에 든다. */
     final Map<String, Object> settings;
 
     private Preset(String id, String name, String author, String description, String created, String appVersion,
-                   String github, String url, List<String> parts, Map<String, Object> settings) {
+                   String github, List<String> parts, Map<String, Object> settings) {
         this.id = id;
         this.name = name;
         this.author = author;
@@ -70,13 +70,8 @@ final class Preset {
         this.created = created;
         this.appVersion = appVersion;
         this.github = github;
-        this.url = url;
         this.parts = Collections.unmodifiableList(parts);
         this.settings = Collections.unmodifiableMap(settings);
-    }
-
-    boolean has(String part) {
-        return parts.contains(part);
     }
 
     /** 부분 part에 든 값의 수. */
@@ -156,7 +151,7 @@ final class Preset {
         return new Preset(clip(o.optString("id", ""), 40), clip(o.optString("name", "").trim(), MAX_NAME),
                 clip(o.optString("author", "").trim(), MAX_AUTHOR), clip(o.optString("description", "").trim(), MAX_DESCRIPTION),
                 clip(o.optString("created", ""), 10), clip(o.optString("app_version", ""), 30),
-                clip(o.optString("github", ""), 40), safeUrl(o.optString("url", "")), parts, settings);
+                clip(o.optString("github", ""), 40), parts, settings);
     }
 
     /** {"type", "value"}를 값으로. 모르는 타입이나 너무 긴 글이면 null. */
@@ -177,11 +172,6 @@ final class Preset {
 
     private static String clip(String s, int max) {
         return s.length() > max ? s.substring(0, max) : s;
-    }
-
-    /** 이 저장소의 GitHub 주소만 (다른 주소는 버린다: 프리셋 창의 'GitHub에서 보기'가 연다). */
-    private static String safeUrl(String url) {
-        return url.startsWith("https://github.com/TechTree-Alt/NewSwipe/") && url.length() < 200 ? url : "";
     }
 
     /** 받은 갤러리: 프리셋들(새 것부터)과 갤러리를 마지막으로 고친 날 (yyyy-MM-dd, 모르면 ""). */
@@ -233,7 +223,7 @@ final class Preset {
         }
         String created = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
         return new Preset("", clip(name.trim(), MAX_NAME), clip(author.trim(), MAX_AUTHOR), clip(description.trim(), MAX_DESCRIPTION),
-                created, appVersion(context), "", "", ordered, settings);
+                created, appVersion(context), "", ordered, settings);
     }
 
     private static String appVersion(Context context) {
@@ -246,7 +236,7 @@ final class Preset {
     }
 
     /**
-     * JSON. gallery가 false면(코드로 내보낼 때) 갤러리에서만 쓰는 값(id·GitHub 아이디·주소)은 넣지 않고,
+     * JSON. gallery가 false면(코드로 내보낼 때) 갤러리에서만 쓰는 값(id·GitHub 아이디)은 넣지 않고,
      * true면(앱 안에서 자세히 보기 화면에 넘길 때) 함께 넣는다.
      */
     String toJson(boolean gallery) {
@@ -257,7 +247,6 @@ final class Preset {
             if (gallery) {
                 o.put("id", id);
                 o.put("github", github);
-                o.put("url", url);
             }
             o.put("name", name);
             o.put("author", author);
