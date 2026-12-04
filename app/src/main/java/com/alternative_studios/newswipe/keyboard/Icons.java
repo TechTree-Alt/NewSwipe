@@ -127,23 +127,14 @@ public final class Icons {
 
     private static final RectF REFRESH_ARC = new RectF(4, 4, 20, 20);
 
-    /**
-     * 프리셋 아이콘: 납작한 마름모 한 겹과 그 아래 겹친 두 겹(꺾인 선). MetroIcons도 같은 모양을 쓰고, Metro는 맨 위 겹을 꽉 채운다.
-     */
-    static void drawLayers(Canvas c, Paint p, Path path, boolean fillTop) {
+    /** 프리셋 아이콘: 납작한 마름모 한 겹과 그 아래 겹친 두 겹(꺾인 선). Metro는 모양을 따로 맞춰 그린다 (MetroIcons). */
+    private static void drawLayers(Canvas c, Paint p, Path path) {
         path.reset();
         path.moveTo(12, 3);
         path.lineTo(21, 8);
         path.lineTo(12, 13);
         path.lineTo(3, 8);
         path.close();
-        if (fillTop) {
-            Paint.Style old = p.getStyle();
-            p.setStyle(Paint.Style.FILL_AND_STROKE);
-            c.drawPath(path, p);
-            p.setStyle(old);
-            path.reset();
-        }
         path.moveTo(3, 12);
         path.lineTo(12, 17);
         path.lineTo(21, 12);
@@ -562,7 +553,7 @@ public final class Icons {
                 c.drawPath(path, p);
                 break;
             case MENU_PRESET:
-                drawLayers(c, p, path, false);
+                drawLayers(c, p, path);
                 break;
             case REFRESH:
                 // 오른쪽(0도)에서 시계 방향으로 315도 돈 원호가 오른쪽 위로 이어지고, 그 끝에 ㄱ자 화살촉 (위에서 내려와 왼쪽으로 꺾인다).

@@ -375,8 +375,25 @@ final class MetroIcons {
                 }
                 break;
             case Icons.MENU_PRESET:
-                // 프리셋: 다른 모드(Icons)와 같은 세 겹. 뾰족하게 꺾고, 맨 위 겹은 WP 글리프처럼 꽉 채운다.
-                Icons.drawLayers(c, p, path, true);
+                // 프리셋: 다른 모드(Icons)와 같은 세 겹. 맨 위 겹은 WP 글리프처럼 꽉 채우되 선 굵기만큼 부풀리지 않고(FILL),
+                // 아래 두 겹은 위 겹의 아랫변과 같은 기울기(5:9)로 꺾는다. 세 겹 사이의 빈틈이 같게 놓는다: 기운 선의 세로 두께는
+                // 1.9 / cos(29°) ≈ 2.17이므로 꼭짓점을 16.4와 20.4에 두면 빈틈이 모두 약 1.8이다.
+                path.moveTo(12, 3.5f);
+                path.lineTo(21, 8.5f);
+                path.lineTo(12, 13.5f);
+                path.lineTo(3, 8.5f);
+                path.close();
+                p.setStyle(Paint.Style.FILL);
+                c.drawPath(path, p);
+                p.setStyle(Paint.Style.STROKE);
+                path.reset();
+                for (float v : new float[]{16.4f, 20.4f}) {
+                    path.moveTo(3, v - 5);
+                    path.lineTo(12, v);
+                    path.lineTo(21, v - 5);
+                }
+                c.drawPath(path, p);
+                path.reset();
                 break;
             case Icons.REFRESH:
                 // 새로 고침: 다른 모드와 같은 원호와 ㄱ자 화살촉 (잘린 끝, 뾰족한 꺾임).

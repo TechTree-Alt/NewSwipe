@@ -749,6 +749,15 @@ final class KeyboardPreview extends FrameLayout {
         refresh();
     }
 
+    /**
+     * 보기 전용 미리보기는 눌린 상태를 안의 키·도구 버튼에 넘기지 않는다: 갤러리 카드처럼 미리보기를 담은 것을 누르면
+     * ViewGroup이 누를 수 없는 자식(도구 버튼)에게 눌린 상태를 내려 버튼이 눌린 것처럼 보였다.
+     */
+    @Override
+    protected void dispatchSetPressed(boolean pressed) {
+        if (!displayOnly) super.dispatchSetPressed(pressed);
+    }
+
     /** 보기 전용이면 안의 자판이 누름을 받지 않게 가로채고, 처리하지 않아 둘러싼 뷰(목록의 카드 등)가 받게 한다. */
     @Override
     public boolean onInterceptTouchEvent(MotionEvent e) {
