@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""프리셋 갤러리 관리 (.github/workflows/presets.yml이 부른다).
+"""프리셋·테마 갤러리 관리 (.github/workflows/presets.yml, themes.yml이 부른다).
 
 프리셋은 GitHub 이슈의 '프리셋 올리기' 양식으로 받는다. 이슈 본문에 든 프리셋 코드(NewSwipe-Preset:...)를
 앱(PresetCode.java)과 같은 방식으로 풀어 검사하고, 관리자가 이슈에 '프리셋(Presets)' 라벨을 달면 presets 브랜치의
@@ -11,6 +11,9 @@ gallery.json에 싣는다. 앱은 그 파일을 raw.githubusercontent.com에서 
         gallery.json에 프리셋을 더하거나 (같은 이슈면) 바꾼다.
     python3 tools/presets.py remove GALLERY_DIR --issue N
         gallery.json에서 그 이슈의 프리셋을 뺀다.
+
+    --kind theme을 붙이면 테마 갤러리(themes 브랜치의 themes.json, 앱의 '테마 › 테마 사용자화 › 테마 갤러리')로 다룬다:
+    테마 부분만 담고 내 테마(theme_custom = true)를 켠 코드만 받는다 (앱의 테마 '코드 복사'·'갤러리에 올리기'가 만드는 코드).
 
 표준 라이브러리만 쓴다. 이슈 본문은 누구나 쓰는 글이므로 실행하지 않고 읽기만 한다.
 """
@@ -31,6 +34,14 @@ MAX_KEYS, MAX_STRING = 4000, 4000
 PARTS = ("layout", "keys", "theme")
 PART_NAMES = {"layout": "자판 배열·크기", "keys": "키 동작", "theme": "테마"}
 TYPES = {"bool", "int", "long", "float", "string"}
+
+THEME_README = """# NewSwipe 테마 갤러리
+
+이 브랜치는 워크플로(.github/workflows/themes.yml)가 관리합니다. 직접 고치지 마세요.
+
+- `themes.json`: 앱의 '테마 › 테마 사용자화 › 테마 갤러리'가 받는 목록
+- 테마 올리기: https://github.com/TechTree-Alt/NewSwipe/issues/new?template=theme.yml
+"""
 
 README = """# NewSwipe 프리셋 갤러리
 
@@ -143,6 +154,39 @@ def validate(text):
     }
 
 
+def validate_theme(p):
+    """테마 갤러리에 실을 수 있는 코드인지: 테마 부분만, 내 테마를 켠 값과 내 테마 값만 남긴다."""
+    if p["parts"] != ["theme"]:
+        raise PresetError("테마만 담은 코드가 아닙니다. 앱의 '테마 사용자화'에서 테마의 '코드 복사'나 '내 테마 갤러리에 올리기'로 받은 코드를 올려 주세요.")
+    on = p["settings"].get("theme_custom")
+    if not (on and on.get("type") == "bool" and on.get("value") is True):
+        raise PresetError("내 테마가 담긴 코드가 아닙니다. 앱의 '테마 사용자화'에서 만든 테마의 코드를 올려 주세요.")
+    p["settings"] = {k: v for k, v in p["settings"].items()
+                     if k == "theme_custom" or (k.startswith("theme_c_") and v["type"] in ("int", "bool"))}
+    return p
+
+
+def theme_summary(p):
+    lines = [
+        "### 테마 확인 결과 ✅",
+        "",
+        "| 항목 | 내용 |",
+        "| --- | --- |",
+        "| 이름 | %s |" % md(p["name"]),
+        "| 만든 사람 | %s |" % (md(p["author"]) or "(비어 있음: GitHub 아이디를 씁니다)"),
+        "| 만든 날 | %s |" % (p["created"] or "(없음: 이슈를 연 날을 씁니다)"),
+        "| 앱 버전 | %s |" % (md(p["app_version"]) or "-"),
+        "",
+        "**설명**",
+        "",
+        "> " + (md(p["description"]).replace("\n", "\n> ") or "(없음)"),
+        "",
+        "관리자가 확인한 뒤 `테마(Themes)` 라벨을 달면 앱의 테마 갤러리에 실립니다.",
+        "테마를 고치려면 이 이슈의 코드를 새 코드로 바꿔 주세요 (실린 뒤에 고치면 관리자가 다시 승인해야 반영됩니다).",
+    ]
+    return "\n".join(lines)
+
+
 def summary(p):
     lines = [
         "### 프리셋 확인 결과 ✅",
@@ -182,16 +226,20 @@ def load_gallery(path):
     return {"app": "newswipe-gallery", "version": 1, "presets": []}
 
 
-def save_gallery(gallery_dir, g):
+def save_gallery(gallery_dir, g, kind="preset"):
     g["updated"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     g["presets"].sort(key=lambda x: int(x.get("id", "0") or 0), reverse=True)   # 새 것부터
-    with open(os.path.join(gallery_dir, "gallery.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(gallery_dir, gallery_file(kind)), "w", encoding="utf-8") as f:
         json.dump(g, f, ensure_ascii=False, indent=1)
         f.write("\n")
     readme = os.path.join(gallery_dir, "README.md")
     if not os.path.exists(readme):
         with open(readme, "w", encoding="utf-8") as f:
-            f.write(README)
+            f.write(THEME_README if kind == "theme" else README)
+
+
+def gallery_file(kind):
+    return "themes.json" if kind == "theme" else "gallery.json"
 
 
 def read(path):
@@ -214,23 +262,33 @@ def main(argv):
     rm = sub.add_parser("remove")
     rm.add_argument("gallery_dir")
     rm.add_argument("--issue", required=True, type=int)
+    for sp in (c, pb, rm):
+        sp.add_argument("--kind", choices=("preset", "theme"), default="preset")
     a = ap.parse_args(argv)
+    theme = a.kind == "theme"
 
     if a.cmd == "check":
         try:
-            print(summary(validate(decode(read(a.body)))))
+            p = validate(decode(read(a.body)))
+            print(theme_summary(validate_theme(p)) if theme else summary(p))
             return 0
         except PresetError as e:
+            if theme:
+                print("### 테마 확인 결과 ❌\n\n%s\n\n앱의 '테마 › 테마 사용자화'에서 테마를 길게 눌러 '코드 복사'를 누르고, "
+                      "받은 글 전체를 이슈 본문의 '테마 코드' 칸에 붙여 넣어 주세요." % e)
+                return 1
             print("### 프리셋 확인 결과 ❌\n\n%s\n\n앱의 '설정 › 프리셋 › 내 설정으로 프리셋 내보내기'에서 "
                   "'코드 복사'를 눌러 받은 글 전체를 이슈 본문의 '프리셋 코드' 칸에 붙여 넣어 주세요." % e)
             return 1
 
-    path = os.path.join(a.gallery_dir, "gallery.json")
+    path = os.path.join(a.gallery_dir, gallery_file(a.kind))
     g = load_gallery(path)
     g["presets"] = [x for x in g["presets"] if str(x.get("id")) != str(a.issue)]
     if a.cmd == "publish":
         try:
             p = validate(decode(read(a.body)))
+            if theme:
+                p = validate_theme(p)
         except PresetError as e:
             print(str(e), file=sys.stderr)
             return 1
@@ -240,7 +298,7 @@ def main(argv):
         p["github"] = a.login[:40]
         p["url"] = a.url if a.url.startswith("https://github.com/TechTree-Alt/NewSwipe/") else ""
         g["presets"].append(p)
-    save_gallery(a.gallery_dir, g)
+    save_gallery(a.gallery_dir, g, a.kind)
     return 0
 
 

@@ -77,6 +77,13 @@ public interface Online {
      */
     void getPresetGallery(Activity activity, Consumer<String> done);
 
+    /**
+     * 테마 갤러리를 GitHub에서 받아 그 내용(JSON 글, 프리셋 갤러리와 같은 꼴: {@link Preset#parseGallery})을 done에 넘긴다.
+     * 갤러리는 저장소의 themes 브랜치에 있는 themes.json이다 (테마 제출 이슈를 관리자가 승인하면 워크플로가 더한다).
+     * {@link #getPresetGallery}처럼 진행 창을 보이고, 실패·취소하면 done은 불리지 않는다.
+     */
+    void getThemeGallery(Activity activity, Consumer<String> done);
+
     /** 설정 화면이 다시 보일 때 (예: 시스템 설정에서 앱 설치를 허용하고 돌아왔을 때 받아 둔 업데이트를 이어서 설치한다). */
     default void onResume(Activity activity) {
     }

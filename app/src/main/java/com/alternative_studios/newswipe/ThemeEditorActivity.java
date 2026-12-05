@@ -21,8 +21,11 @@ import android.widget.Toast;
 
 import com.alternative_studios.newswipe.keyboard.CustomTheme;
 import com.alternative_studios.newswipe.keyboard.Icons;
+import com.alternative_studios.newswipe.keyboard.KeyShape;
+import com.alternative_studios.newswipe.keyboard.KeyShapePath;
 import com.alternative_studios.newswipe.keyboard.KeyboardTheme;
 import com.alternative_studios.newswipe.ui.Chevron;
+import com.alternative_studios.newswipe.ui.ExpressiveSwitch;
 import com.alternative_studios.newswipe.ui.Metro;
 import com.alternative_studios.newswipe.ui.ThemeArt;
 import com.alternative_studios.newswipe.ui.Ui;
@@ -77,7 +80,8 @@ public final class ThemeEditorActivity extends Activity {
     private final List<ThemeArt> starterArts = new ArrayList<>();
     private final List<CustomTheme> starterThemes = new ArrayList<>();
     private SettingsWidgets.Slider alphaSlider, borderSlider, radiusSlider, shadowSlider;
-    private TextView contrastNote, shadowNote;
+    private TextView contrastNote, shadowNote, radiusNote;
+    private View boldToggle;
     private SettingsWidgets.ValueRow nameRow;
 
     @Override
@@ -235,18 +239,12 @@ public final class ThemeEditorActivity extends Activity {
         });
     }
 
-    /** 테마를 바꾼다. full이면 목록을 다시 만들고(추천 스타일·모양 고르기처럼 여러 값이 한꺼번에 바뀔 때), 아니면 바뀐 표시만 맞춘다. */
-    private void change(CustomTheme t, boolean full) {
+    /** 테마를 바꾼다. 목록은 다시 만들지 않고 바뀐 표시만 맞춘다 (보던 자리·추천 스타일 줄의 스크롤이 그대로). */
+    private void change(CustomTheme t) {
         if (t.equals(theme)) return;
         theme = t;
         refreshPreview();
-        if (full) {
-            int y = scroll.getScrollY();
-            render();
-            scroll.post(() -> scroll.scrollTo(0, y));
-        } else {
-            sync();
-        }
+        sync();
     }
 
     // ---------------------------------------------------------------- 목록
@@ -292,42 +290,63 @@ public final class ThemeEditorActivity extends Activity {
         colorBox.addView(widgets.note(L.t("고른 색에 어울리게 바탕·키·글자 색을 한 번에 정합니다. 밝은 테마는 밝게, 어두운 테마는 어둡게 맞춥니다.",
                 "Sets the background, key and label colors to go with the color you pick. Light themes stay light, dark themes stay dark.")));
 
-        // 키 모양
+        // 키 모양: 형태(사각형·알약·타원·사다리꼴·육각형)와 채우기(채움·테두리·글자만)
         LinearLayout shape = widgets.section(list, L.t("키 모양", "Key shape"));
-        LinearLayout styles = new LinearLayout(this);
-        styles.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 4));
+        widgets.fieldHeader(shape, L.t("형태", "Shape"));
+        String[] shapeNames = {L.t("사각형", "Rectangle"), L.t("알약", "Pill"), L.t("타원", "Oval"), L.t("사다리꼴", "Trapezoid"),
+                L.t("육각형", "Hexagon")};
+        LinearLayout forms = tileRow();
+        for (int i = 0; i < KeyShape.ALL.length; i++) addTile(forms, new StyleTile(this, StyleTile.SHAPE, KeyShape.ALL[i], shapeNames[i]));
+        shape.addView(forms, SettingsWidgets.matchWrap());
+        widgets.fieldHeader(shape, L.t("채우기", "Fill"));
         String[] styleNames = {L.t("채움", "Filled"), L.t("채움+테두리", "Filled + border"), L.t("테두리만", "Outline"),
                 L.t("글자만", "Text only")};
-        for (int i = 0; i < styleNames.length; i++) {
-            StyleTile tile = new StyleTile(this, i, styleNames[i]);
-            styleTiles.add(tile);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            lp.leftMargin = lp.rightMargin = Ui.dp(this, 3);
-            styles.addView(tile.view, lp);
-        }
+        LinearLayout styles = tileRow();
+        for (int i = 0; i < styleNames.length; i++) addTile(styles, new StyleTile(this, StyleTile.FILL, i, styleNames[i]));
         shape.addView(styles, SettingsWidgets.matchWrap());
         alphaSlider = widgets.slider(L.t("키 배경 진하기", "Key background"), theme.keyAlpha, 0, 100, 5, "%",
-                v -> change(theme.withKeyAlpha(v), false));
+                v -> change(theme.withKeyAlpha(v)));
         shape.addView(alphaSlider.view);
-        borderSlider = widgets.slider(L.t("테두리 두께", "Border width"), theme.borderDp, 0, CustomTheme.MAX_BORDER, 1, "dp",
-                v -> change(theme.withBorder(v), false));
+        borderSlider = widgets.slider(L.t("테두리 두께", "Border width"), theme.borderQ, 0, CustomTheme.MAX_BORDER_Q, 1,
+                ThemeEditorActivity::borderLabel, v -> change(theme.withBorderQ(v)));
         shape.addView(borderSlider.view);
         radiusSlider = widgets.slider(L.t("모서리 곡률", "Corner radius"), theme.radiusDp, 0, CustomTheme.MAX_RADIUS, 1, "dp",
-                v -> change(theme.withRadius(v), false));
+                v -> change(theme.withRadius(v)));
         shape.addView(radiusSlider.view);
+        radiusNote = widgets.note(L.t("알약·타원은 형태가 모서리를 정합니다.", "Pill and oval shapes set their own corners."));
+        shape.addView(radiusNote);
         shadowSlider = widgets.slider(L.t("그림자", "Shadow"), theme.shadow, 0, 100, 10, "%",
-                v -> change(theme.withShadow(v), false));
+                v -> change(theme.withShadow(v)));
         shape.addView(shadowSlider.view);
-        shadowNote = widgets.note("");
+        shadowNote = widgets.note(L.t("키 배경이 없으면 그림자도 그리지 않습니다.", "Keys without a background have no shadow."));
         shape.addView(shadowNote);
-        shape.addView(widgets.toggle(L.t("굵은 글자", "Bold labels"), L.t("키 글자를 굵게 씁니다.", "Draws key labels in bold."),
-                theme.bold, on -> change(theme.withBold(on), false)));
+        boldToggle = widgets.toggle(L.t("굵은 글자", "Bold labels"), L.t("키 글자를 굵게 씁니다.", "Draws key labels in bold."),
+                theme.bold, on -> change(theme.withBold(on)));
+        shape.addView(boldToggle);
 
         // 저장
         LinearLayout end = widgets.card(list);
         ((LinearLayout.LayoutParams) end.getLayoutParams()).topMargin = Ui.dp(this, 20);
         end.addView(iconButton(L.t("저장하고 적용", "Save and apply"), Icons.DONE, v -> save()));
         sync();
+    }
+
+    private LinearLayout tileRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 6));
+        return row;
+    }
+
+    private void addTile(LinearLayout row, StyleTile tile) {
+        styleTiles.add(tile);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.leftMargin = lp.rightMargin = Ui.dp(this, 3);
+        row.addView(tile.view, lp);
+    }
+
+    /** 0.25dp 단위 테두리 두께 글자 ("0.75dp"), 0이면 '없음'. */
+    static String borderLabel(int q) {
+        return q <= 0 ? L.t("없음", "None") : CustomTheme.borderText(q);
     }
 
     private static String[] slotNames() {
@@ -376,8 +395,8 @@ public final class ThemeEditorActivity extends Activity {
         row.setOnClickListener(x -> ColorPickerDialog.show(this, label, theme.color(slot), otherColors(slot), c -> {
             CustomTheme next = theme.withColor(slot, c);
             // 테두리가 없을 때 테두리 색을 고르면 테두리를 켠다 (고른 색이 바로 보이게)
-            if (slot == CustomTheme.SLOT_BORDER && next.borderDp == 0) next = next.withBorder(1);
-            change(next, false);
+            if (slot == CustomTheme.SLOT_BORDER && next.borderQ == 0) next = next.withBorder(1);
+            change(next);
         }));
         Metro.tilt(row);
         if (slot == CustomTheme.SLOT_BORDER) borderColorRow = row;
@@ -416,7 +435,7 @@ public final class ThemeEditorActivity extends Activity {
         cell.setFocusable(true);
         cell.setContentDescription(label);
         cell.setBackground(Ui.ripple((colors.hint & 0x00FFFFFF) | 0x33000000, null, Ui.dp(this, 14)));
-        cell.setOnClickListener(v -> change(t, true));
+        cell.setOnClickListener(v -> change(t));
         Metro.tilt(cell);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -429,26 +448,31 @@ public final class ThemeEditorActivity extends Activity {
         for (int i = 0; i < CustomTheme.SLOTS; i++) {
             if (colorSwatches[i] != null) colorSwatches[i].invalidate();
             if (colorValues[i] != null) {
-                colorValues[i].setText(i == CustomTheme.SLOT_BORDER && theme.borderDp == 0
+                colorValues[i].setText(i == CustomTheme.SLOT_BORDER && theme.borderQ == 0
                         ? CustomTheme.hex(theme.color(i)) + L.t(" · 테두리 없음", " · no border")
                         : CustomTheme.hex(theme.color(i)));
             }
         }
-        if (borderColorRow != null) borderColorRow.setAlpha(theme.borderDp == 0 ? 0.6f : 1f);
+        if (borderColorRow != null) borderColorRow.setAlpha(theme.borderQ == 0 ? 0.6f : 1f);
         contrastNote.setVisibility(theme.textContrast() < CustomTheme.LOW_CONTRAST ? View.VISIBLE : View.GONE);
         for (StyleTile tile : styleTiles) tile.update();
         for (int i = 0; i < starterArts.size(); i++) {
             starterArts.get(i).set(starterThemes.get(i), "", starterThemes.get(i).equals(theme), colors.accent);
         }
         alphaSlider.set(theme.keyAlpha);
-        borderSlider.set(theme.borderDp);
+        borderSlider.set(theme.borderQ);
         radiusSlider.set(theme.radiusDp);
         shadowSlider.set(theme.shadow);
         boolean noFace = theme.keyAlpha == 0;
         shadowSlider.view.setAlpha(noFace ? 0.45f : 1f);
         setEnabledDeep(shadowSlider.view, !noFace);
-        shadowNote.setText(noFace ? L.t("키 배경이 없으면 그림자도 그리지 않습니다.", "Keys without a background have no shadow.")
-                : L.t("0%면 그림자를 그리지 않습니다.", "0% means no shadow."));
+        shadowNote.setVisibility(noFace ? View.VISIBLE : View.GONE);
+        boolean radiusOn = KeyShape.usesRadius(theme.shape);
+        radiusSlider.view.setAlpha(radiusOn ? 1f : 0.45f);
+        setEnabledDeep(radiusSlider.view, radiusOn);
+        radiusNote.setVisibility(radiusOn ? View.GONE : View.VISIBLE);
+        ExpressiveSwitch sw = SettingsWidgets.switchOf(boldToggle);
+        if (sw != null && sw.isChecked() != theme.bold) sw.setCheckedSilently(theme.bold);
         nameRow.set(name);
     }
 
@@ -488,60 +512,71 @@ public final class ThemeEditorActivity extends Activity {
 
     private void askHarmony() {
         ColorPickerDialog.show(this, L.t("기준 색", "Base color"), theme.accent, otherColors(-1),
-                c -> change(theme.harmonized(c, theme.dark()), true));
+                c -> change(theme.harmonized(c, theme.dark())));
     }
 
     // ---------------------------------------------------------------- 조각
 
-    /** 키 모양 고르기 한 칸: 그 모양의 키 하나(지금 색)와 이름. 지금 모양이면 강조색 테두리. */
+    /**
+     * 키 모양 고르기 한 칸: 그 형태나 채우기로 그린 키 하나(지금 색)와 이름. 고른 칸이면 강조색 테두리.
+     * kind가 {@link #SHAPE}면 value는 {@link KeyShape}의 형태, {@link #FILL}이면 CustomTheme.STYLE_*.
+     */
     private final class StyleTile {
-        final int style;
+        static final int SHAPE = 0, FILL = 1;
+        final int kind, value;
         final LinearLayout view;
         private final View art;
         private final TextView label;
 
-        StyleTile(Context c, int style, String name) {
-            this.style = style;
+        StyleTile(Context c, int kind, int value, String name) {
+            this.kind = kind;
+            this.value = value;
             view = new LinearLayout(c);
             view.setOrientation(LinearLayout.VERTICAL);
             view.setGravity(Gravity.CENTER_HORIZONTAL);
             art = new View(c) {
                 private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                private final android.graphics.Path path = new android.graphics.Path();
+                private final Paint.FontMetrics fm = new Paint.FontMetrics();
 
                 @Override
                 protected void onDraw(Canvas cv) {
                     float w = getWidth(), h = getHeight(), dp = Ui.dp(getContext(), 1);
-                    boolean on = theme.style() == style;
+                    boolean on = selected();
                     // 판: 테마 바탕
                     float fr = 12 * dp;
                     p.setStyle(Paint.Style.FILL);
                     p.setColor(theme.background);
                     cv.drawRoundRect(0, 0, w, h, fr, fr, p);
-                    // 키 하나: 이 모양으로
-                    CustomTheme t = theme.withStyle(style);
-                    float kw = Math.min(w * 0.56f, h * 0.9f), kh = h * 0.6f;
+                    // 키 하나: 이 형태·채우기로 (형태 칸은 글자만이어도 모양이 보이게 테두리를 그린다)
+                    CustomTheme t = preview();
+                    float kw = Math.min(w * 0.62f, h * 1.1f), kh = h * 0.62f;
                     float l = (w - kw) / 2f, top = (h - kh) / 2f;
                     float rr = Math.min(kh / 2f, t.radiusDp * dp * 0.9f);
                     if (t.keyAlpha > 0) {
                         p.setColor((t.key & 0x00FFFFFF) | (t.faceAlpha() << 24));
-                        cv.drawRoundRect(l, top, l + kw, top + kh, rr, rr, p);
+                        path.rewind();
+                        KeyShapePath.add(path, t.shape, l, top, l + kw, top + kh, rr);
+                        cv.drawPath(path, p);
                     }
-                    if (t.borderDp > 0) {
-                        float bw = Math.max(dp, t.borderDp * dp * 0.8f);
+                    if (t.borderQ > 0) {
+                        float bw = Math.max(dp, t.borderDp() * dp * 0.8f);
                         p.setStyle(Paint.Style.STROKE);
                         p.setStrokeWidth(bw);
                         p.setColor(t.borderColor);
-                        cv.drawRoundRect(l + bw / 2, top + bw / 2, l + kw - bw / 2, top + kh - bw / 2, Math.max(0, rr - bw / 2),
-                                Math.max(0, rr - bw / 2), p);
+                        path.rewind();
+                        KeyShapePath.add(path, t.shape, l + bw / 2, top + bw / 2, l + kw - bw / 2, top + kh - bw / 2,
+                                Math.max(0, rr - bw / 2));
+                        cv.drawPath(path, p);
                     }
                     p.setStyle(Paint.Style.FILL);
                     p.setColor(t.text);
                     p.setTextAlign(Paint.Align.CENTER);
-                    p.setTextSize(kh * 0.5f);
+                    p.setTextSize(kh * 0.45f);
                     p.setTypeface(t.bold ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
-                    Paint.FontMetrics fm = p.getFontMetrics();
+                    p.getFontMetrics(fm);
                     cv.drawText(L.t("가", "A"), w / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, p);
-                    // 고른 모양: 강조색 테두리
+                    // 고른 칸: 강조색 테두리
                     p.setStyle(Paint.Style.STROKE);
                     p.setStrokeWidth(on ? 2.5f * dp : dp);
                     p.setColor(on ? colors.accent : (colors.hint & 0x00FFFFFF) | 0x55000000);
@@ -550,7 +585,7 @@ public final class ThemeEditorActivity extends Activity {
                 }
             };
             art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            view.addView(art, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 56)));
+            view.addView(art, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 52)));
             label = widgets.text(name, 12, colors.text);
             label.setGravity(Gravity.CENTER);
             label.setMaxLines(2);
@@ -558,13 +593,24 @@ public final class ThemeEditorActivity extends Activity {
             view.addView(label, SettingsWidgets.matchWrap());
             view.setClickable(true);
             view.setFocusable(true);
-            view.setOnClickListener(v -> change(theme.withStyle(style), true));
+            view.setOnClickListener(v -> change(kind == SHAPE ? theme.withShape(value) : theme.withStyle(value)));
             Metro.tilt(view);
             update();
         }
 
+        boolean selected() {
+            return kind == SHAPE ? theme.shape == value : theme.style() == value;
+        }
+
+        /** 칸에 그릴 테마. */
+        CustomTheme preview() {
+            if (kind == FILL) return theme.withStyle(value);
+            CustomTheme t = theme.withShape(value);
+            return t.style() == CustomTheme.STYLE_TEXT_ONLY ? t.withStyle(CustomTheme.STYLE_OUTLINE) : t;
+        }
+
         void update() {
-            boolean on = theme.style() == style;
+            boolean on = selected();
             label.setTextColor(on ? colors.accent : colors.text);
             label.setTypeface(on ? Ui.bold(view.getContext()) : android.graphics.Typeface.DEFAULT);
             view.setContentDescription(label.getText() + (on ? L.t(", 선택됨", ", selected") : ""));

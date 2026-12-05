@@ -1211,11 +1211,17 @@ public final class KeyboardView extends View {
         if (theme.faceAlpha < 255) {
             // 내 테마의 반투명한 키: 면 아래로 그림자가 비쳐 보이지 않게 면 자리를 오려 낸다.
             facePath.rewind();
-            facePath.addRoundRect(r, radius, radius, Path.Direction.CW);
+            addFace(facePath, r.left, r.top, r.right, r.bottom, 0);
             c.clipOutPath(facePath);
         }
         // 옆으로 번진 부분이 키 가장자리 밖으로 보이지 않도록 좌우를 살짝 줄여 그린다.
-        c.drawRoundRect(r.left + dp(0.8f), r.top + dy, r.right - dp(0.8f), r.bottom + dy, radius, radius, shadowPaint);
+        if (theme.shape == KeyShape.ROUNDED) {
+            c.drawRoundRect(r.left + dp(0.8f), r.top + dy, r.right - dp(0.8f), r.bottom + dy, radius, radius, shadowPaint);
+        } else {
+            shapePath.rewind();
+            addFace(shapePath, r.left + dp(0.8f), r.top + dy, r.right - dp(0.8f), r.bottom + dy, 0);
+            c.drawPath(shapePath, shadowPaint);
+        }
         c.restore();
     }
 
@@ -1295,7 +1301,7 @@ public final class KeyboardView extends View {
     private Path notchShape(Notch n, float dx, float dy, float inset) {
         RectF f = n.face;
         Path shape = new Path();
-        shape.addRoundRect(f.left + inset + dx, f.top + dy, f.right - inset + dx, f.bottom + dy, radius, radius, Path.Direction.CW);
+        addFace(shape, f.left + inset + dx, f.top + dy, f.right - inset + dx, f.bottom + dy, 0);
         Path hole = new Path();
         for (int i = 0; i < n.holes.size(); i++) {
             Key j = n.holes.get(i);
@@ -1391,16 +1397,33 @@ public final class KeyboardView extends View {
             c.drawPath(notch.border, p);
             return;
         }
-        float rr = Math.max(0, Math.min(radius, Math.min(r.width(), r.height()) / 2f) - in);
-        c.drawRoundRect(r.left + in, r.top + in, r.right - in, r.bottom - in, rr, rr, p);
+        if (theme.shape == KeyShape.ROUNDED) {
+            float rr = Math.max(0, Math.min(radius, Math.min(r.width(), r.height()) / 2f) - in);
+            c.drawRoundRect(r.left + in, r.top + in, r.right - in, r.bottom - in, rr, rr, p);
+        } else {
+            shapePath.rewind();
+            addFace(shapePath, r.left + in, r.top + in, r.right - in, r.bottom - in, in);
+            c.drawPath(shapePath, p);
+        }
+    }
+
+    /** 형태를 그릴 때 쓰는 모양 (그릴 때마다 만들지 않게). */
+    private final Path shapePath = new Path();
+
+    /**
+     * path에 키 면 모양을 더한다: 내 테마는 고른 형태({@link KeyShape}), 다른 모드는 둥근 사각형. shrink는 면 안쪽으로 줄인 만큼 (테두리):
+     * 그만큼 곡률도 줄여 바깥 모양과 나란하게 한다.
+     */
+    private void addFace(Path path, float l, float t, float r, float b, float shrink) {
+        float rr = Math.max(0, Math.min(radius, Math.min(r - l + shrink * 2, b - t + shrink * 2) / 2f) - shrink);
+        KeyShapePath.add(path, theme.shape, l, t, r, b, rr);
     }
 
     /** 조이스틱에 파인 키의 테두리 모양: 면을 in만큼 안으로 줄이고, 파낸 원은 in만큼 키운다. */
     private Path notchBorder(Notch n, float in) {
         RectF f = n.face;
-        float rr = Math.max(0, Math.min(radius, Math.min(f.width(), f.height()) / 2f) - in);
         Path shape = new Path();
-        shape.addRoundRect(f.left + in, f.top + in, f.right - in, f.bottom - in, rr, rr, Path.Direction.CW);
+        addFace(shape, f.left + in, f.top + in, f.right - in, f.bottom - in, in);
         Path hole = new Path();
         for (int i = 0; i < n.holes.size(); i++) {
             Key j = n.holes.get(i);
@@ -1496,7 +1519,15 @@ public final class KeyboardView extends View {
             } else {
                 fill.setColor(theme.face(bg));
             }
-            if ((fill.getColor() >>> 24) > 0) c.drawRoundRect(r, radius, radius, fill);
+            if ((fill.getColor() >>> 24) > 0) {
+                if (theme.shape == KeyShape.ROUNDED) {
+                    c.drawRoundRect(r, radius, radius, fill);
+                } else {
+                    shapePath.rewind();
+                    addFace(shapePath, r.left, r.top, r.right, r.bottom, 0);
+                    c.drawPath(shapePath, fill);
+                }
+            }
             drawBorder(c, r, notch);
         } else {
             if (pressed) bg = k.type == Key.ENTER ? blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
@@ -1619,6 +1650,16 @@ public final class KeyboardView extends View {
         float y = pos <= 2 ? r.top + shift - fm.ascent + dp(2)
                 : pos >= 4 && pos <= 6 ? r.bottom + shift - fm.descent - dp(2)
                 : cy - (fm.ascent + fm.descent) / 2f;
+        if (radius > 0 || theme.shape != KeyShape.ROUNDED) {
+            // 곡률이 크거나 모서리가 깎인 형태면 모서리 쪽 힌트가 면 밖으로 나간다: 다 들어올 때까지 키 가운데 쪽으로 옮긴다.
+            float half = text.measureText(s) / 2f;
+            float tx = cx - x, ty = cy - (fm.ascent + fm.descent) / 2f - y;
+            float f = KeyShape.hintShift(theme.shape, r.width(), r.height(), radius,
+                    x - half - r.left, y + fm.ascent * 0.8f - r.top, x + half - r.left, y + fm.descent * 0.5f - r.top,
+                    tx, ty, dp(2.5f + theme.borderDp), 0.6f);   // 테두리 두께만큼 더 띄워 선에 닿지 않게
+            x += tx * f;
+            y += ty * f;
+        }
         c.drawText(s, x, y, text);
     }
 

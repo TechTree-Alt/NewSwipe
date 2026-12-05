@@ -68,6 +68,9 @@ final class MyThemesSection {
     // ---------------------------------------------------------------- 목록
 
     void build(LinearLayout box) {
+        // 카드 줄은 카드 안쪽 여백까지 조금 넓게 깔리므로 (고른 카드의 강조색 면) 여백에서 잘리지 않게
+        box.setClipToPadding(false);
+        box.setClipChildren(false);
         List<ThemeLibrary.Entry> all = lib.list();
         ThemeLibrary.Entry active = lib.active();
         if (all.isEmpty()) {
@@ -408,15 +411,28 @@ final class MyThemesSection {
                     "This code has no theme. Presets with other settings can be imported in the Presets screen"), Toast.LENGTH_LONG).show();
             return;
         }
-        if (lib.full()) {
-            Toast.makeText(a, L.t("내 테마는 " + ThemeLibrary.MAX + "개까지 저장할 수 있습니다. 쓰지 않는 테마를 지워 주세요",
-                    "You can keep up to " + ThemeLibrary.MAX + " themes. Delete some you don't use"), Toast.LENGTH_LONG).show();
-            return;
+        confirmAdd(t, p.name, p.author.isEmpty() && p.github.isEmpty() ? "" : p.byline(), p.description);
+    }
+
+    /**
+     * 받은 테마를 보여 주고 더할지 묻는다 (가져오기·갤러리). 보관함에 똑같은 테마가 있으면 더하지 않고 그 테마를 적용할지만 묻는다.
+     *
+     * @param byline 만든 사람 (없으면 "")
+     */
+    private void confirmAdd(CustomTheme t, String givenName, String byline, String description) {
+        ThemeLibrary.Entry same = null;
+        for (ThemeLibrary.Entry e : lib.list()) {
+            if (e.theme.equals(t)) {
+                same = e;
+                break;
+            }
         }
-        String base = p.name.trim().isEmpty() ? lib.nextName(L.t("가져온 테마", "Imported theme")) : ThemeLibrary.cleanName(p.name);
-        String name = lib.names().contains(base) ? lib.copyName(base) : base;
+        String base = givenName == null || givenName.trim().isEmpty() ? lib.nextName(L.t("가져온 테마", "Imported theme"))
+                : ThemeLibrary.cleanName(givenName);
+        String name = same != null ? same.name : lib.names().contains(base) ? lib.copyName(base) : base;
 
         Context dc = AppTheme.dialogContext(a);
+        AppTheme dcColors = AppTheme.of(a);
         LinearLayout box = new LinearLayout(dc);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -425,21 +441,306 @@ final class MyThemesSection {
         ThemeArt art = new ThemeArt(dc);
         art.set(t, sampleLetters(), false, colors.accent);
         box.addView(art, new LinearLayout.LayoutParams(Ui.dp(a, 220), Ui.dp(a, 140)));
-        AppTheme.accentBuilder(dc)
-                .setTitle(name)
-                .setMessage(L.t("이 테마를 내 테마에 더할까요?", "Add this theme to your themes?"))
-                .setView(box)
-                .setPositiveButton(L.t("더하고 적용", "Add and apply"), (d, w) -> {
-                    ThemeLibrary.Entry e = lib.add(name, t);
-                    if (e == null) return;
-                    lib.apply(e);
+        if (!byline.isEmpty() || (description != null && !description.isEmpty())) {
+            StringBuilder b = new StringBuilder();
+            if (!byline.isEmpty()) b.append(L.t("만든 사람: ", "By ")).append(byline);
+            if (description != null && !description.isEmpty()) {
+                if (b.length() > 0) b.append("\n\n");
+                b.append(description);
+            }
+            TextView info = new TextView(dc);
+            info.setText(b);
+            info.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            info.setTextColor(dcColors.text);
+            info.setLineSpacing(Ui.dp(a, 3), 1f);
+            info.setPadding(0, Ui.dp(a, 12), 0, 0);
+            box.addView(info, SettingsWidgets.matchWrap());
+        }
+        android.widget.ScrollView sv = new android.widget.ScrollView(dc);   // 설명이 길어도 버튼이 화면 밖으로 밀리지 않게
+        sv.addView(box);
+        AppDialog.Builder dlg = AppTheme.accentBuilder(dc).setTitle(name).setView(sv);
+        if (same != null) {
+            ThemeLibrary.Entry existing = same;
+            dlg.setMessage(L.t("이미 내 테마에 있는 테마입니다.", "This theme is already in your themes."))
+                    .setPositiveButton(L.t("적용", "Apply"), (d, w) -> {
+                        lib.apply(existing);
+                        changed.run();
+                    });
+        } else {
+            dlg.setMessage(L.t("이 테마를 내 테마에 더할까요?", "Add this theme to your themes?"))
+                    .setPositiveButton(L.t("더하고 적용", "Add and apply"), (d, w) -> {
+                        ThemeLibrary.Entry e = addOrWarn(name, t);
+                        if (e == null) return;
+                        lib.apply(e);
+                        changed.run();
+                    })
+                    .setNeutralButton(L.t("더하기만", "Just add"), (d, w) -> {
+                        if (addOrWarn(name, t) != null) changed.run();
+                    });
+        }
+        dlg.setNegativeButton(L.t("취소", "Cancel"), null).show();
+    }
+
+    /** 보관함에 더한다. 가득 찼으면 알리고 null. */
+    private ThemeLibrary.Entry addOrWarn(String name, CustomTheme t) {
+        ThemeLibrary.Entry e = lib.add(name, t);
+        if (e == null) {
+            Toast.makeText(a, L.t("내 테마는 " + ThemeLibrary.MAX + "개까지 저장할 수 있습니다. 쓰지 않는 테마를 지워 주세요",
+                    "You can keep up to " + ThemeLibrary.MAX + " themes. Delete some you don't use"), Toast.LENGTH_LONG).show();
+        }
+        return e;
+    }
+
+    // ---------------------------------------------------------------- 테마 갤러리
+
+    /** 테마 제출 양식 (GitHub 이슈, .github/ISSUE_TEMPLATE/theme.yml). */
+    static final String SUBMIT_URL = "https://github.com/TechTree-Alt/NewSwipe/issues/new?template=theme.yml";
+    /** 승인된 테마 라벨 (.github/workflows/themes.yml과 같아야 한다). */
+    static final String APPROVED_LABEL = "테마(Themes)";
+    /** 제출 양식 주소에 코드를 채워 넣는 최대 길이 (더 길면 클립보드로). */
+    private static final int MAX_PREFILL = 6000;
+    /** 한 번에 보이는 갤러리 테마 수 (더 보기를 누르면 이만큼 더). */
+    private static final int PAGE = 12;
+
+    /** 받은 갤러리 (앱이 떠 있는 동안 둔다: 화면을 다시 만들어도 다시 받지 않게). */
+    private static Preset.Gallery gallery;
+    /** 지금 보이는 갤러리 테마 수. */
+    private static int shown = PAGE;
+
+    /**
+     * 테마 갤러리: 다른 사람들이 올린 테마를 카드로 보여 주고 눌러 더한다. 인터넷 연결을 쓰지 않는 판(online이 null)은 웹 브라우저로
+     * 승인된 테마 이슈 목록을 연다. 갤러리는 누를 때만 받는다 (화면을 열기만 해서는 인터넷에 연결하지 않는다).
+     */
+    void buildGallery(LinearLayout box, Online online) {
+        box.setClipToPadding(false);
+        box.setClipChildren(false);
+        box.addView(widgets.note(L.t("다른 사람들이 만든 테마를 받아 쓰거나 내 테마를 올려 나눌 수 있습니다.",
+                "Get themes other people made, or share one of yours.")));
+        if (online == null) {
+            box.addView(widgets.button(L.t("웹 브라우저로 갤러리 보기", "Open the gallery in a browser"), v -> openUrl(webUrl())));
+            box.addView(widgets.note(L.t("올라온 테마 코드를 복사한 뒤 위의 '테마 가져오기'로 가져오세요.",
+                    "Copy a theme code there, then use 'Import a theme' above.")));
+        } else if (gallery == null) {
+            box.addView(widgets.button(L.t("갤러리 불러오기", "Load the gallery"), v -> loadGallery(online)));
+        } else {
+            List<Preset> items = galleryThemes();
+            String count = L.t("테마 " + items.size() + "개", items.size() + " themes");
+            String updated = gallery.updated.length() >= 10 ? gallery.updated.substring(0, 10) : gallery.updated;
+            box.addView(widgets.note(updated.isEmpty() ? count : count + L.t(" · " + updated + " 업데이트", " · updated " + updated)));
+            if (items.isEmpty()) {
+                box.addView(widgets.note(L.t("아직 갤러리에 테마가 없습니다. 첫 테마를 올려 주세요!",
+                        "There are no themes in the gallery yet. Be the first to share one!")));
+            }
+            int n = Math.min(items.size(), shown);
+            LinearLayout row = null;
+            for (int i = 0; i < n; i++) {
+                if (i % 2 == 0) {
+                    row = new LinearLayout(a);
+                    LinearLayout.LayoutParams rlp = SettingsWidgets.matchWrap();
+                    rlp.topMargin = Ui.dp(a, 4);
+                    rlp.leftMargin = rlp.rightMargin = -Ui.dp(a, 4);
+                    box.addView(row, rlp);
+                }
+                row.addView(galleryCard(items.get(i)), cell());
+            }
+            if (n % 2 == 1) row.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1f));
+            if (n < items.size()) {
+                box.addView(widgets.button(L.t("더 보기 (" + (items.size() - n) + "개 남음)", "Show more (" + (items.size() - n) + " left)"), v -> {
+                    shown += PAGE;
                     changed.run();
-                })
-                .setNeutralButton(L.t("더하기만", "Just add"), (d, w) -> {
-                    if (lib.add(name, t) != null) changed.run();
+                }));
+            }
+            box.addView(widgets.button(L.t("새로 고침", "Refresh"), v -> loadGallery(online)));
+        }
+        box.addView(widgets.button(L.t("내 테마 갤러리에 올리기", "Share my theme in the gallery"), v -> askShare()));
+        box.addView(widgets.note(L.t("GitHub의 테마 제출 양식이 열립니다 (GitHub 계정이 필요합니다). 관리자가 확인하면 갤러리에 실립니다.",
+                "Opens the theme submission form on GitHub (a GitHub account is needed). It appears in the gallery once a maintainer approves it.")));
+    }
+
+    /** 갤러리에서 내 테마로 읽을 수 있는 것만. */
+    private static List<Preset> galleryThemes() {
+        List<Preset> out = new java.util.ArrayList<>();
+        if (gallery == null) return out;
+        for (Preset p : gallery.presets) if (ThemeLibrary.themeOf(p.settings) != null) out.add(p);
+        return out;
+    }
+
+    static String webUrl() {
+        return "https://github.com/TechTree-Alt/NewSwipe/issues?q=" + android.net.Uri.encode("is:issue label:\"" + APPROVED_LABEL + "\"");
+    }
+
+    private void loadGallery(Online online) {
+        online.getThemeGallery(a, json -> {
+            try {
+                gallery = Preset.parseGallery(json);
+                shown = PAGE;
+            } catch (org.json.JSONException e) {
+                Toast.makeText(a, L.t("갤러리를 읽지 못했습니다", "Couldn't read the gallery"), Toast.LENGTH_LONG).show();
+                return;
+            }
+            changed.run();
+        });
+    }
+
+    /** 갤러리 카드: 작은 키보드 그림, 이름, 만든 사람. 누르면 자세히 보고 더한다. */
+    private View galleryCard(Preset p) {
+        CustomTheme t = ThemeLibrary.themeOf(p.settings);
+        LinearLayout card = new LinearLayout(a);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(a, 4);
+        card.setPadding(pad, pad, pad, Ui.dp(a, 8));
+        float r = Ui.dp(a, 16);
+        card.setBackground(Ui.ripple(Ui.tint(colors.text), null, r));
+        ThemeArt art = new ThemeArt(a);
+        art.set(t, sampleLetters(), false, colors.accent);
+        card.addView(art, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, 96)));
+        TextView name = new TextView(a);
+        name.setText(p.name);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        name.setTextColor(colors.text);
+        name.setSingleLine(true);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        name.setPadding(Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4), 0);
+        card.addView(name);
+        TextView by = new TextView(a);
+        by.setText(p.byline());
+        by.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        by.setTextColor(colors.hint);
+        by.setSingleLine(true);
+        by.setEllipsize(TextUtils.TruncateAt.END);
+        by.setPadding(Ui.dp(a, 4), 0, Ui.dp(a, 4), 0);
+        card.addView(by);
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setContentDescription(p.name + ", " + p.byline());
+        card.setOnClickListener(v -> confirmAdd(t, p.name, p.byline(), p.description));
+        Metro.tilt(card);
+        LinearLayout.LayoutParams lp = cell();
+        lp.leftMargin = lp.rightMargin = Ui.dp(a, 2);
+        card.setLayoutParams(lp);
+        return card;
+    }
+
+    /** 올릴 테마를 고른다 (보관함의 테마 목록). */
+    private void askShare() {
+        List<ThemeLibrary.Entry> all = lib.list();
+        if (all.isEmpty()) {
+            Toast.makeText(a, L.t("먼저 테마를 만들어 주세요", "Create a theme first"), Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (all.size() == 1) {
+            askShareDetails(all.get(0));
+            return;
+        }
+        Context dc = AppTheme.dialogContext(a);
+        AppTheme dcColors = AppTheme.of(a);
+        LinearLayout list = new LinearLayout(dc);
+        list.setOrientation(LinearLayout.VERTICAL);
+        AppDialog[] dialog = new AppDialog[1];
+        for (ThemeLibrary.Entry e : all) {
+            LinearLayout row = new LinearLayout(dc);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            int h = Ui.dp(a, 20);
+            row.setPadding(h, Ui.dp(a, 6), h, Ui.dp(a, 6));
+            ThemeArt art = new ThemeArt(dc);
+            art.set(e.theme, "", false, colors.accent);
+            row.addView(art, new LinearLayout.LayoutParams(Ui.dp(a, 72), Ui.dp(a, 48)));
+            TextView t = new TextView(dc);
+            t.setText(e.name);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            t.setTextColor(dcColors.text);
+            t.setPadding(Ui.dp(a, 14), 0, 0, 0);
+            row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            row.setBackground(Ui.ripple(Ui.tint(dcColors.text), null, 0));
+            row.setOnClickListener(v -> {
+                if (dialog[0] != null) dialog[0].dismiss();
+                askShareDetails(e);
+            });
+            list.addView(row, SettingsWidgets.matchWrap());
+        }
+        android.widget.ScrollView sv = new android.widget.ScrollView(dc);
+        sv.addView(list);
+        dialog[0] = AppTheme.accentBuilder(dc)
+                .setTitle(L.t("올릴 테마 고르기", "Choose a theme to share"))
+                .setView(sv)
+                .setNegativeButton(L.t("취소", "Cancel"), null)
+                .show();
+    }
+
+    /** 이름·만든 사람·설명을 적고 GitHub 제출 양식을 연다. */
+    private void askShareDetails(ThemeLibrary.Entry e) {
+        Context dc = AppTheme.dialogContext(a);
+        android.content.SharedPreferences store = a.getSharedPreferences("presets", Context.MODE_PRIVATE);   // 프리셋 화면과 같은 제작자 이름
+        LinearLayout box = new LinearLayout(dc);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(a, 20);
+        box.setPadding(pad, Ui.dp(a, 4), pad, 0);
+        EditText name = shareField(dc, L.t("테마 이름", "Theme name"), Preset.MAX_NAME, false, e.name);
+        EditText author = shareField(dc, L.t("만든 사람 (선택)", "Made by (optional)"), Preset.MAX_AUTHOR, false,
+                store.getString("author", ""));
+        EditText desc = shareField(dc, L.t("설명 (선택)", "Description (optional)"), 500, true, "");
+        box.addView(name);
+        box.addView(author);
+        box.addView(desc);
+        AppTheme.accentBuilder(dc)
+                .setTitle(L.t("갤러리에 올리기", "Share in the gallery"))
+                .setMessage(L.t("GitHub의 테마 제출 양식이 열리고 테마 코드가 채워집니다. 제출하면 관리자가 확인한 뒤 갤러리에 실립니다. "
+                                + "갤러리에는 이름·만든 사람·설명과 제출한 GitHub 아이디가 보입니다.",
+                        "The theme submission form opens on GitHub with the theme code filled in. Once a maintainer approves it, "
+                                + "it appears in the gallery with the name, author, description and your GitHub username."))
+                .setView(box)
+                .setPositiveButton(L.t("양식 열기", "Open the form"), (d, w) -> {
+                    String n = name.getText().toString().trim();
+                    String au = author.getText().toString().trim();
+                    store.edit().putString("author", au).apply();
+                    Preset p = Preset.ofTheme(a, n.isEmpty() ? e.name : n, au, desc.getText().toString(),
+                            ThemeLibrary.presetValues(e.theme));
+                    submit(p);
                 })
                 .setNegativeButton(L.t("취소", "Cancel"), null)
                 .show();
+    }
+
+    private EditText shareField(Context dc, String hint, int max, boolean multi, String text) {
+        EditText f = new EditText(dc);
+        f.setHint(hint);
+        f.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});
+        if (multi) {
+            f.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            f.setMinLines(2);
+            f.setMaxLines(5);
+            f.setGravity(Gravity.TOP | Gravity.START);
+        } else {
+            f.setSingleLine(true);
+            f.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        }
+        f.setText(text);
+        return f;
+    }
+
+    /** 코드를 채운 GitHub 제출 양식을 연다. 코드가 너무 길어 주소에 넣지 못하면 클립보드에 두고 붙여 넣게 한다. */
+    private void submit(Preset p) {
+        String code = p.toCode();
+        ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText(L.t("NewSwipe 테마", "NewSwipe theme"), code));
+        String url = SUBMIT_URL + "&title=" + android.net.Uri.encode(L.t("[테마] ", "[Theme] ") + p.name);
+        if (code.length() <= MAX_PREFILL) {
+            url += "&code=" + android.net.Uri.encode(code);
+            Toast.makeText(a, L.t("양식에 코드를 채웠습니다 (클립보드에도 복사했습니다)", "The form is filled in (the code is also copied)"),
+                    Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(a, L.t("테마 코드를 복사했습니다. 양식의 '테마 코드' 칸에 붙여 넣어 주세요",
+                    "Theme code copied. Paste it into the 'Theme code' field"), Toast.LENGTH_LONG).show();
+        }
+        openUrl(url);
+    }
+
+    private void openUrl(String url) {
+        try {
+            a.startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+        } catch (android.content.ActivityNotFoundException ex) {
+            Toast.makeText(a, L.t("웹 브라우저를 열 수 없습니다: ", "Can't open a web browser: ") + url, Toast.LENGTH_LONG).show();
+        }
     }
 
     private String clipboardText() {

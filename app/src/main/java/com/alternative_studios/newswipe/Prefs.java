@@ -2264,13 +2264,23 @@ public final class Prefs {
     /** 쓰고 있는 내 테마. 쓰지 않으면 null. 없거나 잘못된 값은 기본값으로 읽는다. */
     public CustomTheme customTheme() {
         if (!customThemeOn()) return null;
-        CustomTheme d = CustomTheme.DEFAULT;
-        return new CustomTheme(sp.getInt(CustomTheme.BACKGROUND, d.background), sp.getInt(CustomTheme.KEY, d.key),
-                sp.getInt(CustomTheme.FUNCTION, d.function), sp.getInt(CustomTheme.TEXT, d.text),
-                sp.getInt(CustomTheme.ACCENT, d.accent), sp.getInt(CustomTheme.BORDER_COLOR, d.borderColor),
-                sp.getInt(CustomTheme.KEY_ALPHA, d.keyAlpha), sp.getInt(CustomTheme.BORDER, d.borderDp),
-                sp.getInt(CustomTheme.RADIUS, d.radiusDp), sp.getInt(CustomTheme.SHADOW, d.shadow),
-                sp.getBoolean(CustomTheme.BOLD, d.bold));
+        // 설정 파일 전체를 복사하지 않고 값 이름마다 읽는다 (키보드가 자주 부른다). 타입이 다르면 없는 것으로 (기본값).
+        return CustomTheme.from(new CustomTheme.Source() {
+            @Override
+            public Integer intValue(String k) {
+                if (!sp.contains(k)) return null;
+                // SafePrefs는 타입이 다르면 기본값을 돌려준다: 저장되지 않는 값(색은 늘 불투명)을 기본값으로 주어 가려낸다.
+                int v = sp.getInt(k, Integer.MIN_VALUE);
+                return v == Integer.MIN_VALUE ? null : v;
+            }
+
+            @Override
+            public Boolean boolValue(String k) {
+                if (!sp.contains(k)) return null;
+                boolean a = sp.getBoolean(k, false), b = sp.getBoolean(k, true);
+                return a == b ? a : null;   // 기본값에 따라 달라지면 Boolean이 아니다
+            }
+        });
     }
     /** Neumorphism 모드. Nothing 모드나 내 테마가 켜져 있으면 쓰이지 않는다 (Metro가 켜져 있을 때는 부르는 쪽이 따로 거른다). */
     public boolean neumorphism() { return sp.getBoolean(NEUMORPHISM, false) && !nothing() && !customThemeOn(); }

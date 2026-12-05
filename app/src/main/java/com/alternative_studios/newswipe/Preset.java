@@ -228,6 +228,11 @@ final class Preset {
 
     /** 테마 부분만 담은 프리셋 (내 테마 내보내기: ThemeLibrary). settings 가운데 테마 부분이 아닌 값은 버린다. */
     static Preset ofTheme(Context context, String name, Map<String, Object> settings) {
+        return ofTheme(context, name, "", "", settings);
+    }
+
+    /** {@link #ofTheme}와 같되 만든 사람·설명을 담는다 (테마 갤러리에 올릴 때). */
+    static Preset ofTheme(Context context, String name, String author, String description, Map<String, Object> settings) {
         List<String> parts = new ArrayList<>();
         parts.add(PresetParts.THEME);
         Map<String, Object> values = new LinkedHashMap<>();
@@ -235,7 +240,8 @@ final class Preset {
             if (PresetParts.THEME.equals(PresetParts.partOf(e.getKey()))) values.put(e.getKey(), e.getValue());
         }
         String created = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
-        return new Preset("", clip(name.trim(), MAX_NAME), "", "", created, appVersion(context), "", parts, values);
+        return new Preset("", clip(name.trim(), MAX_NAME), clip(author.trim(), MAX_AUTHOR), clip(description.trim(), MAX_DESCRIPTION),
+                created, appVersion(context), "", parts, values);
     }
 
     private static String appVersion(Context context) {

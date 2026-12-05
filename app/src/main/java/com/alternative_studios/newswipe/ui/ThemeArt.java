@@ -9,6 +9,8 @@ import android.graphics.Typeface;
 import android.view.View;
 
 import com.alternative_studios.newswipe.keyboard.CustomTheme;
+import com.alternative_studios.newswipe.keyboard.KeyShape;
+import com.alternative_studios.newswipe.keyboard.KeyShapePath;
 
 /**
  * 내 테마({@link CustomTheme})의 작은 키보드 그림: 바탕 위에 글자 키 세 줄과 맨 아래 줄(기능키·스페이스바·강조색 엔터)을 그 테마의
@@ -30,6 +32,7 @@ public final class ThemeArt extends View {
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private final Path clip = new Path();
+    private final Path shape = new Path();
     private final Paint.FontMetrics fm = new Paint.FontMetrics();
 
     public ThemeArt(Context c) {
@@ -82,7 +85,7 @@ public final class ThemeArt extends View {
         float unit = (areaR - areaL + gap) / 7f;   // 한 줄에 키 일곱 칸
         float scale = keyH / (REAL_KEY_DP * dp);
         float radius = Math.min(keyH / 2f, t.radiusDp * dp * scale * 1.25f);
-        float bw = t.borderDp > 0 ? Math.max(0.7f * dp, t.borderDp * dp * scale * 1.3f) : 0;
+        float bw = t.borderQ > 0 ? Math.max(0.5f * dp, t.borderDp() * dp * scale * 1.3f) : 0;
         int alpha = t.faceAlpha();
         text.setTextSize(keyH * 0.5f);
         text.setColor(t.text);
@@ -125,9 +128,12 @@ public final class ThemeArt extends View {
             line.setColor(ringColor);
             float in = dp;
             c.drawRoundRect(in, in, w - in, h - in, corner, corner, line);
-            // ✓ 배지 (오른쪽 위)
+            // ✓ 배지 (오른쪽 위): 테두리와 겹치지 않게 판의 둥근 모서리 안쪽에
             float br = Math.max(7 * dp, Math.min(w, h) * 0.11f);
-            float bx = w - ring - br * 0.9f, by = ring + br * 0.9f;
+            float inset = ring + Math.max(corner * 0.3f, 2 * dp) + br;
+            float bx = w - inset, by = inset;
+            fill.setColor(theme.background);   // 배지 둘레를 바탕색으로 띄운다
+            c.drawCircle(bx, by, br + 1.5f * dp, fill);
             fill.setColor(ringColor);
             c.drawCircle(bx, by, br, fill);
             line.setStrokeWidth(Math.max(1.4f * dp, br * 0.22f));
@@ -141,32 +147,42 @@ public final class ThemeArt extends View {
                      float scale, String label) {
         if (rt <= l || b <= t) return;
         float rr = Math.min(radius, Math.min(rt - l, b - t) / 2f);
+        int form = theme.shape;
         if (theme.shadow > 0 && alpha > 0) {
             int max = theme.dark() ? 190 : 130;
             fill.setColor(Math.round(max * theme.shadow / 100f * 0.8f) << 24);
             float dy = Math.max(0.6f * dp, 1.3f * dp * scale * 1.4f);
-            c.drawRoundRect(l, t + dy, rt, b + dy, rr, rr, fill);
+            face(c, form, l, t + dy, rt, b + dy, rr, fill);
             if (alpha < 255) {
                 // 반투명한 면 아래로 그림자가 비치지 않게 바탕색을 먼저 깐다
                 fill.setColor(theme.background);
-                c.drawRoundRect(l, t, rt, b, rr, rr, fill);
+                face(c, form, l, t, rt, b, rr, fill);
             }
         }
         if (alpha > 0) {
             fill.setColor((color & 0x00FFFFFF) | (alpha << 24));
-            c.drawRoundRect(l, t, rt, b, rr, rr, fill);
+            face(c, form, l, t, rt, b, rr, fill);
         }
         if (bw > 0) {
             float in = bw / 2f;
             line.setStrokeWidth(bw);
             line.setColor(theme.borderColor);
-            float br = Math.max(0, rr - in);
-            c.drawRoundRect(l + in, t + in, rt - in, b - in, br, br, line);
+            face(c, form, l + in, t + in, rt - in, b - in, Math.max(0, rr - in), line);
         }
         if (label != null && b - t >= 12 * dp) {
             text.getFontMetrics(fm);
             c.drawText(label, (l + rt) / 2f, (t + b) / 2f - (fm.ascent + fm.descent) / 2f, text);
         }
+    }
+
+    private void face(Canvas c, int form, float l, float t, float rt, float b, float rr, Paint p) {
+        if (form == KeyShape.ROUNDED) {
+            c.drawRoundRect(l, t, rt, b, rr, rr, p);
+            return;
+        }
+        shape.rewind();
+        KeyShapePath.add(shape, form, l, t, rt, b, rr);
+        c.drawPath(shape, p);
     }
 
     private void enterMark(Canvas c, float cx, float cy, float s, int color) {

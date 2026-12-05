@@ -13,6 +13,7 @@ import android.graphics.Color;
 import android.view.View;
 
 import com.alternative_studios.newswipe.keyboard.CustomTheme;
+import com.alternative_studios.newswipe.keyboard.KeyShape;
 import com.alternative_studios.newswipe.keyboard.KeyboardTheme;
 
 import org.junit.Test;
@@ -48,7 +49,10 @@ public class CustomThemeScreenshotTest {
         prepare();
         List<CustomTheme.Starter> s = CustomTheme.starters();
         CustomTheme[] themes = {s.get(1).theme, s.get(2).theme, s.get(3).theme, s.get(4).theme, s.get(5).theme,
-                s.get(9).theme.withKeyAlpha(40).withBorder(1).withShadow(60), s.get(10).theme, s.get(12).theme.withBold(true)};
+                s.get(9).theme.withKeyAlpha(40).withBorder(1).withShadow(60), s.get(10).theme, s.get(12).theme.withBold(true),
+                s.get(1).theme.withShape(KeyShape.PILL).withBorderQ(3), s.get(5).theme.withShape(KeyShape.OVAL),
+                s.get(2).theme.withShape(KeyShape.TRAPEZOID).withShadow(50), s.get(7).theme.withShape(KeyShape.HEXAGON).withBorderQ(5),
+                s.get(3).theme.withRadius(CustomTheme.MAX_RADIUS)};
         int width = context.getResources().getDisplayMetrics().widthPixels;
         Bitmap[] parts = new Bitmap[themes.length];
         int total = 0;
@@ -91,6 +95,21 @@ public class CustomThemeScreenshotTest {
         lib.apply(used);
         Intent i = new Intent(context, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_SECTION, "theme");
         shoot(Robolectric.buildActivity(SettingsActivity.class, i).setup().get(), "custom_theme_screen", 2.4f);
+    }
+
+    /** 테마 사용자화 화면: 내 테마 + 테마 갤러리. */
+    @Test
+    public void myThemesScreen() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        prepare();
+        ThemeLibrary lib = new ThemeLibrary(new Prefs(context).raw());
+        List<CustomTheme.Starter> s = CustomTheme.starters();
+        lib.add("블랙 라인", s.get(2).theme.withShape(KeyShape.PILL));
+        ThemeLibrary.Entry used = lib.add("내 벚꽃", s.get(5).theme.withBorder(1));
+        lib.add("밤바다 유리", s.get(9).theme.withKeyAlpha(40).withBorder(1).withShape(KeyShape.HEXAGON));
+        lib.apply(used);
+        Intent i = new Intent(context, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_SECTION, SettingsActivity.MY_THEMES);
+        shoot(Robolectric.buildActivity(SettingsActivity.class, i).setup().get(), "custom_my_themes", 1.6f);
     }
 
     /** 편집 화면 (새 테마, 반투명 키). */

@@ -22,7 +22,8 @@ public class CustomThemeTest {
         assertEquals(0xFF112233, t.background);
         assertEquals(0xFFFFFFFF, t.key);
         assertEquals(100, t.keyAlpha);
-        assertEquals(CustomTheme.MAX_BORDER, t.borderDp);
+        assertEquals(CustomTheme.MAX_BORDER_Q, t.borderQ);
+        assertEquals(CustomTheme.MAX_BORDER, t.borderDp(), 0f);
         assertEquals(0, t.radiusDp);
         // 그림자는 0(없음)이거나 최소값 이상
         assertTrue(t.shadow == 0 || t.shadow >= CustomTheme.MIN_SHADOW_ON);
@@ -136,12 +137,12 @@ public class CustomThemeTest {
         CustomTheme outline = fb.withStyle(CustomTheme.STYLE_OUTLINE);
         assertEquals(CustomTheme.STYLE_OUTLINE, outline.style());
         assertEquals(0, outline.keyAlpha);
-        assertEquals(fb.borderDp, outline.borderDp);
+        assertEquals(fb.borderQ, outline.borderQ);
         assertEquals("배경이 없으면 그림자도 없다", 0, outline.shadow);
 
         CustomTheme text = outline.withStyle(CustomTheme.STYLE_TEXT_ONLY);
         assertEquals(CustomTheme.STYLE_TEXT_ONLY, text.style());
-        assertEquals(0, text.borderDp);
+        assertEquals(0, text.borderQ);
         assertEquals(0, text.keyAlpha);
 
         CustomTheme back = text.withStyle(CustomTheme.STYLE_FILLED);
@@ -167,7 +168,7 @@ public class CustomThemeTest {
         // 모양은 그대로
         CustomTheme shaped = CustomTheme.DEFAULT.withBorder(2).withRadius(15).withBold(true);
         CustomTheme h = shaped.harmonized(0xFF00897B, false);
-        assertEquals(2, h.borderDp);
+        assertEquals(2f, h.borderDp(), 0f);
         assertEquals(15, h.radiusDp);
         assertTrue(h.bold);
     }
@@ -193,5 +194,48 @@ public class CustomThemeTest {
         // 키 배경이 없어도 말풍선은 바탕과 구분된다
         assertTrue(CustomTheme.contrast(glass.popup(), glass.background) >= 1.1);
         assertNotEquals(CustomTheme.DEFAULT.key, CustomTheme.DEFAULT.keyPressed());
+    }
+
+    @Test
+    public void quarterBorders() {
+        CustomTheme t = CustomTheme.DEFAULT.withBorderQ(5);
+        assertEquals(5, t.borderQ);
+        assertEquals(1.25f, t.borderDp(), 0f);
+        assertEquals(CustomTheme.STYLE_FILLED_BORDER, t.style());
+        assertEquals(t, CustomTheme.fromValues(t.toValues()));
+        assertEquals(CustomTheme.MAX_BORDER_Q, CustomTheme.DEFAULT.withBorderQ(99).borderQ);
+        assertEquals(0, CustomTheme.DEFAULT.withBorderQ(-1).borderQ);
+        assertEquals(8, CustomTheme.DEFAULT.withBorder(2).borderQ);
+        assertEquals("0.25dp", CustomTheme.borderText(1));
+        assertEquals("0.5dp", CustomTheme.borderText(2));
+        assertEquals("0.75dp", CustomTheme.borderText(3));
+        assertEquals("1dp", CustomTheme.borderText(4));
+        assertEquals("2.25dp", CustomTheme.borderText(9));
+    }
+
+    @Test
+    public void oldBorderValuesAreReadInDp() {
+        // 예전 설정(theme_c_border, dp 단위)은 네 배로 읽는다. 새 값이 있으면 새 값을 쓴다.
+        Map<String, Object> m = new HashMap<>();
+        m.put(CustomTheme.BORDER_DP_OLD, 2);
+        assertEquals(8, CustomTheme.fromValues(m).borderQ);
+        m.put(CustomTheme.BORDER, 3);
+        assertEquals(3, CustomTheme.fromValues(m).borderQ);
+        assertFalse("새로 저장하는 값에는 예전 이름이 없다", CustomTheme.DEFAULT.toValues().containsKey(CustomTheme.BORDER_DP_OLD));
+        assertTrue(CustomTheme.isKey(CustomTheme.BORDER_DP_OLD));
+    }
+
+    @Test
+    public void shapes() {
+        for (int s : KeyShape.ALL) {
+            CustomTheme t = CustomTheme.DEFAULT.withShape(s);
+            assertEquals(s, t.shape);
+            assertEquals(t, CustomTheme.fromValues(t.toValues()));
+            // 형태를 바꿔도 다른 값은 그대로, 다른 값을 바꿔도 형태는 그대로
+            assertEquals(s, t.withStyle(CustomTheme.STYLE_OUTLINE).harmonized(0xFF00897B, true).withBorderQ(3).shape);
+        }
+        assertEquals(KeyShape.ROUNDED, CustomTheme.DEFAULT.withShape(99).shape);
+        assertEquals(KeyShape.ROUNDED, CustomTheme.DEFAULT.withShape(-1).shape);
+        assertNotEquals(CustomTheme.DEFAULT, CustomTheme.DEFAULT.withShape(KeyShape.PILL));
     }
 }

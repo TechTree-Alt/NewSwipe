@@ -90,8 +90,12 @@ public final class KeyboardTheme {
     public final CustomTheme custom;
     /** 키 면의 알파 (0~255): 내 테마의 '키 배경 진하기'. 다른 모드는 늘 255. */
     public final int faceAlpha;
-    /** 키 테두리 두께 (dp, 0이면 없음)와 색: 내 테마만. */
-    public final int borderDp, border;
+    /** 키 테두리 두께 (dp, 0이면 없음): 내 테마만. */
+    public final float borderDp;
+    /** 키 테두리 색: 내 테마만. */
+    public final int border;
+    /** 키 형태 ({@link KeyShape}): 내 테마만 고르고, 다른 모드는 늘 둥근 사각형. */
+    public final int shape;
     /** 키 글자를 굵게: 내 테마만. */
     public final boolean bold;
 
@@ -105,6 +109,7 @@ public final class KeyboardTheme {
         faceAlpha = 255;
         borderDp = 0;
         border = 0;
+        shape = KeyShape.ROUNDED;
         bold = false;
         display = dark ? 0xFFFFFFFF : 0xFF000000;
         onDisplay = dark ? 0xFF000000 : 0xFFFFFFFF;
@@ -232,8 +237,9 @@ public final class KeyboardTheme {
         active = accent;
         onActive = onAccent;
         faceAlpha = t.faceAlpha();
-        borderDp = t.borderDp;
+        borderDp = t.borderDp();
         border = t.borderColor;
+        shape = t.shape;
         bold = t.bold;
     }
 

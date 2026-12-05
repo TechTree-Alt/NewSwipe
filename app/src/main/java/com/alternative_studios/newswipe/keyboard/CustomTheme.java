@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 사용자가 직접 꾸미는 키보드 테마 (내 테마). 색 여섯 가지(바탕, 글자 키, 기능키, 키 글자, 강조, 테두리)와 키 모양(키 배경 진하기, 테두리
- * 두께, 모서리 곡률, 그림자, 굵은 글자)을 담는다. 눌린 키·힌트·말풍선 색처럼 고르지 않는 색은 고른 색에서 알아서 만든다
+ * 사용자가 직접 꾸미는 키보드 테마 (내 테마). 색 여섯 가지(바탕, 글자 키, 기능키, 키 글자, 강조, 테두리)와 키 모양(키 형태
+ * {@link KeyShape}, 키 배경 진하기, 테두리 두께, 모서리 곡률, 그림자, 굵은 글자)을 담는다. 눌린 키·힌트·말풍선 색처럼 고르지 않는 색은 고른 색에서 알아서 만든다
  * ({@link KeyboardTheme}가 쓴다).
  *
  * <p>쓰고 있는 내 테마는 설정에 {@link #PREFIX}로 시작하는 값으로 저장한다. 이 앞말은 프리셋의 테마 부분(PresetParts.THEME_PREFIX
@@ -22,8 +22,10 @@ public final class CustomTheme {
     public static final String PREFIX = "theme_c_";
     public static final String BACKGROUND = PREFIX + "bg", KEY = PREFIX + "key", FUNCTION = PREFIX + "fn",
             TEXT = PREFIX + "text", ACCENT = PREFIX + "accent", BORDER_COLOR = PREFIX + "border_color",
-            KEY_ALPHA = PREFIX + "key_alpha", BORDER = PREFIX + "border", RADIUS = PREFIX + "radius",
-            SHADOW = PREFIX + "shadow", BOLD = PREFIX + "bold";
+            KEY_ALPHA = PREFIX + "key_alpha", BORDER = PREFIX + "border_q", RADIUS = PREFIX + "radius",
+            SHADOW = PREFIX + "shadow", BOLD = PREFIX + "bold", SHAPE = PREFIX + "shape";
+    /** 예전 테두리 두께 (dp 단위). 읽을 때만 쓴다: {@link #BORDER}(0.25dp 단위)가 없으면 이 값의 네 배. */
+    static final String BORDER_DP_OLD = PREFIX + "border";
 
     /** 색 칸 (편집 화면의 차례). */
     public static final int SLOT_BACKGROUND = 0, SLOT_KEY = 1, SLOT_FUNCTION = 2, SLOT_TEXT = 3, SLOT_ACCENT = 4,
@@ -33,6 +35,8 @@ public final class CustomTheme {
 
     /** 범위. */
     public static final int MAX_BORDER = 4, MAX_RADIUS = 24, MIN_SHADOW_ON = 10;
+    /** 테두리 두께의 단위 수: 0.25dp씩, 최대 {@link #MAX_BORDER}dp. */
+    public static final int BORDER_STEPS_PER_DP = 4, MAX_BORDER_Q = MAX_BORDER * BORDER_STEPS_PER_DP;
 
     /** 키보드 바탕. */
     public final int background;
@@ -48,17 +52,27 @@ public final class CustomTheme {
     public final int borderColor;
     /** 키 배경 진하기 % (0 = 배경 없이 글자만, 100 = 꽉 찬 면). */
     public final int keyAlpha;
-    /** 키 테두리 두께 dp (0 = 없음). */
-    public final int borderDp;
+    /** 키 테두리 두께, 0.25dp 단위 (0 = 없음, 4 = 1dp). dp로는 {@link #borderDp()}. */
+    public final int borderQ;
     /** 키 모서리 곡률 dp. */
     public final int radiusDp;
     /** 키 그림자 세기 % (0 = 없음, 아니면 10~100). */
     public final int shadow;
     /** 키 글자를 굵게. */
     public final boolean bold;
+    /** 키 형태 ({@link KeyShape#ROUNDED} 등). */
+    public final int shape;
 
+    /** 테두리 두께를 dp로 주는 짧은 꼴 (형태는 둥근 사각형): 추천 스타일과 시험에서 쓴다. */
     public CustomTheme(int background, int key, int function, int text, int accent, int borderColor, int keyAlpha,
                        int borderDp, int radiusDp, int shadow, boolean bold) {
+        this(background, key, function, text, accent, borderColor, keyAlpha, borderDp * BORDER_STEPS_PER_DP, radiusDp, shadow,
+                bold, KeyShape.ROUNDED);
+    }
+
+    /** @param borderQ 테두리 두께 (0.25dp 단위) */
+    public CustomTheme(int background, int key, int function, int text, int accent, int borderColor, int keyAlpha,
+                       int borderQ, int radiusDp, int shadow, boolean bold, int shape) {
         this.background = opaque(background);
         this.key = opaque(key);
         this.function = opaque(function);
@@ -66,11 +80,29 @@ public final class CustomTheme {
         this.accent = opaque(accent);
         this.borderColor = opaque(borderColor);
         this.keyAlpha = clamp(keyAlpha, 0, 100);
-        this.borderDp = clamp(borderDp, 0, MAX_BORDER);
+        this.borderQ = clamp(borderQ, 0, MAX_BORDER_Q);
         this.radiusDp = clamp(radiusDp, 0, MAX_RADIUS);
         int s = clamp(shadow, 0, 100);
         this.shadow = s == 0 ? 0 : Math.max(MIN_SHADOW_ON, s);
         this.bold = bold;
+        this.shape = KeyShape.valid(shape) ? shape : KeyShape.ROUNDED;
+    }
+
+    /** 0.25dp 단위 두께를 "1.25dp"처럼 (끝의 0은 뺀다). */
+    public static String borderText(int q) {
+        int whole = q / BORDER_STEPS_PER_DP, frac = q % BORDER_STEPS_PER_DP * (100 / BORDER_STEPS_PER_DP);
+        String f = frac == 0 ? "" : frac % 10 == 0 ? "." + frac / 10 : "." + frac;
+        return whole + f + "dp";
+    }
+
+    /** 테두리 두께 dp (0 = 없음). */
+    public float borderDp() {
+        return borderQ / (float) BORDER_STEPS_PER_DP;
+    }
+
+    /** 모든 값을 정해 새 테마 (바꾸기 메서드가 쓴다). */
+    private CustomTheme copy(int bg, int k, int fn, int tx, int ac, int bc, int alpha, int bq, int rad, int sh, boolean b, int shp) {
+        return new CustomTheme(bg, k, fn, tx, ac, bc, alpha, bq, rad, sh, b, shp);
     }
 
     /** 처음 만드는 테마의 기본 모양: NewSwipe 기본 모드(라이트)와 같은 색, 꽉 찬 키, 테두리 없음. */
@@ -92,29 +124,39 @@ public final class CustomTheme {
     }
 
     public CustomTheme withColor(int slot, int c) {
-        return new CustomTheme(slot == SLOT_BACKGROUND ? c : background, slot == SLOT_KEY ? c : key,
+        return copy(slot == SLOT_BACKGROUND ? c : background, slot == SLOT_KEY ? c : key,
                 slot == SLOT_FUNCTION ? c : function, slot == SLOT_TEXT ? c : text, slot == SLOT_ACCENT ? c : accent,
-                slot == SLOT_BORDER ? c : borderColor, keyAlpha, borderDp, radiusDp, shadow, bold);
+                slot == SLOT_BORDER ? c : borderColor, keyAlpha, borderQ, radiusDp, shadow, bold, shape);
     }
 
     public CustomTheme withKeyAlpha(int v) {
-        return new CustomTheme(background, key, function, text, accent, borderColor, v, borderDp, radiusDp, shadow, bold);
+        return copy(background, key, function, text, accent, borderColor, v, borderQ, radiusDp, shadow, bold, shape);
     }
 
+    /** 테두리 두께를 dp로. */
     public CustomTheme withBorder(int dp) {
-        return new CustomTheme(background, key, function, text, accent, borderColor, keyAlpha, dp, radiusDp, shadow, bold);
+        return withBorderQ(dp * BORDER_STEPS_PER_DP);
+    }
+
+    /** 테두리 두께를 0.25dp 단위로. */
+    public CustomTheme withBorderQ(int q) {
+        return copy(background, key, function, text, accent, borderColor, keyAlpha, q, radiusDp, shadow, bold, shape);
     }
 
     public CustomTheme withRadius(int dp) {
-        return new CustomTheme(background, key, function, text, accent, borderColor, keyAlpha, borderDp, dp, shadow, bold);
+        return copy(background, key, function, text, accent, borderColor, keyAlpha, borderQ, dp, shadow, bold, shape);
     }
 
     public CustomTheme withShadow(int v) {
-        return new CustomTheme(background, key, function, text, accent, borderColor, keyAlpha, borderDp, radiusDp, v, bold);
+        return copy(background, key, function, text, accent, borderColor, keyAlpha, borderQ, radiusDp, v, bold, shape);
     }
 
     public CustomTheme withBold(boolean b) {
-        return new CustomTheme(background, key, function, text, accent, borderColor, keyAlpha, borderDp, radiusDp, shadow, b);
+        return copy(background, key, function, text, accent, borderColor, keyAlpha, borderQ, radiusDp, shadow, b, shape);
+    }
+
+    public CustomTheme withShape(int s) {
+        return copy(background, key, function, text, accent, borderColor, keyAlpha, borderQ, radiusDp, shadow, bold, s);
     }
 
     /** 키 모양 (편집 화면의 네 가지 고르기): 꽉 찬 면, 면 + 테두리, 테두리만, 글자만. */
@@ -122,8 +164,8 @@ public final class CustomTheme {
 
     /** 지금 값이 어느 키 모양에 드는지. */
     public int style() {
-        if (keyAlpha > 0) return borderDp > 0 ? STYLE_FILLED_BORDER : STYLE_FILLED;
-        return borderDp > 0 ? STYLE_OUTLINE : STYLE_TEXT_ONLY;
+        if (keyAlpha > 0) return borderQ > 0 ? STYLE_FILLED_BORDER : STYLE_FILLED;
+        return borderQ > 0 ? STYLE_OUTLINE : STYLE_TEXT_ONLY;
     }
 
     /**
@@ -134,12 +176,12 @@ public final class CustomTheme {
         boolean face = style == STYLE_FILLED || style == STYLE_FILLED_BORDER;
         boolean line = style == STYLE_FILLED_BORDER || style == STYLE_OUTLINE;
         int alpha = face ? (keyAlpha > 0 ? keyAlpha : 100) : 0;
-        int border = line ? (borderDp > 0 ? borderDp : 1) : 0;
+        int border = line ? (borderQ > 0 ? borderQ : BORDER_STEPS_PER_DP) : 0;
         int bc = borderColor;
-        if (line && borderDp == 0 && (contrast(bc, background) < 1.6 || (face && contrast(bc, key) < 1.3))) {
+        if (line && borderQ == 0 && (contrast(bc, background) < 1.6 || (face && contrast(bc, key) < 1.3))) {
             bc = blend(text, face ? key : background, face ? 0.55f : 0.25f);
         }
-        return new CustomTheme(background, key, function, text, accent, bc, alpha, border, radiusDp, face ? shadow : 0, bold);
+        return copy(background, key, function, text, accent, bc, alpha, border, radiusDp, face ? shadow : 0, bold, shape);
     }
 
     // ---------------------------------------------------------------- 만들어 쓰는 색
@@ -178,7 +220,7 @@ public final class CustomTheme {
 
     /** 말풍선 테두리·구분선. 키 테두리가 있으면 그 색, 없으면 바탕과 글자 사이의 옅은 색. */
     public int divider() {
-        return borderDp > 0 ? borderColor : blend(background, text, 0.18f);
+        return borderQ > 0 ? borderColor : blend(background, text, 0.18f);
     }
 
     /** 강조색 위의 글자: 흰색과 짙은 회색 가운데 대비가 큰 쪽. */
@@ -224,7 +266,7 @@ public final class CustomTheme {
             ac = luminance(base) > 0.75 ? blend(base, 0xFF000000, 0.3f) : base;
             bc = fromHsv(h, s * 0.25f, 0.72f);
         }
-        return new CustomTheme(bg, k, fn, tx, ac, bc, keyAlpha, borderDp, radiusDp, shadow, bold);
+        return copy(bg, k, fn, tx, ac, bc, keyAlpha, borderQ, radiusDp, shadow, bold, shape);
     }
 
     // ---------------------------------------------------------------- 추천 스타일
@@ -290,20 +332,52 @@ public final class CustomTheme {
         Map<String, Object> m = new LinkedHashMap<>();
         for (int i = 0; i < SLOTS; i++) m.put(SLOT_KEYS[i], color(i));
         m.put(KEY_ALPHA, keyAlpha);
-        m.put(BORDER, borderDp);
+        m.put(BORDER, borderQ);
         m.put(RADIUS, radiusDp);
         m.put(SHADOW, shadow);
         m.put(BOLD, bold);
+        m.put(SHAPE, shape);
         return m;
+    }
+
+    /** 값을 읽어 오는 곳 (설정 파일이나 값 묶음). 없거나 타입이 다르면 null. */
+    public interface Source {
+        Integer intValue(String key);
+
+        Boolean boolValue(String key);
     }
 
     /** 설정 값에서 읽는다. 없거나 타입이 다른 값은 기본값, 범위를 벗어난 값은 가장 가까운 값으로. */
     public static CustomTheme fromValues(Map<String, ?> m) {
+        return from(new Source() {
+            @Override
+            public Integer intValue(String k) {
+                Object v = m.get(k);
+                if (v instanceof Integer) return (Integer) v;
+                if (v instanceof Long) return (int) (long) (Long) v;
+                return null;
+            }
+
+            @Override
+            public Boolean boolValue(String k) {
+                Object v = m.get(k);
+                return v instanceof Boolean ? (Boolean) v : null;
+            }
+        });
+    }
+
+    /** {@link #fromValues}와 같되 어디서든 값을 읽는다 (Prefs는 설정 파일 전체를 복사하지 않고 읽는다). */
+    public static CustomTheme from(Source src) {
         CustomTheme d = DEFAULT;
-        return new CustomTheme(intOf(m, BACKGROUND, d.background), intOf(m, KEY, d.key), intOf(m, FUNCTION, d.function),
-                intOf(m, TEXT, d.text), intOf(m, ACCENT, d.accent), intOf(m, BORDER_COLOR, d.borderColor),
-                intOf(m, KEY_ALPHA, d.keyAlpha), intOf(m, BORDER, d.borderDp), intOf(m, RADIUS, d.radiusDp),
-                intOf(m, SHADOW, d.shadow), boolOf(m, BOLD, d.bold));
+        Integer bq = src.intValue(BORDER);
+        if (bq == null) {
+            Integer old = src.intValue(BORDER_DP_OLD);
+            bq = old != null ? old * BORDER_STEPS_PER_DP : d.borderQ;
+        }
+        return new CustomTheme(intOf(src, BACKGROUND, d.background), intOf(src, KEY, d.key), intOf(src, FUNCTION, d.function),
+                intOf(src, TEXT, d.text), intOf(src, ACCENT, d.accent), intOf(src, BORDER_COLOR, d.borderColor),
+                intOf(src, KEY_ALPHA, d.keyAlpha), bq, intOf(src, RADIUS, d.radiusDp), intOf(src, SHADOW, d.shadow),
+                boolOf(src, BOLD, d.bold), intOf(src, SHAPE, d.shape));
     }
 
     /** 이 테마가 쓰는 값 이름인지. */
@@ -311,16 +385,14 @@ public final class CustomTheme {
         return k != null && k.startsWith(PREFIX);
     }
 
-    private static int intOf(Map<String, ?> m, String k, int def) {
-        Object v = m.get(k);
-        if (v instanceof Integer) return (Integer) v;
-        if (v instanceof Long) return (int) (long) (Long) v;
-        return def;
+    private static int intOf(Source s, String k, int def) {
+        Integer v = s.intValue(k);
+        return v != null ? v : def;
     }
 
-    private static boolean boolOf(Map<String, ?> m, String k, boolean def) {
-        Object v = m.get(k);
-        return v instanceof Boolean ? (Boolean) v : def;
+    private static boolean boolOf(Source s, String k, boolean def) {
+        Boolean v = s.boolValue(k);
+        return v != null ? v : def;
     }
 
     @Override
@@ -328,8 +400,8 @@ public final class CustomTheme {
         if (!(o instanceof CustomTheme)) return false;
         CustomTheme t = (CustomTheme) o;
         return background == t.background && key == t.key && function == t.function && text == t.text
-                && accent == t.accent && borderColor == t.borderColor && keyAlpha == t.keyAlpha && borderDp == t.borderDp
-                && radiusDp == t.radiusDp && shadow == t.shadow && bold == t.bold;
+                && accent == t.accent && borderColor == t.borderColor && keyAlpha == t.keyAlpha && borderQ == t.borderQ
+                && radiusDp == t.radiusDp && shadow == t.shadow && bold == t.bold && shape == t.shape;
     }
 
     @Override
@@ -341,9 +413,10 @@ public final class CustomTheme {
         h = h * 31 + accent;
         h = h * 31 + borderColor;
         h = h * 31 + keyAlpha;
-        h = h * 31 + borderDp;
+        h = h * 31 + borderQ;
         h = h * 31 + radiusDp;
         h = h * 31 + shadow;
+        h = h * 31 + shape;
         return h * 31 + (bold ? 1 : 0);
     }
 
