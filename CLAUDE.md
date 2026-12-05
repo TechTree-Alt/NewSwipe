@@ -14,6 +14,10 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
 - **Robolectric이 테스트 도중 jar를 직접 받게 하지 않는다.** `robolectric.offline`을 끄거나, `@Config(sdk = ...)`로
   SDK 36이 아닌 SDK를 고르거나, Robolectric 버전을 바꾸면서 `robolectric-android-all`을 맞추지 않는 일은 하지 않는다.
   그러면 Robolectric이 jar를 직접 받으려 하고, Maven Central의 IP별 한도(429, 몇 시간 대기)에 걸려 멈춘다.
+- **Robolectric과 그 의존성은 Google의 Maven Central 미러(`maven-central.storage-download.googleapis.com/maven2`)에서 받는다.**
+  `settings.gradle.kts`가 `org.robolectric`은 이 미러에서만, 딸려 오는 다른 라이브러리(guava 등)도 이 미러에서 먼저 받게 해 둔다.
+  이 미러 설정을 지우거나 `mavenCentral()` 뒤로 옮기지 않는다. 새 저장소를 더할 때도 이 미러보다 앞에 두지 않는다.
+  그래도 `repo.maven.apache.org`에서 받다가 429가 나면, 그 의존성도 미러에서 받도록 `settings.gradle.kts`를 고친다.
 - **막힌 다운로드를 하염없이 기다리지 않는다.** Gradle·SDK·Maven 다운로드가 실패하거나 진행 없이 멈추면(프록시 403,
   429, 연결 끊김, 타임아웃) 재시도는 한 번까지만 하고, 그래도 안 되면 멈춘 뒤 무엇이 막혔는지 사용자에게 알린다.
   오래 걸리는 명령에는 `timeout`을 걸고, 백그라운드로 돌렸다면 끝없이 폴링하지 않는다.

@@ -76,6 +76,8 @@ public final class Icons {
     public static final int MENU_PRESET = 68;
     /** 새로 고침 (시계 방향으로 돌아 오른쪽 위에서 끝나는 원호와 ㄱ자 화살촉). */
     public static final int REFRESH = 69;
+    /** 키보드 사용자화 목록의 영역 아이콘: 도구 막대(버튼 셋이 든 긴 띠), 숫자 줄(123), 글자 키(ㄱ/A 키), 기능키(엔터 키). */
+    public static final int MENU_TOOLBAR = 70, MENU_NUMBER_ROW = 71, MENU_LETTER_KEY = 72, MENU_FUNCTION_KEY = 73;
     /** 위쪽을 향한 겹친 꺾쇠 (돌리기 전의 모양). 패키지 밖에서 쓰지 않는다 (MetroIcons도 그린다). */
     static final int WORD_UP = 1001;
 
@@ -168,6 +170,23 @@ public final class Icons {
         path.lineTo(20.5f, 17.5f);
         c.drawPath(path, p);
         c.drawCircle(15.5f, 9.3f, 1.4f, p);
+    }
+
+    /** 아이콘 칸 안에 굵은 글자 text를 (cx, cy) 가운데에 크기 size(24칸 기준)로 채워 쓴다. Paint의 글자 설정은 되돌려 둔다. */
+    private static void drawLabel(Canvas c, Paint p, String text, float cx, float cy, float size) {
+        float oldSize = p.getTextSize();
+        Paint.Align oldAlign = p.getTextAlign();
+        android.graphics.Typeface oldFace = p.getTypeface();
+        p.setStyle(Paint.Style.FILL);
+        p.setTextSize(size);
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        Paint.FontMetrics fm = p.getFontMetrics();
+        c.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2f, p);
+        p.setTextSize(oldSize);
+        p.setTextAlign(oldAlign);
+        p.setTypeface(oldFace);
+        p.setStyle(Paint.Style.STROKE);
     }
 
     /** 톱니바퀴 아이콘의 점: 가운데(12, 12)에서 반지름 r, 위쪽(12시)에서 시계 방향으로 deg도. */
@@ -399,6 +418,60 @@ public final class Icons {
                 for (int i = 0; i < 4; i++) c.drawCircle(7.1f + i * 3.25f, 12, 0.9f, p);     // 가운뎃줄 키 (반 칸 어긋나게)
                 p.setStyle(Paint.Style.STROKE);
                 c.drawLine(8, 15.3f, 16, 15.3f, p);                                          // 스페이스바
+                break;
+            case MENU_TOOLBAR:
+                // 긴 띠(도구 막대) 안에 버튼 셋
+                oval.set(2, 7.5f, 22, 16.5f);
+                c.drawRoundRect(oval, 2.5f, 2.5f, p);
+                p.setStyle(Paint.Style.FILL);
+                for (int i = 0; i < 3; i++) c.drawCircle(7 + i * 5, 12, 1.4f, p);
+                p.setStyle(Paint.Style.STROKE);
+                break;
+            case MENU_NUMBER_ROW:
+                // 1·2·3을 다른 아이콘과 같은 굵기의 선으로 그린다 (글꼴 글자는 얇아 보인다)
+                path.moveTo(3.4f, 9.3f);           // 1
+                path.lineTo(5.2f, 7.5f);
+                path.lineTo(5.2f, 16.5f);
+                path.moveTo(8.1f, 9.9f);           // 2
+                path.cubicTo(8.1f, 8.5f, 9.1f, 7.5f, 10.35f, 7.5f);
+                path.cubicTo(11.6f, 7.5f, 12.6f, 8.5f, 12.6f, 9.8f);
+                path.cubicTo(12.6f, 11, 12, 11.8f, 11.2f, 12.6f);
+                path.lineTo(8.1f, 16.5f);
+                path.lineTo(12.7f, 16.5f);
+                path.moveTo(15.7f, 9);             // 3
+                path.cubicTo(16.1f, 8, 16.9f, 7.5f, 17.8f, 7.5f);
+                path.cubicTo(19.1f, 7.5f, 20, 8.4f, 20, 9.6f);
+                path.cubicTo(20, 10.9f, 19, 11.8f, 17.6f, 11.8f);
+                path.cubicTo(19.3f, 11.8f, 20.3f, 12.8f, 20.3f, 14.2f);
+                path.cubicTo(20.3f, 15.6f, 19.2f, 16.5f, 17.8f, 16.5f);
+                path.cubicTo(16.8f, 16.5f, 15.9f, 16, 15.5f, 15);
+                c.drawPath(path, p);
+                break;
+            case MENU_LETTER_KEY:
+                // 키 하나(둥근 네모)에 ㄱ (영어 화면은 A)
+                oval.set(3.5f, 3.5f, 20.5f, 20.5f);
+                c.drawRoundRect(oval, 3, 3, p);
+                if (com.alternative_studios.newswipe.L.ko()) {
+                    // ㄱ은 글꼴의 낱자모가 작게 그려져서 선으로 직접 그린다
+                    path.moveTo(8.5f, 8.5f);
+                    path.lineTo(15.5f, 8.5f);
+                    path.lineTo(15.5f, 15);
+                    c.drawPath(path, p);
+                } else {
+                    drawLabel(c, p, "A", 12, 12, 11);
+                }
+                break;
+            case MENU_FUNCTION_KEY:
+                // 키 하나(둥근 네모)에 엔터 화살표
+                oval.set(3.5f, 3.5f, 20.5f, 20.5f);
+                c.drawRoundRect(oval, 3, 3, p);
+                path.moveTo(16, 8);
+                path.lineTo(16, 13.5f);
+                path.lineTo(8, 13.5f);
+                path.moveTo(10.5f, 11);
+                path.lineTo(8, 13.5f);
+                path.lineTo(10.5f, 16);
+                c.drawPath(path, p);
                 break;
             case KEYBOARD_HIDE:
             case KEYBOARD_SHOW:

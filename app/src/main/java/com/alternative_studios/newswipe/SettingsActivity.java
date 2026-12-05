@@ -1953,7 +1953,7 @@ public final class SettingsActivity extends Activity {
      */
     private void addEditorEntries() {
         if (harvesting) return;
-        LinearLayout card = menuCard(card());
+        LinearLayout card = menuCard(section(L.t("사용자화", "Customize")));
         String[] names = KeyboardPreview.areaNames();
         String[][] rows = {
                 {L.t("키보드 전체 설정", "Whole keyboard settings"), L.t("키 모양, 글자 크기, 키 간격, 키보드 여백", "Key look, text size, key gaps, keyboard padding")},
@@ -1969,10 +1969,11 @@ public final class SettingsActivity extends Activity {
                 KeyboardPreview.Selection.area(KeyboardPreview.AREA_LETTERS),
                 KeyboardPreview.Selection.area(KeyboardPreview.AREA_FUNCTION),
         };
+        int[] icons = {Icons.MENU_KEYBOARD, Icons.MENU_TOOLBAR, Icons.MENU_NUMBER_ROW, Icons.MENU_LETTER_KEY, Icons.MENU_FUNCTION_KEY};
         for (int i = 0; i < rows.length; i++) {
             KeyboardPreview.Selection target = targets[i];
             if (i > 0) card.addView(divider());
-            card.addView(menuRow(-1, rows[i][0], rows[i][1], v -> onPreviewTap(target)));
+            card.addView(menuRow(icons[i], rows[i][0], rows[i][1], v -> onPreviewTap(target)));
         }
     }
 
