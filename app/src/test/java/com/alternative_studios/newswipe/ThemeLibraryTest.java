@@ -21,14 +21,26 @@ public class ThemeLibraryTest {
     private MapPrefs sp;
     private ThemeLibrary lib;
 
-    private static final CustomTheme PINK = CustomTheme.DEFAULT.harmonized(0xFFE91E63, false).withBorder(2);
-    private static final CustomTheme NIGHT = CustomTheme.DEFAULT.harmonized(0xFF2F62E8, true).withFilled(false).withBorder(1)
+    private static final CustomTheme PINK = CustomTheme.DEFAULT.withPalette(CustomTheme.harmonizedColors(0xFFE91E63, false), false).withBorder(2);
+    private static final CustomTheme NIGHT = CustomTheme.DEFAULT.withPalette(CustomTheme.harmonizedColors(0xFF2F62E8, true), false).withFilled(false).withBorder(1)
             .withDarkColor(CustomTheme.SLOT_BACKGROUND, 0xFF000000);
 
     @Before
     public void setUp() {
         sp = new MapPrefs(new HashMap<>());
         lib = new ThemeLibrary(sp);
+    }
+
+    @Test
+    public void sizeSkipsUnreadableEntries() {
+        assertEquals(0, lib.size());
+        lib.add("분홍", PINK);
+        lib.add("밤", NIGHT);
+        // 차례에만 있고 값이 없거나, 머리가 다른 항목은 목록처럼 세지 않는다
+        sp.edit().putString(ThemeLibrary.ENTRY_PREFIX + "zz", "broken")
+                .putString(ThemeLibrary.IDS, sp.getString(ThemeLibrary.IDS, "") + ",zz,yy").apply();
+        assertEquals(2, lib.list().size());
+        assertEquals(2, lib.size());
     }
 
     @Test
@@ -83,17 +95,6 @@ public class ThemeLibraryTest {
         lib.remove(b.id);
         assertFalse(sp.getBoolean(Prefs.THEME_CUSTOM, false));
         assertNull(lib.active());
-    }
-
-    @Test
-    public void turnOffKeepsValues() {
-        ThemeLibrary.Entry a = lib.add("분홍", PINK);
-        lib.apply(a);
-        lib.turnOff();
-        assertNull(lib.active());
-        assertFalse(sp.getBoolean(Prefs.THEME_CUSTOM, false));
-        assertEquals(PINK, CustomTheme.fromValues(sp.getAll()));
-        assertEquals(a.id, sp.getString(Prefs.THEME_CUSTOM_ID, ""));
     }
 
     @Test

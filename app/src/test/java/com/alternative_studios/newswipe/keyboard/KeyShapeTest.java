@@ -66,6 +66,9 @@ public class KeyShapeTest {
         assertTrue("눌린 윗면은 평소보다 아래에 있다", sunk[1] > in[1]);
         assertTrue(KeyShape.keycapTopRadius(W, H, 20) < 20);
         assertTrue(KeyShape.keycapTopRadius(W, H, 0) >= 0);
+        // 글자를 올리는 만큼은 윗면 위아래 여백 차이의 반 (윗면 가운데)
+        assertEquals((in[3] - in[1]) / 2f, KeyShape.keycapLift(W, H), 0.001f);
+        assertEquals((in[3] - in[1]) / 2f, KeyShape.keycapLift(H, W), 0.001f);
     }
 
     @Test

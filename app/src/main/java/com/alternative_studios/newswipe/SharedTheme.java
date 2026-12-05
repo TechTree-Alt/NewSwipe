@@ -85,14 +85,12 @@ final class SharedTheme {
         if (!description.isEmpty()) line(b, "description", description);
         if (!created.isEmpty()) line(b, "created", created);
         if (!appVersion.isEmpty()) line(b, "app_version", appVersion);
-        for (Map.Entry<String, Object> v : theme.toValues().entrySet()) {
-            b.append(v.getKey()).append('=').append(v.getValue()).append('\n');
-        }
+        ThemeLibrary.appendValues(b, theme);
         return b.toString();
     }
 
     private static void line(StringBuilder b, String k, String v) {
-        b.append(k).append('=').append(escape(v)).append('\n');
+        b.append(k).append('=').append(ThemeLibrary.escape(v)).append('\n');
     }
 
     /** 한 줄 글자 ({@link ThemeCode}). */
@@ -117,19 +115,7 @@ final class SharedTheme {
             int eq = line.indexOf('=');
             if (eq <= 0) continue;
             String k = line.substring(0, eq), v = line.substring(eq + 1);
-            if (CustomTheme.isKey(k)) {
-                if ("true".equals(v) || "false".equals(v)) {
-                    values.put(k, Boolean.parseBoolean(v));
-                } else {
-                    try {
-                        values.put(k, Integer.parseInt(v));
-                    } catch (NumberFormatException ignored) {
-                        // 버린다
-                    }
-                }
-            } else {
-                meta.put(k, unescape(v));
-            }
+            if (!ThemeLibrary.readValue(values, k, v)) meta.put(k, ThemeLibrary.unescape(v));
         }
         if (values.isEmpty()) throw new IllegalArgumentException(L.t("코드에 테마가 없습니다", "The code has no theme"));
         return new SharedTheme("", "", meta.getOrDefault("name", ""), meta.getOrDefault("author", ""),
@@ -195,23 +181,5 @@ final class SharedTheme {
 
     private static String oneLine(String s) {
         return s == null ? "" : s.replace('\n', ' ').replace('\r', ' ').trim();
-    }
-
-    static String escape(String s) {
-        return s.replace("\\", "\\\\").replace("\n", "\\n");
-    }
-
-    static String unescape(String s) {
-        StringBuilder b = new StringBuilder();
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '\\' && i + 1 < s.length()) {
-                char n = s.charAt(++i);
-                b.append(n == 'n' ? '\n' : n);
-            } else {
-                b.append(c);
-            }
-        }
-        return b.toString();
     }
 }

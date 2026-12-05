@@ -1226,8 +1226,7 @@ public final class KeyboardView extends View {
     }
 
     private static float joyCapLift(float r) {
-        float[] in = KeyShape.keycapInsets(2 * r, 2 * r);
-        return (in[3] - in[1]) / 2f;
+        return KeyShape.keycapLift(2 * r, 2 * r);
     }
 
     /** Shift를 켜면 로마자를 대문자로 보이는 자판 (영어, 중국어 병음, 일본어 로마자). */
@@ -1352,15 +1351,23 @@ public final class KeyboardView extends View {
         RectF f = n.face;
         Path shape = new Path();
         addFace(shape, f.left + inset + dx, f.top + dy, f.right - inset + dx, f.bottom + dy, 0);
-        Path hole = new Path();
+        cutHoles(shape, n, dx, dy, 0);
+        return shape;
+    }
+
+    /** 조이스틱에 파인 키의 모양 path에서 조이스틱 자리(원, 반지름에 grow를 더해)를 파낸다. (dx, dy)만큼 옮긴 자리. */
+    private void cutHoles(Path path, Notch n, float dx, float dy, float grow) {
+        Path hole = holePath;
         for (int i = 0; i < n.holes.size(); i++) {
             Key j = n.holes.get(i);
             hole.rewind();
-            hole.addCircle(j.rect.centerX() + dx, j.rect.centerY() + dy, joystickHoleRadius(j), Path.Direction.CW);
-            shape.op(hole, Path.Op.DIFFERENCE);
+            hole.addCircle(j.rect.centerX() + dx, j.rect.centerY() + dy, joystickHoleRadius(j) + grow, Path.Direction.CW);
+            path.op(hole, Path.Op.DIFFERENCE);
         }
-        return shape;
     }
+
+    /** {@link #cutHoles}가 쓰는 원 (그릴 때마다 만들지 않게). */
+    private final Path holePath = new Path();
 
     /** Neumorphism: 조이스틱에 파인 긴 흰색 면(스페이스바 등)은 파인 가장자리 안쪽에도 변 띠를 붙인다 (Neu.drawNotchEdgeShade). */
     private void drawNotchEdgeShades(Canvas c, Notch n, int color) {
@@ -1481,14 +1488,7 @@ public final class KeyboardView extends View {
         top.rewind();
         KeyShapePath.addKeycapTop(top, r.left, r.top, r.right, r.bottom, keyRadius(r));
         if (notch != null) {
-            float lip = KeyShape.keycapInsets(r.width(), r.height())[0];
-            Path hole = new Path();
-            for (int i = 0; i < notch.holes.size(); i++) {
-                Key j = notch.holes.get(i);
-                hole.rewind();
-                hole.addCircle(j.rect.centerX(), j.rect.centerY(), joystickHoleRadius(j) + lip, Path.Direction.CW);
-                top.op(hole, Path.Op.DIFFERENCE);
-            }
+            cutHoles(top, notch, 0, 0, KeyShape.keycapInsets(r.width(), r.height())[0]);
             notch.keycapTop = top;
         }
         return top;
@@ -1499,16 +1499,7 @@ public final class KeyboardView extends View {
         Path top = shapePath;
         top.rewind();
         KeyShapePath.addKeycapPressedTop(top, r.left, r.top, r.right, r.bottom, keyRadius(r));
-        if (notch != null) {
-            float lip = KeyShape.keycapInsets(r.width(), r.height())[0];
-            Path hole = new Path();
-            for (int i = 0; i < notch.holes.size(); i++) {
-                Key j = notch.holes.get(i);
-                hole.rewind();
-                hole.addCircle(j.rect.centerX(), j.rect.centerY(), joystickHoleRadius(j) + lip, Path.Direction.CW);
-                top.op(hole, Path.Op.DIFFERENCE);
-            }
-        }
+        if (notch != null) cutHoles(top, notch, 0, 0, KeyShape.keycapInsets(r.width(), r.height())[0]);
         return top;
     }
 
@@ -1527,44 +1518,21 @@ public final class KeyboardView extends View {
         c.drawPath(top, fill);
         float off = Math.max(dp(1), Math.min(dp(2f), Math.min(r.width(), r.height()) * 0.03f));
         float blur = off * 1.4f;
-        ensureSunkPaint(blur);
+        sunkPaint = KeyShapePath.sunkPaint(sunkPaint, blur);
         float[] in = KeyShape.keycapPressedInsets(r.width(), r.height());
-        float tl = r.left + in[0], tt = r.top + in[1], tr = r.right - in[2], tb = r.bottom - in[3];
         float rr = KeyShape.keycapTopRadius(r.width(), r.height(), radius);
-        c.save();
-        c.clipPath(top);
-        // 윗면 바깥을 감싸는 굵은 흐린 선을 아래로 비켜 그리면 위 가장자리 안쪽에만 그림자가 든다.
-        sunkPaint.setColor(((theme.dark ? 210 : 100) << 24));
-        c.drawRoundRect(tl - blur, tt + off - blur, tr + blur, tb + off + blur, rr + blur, rr + blur, sunkPaint);
-        sunkPaint.setColor(((theme.dark ? 22 : 120) << 24) | 0xFFFFFF);
-        c.drawRoundRect(tl - blur, tt - off - blur, tr + blur, tb - off + blur, rr + blur, rr + blur, sunkPaint);
-        c.restore();
+        KeyShapePath.drawSunkShade(c, sunkPaint, top, r.left + in[0], r.top + in[1], r.right - in[2], r.bottom - in[3], rr,
+                off, blur, theme.dark);
     }
 
     /** 오목하게 내려앉은 둥근 면(눌린 키캡 조이스틱)의 안쪽 그림자. */
     private void drawSunkCircle(Canvas c, float cx, float cy, float r) {
         float off = Math.max(dp(1), Math.min(dp(2f), r * 0.06f)), blur = off * 1.4f;
-        ensureSunkPaint(blur);
-        c.save();
-        Path clip = new Path();
-        clip.addCircle(cx, cy, r, Path.Direction.CW);
-        c.clipPath(clip);
-        sunkPaint.setColor(((theme.dark ? 210 : 100) << 24));
-        c.drawCircle(cx, cy + off, r + blur, sunkPaint);
-        sunkPaint.setColor(((theme.dark ? 22 : 120) << 24) | 0xFFFFFF);
-        c.drawCircle(cx, cy - off, r + blur, sunkPaint);
-        c.restore();
-    }
-
-    private void ensureSunkPaint(float blur) {
-        if (sunkPaint == null) {
-            sunkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            sunkPaint.setStyle(Paint.Style.STROKE);
-        }
-        if (sunkPaint.getStrokeWidth() != blur * 2) {
-            sunkPaint.setStrokeWidth(blur * 2);
-            sunkPaint.setMaskFilter(new android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL));
-        }
+        sunkPaint = KeyShapePath.sunkPaint(sunkPaint, blur);
+        facePath.rewind();
+        facePath.addCircle(cx, cy, r, Path.Direction.CW);
+        // 반지름 r의 둥근 사각형(정사각형)은 원이다
+        KeyShapePath.drawSunkShade(c, sunkPaint, facePath, cx - r, cy - r, cx + r, cy + r, r, off, blur, theme.dark);
     }
 
     /** 키 r의 실제 곡률 (짧은 변의 반까지). */
@@ -1574,8 +1542,7 @@ public final class KeyboardView extends View {
 
     /** 키캡은 글자·아이콘을 윗면 가운데로 (조금 위로) 올린다. */
     private static float keycapLift(RectF r) {
-        float[] in = KeyShape.keycapInsets(r.width(), r.height());
-        return (in[3] - in[1]) / 2f;
+        return KeyShape.keycapLift(r.width(), r.height());
     }
 
     /** 형태를 그릴 때 쓰는 모양 (그릴 때마다 만들지 않게). */
@@ -1595,13 +1562,7 @@ public final class KeyboardView extends View {
         RectF f = n.face;
         Path shape = new Path();
         addFace(shape, f.left + in, f.top + in, f.right - in, f.bottom - in, in);
-        Path hole = new Path();
-        for (int i = 0; i < n.holes.size(); i++) {
-            Key j = n.holes.get(i);
-            hole.rewind();
-            hole.addCircle(j.rect.centerX(), j.rect.centerY(), joystickHoleRadius(j) + in, Path.Direction.CW);
-            shape.op(hole, Path.Op.DIFFERENCE);
-        }
+        cutHoles(shape, n, 0, 0, in);
         return shape;
     }
 

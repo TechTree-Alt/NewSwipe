@@ -63,7 +63,7 @@ public final class KeyShape {
      * 키캡 윗면: 키 왼쪽 위 기준 {왼쪽, 위, 오른쪽, 아래} 안쪽 여백. 아래쪽 가장자리를 넓게 남겨 윗면이 올라와 보이게 한다.
      */
     public static float[] keycapInsets(float w, float h) {
-        float side = Math.min(w, h) * 0.075f;
+        float side = keycapSide(w, h);
         return new float[]{side, side * 0.55f, side, side * 1.9f};
     }
 
@@ -86,52 +86,54 @@ public final class KeyShape {
 
     /** 키캡 윗면의 모서리 반지름: 바깥 곡률에서 여백만큼 줄이되 윗면이 너무 각지지 않게. */
     public static float keycapTopRadius(float w, float h, float radius) {
-        float side = Math.min(w, h) * 0.075f;
+        float side = keycapSide(w, h);
         return Math.max(Math.min(radius, Math.min(w, h) / 2f) - side, Math.min(radius, side));
     }
 
-    /**
-     * 네 모서리를 원으로 볼 때의 반지름 {왼쪽 위, 오른쪽 위, 오른쪽 아래, 왼쪽 아래}: 점이 면 안에 드는지 셀 때 쓴다.
-     * 스쿼클은 같은 길이의 원보다 모서리를 더 채우므로 그에 맞는 원(길이의 60%)으로 어림한다.
-     */
-    static float[] cornerCircles(int shape, float w, float h, float radius) {
-        switch (shape) {
-            case SQUIRCLE: {
-                float r = squircleExtent(w, h, radius) * 0.6f;
-                return new float[]{r, r, r, r};
-            }
-            case LEAF: {
-                float big = leafBig(w, h, radius), small = leafSmall(w, h, radius);
-                return new float[]{big, small, big, small};
-            }
-            default: {
-                float r = cornerRadius(shape, w, h, radius);
-                return new float[]{r, r, r, r};
-            }
-        }
+    /** 키캡 윗면의 옆 여백 ({@link #keycapInsets}의 왼쪽·오른쪽). */
+    private static float keycapSide(float w, float h) {
+        return Math.min(w, h) * 0.075f;
+    }
+
+    /** 키캡의 글자·아이콘을 윗면 가운데로 올릴 만큼: 윗면의 위아래 여백 차이의 반. */
+    public static float keycapLift(float w, float h) {
+        return keycapSide(w, h) * (1.9f - 0.55f) / 2f;
     }
 
     /**
      * 점 (x, y)가 키 면 안에 드는지. 좌표는 키의 왼쪽 위가 (0, 0), 크기 w×h. margin만큼 안쪽이어야 든 것으로 본다.
-     * 키캡은 윗면 안에 들어야 한다 (글자는 윗면에 놓인다).
+     * 키캡은 윗면 안에 들어야 한다 (글자는 윗면에 놓인다). 키를 그릴 때마다 힌트 자리를 셀 때 불리므로 객체를 만들지 않는다.
      */
     public static boolean inside(int shape, float w, float h, float radius, float x, float y, float margin) {
         if (w <= 0 || h <= 0) return false;
         if (shape == KEYCAP) {
-            float[] in = keycapInsets(w, h);
-            float tw = w - in[0] - in[2], th = h - in[1] - in[3];
+            float side = keycapSide(w, h);
             float r = keycapTopRadius(w, h, radius);
-            return insideCorners(tw, th, new float[]{r, r, r, r}, x - in[0], y - in[1], margin);
+            return insideCorners(w - 2 * side, h - side * (0.55f + 1.9f), r, r, x - side, y - side * 0.55f, margin);
         }
-        return insideCorners(w, h, cornerCircles(shape, w, h, radius), x, y, margin);
+        switch (shape) {
+            case SQUIRCLE: {
+                // 스쿼클은 같은 길이의 원보다 모서리를 더 채우므로 그에 맞는 원(길이의 60%)으로 어림한다
+                float r = squircleExtent(w, h, radius) * 0.6f;
+                return insideCorners(w, h, r, r, x, y, margin);
+            }
+            case LEAF:   // 왼쪽 위·오른쪽 아래는 큰 모서리, 나머지는 작은 모서리
+                return insideCorners(w, h, leafBig(w, h, radius), leafSmall(w, h, radius), x, y, margin);
+            default: {
+                float r = cornerRadius(shape, w, h, radius);
+                return insideCorners(w, h, r, r, x, y, margin);
+            }
+        }
     }
 
-    /** 모서리마다 반지름이 다른 둥근 사각형 안 ({왼쪽 위, 오른쪽 위, 오른쪽 아래, 왼쪽 아래}). */
-    private static boolean insideCorners(float w, float h, float[] rr, float x, float y, float margin) {
+    /**
+     * 모서리를 원으로 깎은 사각형 안인지. main은 왼쪽 위·오른쪽 아래, cross는 오른쪽 위·왼쪽 아래 모서리의 반지름.
+     */
+    private static boolean insideCorners(float w, float h, float main, float cross, float x, float y, float margin) {
         if (w <= 0 || h <= 0) return false;
         if (x < margin || y < margin || x > w - margin || y > h - margin) return false;
         boolean left = x < w / 2f, top = y < h / 2f;
-        float r = Math.min(rr[top ? (left ? 0 : 1) : (left ? 3 : 2)], Math.min(w, h) / 2f);
+        float r = Math.min(left == top ? main : cross, Math.min(w, h) / 2f);
         if (r <= margin) return true;   // 곧은 변은 위에서 이미 확인했다
         float cx = left ? r : w - r, cy = top ? r : h - r;
         boolean inCorner = (left ? x < cx : x > cx) && (top ? y < cy : y > cy);

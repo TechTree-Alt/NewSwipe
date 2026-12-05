@@ -5,7 +5,6 @@ import android.content.SharedPreferences;
 import com.alternative_studios.newswipe.keyboard.CustomTheme;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,9 +40,6 @@ final class ThemeLibrary {
         }
     }
 
-    /** 보관함이나 쓰고 있는 테마를 바꾼 횟수 (프로세스 안). 테마 화면이 돌아왔을 때 다시 그릴지 정한다. */
-    static int changes;
-
     private final SharedPreferences sp;
 
     ThemeLibrary(SharedPreferences sp) {
@@ -67,8 +63,14 @@ final class ThemeLibrary {
         return decode(id, sp.getString(ENTRY_PREFIX + id, null));
     }
 
+    /** 보관함의 테마 수 ({@link #list}와 같되 테마를 풀지 않고 센다). */
     int size() {
-        return list().size();
+        int n = 0;
+        for (String id : ids()) {
+            String v = sp.getString(ENTRY_PREFIX + id, null);
+            if (v != null && v.startsWith(HEADER + "\n")) n++;
+        }
+        return n;
     }
 
     boolean full() {
@@ -102,7 +104,6 @@ final class ThemeLibrary {
         List<String> ids = ids();
         ids.add(0, id);
         sp.edit().putString(ENTRY_PREFIX + id, encode(e)).putString(IDS, String.join(",", ids)).apply();
-        changes++;
         return e;
     }
 
@@ -110,7 +111,6 @@ final class ThemeLibrary {
     boolean update(String id, String name, CustomTheme theme) {
         if (get(id) == null) return false;
         sp.edit().putString(ENTRY_PREFIX + id, encode(new Entry(id, cleanName(name), theme))).apply();
-        changes++;
         return true;
     }
 
@@ -123,7 +123,6 @@ final class ThemeLibrary {
             ed.putBoolean(Prefs.THEME_CUSTOM, false).remove(Prefs.THEME_CUSTOM_ID);
         }
         ed.apply();
-        changes++;
     }
 
     /** 테마를 복제해 원래 테마 바로 뒤에 둔다. 없거나 가득 찼으면 null. */
@@ -136,7 +135,6 @@ final class ThemeLibrary {
         int at = ids.indexOf(id);
         ids.add(at < 0 ? 0 : at + 1, nid);
         sp.edit().putString(ENTRY_PREFIX + nid, encode(e)).putString(IDS, String.join(",", ids)).apply();
-        changes++;
         return e;
     }
 
@@ -152,13 +150,6 @@ final class ThemeLibrary {
             else if (o instanceof Boolean) ed.putBoolean(v.getKey(), (Boolean) o);
         }
         ed.apply();
-        changes++;
-    }
-
-    /** 내 테마를 끈다 (값과 보관함은 그대로 두어 다시 켜면 돌아온다). */
-    void turnOff() {
-        sp.edit().putBoolean(Prefs.THEME_CUSTOM, false).apply();
-        changes++;
     }
 
     /** 쓰고 있는 테마의 보관함 항목 (내 테마를 쓰지 않거나 보관함에 없으면 null). */
@@ -229,9 +220,7 @@ final class ThemeLibrary {
     static String encode(Entry e) {
         StringBuilder b = new StringBuilder(HEADER).append('\n');
         b.append("name=").append(escape(e.name)).append('\n');
-        for (Map.Entry<String, Object> v : e.theme.toValues().entrySet()) {
-            b.append(v.getKey()).append('=').append(v.getValue()).append('\n');
-        }
+        appendValues(b, e.theme);
         return b.toString();
     }
 
@@ -244,28 +233,43 @@ final class ThemeLibrary {
             int eq = line.indexOf('=');
             if (eq <= 0) continue;
             String k = line.substring(0, eq), v = line.substring(eq + 1);
-            if ("name".equals(k)) {
-                name = unescape(v);
-            } else if (CustomTheme.isKey(k)) {
-                if ("true".equals(v) || "false".equals(v)) {
-                    values.put(k, Boolean.parseBoolean(v));
-                } else {
-                    try {
-                        values.put(k, Integer.parseInt(v));
-                    } catch (NumberFormatException ignored) {
-                        // 버린다
-                    }
-                }
-            }
+            if ("name".equals(k)) name = unescape(v);
+            else readValue(values, k, v);
         }
         return new Entry(id, cleanName(name), CustomTheme.fromValues(values));
     }
 
-    private static String escape(String s) {
+    /** 테마의 값을 한 줄에 하나씩 "이름=값"으로 (보관함과 테마 코드가 같은 꼴을 쓴다: {@link SharedTheme#toText}). */
+    static void appendValues(StringBuilder b, CustomTheme t) {
+        for (Map.Entry<String, Object> v : t.toValues().entrySet()) {
+            b.append(v.getKey()).append('=').append(v.getValue()).append('\n');
+        }
+    }
+
+    /**
+     * {@link #appendValues}로 쓴 한 줄(이름 k, 값 v)을 values에 담는다. 테마 값이면 true (읽지 못하는 값은 버린다),
+     * 테마 값이 아니면 false (부르는 쪽이 다른 값으로 읽는다).
+     */
+    static boolean readValue(Map<String, Object> values, String k, String v) {
+        if (!CustomTheme.isKey(k)) return false;
+        if ("true".equals(v) || "false".equals(v)) {
+            values.put(k, Boolean.parseBoolean(v));
+        } else {
+            try {
+                values.put(k, Integer.parseInt(v));
+            } catch (NumberFormatException ignored) {
+                // 버린다
+            }
+        }
+        return true;
+    }
+
+    /** 이름·설명 안의 줄바꿈과 \를 \n·\\로. */
+    static String escape(String s) {
         return s.replace("\\", "\\\\").replace("\n", "\\n");
     }
 
-    private static String unescape(String s) {
+    static String unescape(String s) {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
@@ -277,12 +281,5 @@ final class ThemeLibrary {
             }
         }
         return b.toString();
-    }
-
-    /** 보관함의 테마들의 이름 (가져올 때 이름이 겹치지 않게 하는 데 쓴다). */
-    List<String> names() {
-        List<String> out = new ArrayList<>();
-        for (Entry e : list()) out.add(e.name);
-        return Collections.unmodifiableList(out);
     }
 }

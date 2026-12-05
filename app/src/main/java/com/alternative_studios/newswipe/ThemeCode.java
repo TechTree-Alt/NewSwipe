@@ -40,11 +40,6 @@ final class ThemeCode {
         }
     }
 
-    /** 글에 테마 코드가 들어 있는지. */
-    static boolean contains(String text) {
-        return text != null && text.contains(PREFIX);
-    }
-
     /**
      * 글에서 테마 코드를 찾아 원래 글로 되돌린다. 코드가 없으면 null.
      * 코드 안에 줄바꿈·띄어쓰기가 끼어 있어도 되고, 코드 뒤에 다른 글(다음 줄의 영어 낱말 등)이 이어져도 된다: 띄어 쓴 조각을 하나씩
@@ -58,7 +53,8 @@ final class ThemeCode {
         if (at < 0) return null;
         java.util.List<String> pieces = new java.util.ArrayList<>();
         StringBuilder piece = new StringBuilder();
-        for (int i = at + PREFIX.length(); i < text.length() && pieces.size() < MAX_PIECES; i++) {
+        int end = (int) Math.min(text.length(), at + PREFIX.length() + (long) MAX_CODE);
+        for (int i = at + PREFIX.length(); i < end && pieces.size() < MAX_PIECES; i++) {
             char c = text.charAt(i);
             if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
                 piece.append(c);
@@ -85,6 +81,11 @@ final class ThemeCode {
 
     /** 이어 붙일 조각의 최대 수 (코드 뒤에 긴 글이 이어져도 오래 걸리지 않게). */
     private static final int MAX_PIECES = 200;
+    /**
+     * 코드 뒤로 읽어 볼 최대 글자 수. 조각을 이어 붙일 때마다 처음부터 다시 풀므로, 아주 긴 글을 붙여 넣어도 오래 걸리지 않게 막는다
+     * ({@link #MAX_TEXT}를 압축한 코드는 이보다 훨씬 짧다).
+     */
+    private static final int MAX_CODE = 128 << 10;
 
     /** b64를 풀어 압축이 온전히 끝나면 그 글, 아직 덜 왔거나 깨졌으면 null. 너무 크면 IllegalArgumentException. */
     private static String inflate(CharSequence b64) {

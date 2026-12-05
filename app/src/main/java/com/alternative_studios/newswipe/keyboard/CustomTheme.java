@@ -158,15 +158,11 @@ public final class CustomTheme {
         }
     }
 
-    /** 다크 모드 색 (따로 고른 색, 아니면 라이트 색을 옮긴 자동 색). */
-    public int darkColor(int slot) {
+    /** dark면 다크 모드 색(따로 고른 색, 아니면 라이트 색을 옮긴 자동 색), 아니면 라이트 모드 색. */
+    public int color(int slot, boolean dark) {
+        if (!dark) return color(slot);
         if (slot < 0 || slot >= SLOTS) throw new IllegalArgumentException("slot " + slot);
         return darkResolved[slot];
-    }
-
-    /** dark면 다크 모드 색, 아니면 라이트 모드 색. */
-    public int color(int slot, boolean dark) {
-        return dark ? darkColor(slot) : color(slot);
     }
 
     /** 다크 모드에서 이 칸의 색을 따로 골랐는지 (아니면 자동). */
@@ -207,11 +203,6 @@ public final class CustomTheme {
     public CustomTheme withPalette(int[] colors, boolean dark) {
         if (!dark) return new CustomTheme(colors, darkColors, darkMask, filled, borderQ, radiusDp, shadow, bold, shape);
         return new CustomTheme(lightColors(), colors, (1 << SLOTS) - 1, filled, borderQ, radiusDp, shadow, bold, shape);
-    }
-
-    /** 한 모드의 색 여섯 가지 (칸 차례). */
-    public int[] palette(boolean dark) {
-        return dark ? darkResolved.clone() : lightColors();
     }
 
     /**
@@ -266,7 +257,7 @@ public final class CustomTheme {
 
     // ---------------------------------------------------------------- 모양
 
-    /** 키 배경을 칠하는지. */
+    /** 키 배경을 칠하는지 (테두리는 그대로: 편집 화면은 테두리까지 함께 맞추는 {@link #withStyle}을 쓴다). */
     public CustomTheme withFilled(boolean f) {
         return look(f, borderQ, radiusDp, shadow, bold, shape);
     }
@@ -412,11 +403,6 @@ public final class CustomTheme {
         return new int[]{fromHsv(h, s * 0.12f, 0.93f), fromHsv(h, s * 0.03f, 1f), fromHsv(h, s * 0.2f, 0.84f),
                 fromHsv(h, s * 0.35f, 0.14f), luminance(base) > 0.75 ? blend(base, 0xFF000000, 0.3f) : base,
                 fromHsv(h, s * 0.25f, 0.72f)};
-    }
-
-    /** 라이트 모드 색을 색 하나로 맞춘 테마 (dark면 어두운 바탕의 색). 키 모양과 따로 고른 다크 모드 색은 그대로 둔다. */
-    public CustomTheme harmonized(int base, boolean dark) {
-        return withPalette(harmonizedColors(base, dark), false);
     }
 
     // ---------------------------------------------------------------- 추천 스타일

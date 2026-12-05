@@ -6363,23 +6363,7 @@ public final class SettingsActivity extends Activity {
 
     /** 화살표 대신 하는 일을 나타내는 아이콘을 오른쪽 끝에 둔 항목. */
     private View iconButton(String label, int icon, View.OnClickListener l) {
-        View iconView = new View(this) {
-            private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-
-            @Override
-            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                int size = Ui.dp(getContext(), 24);
-                setMeasuredDimension(size, size);
-            }
-
-            @Override
-            protected void onDraw(android.graphics.Canvas c) {
-                p.setColor(accentColor);
-                Icons.draw(c, icon, getWidth() / 2f, getHeight() / 2f, Ui.dp(getContext(), 22), p);
-            }
-        };
-        iconView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        return button(label, iconView, l);
+        return widgets.iconButton(label, icon, l);
     }
 
     /** 뒤로 가기: 검색창이나 키보드 시험 입력창이 열려 있으면 그것부터 닫고, 그다음에 이전 화면으로 간다 (Android 12 이하). */

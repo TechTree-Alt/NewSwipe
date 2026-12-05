@@ -62,7 +62,8 @@ final class LegacySwipeSettings {
         SharedPreferences sp = prefs.raw();
         // 예전 버전에서 쓰던 설정인지: 아래 옮기기들이 표시를 남기기 전에 판단한다 (처음 설치하면 설정이 비어 있다).
         boolean legacyUser = !sp.getBoolean(DONE, false) && !sp.getAll().isEmpty();
-        boolean fresh = sp.getAll().isEmpty();   // 처음 설치: 옮길 것 없이 새 기본값을 쓴다
+        // 처음 설치: 옮길 것 없이 새 기본값을 쓴다. 이미 옮겼으면 설정 전체를 읽지 않는다 (Prefs를 만들 때마다 불린다).
+        boolean fresh = !sp.getBoolean(ONLINE_LONG_PRESS_DONE, false) && sp.getAll().isEmpty();
         if (!sp.getBoolean(DONE, false)) {
             if (!sp.getAll().isEmpty()) migrate(prefs, sp);
             SharedPreferences.Editor e = sp.edit();

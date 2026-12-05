@@ -33,6 +33,7 @@ PREFIX = "NewSwipe-Theme:"
 HEADER = "newswipe-shared-theme 1"
 GALLERY_APP = "newswipe-theme-gallery"
 MAX_TEXT = 64 << 10
+MAX_CODE = 128 << 10   # 코드 뒤로 읽어 볼 최대 글자 수 (ThemeCode.MAX_CODE)
 MAX_NAME, MAX_AUTHOR, MAX_DESCRIPTION = 30, 40, 1000
 MAX_VALUES = 200
 THEME_KEY = re.compile(r"theme_c_[a-z0-9_]{1,40}")
@@ -56,7 +57,7 @@ def decode(text):
     if at < 0:
         raise ThemeError("테마 코드(`NewSwipe-Theme:`로 시작하는 글)를 찾지 못했습니다.")
     pieces, piece = [], []
-    for c in text[at + len(PREFIX):]:
+    for c in text[at + len(PREFIX):at + len(PREFIX) + MAX_CODE]:
         if len(pieces) >= 200:
             break
         if c.isascii() and (c.isalnum() or c in "-_"):

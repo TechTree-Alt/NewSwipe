@@ -27,6 +27,8 @@ import com.alternative_studios.newswipe.keyboard.KeyboardTheme;
  * <p>키캡이면 키 글자처럼 버튼 안의 아이콘·글자도 윗면 가운데로 조금 올린다 ({@link #lift}, {@link #liftContent}).
  */
 final class KeyFaceDrawable extends Drawable {
+    /** {@link #liftContent}가 뷰에 남기는 표시 (맞추는 일). */
+    private static final int R_LIFT = com.alternative_studios.newswipe.R.id.key_face_lift;
     private final CustomTheme t;
     private final int color;
     private final boolean forceFill, mask;
@@ -40,6 +42,8 @@ final class KeyFaceDrawable extends Drawable {
     private Paint sunkPaint;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
+    /** {@link #setAlpha} (그릴 때 색을 매번 다시 정하므로 Paint가 아니라 여기에 둔다). */
+    private int alpha = 255;
 
     /**
      * @param theme     그릴 모드의 키보드 색 (custom이 있어야 한다)
@@ -87,16 +91,23 @@ final class KeyFaceDrawable extends Drawable {
         if (f.pressed) return -0.5f * f.density;
         float w = v.getWidth() - 2f * f.insetH, h = v.getHeight() - 2f * f.insetV;
         if (w <= 0 || h <= 0) return 0f;
-        float[] in = KeyShape.keycapInsets(w, h);
-        return (in[3] - in[1]) / 2f;
+        return KeyShape.keycapLift(w, h);
     }
 
     /**
      * 글자를 스스로 그리지 않는 칩(TextView, 검색창 줄 등)의 안쪽을 키캡 윗면 가운데로 올린다: 위아래 여백을 올릴 만큼 옮긴다.
-     * 크기가 바뀌거나 눌릴 때마다 다시 맞춘다.
+     * 크기가 바뀌거나 눌릴 때마다 다시 맞춘다. 같은 뷰에 다시 불러도 (바탕을 새로 입혀도) 맞추는 일은 하나만 둔다.
      */
     static void liftContent(View v) {
         if (!(v instanceof TextView) && !(v instanceof ViewGroup)) return;
+        Object tag = v.getTag(R_LIFT);
+        if (tag instanceof Runnable) {
+            // 이미 맞추고 있다: 새 바탕에 눌림 알림만 잇고 다시 맞춘다 (리스너를 겹쳐 달거나 옮긴 여백을 원래 여백으로 잡지 않게)
+            KeyFaceDrawable f = of(v);
+            if (f != null) f.onPressChange = (Runnable) tag;
+            ((Runnable) tag).run();
+            return;
+        }
         final int baseTop = v.getPaddingTop(), baseBottom = v.getPaddingBottom();
         Runnable fit = () -> {
             int shift = Math.round(2 * lift(v));
@@ -105,6 +116,7 @@ final class KeyFaceDrawable extends Drawable {
                 v.setPadding(v.getPaddingLeft(), top, v.getPaddingRight(), bottom);
             }
         };
+        v.setTag(R_LIFT, fit);
         KeyFaceDrawable f = of(v);
         if (f != null) f.onPressChange = fit;
         // 레이아웃 중에 여백을 바꾸면 그 레이아웃 요청이 버려진다 (View.layout이 끝에서 지운다): 레이아웃이 끝난 뒤에 맞춘다.
@@ -134,54 +146,32 @@ final class KeyFaceDrawable extends Drawable {
     public void draw(Canvas c) {
         Rect b = getBounds();
         if (b.width() <= 0 || b.height() <= 0) return;
+        if (alpha < 255) c.saveLayerAlpha(b.left, b.top, b.right, b.bottom, alpha);
         float l = b.left, top = b.top, r = b.right, bt = b.bottom;
         float radius = Math.min(t.radiusDp * density, Math.min(r - l, bt - top) / 2f);
         int shape = t.shape;
         boolean face = forceFill || t.filled;
+        float bw = t.borderQ > 0 ? Math.min(t.borderDp() * density, Math.min(r - l, bt - top) / 4f) : 0;
         paint.setStyle(Paint.Style.FILL);
         if (mask) {
             paint.setColor(0xFFFFFFFF);
             outline(c, shape, l, top, r, bt, radius);
-            return;
-        }
-        if (pressed && shape == KeyShape.KEYCAP) {
-            drawSunk(c, l, top, r, bt, radius, face);
-            return;
-        }
-        if (face && t.shadow > 0) {
-            int max = t.dark() ? 190 : 130;
-            paint.setColor(Math.round(max * t.shadow / 100f * 0.7f) << 24);
-            float dy = 1.3f * density;
-            outline(c, shape, l + 0.8f * density, top + dy, r - 0.8f * density, bt + dy, radius);
-        }
-        if (face) {
-            paint.setColor(shape == KeyShape.KEYCAP ? KeyShapePath.keycapRim(color) : color);
-            outline(c, shape, l, top, r, bt, radius);
-            if (shape == KeyShape.KEYCAP) {
-                paint.setColor(color);
-                path.rewind();
-                KeyShapePath.addKeycapTop(path, l, top, r, bt, radius);
-                c.drawPath(path, paint);
+        } else if (pressed && shape == KeyShape.KEYCAP) {
+            drawSunk(c, l, top, r, bt, radius, face, bw);
+        } else {
+            if (face && t.shadow > 0) {
+                int max = t.dark() ? 190 : 130;
+                paint.setColor(Math.round(max * t.shadow / 100f * 0.7f) << 24);
+                float dy = 1.3f * density;
+                outline(c, shape, l + 0.8f * density, top + dy, r - 0.8f * density, bt + dy, radius);
             }
+            KeyShapePath.drawKey(c, path, paint, paint, shape, l, top, r, bt, radius, face ? color : 0, bw, t.borderColor);
         }
-        if (t.borderQ > 0) {
-            float bw = Math.min(t.borderDp() * density, Math.min(r - l, bt - top) / 4f);
-            float in = bw / 2f;
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(bw);
-            paint.setColor(t.borderColor);
-            outline(c, shape, l + in, top + in, r - in, bt - in, Math.max(0, radius - in));
-            if (shape == KeyShape.KEYCAP && !face) {
-                paint.setStrokeWidth(bw * 0.7f);
-                path.rewind();
-                KeyShapePath.addKeycapTop(path, l, top, r, bt, radius);
-                c.drawPath(path, paint);
-            }
-        }
+        if (alpha < 255) c.restore();
     }
 
     /** 눌린 키캡 (음각): 짙은 가장자리 안으로 윗면이 내려앉고, 그 안쪽 위에 그림자, 아래에 옅은 빛 (키보드의 눌린 키캡과 같다). */
-    private void drawSunk(Canvas c, float l, float top, float r, float bt, float radius, boolean face) {
+    private void drawSunk(Canvas c, float l, float top, float r, float bt, float radius, boolean face, float bw) {
         int sunkFace = face ? color : (color & 0x00FFFFFF) | 0x66000000;
         paint.setColor(KeyShapePath.keycapRim(KeyShapePath.keycapRim(sunkFace)));
         outline(c, KeyShape.KEYCAP, l, top, r, bt, radius);
@@ -194,33 +184,19 @@ final class KeyFaceDrawable extends Drawable {
         paint.setColor(sunkFace);
         c.drawPath(path, paint);
         float off = Math.max(density, Math.min(2f * density, Math.min(w, h) * 0.03f)), blur = off * 1.4f;
-        if (sunkPaint == null) {
-            sunkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            sunkPaint.setStyle(Paint.Style.STROKE);
-        }
-        if (sunkPaint.getStrokeWidth() != blur * 2) {
-            sunkPaint.setStrokeWidth(blur * 2);
-            sunkPaint.setMaskFilter(new android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL));
-        }
-        boolean dark = t.dark();
-        c.save();
-        c.clipPath(path);
-        sunkPaint.setColor((dark ? 210 : 100) << 24);
-        c.drawRoundRect(tl - blur, tt + off - blur, tr + blur, tb + off + blur, rr + blur, rr + blur, sunkPaint);
-        sunkPaint.setColor(((dark ? 22 : 120) << 24) | 0xFFFFFF);
-        c.drawRoundRect(tl - blur, tt - off - blur, tr + blur, tb - off + blur, rr + blur, rr + blur, sunkPaint);
-        c.restore();
-        if (t.borderQ > 0) {
-            float bw = Math.min(t.borderDp() * density, Math.min(w, h) / 4f);
+        sunkPaint = KeyShapePath.sunkPaint(sunkPaint, blur);
+        KeyShapePath.drawSunkShade(c, sunkPaint, path, tl, tt, tr, tb, rr, off, blur, t.dark());
+        if (bw > 0) {
             float half = bw / 2f;
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(bw);
             paint.setColor(t.borderColor);
-            outline(c, KeyShape.KEYCAP, l + half, top + half, r - half, bt - half, Math.max(0, radius - half));
             if (!face) {
                 paint.setStrokeWidth(bw * 0.7f);
-                c.drawPath(path, paint);
+                c.drawPath(path, paint);   // 배경 없는 키캡: 내려앉은 윗면도 선으로
+                paint.setStrokeWidth(bw);
             }
+            outline(c, KeyShape.KEYCAP, l + half, top + half, r - half, bt - half, Math.max(0, radius - half));
             paint.setStyle(Paint.Style.FILL);
         }
     }
@@ -233,7 +209,14 @@ final class KeyFaceDrawable extends Drawable {
 
     @Override
     public void setAlpha(int alpha) {
-        paint.setAlpha(alpha);
+        if (this.alpha == alpha) return;
+        this.alpha = alpha;
+        invalidateSelf();
+    }
+
+    @Override
+    public int getAlpha() {
+        return alpha;
     }
 
     @Override

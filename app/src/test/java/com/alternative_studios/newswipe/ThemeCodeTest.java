@@ -47,10 +47,17 @@ public class ThemeCodeTest {
     }
 
     @Test
+    public void longTextAfterCodeIsCut() {
+        // 코드 뒤에 아주 긴 글이 이어져도 (낱말 수가 많아도) 코드만 읽는다
+        StringBuilder tail = new StringBuilder();
+        for (int i = 0; i < 50_000; i++) tail.append(" word");
+        assertEquals(JSON, ThemeCode.decode(ThemeCode.encode(JSON) + tail));
+    }
+
+    @Test
     public void noCodeIsNull() {
         assertNull(ThemeCode.decode("그냥 글"));
         assertNull(ThemeCode.decode(null));
-        assertFalse(ThemeCode.contains("newswipe-shared-theme 1"));
     }
 
     @Test
