@@ -37,19 +37,51 @@ public abstract class SwipeSpec {
         return dirKey(slot, dir);
     }
 
-    /** 정하지 않았을 때의 기능. */
+    /** 정하지 않았을 때의 기능 (인터넷 기능을 쓸 수 있을 때). */
     public abstract String defaultAction(int slot, int dir);
+
+    /**
+     * 인터넷 기능을 쓸 수 없을 때(오프라인 판, 또는 '인터넷 연결 권한'을 끔) 정하지 않은 칸의 기능.
+     * 기본값이 온라인 기능(번역·이미지 검색 열기)인 칸만 바꿔 쓴다. 기본은 {@link #defaultAction(int, int)}.
+     */
+    public String offlineDefaultAction(int slot, int dir) {
+        return defaultAction(slot, dir);
+    }
+
+    /** 이 설정에서 정하지 않았을 때의 기능: 인터넷 기능을 쓸 수 없으면 {@link #offlineDefaultAction(int, int)}. */
+    public final String defaultAction(Prefs prefs, int slot, int dir) {
+        return online(prefs) ? defaultAction(slot, dir) : offlineDefaultAction(slot, dir);
+    }
+
+    /** 인터넷 기능을 쓸 수 있는지 (설정이 없으면 쓸 수 있는 것으로 본다). */
+    private static boolean online(Prefs prefs) {
+        return prefs == null || com.alternative_studios.newswipe.Edition.online(prefs) != null;
+    }
+
+    /**
+     * 저장값을 풀어낸 뒤, 인터넷 기능을 쓸 수 없는데 정하지 않아 온라인 기능이 된 칸은 {@link #offlineDefaultAction}으로 바꾼다.
+     * 사용자가 직접 고른 온라인 기능은 그대로 둔다 (키보드가 실행하지 않는다).
+     */
+    private String resolve(String stored, int slot, int dir, boolean online) {
+        String r = resolve(stored, slot, dir);
+        if (!online && SwipeAction.isOnline(r) && !r.equals(stored)) return offlineDefaultAction(slot, dir);
+        return r;
+    }
 
     /** 저장된 값(정한 적이 없으면 null)을 실제 기능으로 풀어낸다. 모르는 값이나 그 칸에서 쓸 수 없는 기능은 걸러 낸다. */
     public abstract String resolve(String stored, int slot, int dir);
 
     /** 저장된 값들로 칸 × 방향(Key.SWIPE_*) 표를 만든다. overrides: (칸 이름, 방향 이름) → 저장값 (없으면 null). */
     public final String[][] table(BiFunction<String, String, String> overrides) {
+        return table(overrides, true);
+    }
+
+    private String[][] table(BiFunction<String, String, String> overrides, boolean online) {
         String[][] t = new String[slotNames.length][4];
         for (int slot = 0; slot < slotNames.length; slot++) {
             for (int dir = 0; dir < 4; dir++) {
                 String stored = overrides == null ? null : overrides.apply(slotNames[slot], dirKey(slot, dir));
-                t[slot][dir] = resolve(stored, slot, dir);
+                t[slot][dir] = resolve(stored, slot, dir, online);
             }
         }
         return t;
@@ -57,14 +89,14 @@ public abstract class SwipeSpec {
 
     /** 설정에 저장된 배치로 만든 표. */
     public final String[][] table(Prefs prefs) {
-        return table(prefs == null ? null : (slot, dir) -> prefs.swipeActionOverride(group, slot, dir));
+        return table(prefs == null ? null : (slot, dir) -> prefs.swipeActionOverride(group, slot, dir), online(prefs));
     }
 
     /** 편집 화면용: 한 칸·방향의 저장된 값을 풀어낸 기능. */
     public final String get(Prefs prefs, int slot, int dir) {
         String stored = prefs == null ? null
                 : prefs.swipeActionOverride(group, slotNames[slot], dirKey(slot, dir));
-        return resolve(stored, slot, dir);
+        return resolve(stored, slot, dir, online(prefs));
     }
 
     public final void set(Prefs prefs, int slot, int dir, String actionId) {

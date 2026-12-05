@@ -713,11 +713,11 @@ final class KeyEditPanel {
         int mode = pendingAction.contains(pendingKey) ? LP_ACTION : stored;
         java.util.List<View> body = new java.util.ArrayList<>();
         View[] modeRow = new View[1];
-        modeRow[0] = longPressModeRow(label, mode, spec.defaultAction(slot, dir), i -> {
+        modeRow[0] = longPressModeRow(label, mode, spec.defaultAction(prefs, slot, dir), i -> {
             pendingAction.remove(pendingKey);
             if (i == LP_ACTION) {   // 같은 방식을 다시 고르면 불리지 않으므로, 여기 오면 다른 방식에서 바꾼 것이다
                 // 처음 기능이 정해진 키는 그 기능으로, 아니면 기능을 고를 때까지 '없음'인 채로 둔다.
-                String def = spec.defaultAction(slot, dir);
+                String def = spec.defaultAction(prefs, slot, dir);
                 if (longPressMode(def) == LP_ACTION) {
                     spec.set(prefs, slot, dir, def);
                 } else {

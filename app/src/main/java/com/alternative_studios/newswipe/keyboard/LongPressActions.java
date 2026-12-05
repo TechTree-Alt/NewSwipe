@@ -5,8 +5,10 @@ import com.alternative_studios.newswipe.L;
 /**
  * 기능키 길게 누르기: Shift 키·기호 키·언어 전환 키·엔터 키·지우기 키와 더한 키(이모지·클립보드·
  * 커서 이동·음성 입력)를 길게 눌렀을 때 실행할 기능을 키마다 직접 정한다 (기능 목록은 {@link SwipeAction}).
- * 정하지 않은 키는 기본 동작을 따른다: 기호 키 = 이모지 열기, 언어 전환 키 = 입력 방법 전환 창, 지우기 키 = 계속 지우기,
- * 스페이스바 = 밀어서 선택, Shift 키·엔터 키 = 없음.
+ * 정하지 않은 키는 기본 동작을 따른다: 기호 키 = 이모지 열기, 언어 전환 키 = 번역 열기, 엔터 키 = 이미지 검색 열기,
+ * 지우기 키 = 계속 지우기, 스페이스바 = 밀어서 선택, Shift 키 = 없음. 인터넷 기능을 쓸 수 없으면 언어 전환 키 = 입력 방법 전환 창,
+ * 엔터 키 = 없음 ({@link SwipeSpec#offlineDefaultAction}). 예전 버전에서 업데이트한 사용자에게는 예전 기본값(입력 방법 전환 창·없음)을
+ * 적어 둔다 (LegacySwipeSettings).
  * 밀어서 기능 편집과 같은 틀({@link SwipeSpec})을 쓰고, 방향 대신 '길게 누르기' 칸 하나({@link #DIR})만 둔다.
  * 그 칸에는 기능 대신 길게 누르기 방식({@link SwipeAction#SPACE_SELECT}·{@link SwipeAction#LONG_SWIPE})도 둘 수 있다.
  * '길게 누른 뒤 밀어 기능 실행'의 방향마다의 기능은 {@link #LONG_SWIPES}에 있다.
@@ -44,10 +46,21 @@ public final class LongPressActions {
         public String defaultAction(int slot, int dir) {
             switch (slot) {
                 case MODE: return SwipeAction.EMOJI_OPEN;
-                case GLOBE: return SwipeAction.IME_PICKER;
+                case GLOBE: return SwipeAction.TRANSLATE_OPEN;
+                case ENTER: return SwipeAction.IMAGE_SEARCH_OPEN;
                 case DELETE: return SwipeAction.DELETE_REPEAT;
                 case SPACE: return SwipeAction.SPACE_SELECT;
                 default: return SwipeAction.NONE;
+            }
+        }
+
+        /** 인터넷 기능을 쓸 수 없으면 언어 전환 키는 입력 방법 전환 창, 엔터 키는 없음. */
+        @Override
+        public String offlineDefaultAction(int slot, int dir) {
+            switch (slot) {
+                case GLOBE: return SwipeAction.IME_PICKER;
+                case ENTER: return SwipeAction.NONE;
+                default: return defaultAction(slot, dir);
             }
         }
 
