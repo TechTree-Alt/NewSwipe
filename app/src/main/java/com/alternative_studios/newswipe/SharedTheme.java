@@ -75,6 +75,19 @@ final class SharedTheme {
         return author + " (@" + github + ")";
     }
 
+    private static final String[] MONTHS = {"January", "February", "March", "April", "May", "June", "July", "August",
+            "September", "October", "November", "December"};
+
+    /** 보이는 만든 날: "2026년 12월 5일" / "December 5, 2026". 날짜 꼴이 아니면 받은 그대로, 없으면 "". */
+    static String displayDate(String created, boolean ko) {
+        if (created == null) return "";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2})").matcher(created);
+        if (!m.matches()) return created;
+        int y = Integer.parseInt(m.group(1)), mo = Integer.parseInt(m.group(2)), d = Integer.parseInt(m.group(3));
+        if (mo < 1 || mo > 12 || d < 1 || d > 31) return created;
+        return ko ? y + "년 " + mo + "월 " + d + "일" : MONTHS[mo - 1] + " " + d + ", " + y;
+    }
+
     // ---------------------------------------------------------------- 글
 
     /** 코드 안에 담을 글. */

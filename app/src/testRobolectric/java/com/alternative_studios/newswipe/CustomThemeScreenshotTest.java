@@ -317,6 +317,23 @@ public class CustomThemeScreenshotTest {
         shoot(Robolectric.buildActivity(ThemeEditorActivity.class, i).setup().get(), "custom_editor", 3.2f);
     }
 
+    /** 받은 테마 미리보기 화면: 갤러리 테마 (제작자·제작일·설명이 있는 것)와 이미 내 테마에 있는 코드 테마 (정보 없음). */
+    @Test
+    public void themePreview() throws Exception {
+        prepare();
+        Context context = RuntimeEnvironment.getApplication();
+        CustomTheme t = CustomTheme.starters().get(5).theme.withShape(KeyShape.SQUIRCLE).withBorderQ(3);
+        SharedTheme gallery = new SharedTheme("42", "gildong", "벚꽃 라떼", "홍길동", "분홍빛이 살짝 도는 부드러운 파스텔 테마입니다.\n"
+                + "둥근 키와 얇은 테두리로 단정하게 꾸몄어요.", "2026-12-05", "3.0.0", t);
+        shoot(Robolectric.buildActivity(ThemePreviewActivity.class, ThemePreviewActivity.intent(context, gallery)).setup().get(),
+                "custom_theme_preview", 1f);
+        CustomTheme other = CustomTheme.starters().get(2).theme;
+        new ThemeLibrary(new Prefs(context).raw()).add("미드나이트", other);
+        SharedTheme code = new SharedTheme("", "", "미드나이트", "", "", "", "", other);
+        Activity a = Robolectric.buildActivity(ThemePreviewActivity.class, ThemePreviewActivity.intent(context, code)).setup().get();
+        shoot(a, "custom_theme_preview_same", 1f);
+    }
+
     /** 색 고르기 창. */
     @Test
     public void colorPicker() throws Exception {

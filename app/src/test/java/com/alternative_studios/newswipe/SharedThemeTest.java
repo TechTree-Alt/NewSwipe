@@ -87,4 +87,14 @@ public class SharedThemeTest {
             assertTrue(expected.getMessage().length() > 0);
         }
     }
+
+    @Test
+    public void displayDate() {
+        assertEquals("2026년 12월 5일", SharedTheme.displayDate("2026-12-05", true));
+        assertEquals("December 5, 2026", SharedTheme.displayDate("2026-12-05", false));
+        assertEquals("", SharedTheme.displayDate("", true));
+        assertEquals("", SharedTheme.displayDate(null, false));
+        assertEquals("어제", SharedTheme.displayDate("어제", true));
+        assertEquals("2026-13-01", SharedTheme.displayDate("2026-13-01", false));
+    }
 }
