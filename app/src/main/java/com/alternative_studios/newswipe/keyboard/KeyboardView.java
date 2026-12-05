@@ -1645,6 +1645,7 @@ public final class KeyboardView extends View {
         boolean displayFace = theme.nothing && k.type == Key.SHIFT && shiftState == 2 && bg == theme.display;
         if (displayFace) fg = theme.onDisplay;
         float cx = r.centerX(), cy = r.centerY();
+        float hintCy = Float.NaN;   // 힌트를 둘 기준 (NaN이면 글자와 같은 cy)
         if (theme.neu) {
             boolean accent = bg == theme.accent;
             if (pressed) {
@@ -1690,7 +1691,9 @@ public final class KeyboardView extends View {
                 drawKeycapPressed(c, r, notch, theme.faceAlpha > 0 ? theme.face(bg)
                         : (theme.keyPressed & 0x00FFFFFF) | 0x66000000);
                 drawBorder(c, r, notch, true);
-                cy += dp(0.5f);   // 글자도 함께 내려앉는다 (윗면 가운데)
+                // 글자도 함께 내려앉는다 (윗면 가운데). 길게 누르기 힌트는 누르기 전 자리 그대로 둔다.
+                hintCy = r.centerY() - keycapLift(r);
+                cy += dp(0.5f);
             } else {
                 if (pressed) {
                     int pc = k.type == Key.ENTER ? blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
@@ -1803,7 +1806,7 @@ public final class KeyboardView extends View {
         drawCentered(c, label, cx, cy);
 
         if (k.flick) {
-            drawFlickHints(c, k, r, cx, cy);
+            drawFlickHints(c, k, r, cx, Float.isNaN(hintCy) ? cy : hintCy);
             return;
         }
         String hint = shiftState != 0 && upperCaseLayout() ? k.hintUpper() : k.hint();
@@ -1815,7 +1818,7 @@ public final class KeyboardView extends View {
             text.setTypeface(monoFace());
             text.setTextSize(letter && hintLarge ? Math.min(spHint * 1.35f, r.width() * 0.3f) : spHint);
             text.getFontMetrics(fm);
-            drawHintAt(c, hint, letter ? hintPosition : 2, r, cx, cy);
+            drawHintAt(c, hint, letter ? hintPosition : 2, r, cx, Float.isNaN(hintCy) ? cy : hintCy);
         }
         String jamo = dubeolsikHint(k);
         if (jamo != null) {
@@ -1824,7 +1827,7 @@ public final class KeyboardView extends View {
             text.setTextSize(dubeolsikLarge ? Math.min(spHint * 1.35f, r.width() * 0.3f) : spHint);
             int pos = dubeolsikHintPosition;
             if (showHints && pos == hintPosition) pos = (pos + 4) % 8;   // 길게 누르기 힌트와 겹치지 않게
-            drawHintAt(c, jamo, pos, r, cx, cy);
+            drawHintAt(c, jamo, pos, r, cx, Float.isNaN(hintCy) ? cy : hintCy);
         }
     }
 
