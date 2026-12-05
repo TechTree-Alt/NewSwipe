@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.view.View;
 
@@ -25,7 +24,7 @@ public final class ThemeArt extends View {
 
     private CustomTheme theme = CustomTheme.DEFAULT;
     /** 그릴 모드의 색 (theme.forMode(dark)). */
-    private CustomTheme shown = CustomTheme.DEFAULT;
+    private CustomTheme shown;
     private boolean dark;
     private String letters = "";
     private boolean selected;
@@ -34,7 +33,6 @@ public final class ThemeArt extends View {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF r = new RectF();
     private final Path clip = new Path();
     private final Path shape = new Path();
     private final Paint.FontMetrics fm = new Paint.FontMetrics();
@@ -48,6 +46,7 @@ public final class ThemeArt extends View {
         text.setTextAlign(Paint.Align.CENTER);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);   // 담은 줄·카드가 이름을 읽어 준다
         dark = com.alternative_studios.newswipe.AppTheme.isDark(c, new com.alternative_studios.newswipe.Prefs(c));
+        shown = theme.forMode(dark);
     }
 
     /** 라이트·다크 가운데 어느 모드의 색으로 그릴지 (처음에는 앱의 모드). */
@@ -63,16 +62,15 @@ public final class ThemeArt extends View {
      * @param selected 고른 테마면 둘레에 ringColor 테두리와 ✓
      */
     public void set(CustomTheme t, String letters, boolean selected, int ringColor) {
+        String l = letters == null ? "" : letters;
+        // 편집 화면은 값을 고칠 때마다 모든 그림에 다시 부른다: 바뀐 것이 없으면 색을 다시 만들거나 다시 그리지 않는다.
+        if (t.equals(theme) && l.equals(this.letters) && selected == this.selected && ringColor == this.ringColor) return;
         this.theme = t;
         this.shown = t.forMode(dark);
-        this.letters = letters == null ? "" : letters;
+        this.letters = l;
         this.selected = selected;
         this.ringColor = ringColor;
         invalidate();
-    }
-
-    public CustomTheme theme() {
-        return theme;
     }
 
     @Override
@@ -165,34 +163,15 @@ public final class ThemeArt extends View {
         int form = th.shape;
         if (th.shadow > 0 && alpha > 0) {
             int max = th.dark() ? 190 : 130;
+            fill.setStyle(Paint.Style.FILL);
             fill.setColor(Math.round(max * th.shadow / 100f * 0.8f) << 24);
             float dy = Math.max(0.6f * dp, 1.3f * dp * scale * 1.4f);
-            face(c, form, l, t + dy, rt, b + dy, rr, fill);
+            shape.rewind();
+            KeyShapePath.add(shape, form, l, t + dy, rt, b + dy, rr);
+            c.drawPath(shape, fill);
         }
-        if (alpha > 0) {
-            int col = (color & 0x00FFFFFF) | (alpha << 24);
-            fill.setColor(form == KeyShape.KEYCAP ? KeyShapePath.keycapRim(col) : col);
-            face(c, form, l, t, rt, b, rr, fill);
-            if (form == KeyShape.KEYCAP) {
-                fill.setColor(col);
-                shape.rewind();
-                KeyShapePath.addKeycapTop(shape, l, t, rt, b, rr);
-                c.drawPath(shape, fill);
-            }
-        }
-        if (bw > 0) {
-            float in = bw / 2f;
-            line.setStrokeWidth(bw);
-            line.setColor(th.borderColor);
-            face(c, form, l + in, t + in, rt - in, b - in, Math.max(0, rr - in), line);
-            if (form == KeyShape.KEYCAP && alpha == 0) {
-                // 배경 없는 키캡: 윗면도 선으로
-                line.setStrokeWidth(bw * 0.7f);
-                shape.rewind();
-                KeyShapePath.addKeycapTop(shape, l, t, rt, b, rr);
-                c.drawPath(shape, line);
-            }
-        }
+        KeyShapePath.drawKey(c, shape, fill, line, form, l, t, rt, b, rr, (color & 0x00FFFFFF) | (alpha << 24), bw,
+                th.borderColor);
         if (label != null && b - t >= 12 * dp) {
             text.getFontMetrics(fm);
             float cy = (t + b) / 2f - keycapLift(form, rt - l, b - t);
@@ -200,21 +179,9 @@ public final class ThemeArt extends View {
         }
     }
 
-    private void face(Canvas c, int form, float l, float t, float rt, float b, float rr, Paint p) {
-        if (form == KeyShape.ROUNDED || form == KeyShape.KEYCAP) {
-            c.drawRoundRect(l, t, rt, b, rr, rr, p);
-            return;
-        }
-        shape.rewind();
-        KeyShapePath.add(shape, form, l, t, rt, b, rr);
-        c.drawPath(shape, p);
-    }
-
     /** 키캡은 글자를 윗면 가운데로 (조금 위로) 올린다. */
-    static float keycapLift(int form, float w, float h) {
-        if (form != KeyShape.KEYCAP) return 0f;
-        float[] in = KeyShape.keycapInsets(w, h);
-        return (in[3] - in[1]) / 2f;
+    private static float keycapLift(int form, float w, float h) {
+        return form == KeyShape.KEYCAP ? KeyShape.keycapLift(w, h) : 0f;
     }
 
     private void enterMark(Canvas c, float cx, float cy, float s, int color) {

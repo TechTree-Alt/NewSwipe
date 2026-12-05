@@ -11,7 +11,7 @@ import org.junit.Test;
 
 /** 나누는 테마: 코드로 오가기(다크 모드 색까지), 이름·설명, 만든 사람 표시, 잘못된 코드. */
 public class SharedThemeTest {
-    private static final CustomTheme THEME = CustomTheme.DEFAULT.harmonized(0xFFE91E63, false).withBorderQ(5)
+    private static final CustomTheme THEME = CustomTheme.DEFAULT.withPalette(CustomTheme.harmonizedColors(0xFFE91E63, false), false).withBorderQ(5)
             .withShape(KeyShape.SQUIRCLE).withDarkColor(CustomTheme.SLOT_ACCENT, 0xFFFF80AB).withFilled(false);
 
     @Test

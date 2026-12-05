@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.alternative_studios.newswipe.keyboard.Icons;
 import com.alternative_studios.newswipe.ui.NeuUi;
 import com.alternative_studios.newswipe.ui.Chevron;
 import com.alternative_studios.newswipe.ui.ExpressiveSlider;
@@ -799,6 +800,27 @@ final class SettingsWidgets {
     /** 눌러서 실행하는 항목: 옅은 강조색 바탕과 오른쪽 화살표. */
     View button(String label, View.OnClickListener l) {
         return button(label, new Chevron(c, accent), l);
+    }
+
+    /** 오른쪽 끝에 화살표 대신 강조색 아이콘({@link Icons})을 둔 눌러서 실행하는 항목. */
+    View iconButton(String label, int icon, View.OnClickListener l) {
+        View iconView = new View(c) {
+            private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                int size = Ui.dp(getContext(), 24);
+                setMeasuredDimension(size, size);
+            }
+
+            @Override
+            protected void onDraw(android.graphics.Canvas canvas) {
+                p.setColor(accent);
+                Icons.draw(canvas, icon, getWidth() / 2f, getHeight() / 2f, Ui.dp(getContext(), 22), p);
+            }
+        };
+        iconView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return button(label, iconView, l);
     }
 
     /** trailing(화살표·아이콘 등)을 오른쪽 끝에 둔 눌러서 실행하는 항목. */

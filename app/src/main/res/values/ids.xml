@@ -17,4 +17,6 @@
     <item name="metro_note" type="id" />
     <!-- Metro UI: 화면 위에 겹쳐 띄운 창(설정 창 등) 표시. 열려 있으면 다른 화면으로 넘어갈 때 그 항목들도 턴스타일로 돈다 (SettingsFrame.wrap). -->
     <item name="metro_feather_overlay" type="id" />
+    <!-- 내 테마 키캡: 칩 안쪽을 윗면 가운데로 올리는 일(Runnable)을 이미 붙였는지 (같은 뷰에 거듭 붙지 않게, ui.KeyFaceDrawable.liftContent). -->
+    <item name="key_face_lift" type="id" />
 </resources>

@@ -6,13 +6,10 @@ import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.Bundle;
-import android.text.InputFilter;
-import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -205,8 +202,7 @@ public final class ThemeEditorActivity extends Activity {
         } else {
             e = lib.add(name, theme);
             if (e == null) {
-                Toast.makeText(this, L.t("내 테마는 " + ThemeLibrary.MAX + "개까지 저장할 수 있습니다. 쓰지 않는 테마를 지워 주세요",
-                        "You can keep up to " + ThemeLibrary.MAX + " themes. Delete some you don't use"), Toast.LENGTH_LONG).show();
+                MyThemesSection.warnFull(this);
                 return;
             }
             id = e.id;
@@ -261,7 +257,10 @@ public final class ThemeEditorActivity extends Activity {
         // 이름
         LinearLayout top = widgets.card(list);
         ((LinearLayout.LayoutParams) top.getLayoutParams()).topMargin = Ui.dp(this, Metro.on ? 0 : 12);
-        nameRow = widgets.valueRow(L.t("이름", "Name"), name, v -> askName());
+        nameRow = widgets.valueRow(L.t("이름", "Name"), name, v -> MyThemesSection.askName(this, name, n -> {
+            name = n;
+            sync();
+        }));
         top.addView(nameRow.view);
 
         // 추천 스타일
@@ -340,7 +339,7 @@ public final class ThemeEditorActivity extends Activity {
         // 저장
         LinearLayout end = widgets.card(list);
         ((LinearLayout.LayoutParams) end.getLayoutParams()).topMargin = Ui.dp(this, 20);
-        end.addView(iconButton(L.t("저장하고 적용", "Save and apply"), Icons.DONE, v -> save()));
+        end.addView(widgets.iconButton(L.t("저장하고 적용", "Save and apply"), Icons.DONE, v -> save()));
         sync();
     }
 
@@ -358,7 +357,7 @@ public final class ThemeEditorActivity extends Activity {
     }
 
     /** 0.25dp 단위 테두리 두께 글자 ("0.75dp"), 0이면 '없음'. */
-    static String borderLabel(int q) {
+    private static String borderLabel(int q) {
         return q <= 0 ? L.t("없음", "None") : CustomTheme.borderText(q);
     }
 
@@ -502,30 +501,6 @@ public final class ThemeEditorActivity extends Activity {
 
     // ---------------------------------------------------------------- 창
 
-    private void askName() {
-        Context dc = AppTheme.dialogContext(this);
-        EditText input = new EditText(dc);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(ThemeLibrary.MAX_NAME)});
-        input.setText(name);
-        input.setSelectAllOnFocus(true);
-        LinearLayout box = new LinearLayout(dc);
-        int pad = Ui.dp(this, 20);
-        box.setPadding(pad, Ui.dp(this, 4), pad, 0);
-        box.addView(input, SettingsWidgets.matchWrap());
-        AppTheme.accentBuilder(dc)
-                .setTitle(L.t("테마 이름", "Theme name"))
-                .setView(box)
-                .setPositiveButton(L.t("확인", "OK"), (d, w) -> {
-                    name = ThemeLibrary.cleanName(input.getText().toString());
-                    sync();
-                })
-                .setNegativeButton(L.t("취소", "Cancel"), null)
-                .show();
-        input.requestFocus();
-    }
-
     private void askHarmony() {
         // 라이트 모드는 지금 바탕의 밝기대로(어두운 테마는 어둡게), 다크 모드는 어둡게 맞춘다.
         boolean darkLook = editDark || theme.dark();
@@ -545,6 +520,8 @@ public final class ThemeEditorActivity extends Activity {
         final LinearLayout view;
         private final View art;
         private final TextView label;
+        /** 칸에 그릴 테마 (편집 중인 모드의 색): {@link #update}가 정한다. 그릴 때마다 만들지 않게. */
+        private CustomTheme shown;
 
         StyleTile(Context c, int kind, int value, String name) {
             this.kind = kind;
@@ -561,52 +538,26 @@ public final class ThemeEditorActivity extends Activity {
                 protected void onDraw(Canvas cv) {
                     float w = getWidth(), h = getHeight(), dp = Ui.dp(getContext(), 1);
                     boolean on = selected();
-                    // 키 하나: 이 형태·채우기로 (형태 칸은 글자만이어도 모양이 보이게 테두리를 그린다)
-                    CustomTheme t = preview().forMode(editDark);
+                    CustomTheme t = shown;
                     // 판: 테마 바탕
                     float fr = 12 * dp;
                     p.setStyle(Paint.Style.FILL);
                     p.setColor(t.background);
                     cv.drawRoundRect(0, 0, w, h, fr, fr, p);
+                    // 키 하나: 이 형태·채우기로 (형태 칸은 글자만이어도 모양이 보이게 테두리를 그린다: shown)
                     float kw = Math.min(w * 0.62f, h * 1.1f), kh = h * 0.62f;
                     float l = (w - kw) / 2f, top = (h - kh) / 2f;
                     float rr = Math.min(kh / 2f, t.radiusDp * dp * 0.9f);
-                    boolean keycap = t.shape == KeyShape.KEYCAP;
-                    if (t.filled) {
-                        p.setColor(keycap ? KeyShapePath.keycapRim(t.key) : t.key);
-                        path.rewind();
-                        KeyShapePath.add(path, t.shape, l, top, l + kw, top + kh, rr);
-                        cv.drawPath(path, p);
-                        if (keycap) {
-                            p.setColor(t.key);
-                            path.rewind();
-                            KeyShapePath.addKeycapTop(path, l, top, l + kw, top + kh, rr);
-                            cv.drawPath(path, p);
-                        }
-                    }
-                    if (t.borderQ > 0) {
-                        float bw = Math.max(dp, t.borderDp() * dp * 0.8f);
-                        p.setStyle(Paint.Style.STROKE);
-                        p.setStrokeWidth(bw);
-                        p.setColor(t.borderColor);
-                        path.rewind();
-                        KeyShapePath.add(path, t.shape, l + bw / 2, top + bw / 2, l + kw - bw / 2, top + kh - bw / 2,
-                                Math.max(0, rr - bw / 2));
-                        cv.drawPath(path, p);
-                        if (keycap && !t.filled) {
-                            p.setStrokeWidth(bw * 0.7f);
-                            path.rewind();
-                            KeyShapePath.addKeycapTop(path, l, top, l + kw, top + kh, rr);
-                            cv.drawPath(path, p);
-                        }
-                    }
+                    float bw = t.borderQ > 0 ? Math.max(dp, t.borderDp() * dp * 0.8f) : 0;
+                    KeyShapePath.drawKey(cv, path, p, p, t.shape, l, top, l + kw, top + kh, rr, t.filled ? t.key : 0, bw,
+                            t.borderColor);
                     p.setStyle(Paint.Style.FILL);
                     p.setColor(t.text);
                     p.setTextAlign(Paint.Align.CENTER);
                     p.setTextSize(kh * 0.45f);
                     p.setTypeface(t.bold ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
                     p.getFontMetrics(fm);
-                    float lift = keycap ? (KeyShape.keycapInsets(kw, kh)[3] - KeyShape.keycapInsets(kw, kh)[1]) / 2f : 0f;
+                    float lift = t.shape == KeyShape.KEYCAP ? KeyShape.keycapLift(kw, kh) : 0f;
                     cv.drawText(L.t("가", "A"), w / 2f, h / 2f - lift - (fm.ascent + fm.descent) / 2f, p);
                     // 고른 칸: 강조색 테두리
                     p.setStyle(Paint.Style.STROKE);
@@ -642,33 +593,13 @@ public final class ThemeEditorActivity extends Activity {
         }
 
         void update() {
+            shown = preview().forMode(editDark);
             boolean on = selected();
             label.setTextColor(on ? colors.accent : colors.text);
             label.setTypeface(on ? Ui.bold(view.getContext()) : android.graphics.Typeface.DEFAULT);
             view.setContentDescription(label.getText() + (on ? L.t(", 선택됨", ", selected") : ""));
             art.invalidate();
         }
-    }
-
-    /** 오른쪽 끝에 아이콘을 둔 실행 항목 (설정 화면의 iconButton과 같다). */
-    private View iconButton(String label, int icon, View.OnClickListener l) {
-        View iconView = new View(this) {
-            private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-            @Override
-            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                int size = Ui.dp(getContext(), 24);
-                setMeasuredDimension(size, size);
-            }
-
-            @Override
-            protected void onDraw(Canvas c) {
-                p.setColor(colors.accent);
-                Icons.draw(c, icon, getWidth() / 2f, getHeight() / 2f, Ui.dp(getContext(), 22), p);
-            }
-        };
-        iconView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        return widgets.button(label, iconView, l);
     }
 
     /** 새 테마 만들기 화면을 연다: start에서 시작하고 이름은 name. */

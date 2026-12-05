@@ -13,6 +13,9 @@ For keyboard features, the information below is kept in on-device storage that o
 
 System app data backup (cloud backup) and device-to-device transfer of app data when you switch phones are also turned off, so this information never leaves your device.
 
+## My themes
+Themes you make in 'Theme › Customize themes' (colors, key shape and name) are stored with your settings, so they're also included in files exported with 'Backup & restore'. A theme code contains only the theme's colors, key shape and name, the date the code was made and the app version (plus the author and description you type yourself when sharing in the gallery); nothing you typed and no other settings are included. A theme code leaves your device only when you copy or share it, or open the gallery submission form with it yourself. The theme gallery opens the GitHub page in your web browser (the app doesn't connect to the internet). The author name you entered for the gallery and your recent colors in the color picker are kept only in the app's private storage so you can reuse them, and aren't included in exported settings files.
+
 ## Sensitive fields
 On password and email fields, word suggestions, autocorrect and word learning are turned off. Words are also not learned in fields that ask apps not to learn, such as a browser's incognito mode.
 

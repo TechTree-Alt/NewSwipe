@@ -158,16 +158,16 @@ public class CustomThemeTest {
     public void harmonizedKeepsLightnessAndReadability() {
         int[] bases = {0xFFE91E63, 0xFF2F62E8, 0xFF00897B, 0xFFFBC02D, 0xFF000000, 0xFFFFFFFF, 0xFF808080};
         for (int base : bases) {
-            CustomTheme light = CustomTheme.DEFAULT.harmonized(base, false);
+            CustomTheme light = harmonized(CustomTheme.DEFAULT, base, false);
             assertFalse(CustomTheme.hex(base), light.dark());
             assertTrue(CustomTheme.hex(base), light.textContrast() >= 4.5);
-            CustomTheme dark = CustomTheme.DEFAULT.harmonized(base, true);
+            CustomTheme dark = harmonized(CustomTheme.DEFAULT, base, true);
             assertTrue(CustomTheme.hex(base), dark.dark());
             assertTrue(CustomTheme.hex(base), dark.textContrast() >= 4.5);
         }
         // 모양은 그대로
         CustomTheme shaped = CustomTheme.DEFAULT.withBorder(2).withRadius(15).withBold(true);
-        CustomTheme h = shaped.harmonized(0xFF00897B, false);
+        CustomTheme h = harmonized(shaped, 0xFF00897B, false);
         assertEquals(2f, h.borderDp(), 0f);
         assertEquals(15, h.radiusDp);
         assertTrue(h.bold);
@@ -232,7 +232,7 @@ public class CustomThemeTest {
             assertEquals(s, t.shape);
             assertEquals(t, CustomTheme.fromValues(t.toValues()));
             // 형태를 바꿔도 다른 값은 그대로, 다른 값을 바꿔도 형태는 그대로
-            assertEquals(s, t.withStyle(CustomTheme.STYLE_OUTLINE).harmonized(0xFF00897B, true).withBorderQ(3).shape);
+            assertEquals(s, harmonized(t.withStyle(CustomTheme.STYLE_OUTLINE), 0xFF00897B, true).withBorderQ(3).shape);
         }
         assertEquals(KeyShape.ROUNDED, CustomTheme.DEFAULT.withShape(99).shape);
         assertEquals(KeyShape.ROUNDED, CustomTheme.DEFAULT.withShape(-1).shape);
@@ -307,12 +307,17 @@ public class CustomThemeTest {
             CustomTheme d = s.theme.forMode(true);
             assertTrue(s.en, d.dark());
             assertTrue(s.en + " " + s.theme.textContrast(true), s.theme.textContrast(true) >= 3.0);
-            if (s.theme.dark()) assertEquals("이미 어두운 테마는 그대로", s.theme.palette(false)[0], d.background);
+            if (s.theme.dark()) assertEquals("이미 어두운 테마는 그대로", s.theme.background, d.background);
         }
         for (int base : new int[]{0xFFE91E63, 0xFF2F62E8, 0xFF00897B, 0xFFFBC02D, 0xFFFFFFFF}) {
-            CustomTheme light = CustomTheme.DEFAULT.harmonized(base, false);
+            CustomTheme light = harmonized(CustomTheme.DEFAULT, base, false);
             assertTrue(CustomTheme.hex(base), light.forMode(true).dark());
             assertTrue(CustomTheme.hex(base), light.textContrast(true) >= 4.5);
         }
+    }
+
+    /** 편집 화면의 '색 하나로 전체 맞추기'처럼 라이트 모드 색을 색 하나로 맞춘 테마. */
+    private static CustomTheme harmonized(CustomTheme t, int base, boolean dark) {
+        return t.withPalette(CustomTheme.harmonizedColors(base, dark), false);
     }
 }

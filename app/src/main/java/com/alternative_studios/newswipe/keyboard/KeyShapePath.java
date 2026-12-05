@@ -1,9 +1,13 @@
 package com.alternative_studios.newswipe.keyboard;
 
+import android.graphics.BlurMaskFilter;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Path;
 
 /**
- * 키 형태({@link KeyShape})를 Path로 만든다: 키보드(KeyboardView), 도구 막대 버튼, 작은 키보드 그림(ThemeArt)·편집 화면이 같은 모양을 쓴다.
+ * 키 형태({@link KeyShape})를 Path로 만들고 그린다: 키보드(KeyboardView), 도구 막대 버튼(KeyFaceDrawable), 작은 키보드 그림(ThemeArt)·
+ * 편집 화면이 같은 모양을 쓴다.
  */
 public final class KeyShapePath {
     private KeyShapePath() {
@@ -61,6 +65,71 @@ public final class KeyShapePath {
         return (face & 0xFF000000) | (CustomTheme.blend(face, 0xFF000000, KeyShape.keycapRimAmount(face)) & 0x00FFFFFF);
     }
 
+    /**
+     * 키 하나의 면과 테두리 (그림자는 부르는 쪽이): 면 색 face(알파가 0이면 면 없이), 키캡은 짙은 가장자리 위에 윗면, 테두리는 면 안쪽에
+     * 두께 bw(0이면 없음)로. 면 없는 키캡은 윗면도 조금 가는 선으로 그린다. path는 그릴 때 쓰는 빈 Path (부르는 쪽이 들고 있다).
+     */
+    public static void drawKey(Canvas c, Path path, Paint fill, Paint line, int shape, float l, float t, float r, float b,
+                               float radius, int face, float bw, int borderColor) {
+        boolean filled = (face >>> 24) != 0;
+        boolean keycap = shape == KeyShape.KEYCAP;
+        if (filled) {
+            fill.setStyle(Paint.Style.FILL);
+            fill.setColor(keycap ? keycapRim(face) : face);
+            path.rewind();
+            add(path, shape, l, t, r, b, radius);
+            c.drawPath(path, fill);
+            if (keycap) {
+                fill.setColor(face);
+                path.rewind();
+                addKeycapTop(path, l, t, r, b, radius);
+                c.drawPath(path, fill);
+            }
+        }
+        if (bw > 0) {
+            float in = bw / 2f;
+            line.setStyle(Paint.Style.STROKE);
+            line.setStrokeWidth(bw);
+            line.setColor(borderColor);
+            path.rewind();
+            add(path, shape, l + in, t + in, r - in, b - in, Math.max(0, radius - in));
+            c.drawPath(path, line);
+            if (keycap && !filled) {
+                line.setStrokeWidth(bw * 0.7f);
+                path.rewind();
+                addKeycapTop(path, l, t, r, b, radius);
+                c.drawPath(path, line);
+            }
+        }
+    }
+
+    /** 눌린 키캡의 안쪽 그림자를 그리는 흐린 선: 처음 쓸 때 만들고, 흐림 값이 바뀔 때만 다시 맞춘다. */
+    public static Paint sunkPaint(Paint p, float blur) {
+        if (p == null) {
+            p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setStyle(Paint.Style.STROKE);
+        }
+        if (p.getStrokeWidth() != blur * 2) {
+            p.setStrokeWidth(blur * 2);
+            p.setMaskFilter(new BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL));
+        }
+        return p;
+    }
+
+    /**
+     * 내려앉은 윗면(clip 안, 둥근 사각형 l·t·r·b·rr)의 음각: 윗면 바깥을 감싸는 굵은 흐린 선을 아래로 비켜 그려 위 가장자리 안쪽에
+     * 그림자를, 위로 비켜 그려 아래 가장자리 안쪽에 옅은 빛을 넣는다 (Neumorphism의 눌린 키처럼). sunk는 {@link #sunkPaint}.
+     */
+    public static void drawSunkShade(Canvas c, Paint sunk, Path clip, float l, float t, float r, float b, float rr, float off,
+                                     float blur, boolean dark) {
+        c.save();
+        c.clipPath(clip);
+        sunk.setColor((dark ? 210 : 100) << 24);
+        c.drawRoundRect(l - blur, t + off - blur, r + blur, b + off + blur, rr + blur, rr + blur, sunk);
+        sunk.setColor(((dark ? 22 : 120) << 24) | 0xFFFFFF);
+        c.drawRoundRect(l - blur, t - off - blur, r + blur, b - off + blur, rr + blur, rr + blur, sunk);
+        c.restore();
+    }
 
     /** 모서리마다 길이 e의 부드러운 곡선(삼차 베지어, 조절점이 꼭짓점 가까이)으로 이은 사각형. */
     private static void squircle(Path p, float l, float t, float r, float b, float e) {
