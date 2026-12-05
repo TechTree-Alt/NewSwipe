@@ -5,8 +5,8 @@ package com.alternative_studios.newswipe.keyboard;
  *
  * <ul>
  *   <li>스쿼클: 모서리가 원이 아니라 곡률이 서서히 변하는 곡선이라 같은 크기의 둥근 사각형보다 부드럽게 보인다.</li>
- *   <li>밑줄: 키 면 대신 글자 아래에 짧고 둥근 막대 하나만 그린다 ({@link #underlineBar}). 누른 동안과 말풍선·물결은 곡률을 쓰는
- *   둥근 사각형이다.</li>
+ *   <li>밑줄: 키 면 대신 글자 아래에 짧은 막대 하나만 그린다 ({@link #underlineBar}). 두께와 끝을 둥글릴지는 내 테마가 정하고
+ *   ({@link CustomTheme#lineQ}·{@link CustomTheme#lineRound}), 모서리 곡률은 누름 말풍선에만 쓴다.</li>
  *   <li>키캡: 기계식 키보드의 키처럼 둥근 사각형 안에 조금 위로 올라온 윗면이 있다 (가장자리는 면보다 조금 짙게).</li>
  * </ul>
  *
@@ -29,9 +29,9 @@ public final class KeyShape {
         return false;
     }
 
-    /** 모서리 곡률을 쓰는 형태인지 (알약은 형태가 곡선을 정한다. 밑줄은 누른 동안의 둥근 사각형에 쓴다). */
+    /** 모서리 곡률을 쓰는 형태인지 (알약은 형태가 곡선을 정하고, 밑줄은 곡률 대신 막대 두께를 고른다). */
     public static boolean usesRadius(int shape) {
-        return valid(shape) && shape != PILL;
+        return valid(shape) && shape != PILL && shape != UNDERLINE;
     }
 
     /** 둥근 사각형·키캡의 모서리 반지름: 알약은 짧은 변의 반, 그 밖에는 radius를 짧은 변의 반까지. */
@@ -50,11 +50,11 @@ public final class KeyShape {
     public static final float SQUIRCLE_HANDLE = 0.12f;
 
     /**
-     * 밑줄 막대: 키 왼쪽 위 기준 {왼쪽, 위, 오른쪽, 아래}. 가로 가운데에 키 너비의 56%, 두께는 짧은 변의 6% (1.5px 이상),
-     * 글자·아이콘에서 넉넉히 떨어지게 아랫변 가까이 (키 높이의 4% 위). 막대 끝은 두께의 반으로 둥글린다.
+     * 밑줄 막대: 키 왼쪽 위 기준 {왼쪽, 위, 오른쪽, 아래}. 가로 가운데에 키 너비의 56%, 두께 line (px, 1px부터 키 높이의 30%까지),
+     * 글자·아이콘에서 넉넉히 떨어지게 아랫변 가까이 (키 높이의 4% 위).
      */
-    public static float[] underlineBar(float w, float h) {
-        float th = Math.max(1.5f, Math.min(w, h) * 0.06f);
+    public static float[] underlineBar(float w, float h, float line) {
+        float th = Math.max(1f, Math.min(line, h * 0.3f));
         float half = w * 0.28f;
         float bottom = h * 0.96f;
         return new float[]{w / 2f - half, bottom - th, w / 2f + half, bottom};
@@ -103,7 +103,8 @@ public final class KeyShape {
 
     /**
      * 점 (x, y)가 키 면 안에 드는지. 좌표는 키의 왼쪽 위가 (0, 0), 크기 w×h. margin만큼 안쪽이어야 든 것으로 본다.
-     * 키캡은 윗면 안에 들어야 한다 (글자는 윗면에 놓인다). 키를 그릴 때마다 힌트 자리를 셀 때 불리므로 객체를 만들지 않는다.
+     * 키캡은 윗면 안에 들어야 한다 (글자는 윗면에 놓인다). 밑줄은 곡률을 쓰지 않으므로 radius 자리에 막대 두께(px)를 준다.
+     * 키를 그릴 때마다 힌트 자리를 셀 때 불리므로 객체를 만들지 않는다.
      */
     public static boolean inside(int shape, float w, float h, float radius, float x, float y, float margin) {
         if (w <= 0 || h <= 0) return false;
@@ -120,7 +121,7 @@ public final class KeyShape {
             }
             case UNDERLINE: {   // 면은 키 전체 (네모)이되 막대와 그 위 margin만큼은 비운다 (아래 가운데 힌트가 막대에 겹치지 않게)
                 if (!insideCorners(w, h, 0, 0, x, y, margin)) return false;
-                float[] bar = underlineBar(w, h);
+                float[] bar = underlineBar(w, h, radius);
                 return x < bar[0] - margin || x > bar[2] + margin || y < bar[1] - margin;
             }
             default: {

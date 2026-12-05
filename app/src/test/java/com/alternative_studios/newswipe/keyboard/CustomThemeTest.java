@@ -43,6 +43,21 @@ public class CustomThemeTest {
                 .withDarkColor(CustomTheme.SLOT_KEY, 0xFF223344);
         assertEquals(t, CustomTheme.fromValues(t.toValues()));
         assertEquals(t.hashCode(), CustomTheme.fromValues(t.toValues()).hashCode());
+        // 밑줄 두께·둥근 끝도 저장되고, 두께는 범위 안으로
+        CustomTheme u = CustomTheme.DEFAULT.withShape(KeyShape.UNDERLINE).withLineQ(7).withLineRound(false);
+        assertEquals(u, CustomTheme.fromValues(u.toValues()));
+        assertNotEquals(u, u.withLineRound(true));
+        assertEquals(CustomTheme.MAX_LINE_Q, u.withLineQ(99).lineQ);
+        assertEquals(CustomTheme.MIN_LINE_Q, u.withLineQ(0).lineQ);
+        assertEquals(3.5f, u.lineDp(), 0f);
+        assertEquals("3.5dp", CustomTheme.lineText(7));
+        assertEquals("2dp", CustomTheme.lineText(4));
+        // 예전 값(밑줄 값 없음)은 기본 두께·둥근 끝
+        java.util.Map<String, Object> old = CustomTheme.DEFAULT.toValues();
+        old.remove(CustomTheme.LINE);
+        old.remove(CustomTheme.LINE_ROUND);
+        assertEquals(CustomTheme.DEFAULT_LINE_Q, CustomTheme.fromValues(old).lineQ);
+        assertTrue(CustomTheme.fromValues(old).lineRound);
     }
 
     @Test
