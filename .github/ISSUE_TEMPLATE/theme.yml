@@ -7,6 +7,8 @@ body:
     attributes:
       value: |
         NewSwipe 테마 갤러리에 테마를 올리는 절차입니다. 테마 코드에 이상이 없는지 확인 후 아래쪽 '확인' 체크박스에 체크하고 초록색 Create 버튼을 누르면 됩니다. 관리자가 확인 후 승인하면 NewSwipe 앱 내의 테마 갤러리에서 바로 사용 가능해집니다.
+
+        This is how you share a theme in the NewSwipe theme gallery. Check that the theme code looks right, tick the "확인 (Confirm)" checkbox below, and press the green Create button. Once a maintainer reviews and approves it, the theme becomes available right away in the in-app NewSwipe theme gallery.
   - type: textarea
     id: code
     attributes:
