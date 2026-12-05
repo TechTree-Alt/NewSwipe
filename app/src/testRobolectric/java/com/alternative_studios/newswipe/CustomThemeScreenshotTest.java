@@ -155,7 +155,8 @@ public class CustomThemeScreenshotTest {
                 preview.draw(c);
                 parts.add(b);
             }
-            parts.add(chips(context, KeyboardTheme.custom(t), width));
+            parts.add(chips(context, KeyboardTheme.custom(t), width, false));
+            parts.add(chips(context, KeyboardTheme.custom(t), width, true));
         }
         int total = 0;
         for (Bitmap b : parts) total += b.getHeight();
@@ -169,8 +170,8 @@ public class CustomThemeScreenshotTest {
         save(all, "custom_keycap_touch");
     }
 
-    /** 도구 막대 자리의 칩들을 한 줄에. */
-    private static Bitmap chips(Context context, KeyboardTheme t, int width) {
+    /** 도구 막대 자리의 칩들과 도구 버튼을 한 줄에 (pressed: 모두 누른 채). */
+    private static Bitmap chips(Context context, KeyboardTheme t, int width, boolean pressed) {
         int barH = Ui.dp(context, 48);
         LinearLayout row = new LinearLayout(context);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -191,10 +192,28 @@ public class CustomThemeScreenshotTest {
         android.widget.TextView ok = Ui.chipButton(context, "확인", t.onAccent, t.accent, barH);
         row.addView(ok);
         Neu.apply(ok, t, t.accent, Ui.chipRadius(context));
+        com.alternative_studios.newswipe.ui.IconButton tool = new com.alternative_studios.newswipe.ui.IconButton(context,
+                Icons.CLIPBOARD, t.text, t.keyPressed, "");
+        tool.setToolbarStyle(t, barH);
+        row.addView(tool, new LinearLayout.LayoutParams(Ui.dp(context, 44), barH));
         for (int i = 0; i < 2; i++) {
             row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(barH, View.MeasureSpec.EXACTLY));
             row.layout(0, 0, width, barH);
+        }
+        if (t.custom.shape == KeyShape.KEYCAP) {
+            // 글자 버튼(TextView)도 글자가 키캡 윗면 가운데로 올라간다 (아래 여백이 위보다 크다)
+            assertTrue(cancel.getPaddingBottom() > cancel.getPaddingTop());
+        }
+        if (pressed) {
+            for (int i = 0; i < row.getChildCount(); i++) row.getChildAt(i).setPressed(true);
+            row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(barH, View.MeasureSpec.EXACTLY));
+            row.layout(0, 0, width, barH);
+            if (t.custom.shape == KeyShape.KEYCAP) {
+                // 눌린 동안은 내려앉은 윗면 가운데로 (위 여백이 조금 크다)
+                assertTrue(cancel.getPaddingTop() > cancel.getPaddingBottom());
+            }
         }
         Bitmap b = Bitmap.createBitmap(width, barH, Bitmap.Config.ARGB_8888);
         row.draw(new Canvas(b));
