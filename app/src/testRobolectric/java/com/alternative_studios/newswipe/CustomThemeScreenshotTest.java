@@ -67,7 +67,9 @@ public class CustomThemeScreenshotTest {
                 s.get(3).theme.withRadius(CustomTheme.MAX_RADIUS),
                 // 다크 모드 (자동으로 맞춘 색)
                 CustomTheme.DEFAULT.forMode(true), s.get(5).theme.withShape(KeyShape.SQUIRCLE).forMode(true),
-                s.get(1).theme.withShape(KeyShape.KEYCAP).withBorderQ(2).forMode(true)};
+                s.get(1).theme.withShape(KeyShape.KEYCAP).withBorderQ(2).forMode(true),
+                // 밑줄 추천 스타일 (노트는 라이트·다크)
+                s.get(s.size() - 2).theme, s.get(s.size() - 1).theme, s.get(s.size() - 2).theme.forMode(true)};
         int width = context.getResources().getDisplayMetrics().widthPixels;
         Bitmap[] parts = new Bitmap[themes.length];
         int total = 0;

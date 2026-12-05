@@ -483,6 +483,11 @@ public final class CustomTheme {
                 0xFFFFFFFF, false, 1, 0, 0, false)));
         s.add(new Starter("캔디", "Candy", new CustomTheme(0xFFFFF3B0, 0xFFFFFFFF, 0xFFFFD6E8, 0xFF3D2C5C, 0xFF9B5DE5,
                 0xFF3D2C5C, true, 2, 16, 0, true)));
+        // 밑줄 형태: 키 색이 막대 색이다
+        s.add(new Starter("노트", "Notebook", new CustomTheme(0xFFF7F3EA, 0xFFCFC4B0, 0xFFB3A68E, 0xFF2B2A28, 0xFFD2603A,
+                0xFF8C7351, true, 0, 7, 0, false).withShape(KeyShape.UNDERLINE).withLineQ(3)));
+        s.add(new Starter("그래파이트", "Graphite", new CustomTheme(0xFF121417, 0xFF454B54, 0xFF30353C, 0xFFEDEFF2, 0xFF5BE3C4,
+                0xFF6B727C, true, 0, 7, 0, true).withShape(KeyShape.UNDERLINE).withLineQ(6).withLineRound(false)));
         STARTERS = Collections.unmodifiableList(s);
     }
 
