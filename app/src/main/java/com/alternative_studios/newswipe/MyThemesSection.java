@@ -79,8 +79,8 @@ final class MyThemesSection {
                     "No themes yet. Style not just key colors but key shape, borders and key backgrounds. "
                             + "Starting from a suggested style makes it easy.")));
         } else {
-            box.addView(widgets.note(L.t("눌러서 적용합니다. 길게 누르거나 ⋮를 누르면 편집·공유·삭제할 수 있습니다.",
-                    "Tap to apply. Long-press or tap ⋮ to edit, share or delete.")));
+            box.addView(widgets.note(L.t("길게 누르거나 ⋮를 누르면 편집·공유·삭제할 수 있습니다.",
+                    "Long-press or tap ⋮ to edit, share or delete.")));
             LinearLayout row = null;
             for (int i = 0; i < all.size(); i++) {
                 if (i % 2 == 0) {
@@ -101,7 +101,6 @@ final class MyThemesSection {
         gap.topMargin = Ui.dp(a, 10);
         box.addView(create, gap);
         box.addView(iconButton(L.t("테마 가져오기", "Import a theme"), Icons.IMPORT, v -> importCode()));
-        box.addView(widgets.note(L.t("다른 사람이 공유한 테마 코드를 가져옵니다.", "Imports a theme code someone shared.")));
     }
 
     private LinearLayout.LayoutParams cell() {
@@ -359,18 +358,9 @@ final class MyThemesSection {
         }
     }
 
-    /** 클립보드에 테마 코드가 있으면 바로 읽고, 없거나 읽지 못하면 붙여 넣는 창을 연다. */
+    /** 테마 코드를 붙여 넣는 창을 연다 (클립보드에 코드가 있어도 바로 가져오지 않는다). */
     void importCode() {
-        String clip = clipboardText();
-        if (ThemeCode.contains(clip)) {
-            try {
-                confirmImport(SharedTheme.fromCode(clip));
-                return;
-            } catch (IllegalArgumentException ex) {
-                Toast.makeText(a, ex.getMessage(), Toast.LENGTH_LONG).show();
-            }
-        }
-        askPaste(ThemeCode.contains(clip) ? clip : "");
+        askPaste("");
     }
 
     private void askPaste(String text) {
@@ -381,10 +371,9 @@ final class MyThemesSection {
         box.setPadding(pad, Ui.dp(a, 4), pad, 0);
         EditText input = new EditText(dc);
         input.setHint(ThemeCode.PREFIX + "…");
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        input.setMinLines(3);
-        input.setMaxLines(8);
-        input.setGravity(Gravity.TOP | Gravity.START);
+        // 코드는 한 줄 글이다: 입력창도 한 줄 (긴 코드는 옆으로 넘어간다)
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setSingleLine(true);
         input.setTypeface(Typeface.MONOSPACE);
         input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         input.setText(text);
@@ -511,8 +500,8 @@ final class MyThemesSection {
     void buildGallery(LinearLayout box, Online online) {
         box.setClipToPadding(false);
         box.setClipChildren(false);
-        box.addView(widgets.note(L.t("다른 사람들이 만든 테마를 받아 쓰거나 내 테마를 올려 나눌 수 있습니다.",
-                "Get themes other people made, or share one of yours.")));
+        box.addView(widgets.note(L.t("다른 사람들이 만든 테마를 받아 쓰거나 내가 만든 테마를 올릴 수 있습니다.",
+                "Get themes other people made, or upload a theme you made.")));
         if (online == null) {
             box.addView(widgets.button(L.t("웹 브라우저로 갤러리 보기", "Open the gallery in a browser"), v -> openUrl(webUrl())));
             box.addView(widgets.note(L.t("올라온 테마 코드를 복사한 뒤 위의 '테마 가져오기'로 가져오세요.",
@@ -749,16 +738,5 @@ final class MyThemesSection {
         };
         iconView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return widgets.button(label, iconView, l);
-    }
-
-    private String clipboardText() {
-        ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
-        if (cm == null || !cm.hasPrimaryClip()) return null;
-        android.content.ClipDescription desc = cm.getPrimaryClipDescription();
-        if (desc == null || !desc.hasMimeType("text/*")) return null;
-        ClipData data = cm.getPrimaryClip();
-        if (data == null || data.getItemCount() == 0) return null;
-        CharSequence t = data.getItemAt(0).getText();
-        return t == null ? null : t.toString();
     }
 }
