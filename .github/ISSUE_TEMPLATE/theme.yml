@@ -6,12 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        NewSwipe의 **테마 › 테마 사용자화 › 내 테마 갤러리에 올리기**로 열면 아래 칸에 테마 코드가 채워져 있습니다. 비어 있으면 앱이 복사해 둔 코드를 붙여 넣어 주세요.
-        제출하면 봇이 코드를 확인해 댓글로 알려 줍니다. 관리자가 확인하면 앱의 테마 갤러리에 실립니다.
-        갤러리에는 코드에 담긴 이름·만든 사람·설명·만든 날과, 이 이슈를 연 GitHub 아이디가 보입니다.
+        NewSwipe 테마 갤러리에 테마를 올리는 절차입니다. 테마 코드에 이상이 없는지 확인 후 아래쪽 '확인' 체크박스에 체크하고 초록색 Create 버튼을 누르면 됩니다. 관리자가 확인 후 승인하면 NewSwipe 앱 내의 테마 갤러리에서 바로 사용 가능해집니다.
 
-        If you opened this from **Theme › Customize themes › Share my theme in the gallery** in NewSwipe, the theme code below is already filled in. If it's empty, paste the code the app copied for you.
-        A bot checks the code and replies. Once a maintainer approves it, it appears in the in-app theme gallery with the name, author, description and date from the code, and your GitHub username.
+        This is how you share a theme in the NewSwipe theme gallery. Check that the theme code looks right, tick the "확인 (Confirm)" checkbox below, and press the green Create button. Once a maintainer reviews and approves it, the theme becomes available right away in the in-app NewSwipe theme gallery.
   - type: textarea
     id: code
     attributes:
