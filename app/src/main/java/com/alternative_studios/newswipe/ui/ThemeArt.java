@@ -130,9 +130,9 @@ public final class ThemeArt extends View {
         key(c, areaL + fnW, y3, areaR + gap - fnW - gap, y3 + keyH, t.key, alpha, radius, bw, scale, null);
         float el = areaR + gap - fnW;
         key(c, el, y3, areaR, y3 + keyH, t.accent, alpha, radius, bw, scale, null);
-        // 엔터 표시: 꺾인 화살표 (배경이 거의 없으면 강조색으로)
+        // 엔터 표시: 꺾인 화살표 (배경이 거의 없거나 밑줄 형태면 강조색으로)
         enterMark(c, (el + areaR) / 2f, y3 + keyH / 2f - keycapLift(t.shape, areaR - el, keyH), Math.min(keyH, areaR - el) * 0.42f,
-                alpha < 0x80 ? t.accent : t.onAccent());
+                alpha < 0x80 || t.shape == KeyShape.UNDERLINE ? t.accent : t.onAccent());
         c.restore();
 
         if (selected) {
@@ -167,11 +167,11 @@ public final class ThemeArt extends View {
             fill.setColor(Math.round(max * th.shadow / 100f * 0.8f) << 24);
             float dy = Math.max(0.6f * dp, 1.3f * dp * scale * 1.4f);
             shape.rewind();
-            KeyShapePath.add(shape, form, l, t + dy, rt, b + dy, rr);
+            KeyShapePath.add(shape, form, l, t + dy, rt, b + dy, rr, th.lineDp() * dp * scale, th.lineRound);
             c.drawPath(shape, fill);
         }
         KeyShapePath.drawKey(c, shape, fill, line, form, l, t, rt, b, rr, (color & 0x00FFFFFF) | (alpha << 24), bw,
-                th.borderColor);
+                th.borderColor, th.lineDp() * dp * scale, th.lineRound);
         if (label != null && b - t >= 12 * dp) {
             text.getFontMetrics(fm);
             float cy = (t + b) / 2f - keycapLift(form, rt - l, b - t);

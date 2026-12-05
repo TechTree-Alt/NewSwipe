@@ -38,12 +38,15 @@ public class KeyShapeTest {
         // 스쿼클: 곡률이 0이어도 모서리가 둥글다
         assertFalse(KeyShape.inside(KeyShape.SQUIRCLE, W, H, 0, 3, 3, 1));
         assertTrue(KeyShape.inside(KeyShape.SQUIRCLE, W, H, 0, 3, H / 2, 1));
-        // 잎새: 왼쪽 위·오른쪽 아래는 크게, 오른쪽 위·왼쪽 아래는 작게 둥글다
-        assertFalse(KeyShape.inside(KeyShape.LEAF, W, H, 8, 8, 8, 1));
-        assertFalse(KeyShape.inside(KeyShape.LEAF, W, H, 8, W - 8, H - 8, 1));
-        assertTrue(KeyShape.inside(KeyShape.LEAF, W, H, 8, W - 8, 8, 1));
-        assertTrue(KeyShape.inside(KeyShape.LEAF, W, H, 8, 8, H - 8, 1));
-        assertTrue(KeyShape.leafBig(W, H, 8) > KeyShape.leafSmall(W, H, 8));
+        // 밑줄: 곡률과 상관없이 키 전체가 면이되, 아래 가운데 막대 자리는 비운다
+        // (밑줄은 radius 자리에 막대 두께를 준다)
+        assertTrue(KeyShape.inside(KeyShape.UNDERLINE, W, H, 6, 3, 3, 1));
+        assertTrue(KeyShape.inside(KeyShape.UNDERLINE, W, H, 6, 3, H - 3, 1));
+        float[] bar = KeyShape.underlineBar(W, H, 6);
+        assertEquals(6f, bar[3] - bar[1], 0.001f);
+        assertFalse("막대 위는 밖", KeyShape.inside(KeyShape.UNDERLINE, W, H, 6, W / 2, (bar[1] + bar[3]) / 2, 1));
+        assertTrue("막대 위쪽은 안", KeyShape.inside(KeyShape.UNDERLINE, W, H, 6, W / 2, bar[1] - 4, 1));
+        assertEquals("아주 두꺼워도 키 높이의 30%까지", H * 0.3f, KeyShape.underlineBar(W, H, 500)[3] - KeyShape.underlineBar(W, H, 500)[1], 0.001f);
         // 키캡: 글자는 윗면 안에 놓인다 (아래 가장자리는 윗면 밖)
         assertFalse(KeyShape.inside(KeyShape.KEYCAP, W, H, 6, W / 2, H - 4, 1));
         assertTrue(KeyShape.inside(KeyShape.ROUNDED, W, H, 6, W / 2, H - 4, 1));
@@ -85,15 +88,20 @@ public class KeyShapeTest {
         assertTrue("곡률이 클수록 더 옮긴다", small < big);
         assertTrue(KeyShape.hintShift(KeyShape.SQUIRCLE, W, H, 0, l, t, r, b, tx, ty, 1, 0.6f) > 0);
         assertTrue(KeyShape.hintShift(KeyShape.KEYCAP, W, H, 0, l, t, r, b, tx, ty, 1, 0.6f) > 0);
-        // 잎새의 오른쪽 위는 작은 모서리라 곡률이 작으면 그대로
-        assertEquals(0f, KeyShape.hintShift(KeyShape.LEAF, W, H, 4, l, t, r, b, tx, ty, 1, 0.6f), 0f);
+        // 밑줄의 모서리는 네모라 그대로
+        assertEquals(0f, KeyShape.hintShift(KeyShape.UNDERLINE, W, H, 6, l, t, r, b, tx, ty, 1, 0.6f), 0f);
+        // 아래 가운데 힌트는 막대에 겹치지 않게 위로 옮긴다
+        float bl = W / 2 - 5, bb = H - 3, bt = bb - 12;
+        float up = KeyShape.hintShift(KeyShape.UNDERLINE, W, H, 6, bl, bt, bl + 10, bb, 0, H / 2 - (bt + bb) / 2, 1, 0.6f);
+        assertTrue(up > 0 && up < 0.6f);
     }
 
     @Test
     public void radiusUse() {
         assertTrue(KeyShape.usesRadius(KeyShape.ROUNDED));
         assertTrue(KeyShape.usesRadius(KeyShape.SQUIRCLE));
-        assertTrue(KeyShape.usesRadius(KeyShape.LEAF));
+        assertFalse("밑줄은 곡률 대신 막대 두께", KeyShape.usesRadius(KeyShape.UNDERLINE));
+        assertFalse("예전 잎새는 둥근 사각형으로 읽는다", KeyShape.valid(6));
         assertTrue(KeyShape.usesRadius(KeyShape.KEYCAP));
         assertFalse(KeyShape.usesRadius(KeyShape.PILL));
         assertFalse(KeyShape.usesRadius(3));

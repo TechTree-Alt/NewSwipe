@@ -35,6 +35,8 @@ final class KeyFaceDrawable extends Drawable {
     private final float density;
     /** {@link #background}가 둔 여백 (뷰 가장자리에서 면까지, px): 뷰 크기만으로 키캡 윗면을 셀 때. */
     private int insetH, insetV;
+    /** 밑줄 형태에서 막대를 그리지 않는다 (도구 막대 버튼: 아이콘만, 누르면 물결). */
+    private boolean noLine;
     /** 눌린 동안 (키캡은 윗면이 눌려 들어간다). */
     private boolean pressed;
     /** 눌림이 바뀔 때 (글자를 스스로 그리지 않는 칩이 글자 자리를 다시 맞춘다). */
@@ -64,9 +66,16 @@ final class KeyFaceDrawable extends Drawable {
      */
     static Drawable background(KeyboardTheme theme, int fill, boolean forceFill, int pressColor, int insetH, int insetV,
                                float density) {
+        return background(theme, fill, forceFill, pressColor, insetH, insetV, density, false);
+    }
+
+    /** noLine: 밑줄 형태에서 막대 없이 (도구 막대 버튼). */
+    static Drawable background(KeyboardTheme theme, int fill, boolean forceFill, int pressColor, int insetH, int insetV,
+                               float density, boolean noLine) {
         KeyFaceDrawable face = new KeyFaceDrawable(theme, fill, forceFill, false, density);
         face.insetH = insetH;
         face.insetV = insetV;
+        face.noLine = noLine;
         InsetDrawable content = new InsetDrawable(face, insetH, insetV, insetH, insetV);
         if (theme.custom.shape == KeyShape.KEYCAP) return content;
         InsetDrawable mask = new InsetDrawable(new KeyFaceDrawable(theme, fill, true, true, density),
@@ -146,7 +155,8 @@ final class KeyFaceDrawable extends Drawable {
     public void draw(Canvas c) {
         Rect b = getBounds();
         if (b.width() <= 0 || b.height() <= 0) return;
-        if (alpha < 255) c.saveLayerAlpha(b.left, b.top, b.right, b.bottom, alpha);
+        if (noLine && !mask && t.shape == KeyShape.UNDERLINE) return;
+        if (alpha < 255) c.saveLayerAlpha(b.left, b.top, b.right, b.bottom + insetV, alpha);   // 밑줄은 아래 여백까지 그린다
         float l = b.left, top = b.top, r = b.right, bt = b.bottom;
         float radius = Math.min(t.radiusDp * density, Math.min(r - l, bt - top) / 2f);
         int shape = t.shape;
@@ -155,17 +165,21 @@ final class KeyFaceDrawable extends Drawable {
         paint.setStyle(Paint.Style.FILL);
         if (mask) {
             paint.setColor(0xFFFFFFFF);
-            outline(c, shape, l, top, r, bt, radius);
+            // 밑줄은 막대만 그리지만 누르면 물결은 키 전체(둥근 사각형)에 퍼진다
+            outline(c, shape == KeyShape.UNDERLINE ? KeyShape.ROUNDED : shape, l, top, r, bt, radius);
         } else if (pressed && shape == KeyShape.KEYCAP) {
             drawSunk(c, l, top, r, bt, radius, face, bw);
         } else {
+            // 밑줄: 칩은 높이에 비해 글자가 커서 막대가 붙어 보인다. 아래 여백(insetV)으로 조금 내려 그린다.
+            if (shape == KeyShape.UNDERLINE) bt += insetV * 0.8f;
             if (face && t.shadow > 0) {
                 int max = t.dark() ? 190 : 130;
                 paint.setColor(Math.round(max * t.shadow / 100f * 0.7f) << 24);
                 float dy = 1.3f * density;
                 outline(c, shape, l + 0.8f * density, top + dy, r - 0.8f * density, bt + dy, radius);
             }
-            KeyShapePath.drawKey(c, path, paint, paint, shape, l, top, r, bt, radius, face ? color : 0, bw, t.borderColor);
+            KeyShapePath.drawKey(c, path, paint, paint, shape, l, top, r, bt, radius, face ? color : 0, bw, t.borderColor,
+                    t.lineDp() * density, t.lineRound);
         }
         if (alpha < 255) c.restore();
     }
@@ -203,7 +217,7 @@ final class KeyFaceDrawable extends Drawable {
 
     private void outline(Canvas c, int shape, float l, float t, float r, float b, float radius) {
         path.rewind();
-        KeyShapePath.add(path, shape, l, t, r, b, radius);
+        KeyShapePath.add(path, shape, l, t, r, b, radius, this.t.lineDp() * density, this.t.lineRound);
         c.drawPath(path, paint);
     }
 

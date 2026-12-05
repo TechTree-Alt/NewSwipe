@@ -62,12 +62,14 @@ public class CustomThemeScreenshotTest {
         CustomTheme[] themes = {s.get(1).theme, s.get(2).theme, s.get(3).theme, s.get(4).theme, s.get(5).theme,
                 s.get(9).theme.withFilled(false).withBorder(1).withShadow(60), s.get(10).theme, s.get(12).theme.withBold(true),
                 s.get(1).theme.withShape(KeyShape.PILL).withBorderQ(3), s.get(5).theme.withShape(KeyShape.SQUIRCLE),
-                s.get(2).theme.withShape(KeyShape.LEAF).withShadow(50), s.get(7).theme.withShape(KeyShape.KEYCAP).withShadow(40),
+                s.get(1).theme.withShape(KeyShape.UNDERLINE).withStyle(CustomTheme.STYLE_FILLED).withLineQ(6).withLineRound(false), s.get(7).theme.withShape(KeyShape.KEYCAP).withShadow(40),
                 s.get(4).theme.withShape(KeyShape.KEYCAP).withFilled(false).withBorderQ(5),
                 s.get(3).theme.withRadius(CustomTheme.MAX_RADIUS),
                 // 다크 모드 (자동으로 맞춘 색)
                 CustomTheme.DEFAULT.forMode(true), s.get(5).theme.withShape(KeyShape.SQUIRCLE).forMode(true),
-                s.get(1).theme.withShape(KeyShape.KEYCAP).withBorderQ(2).forMode(true)};
+                s.get(1).theme.withShape(KeyShape.KEYCAP).withBorderQ(2).forMode(true),
+                // 밑줄 추천 스타일 (노트는 라이트·다크)
+                s.get(s.size() - 2).theme, s.get(s.size() - 1).theme, s.get(s.size() - 2).theme.forMode(true)};
         int width = context.getResources().getDisplayMetrics().widthPixels;
         Bitmap[] parts = new Bitmap[themes.length];
         int total = 0;

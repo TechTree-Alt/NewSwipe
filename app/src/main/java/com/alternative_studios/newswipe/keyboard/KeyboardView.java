@@ -1554,7 +1554,12 @@ public final class KeyboardView extends View {
      */
     private void addFace(Path path, float l, float t, float r, float b, float shrink) {
         float rr = Math.max(0, Math.min(radius, Math.min(r - l + shrink * 2, b - t + shrink * 2) / 2f) - shrink);
-        KeyShapePath.add(path, theme.shape, l, t, r, b, rr);
+        KeyShapePath.add(path, theme.shape, l, t, r, b, rr, lineWidth(), theme.custom != null && theme.custom.lineRound);
+    }
+
+    /** 밑줄 형태의 막대 두께 (px, 내 테마만). */
+    private float lineWidth() {
+        return theme.custom != null ? dp(theme.custom.lineDp()) : 0f;
     }
 
     /** 조이스틱에 파인 키의 테두리 모양: 면을 in만큼 안으로 줄이고, 파낸 원은 in만큼 키운다. */
@@ -1643,7 +1648,8 @@ public final class KeyboardView extends View {
         } else if (theme.custom != null) {
             // 내 테마: 키 배경 진하기(알파)를 입힌 면, 테두리, 그림자. 배경이 옅은 키는 눌러도 보이게 면을 조금 진하게 덮는다.
             boolean accentFace = bg == theme.accent && (k.type == Key.ENTER || k.type == Key.SHIFT);
-            if (accentFace && theme.faceAlpha < 0x80) fg = theme.accent;   // 배경이 거의 없으면 강조색 키는 강조색 글자로
+            // 배경이 거의 없거나 밑줄 형태(글자가 면 위가 아니라 바탕 위에 놓인다)면 강조색 키는 강조색 글자로
+            if (accentFace && (theme.faceAlpha < 0x80 || theme.shape == KeyShape.UNDERLINE)) fg = theme.accent;
             Notch notch = notches.isEmpty() ? null : notches.get(k);
             if (keyShadow && !pressed && notch == null && theme.faceAlpha > 0) drawShadow(c, r);   // 파인 키는 onDraw가 파인 모양으로
             boolean keycap = theme.shape == KeyShape.KEYCAP;
@@ -1811,7 +1817,8 @@ public final class KeyboardView extends View {
             // 곡률이 크거나 모서리가 깎인 형태면 모서리 쪽 힌트가 면 밖으로 나간다: 다 들어올 때까지 키 가운데 쪽으로 옮긴다.
             float half = text.measureText(s) / 2f;
             float tx = cx - x, ty = cy - (fm.ascent + fm.descent) / 2f - y;
-            float f = KeyShape.hintShift(theme.shape, r.width(), r.height(), radius,
+            float f = KeyShape.hintShift(theme.shape, r.width(), r.height(),
+                    theme.shape == KeyShape.UNDERLINE ? lineWidth() : radius,   // 밑줄은 곡률 대신 막대 두께
                     x - half - r.left, y + fm.ascent * 0.8f - r.top, x + half - r.left, y + fm.descent * 0.5f - r.top,
                     tx, ty, dp(2.5f + theme.borderDp), 0.6f);   // 테두리 두께만큼 더 띄워 선에 닿지 않게
             x += tx * f;
@@ -1990,9 +1997,12 @@ public final class KeyboardView extends View {
         }
     }
 
-    /** 말풍선의 면: 내 테마는 키 형태 (키캡은 윗면 없이 둥근 사각형), 다른 모드는 둥근 사각형. shrink는 면 안쪽으로 줄인 만큼. */
+    /**
+     * 말풍선의 면: 내 테마는 키 형태 (키캡은 윗면 없이, 밑줄은 막대 대신 둥근 사각형), 다른 모드는 둥근 사각형.
+     * shrink는 면 안쪽으로 줄인 만큼.
+     */
     private void previewFace(Canvas c, RectF r, Paint p, float shrink) {
-        if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP) {
+        if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP || theme.shape == KeyShape.UNDERLINE) {
             float rr = Math.max(0, Math.min(radius, Math.min(r.width(), r.height()) / 2f + shrink) - shrink);
             c.drawRoundRect(r, rr, rr, p);
         } else {

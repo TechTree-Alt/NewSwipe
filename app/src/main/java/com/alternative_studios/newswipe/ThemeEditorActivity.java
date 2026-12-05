@@ -76,12 +76,12 @@ public final class ThemeEditorActivity extends Activity {
     private final List<StyleTile> styleTiles = new ArrayList<>();
     private final List<ThemeArt> starterArts = new ArrayList<>();
     private final List<CustomTheme> starterThemes = new ArrayList<>();
-    private SettingsWidgets.Slider borderSlider, radiusSlider, shadowSlider;
+    private SettingsWidgets.Slider borderSlider, radiusSlider, lineSlider, shadowSlider;
     private TextView contrastNote, shadowNote, radiusNote, darkNote;
     private View darkAutoButton;
     /** 색을 고치는 모드: 다크 모드 색이면 true (처음에는 라이트). 미리보기와 작은 그림도 이 모드의 색으로 그린다. */
     private boolean editDark;
-    private View boldToggle;
+    private View boldToggle, lineRoundToggle;
     private SettingsWidgets.ValueRow nameRow;
 
     @Override
@@ -305,10 +305,10 @@ public final class ThemeEditorActivity extends Activity {
         colorBox.addView(widgets.note(L.t("고른 색에 어울리게 바탕·키·글자 색을 한 번에 정합니다 (지금 고치는 모드의 색만).",
                 "Sets the background, key and label colors to go with the color you pick (for the mode you're editing).")));
 
-        // 키 모양: 형태(사각형·스쿼클·알약·잎새·키캡)와 채우기(채움·테두리·글자만). 도구 막대 버튼도 같은 모양이다.
+        // 키 모양: 형태(사각형·스쿼클·알약·밑줄·키캡)와 채우기(채움·테두리·글자만). 도구 막대 버튼도 같은 모양이다.
         LinearLayout shape = widgets.section(list, L.t("키 모양", "Key shape"));
         widgets.fieldHeader(shape, L.t("형태", "Shape"));
-        String[] shapeNames = {L.t("사각형", "Rounded"), L.t("스쿼클", "Squircle"), L.t("알약", "Pill"), L.t("잎새", "Leaf"),
+        String[] shapeNames = {L.t("사각형", "Rounded"), L.t("스쿼클", "Squircle"), L.t("알약", "Pill"), L.t("밑줄", "Underline"),
                 L.t("키캡", "Keycap")};
         LinearLayout forms = tileRow();
         for (int i = 0; i < KeyShape.ALL.length; i++) addTile(forms, new StyleTile(this, StyleTile.SHAPE, KeyShape.ALL[i], shapeNames[i]));
@@ -325,6 +325,10 @@ public final class ThemeEditorActivity extends Activity {
         radiusSlider = widgets.slider(L.t("모서리 곡률", "Corner radius"), theme.radiusDp, 0, CustomTheme.MAX_RADIUS, 1, "dp",
                 v -> change(theme.withRadius(v)));
         shape.addView(radiusSlider.view);
+        // 밑줄 형태: 곡률 자리에 막대 두께
+        lineSlider = widgets.slider(L.t("밑줄 두께", "Underline thickness"), theme.lineQ, CustomTheme.MIN_LINE_Q,
+                CustomTheme.MAX_LINE_Q, 1, CustomTheme::lineText, v -> change(theme.withLineQ(v)));
+        shape.addView(lineSlider.view);
         radiusNote = widgets.note(L.t("알약은 형태가 모서리를 정합니다.", "The pill shape sets its own corners."));
         shape.addView(radiusNote);
         shadowSlider = widgets.slider(L.t("그림자", "Shadow"), theme.shadow, 0, 100, 10, "%",
@@ -332,6 +336,10 @@ public final class ThemeEditorActivity extends Activity {
         shape.addView(shadowSlider.view);
         shadowNote = widgets.note(L.t("키 배경이 없으면 그림자도 그리지 않습니다.", "Keys without a background have no shadow."));
         shape.addView(shadowNote);
+        lineRoundToggle = widgets.toggle(L.t("둥근 밑줄", "Rounded underline"),
+                L.t("밑줄 양 끝을 둥글게 그립니다.", "Rounds the ends of the underline."),
+                theme.lineRound, on -> change(theme.withLineRound(on)));
+        shape.addView(lineRoundToggle);
         boldToggle = widgets.toggle(L.t("굵은 글자", "Bold labels"), L.t("키 글자를 굵게 씁니다.", "Draws key labels in bold."),
                 theme.bold, on -> change(theme.withBold(on)));
         shape.addView(boldToggle);
@@ -477,15 +485,22 @@ public final class ThemeEditorActivity extends Activity {
         }
         borderSlider.set(theme.borderQ);
         radiusSlider.set(theme.radiusDp);
+        lineSlider.set(theme.lineQ);
         shadowSlider.set(theme.shadow);
         boolean noFace = !theme.filled;
         shadowSlider.view.setAlpha(noFace ? 0.45f : 1f);
         setEnabledDeep(shadowSlider.view, !noFace);
         shadowNote.setVisibility(noFace ? View.VISIBLE : View.GONE);
+        boolean underline = theme.shape == KeyShape.UNDERLINE;
         boolean radiusOn = KeyShape.usesRadius(theme.shape);
+        radiusSlider.view.setVisibility(underline ? View.GONE : View.VISIBLE);
         radiusSlider.view.setAlpha(radiusOn ? 1f : 0.45f);
         setEnabledDeep(radiusSlider.view, radiusOn);
-        radiusNote.setVisibility(radiusOn ? View.GONE : View.VISIBLE);
+        radiusNote.setVisibility(radiusOn || underline ? View.GONE : View.VISIBLE);
+        lineSlider.view.setVisibility(underline ? View.VISIBLE : View.GONE);
+        lineRoundToggle.setVisibility(underline ? View.VISIBLE : View.GONE);
+        ExpressiveSwitch roundSw = SettingsWidgets.switchOf(lineRoundToggle);
+        if (roundSw != null && roundSw.isChecked() != theme.lineRound) roundSw.setCheckedSilently(theme.lineRound);
         ExpressiveSwitch sw = SettingsWidgets.switchOf(boldToggle);
         if (sw != null && sw.isChecked() != theme.bold) sw.setCheckedSilently(theme.bold);
         nameRow.set(name);
@@ -550,7 +565,7 @@ public final class ThemeEditorActivity extends Activity {
                     float rr = Math.min(kh / 2f, t.radiusDp * dp * 0.9f);
                     float bw = t.borderQ > 0 ? Math.max(dp, t.borderDp() * dp * 0.8f) : 0;
                     KeyShapePath.drawKey(cv, path, p, p, t.shape, l, top, l + kw, top + kh, rr, t.filled ? t.key : 0, bw,
-                            t.borderColor);
+                            t.borderColor, t.lineDp() * dp * 0.9f, t.lineRound);
                     p.setStyle(Paint.Style.FILL);
                     p.setColor(t.text);
                     p.setTextAlign(Paint.Align.CENTER);
