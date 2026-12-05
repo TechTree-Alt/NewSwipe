@@ -108,10 +108,7 @@ public final class IconButton extends View {
             invalidate();
             float d = c.getResources().getDisplayMetrics().density;
             boolean own = fill != theme.functionKey;
-            int insetH = Ui.dp(c, 2);
-            InsetDrawable content = new InsetDrawable(new KeyFaceDrawable(theme, fill, own, false, d), insetH, insetV, insetH, insetV);
-            InsetDrawable mask = new InsetDrawable(new KeyFaceDrawable(theme, fill, true, true, d), insetH, insetV, insetH, insetV);
-            setBackground(new RippleDrawable(ColorStateList.valueOf(Ui.tint(iconColor)), content, mask));
+            setBackground(KeyFaceDrawable.background(theme, fill, own, Ui.tint(iconColor), Ui.dp(c, 2), insetV, d));
             return;
         }
         setChip(fill, Ui.tint(iconColor), Ui.dp(c, 2), insetV, radius, false, false);
@@ -146,7 +143,8 @@ public final class IconButton extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         float size = Math.min(iconSize, Math.min(getWidth(), getHeight()) * 0.7f);
-        if (flipped) canvas.rotate(180, getWidth() / 2f, getHeight() / 2f);
-        Icons.draw(canvas, icon, getWidth() / 2f, getHeight() / 2f, size, paint, stroke);
+        float cy = getHeight() / 2f - KeyFaceDrawable.lift(this);   // 키캡: 키 글자처럼 윗면 가운데로
+        if (flipped) canvas.rotate(180, getWidth() / 2f, cy);
+        Icons.draw(canvas, icon, getWidth() / 2f, cy, size, paint, stroke);
     }
 }

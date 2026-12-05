@@ -10,9 +10,20 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.view.MotionEvent;
 import android.view.View;
+import android.widget.LinearLayout;
 
+import com.alternative_studios.newswipe.keyboard.BottomKeys;
 import com.alternative_studios.newswipe.keyboard.CustomTheme;
+import com.alternative_studios.newswipe.keyboard.Icons;
+import com.alternative_studios.newswipe.keyboard.Key;
+import com.alternative_studios.newswipe.keyboard.KeyboardLayout;
+import com.alternative_studios.newswipe.keyboard.KeyboardView;
+import com.alternative_studios.newswipe.ui.ClipChip;
+import com.alternative_studios.newswipe.ui.EditChip;
+import com.alternative_studios.newswipe.ui.Neu;
+import com.alternative_studios.newswipe.ui.Ui;
 import com.alternative_studios.newswipe.keyboard.KeyShape;
 import com.alternative_studios.newswipe.keyboard.KeyboardTheme;
 
@@ -84,6 +95,103 @@ public class CustomThemeScreenshotTest {
             y += b.getHeight();
         }
         save(all, "custom_keyboards");
+    }
+
+    /**
+     * 키캡 테마로 그린 자판 (커서 이동 조이스틱을 켜고): 그대로, 키를 누른 채 (누름 말풍선), 길게 누른 채 (길게 누름 말풍선).
+     * 아래에는 도구 막대 자리의 칩들 (복사한 내용, 선택 편집, 글자 버튼).
+     */
+    @Test
+    public void keycapTouch() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        prepare();
+        List<CustomTheme.Starter> s = CustomTheme.starters();
+        CustomTheme[] themes = {s.get(1).theme.withShape(KeyShape.KEYCAP).withBorderQ(3),
+                s.get(4).theme.withShape(KeyShape.KEYCAP).withFilled(false).withBorderQ(5),
+                s.get(5).theme.withShape(KeyShape.SQUIRCLE).withBorderQ(4).forMode(true)};
+        int width = context.getResources().getDisplayMetrics().widthPixels;
+        List<Bitmap> parts = new java.util.ArrayList<>();
+        for (CustomTheme t : themes) {
+            for (int state = 0; state < 3; state++) {
+                Map<String, Object> values = new HashMap<>(new Prefs(context).raw().getAll());
+                values.put(Prefs.THEME_CUSTOM, true);
+                values.put(Prefs.BOTTOM_CURSOR_KEY, true);
+                values.put(Prefs.CURSOR_KEY_MODE, BottomKeys.CURSOR_MODE_JOYSTICK);
+                values.putAll(t.toValues());
+                KeyboardTheme kt = KeyboardTheme.custom(t);
+                KeyboardPreview preview = KeyboardPreview.display(context, Prefs.detached(values), kt);
+                preview.setTab(KeyboardPreview.TAB_ENGLISH);
+                preview.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                preview.layout(0, 0, preview.getMeasuredWidth(), preview.getMeasuredHeight());
+                if (state > 0) {
+                    java.lang.reflect.Field f = KeyboardPreview.class.getDeclaredField("keys");
+                    f.setAccessible(true);
+                    KeyboardView kv = (KeyboardView) f.get(preview);
+                    kv.configure(350, 30, true, 100);   // 미리보기는 누름 말풍선을 끄고 그린다
+                    Key target = null;
+                    for (Key k : kv.getLayout().rows[1].keys) {
+                        if (k.type == Key.CHAR && k.popup != null && k.popup.length > 1) {
+                            target = k;
+                            break;
+                        }
+                    }
+                    assertNotNull(target);
+                    float x = target.rect.centerX(), y = target.rect.centerY();
+                    long now = android.os.SystemClock.uptimeMillis();
+                    kv.onTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0));
+                    if (state == 2) ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS);
+                }
+                Bitmap b = Bitmap.createBitmap(width, preview.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+                Canvas c = new Canvas(b);
+                c.drawColor(Color.WHITE);
+                preview.draw(c);
+                parts.add(b);
+            }
+            parts.add(chips(context, KeyboardTheme.custom(t), width));
+        }
+        int total = 0;
+        for (Bitmap b : parts) total += b.getHeight();
+        Bitmap all = Bitmap.createBitmap(width, total, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(all);
+        int y = 0;
+        for (Bitmap b : parts) {
+            c.drawBitmap(b, 0, y, null);
+            y += b.getHeight();
+        }
+        save(all, "custom_keycap_touch");
+    }
+
+    /** 도구 막대 자리의 칩들을 한 줄에. */
+    private static Bitmap chips(Context context, KeyboardTheme t, int width) {
+        int barH = Ui.dp(context, 48);
+        LinearLayout row = new LinearLayout(context);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setBackgroundColor(t.background);
+        row.setPadding(Ui.dp(context, 6), 0, Ui.dp(context, 6), 0);
+        ClipChip clip = new ClipChip(context, t.text, t.hint, t.key, t.keyPressed);
+        clip.setLabel("복사한 글");
+        row.addView(clip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, barH));
+        Neu.apply(clip, t, t.key, Ui.chipRadius(context));
+        EditChip edit = new EditChip(context, Icons.COPY, "복사", t.text, t.key, t.keyPressed);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.chipHeight(context, barH), 1f);
+        lp.leftMargin = lp.rightMargin = Ui.dp(context, 2);
+        row.addView(edit, lp);
+        Neu.apply(edit, t, t.key, Ui.chipRadius(context));
+        android.widget.TextView cancel = Ui.chipButton(context, "취소", t.text, t.functionKey, barH);
+        row.addView(cancel);
+        Neu.apply(cancel, t, t.functionKey, Ui.chipRadius(context));
+        android.widget.TextView ok = Ui.chipButton(context, "확인", t.onAccent, t.accent, barH);
+        row.addView(ok);
+        Neu.apply(ok, t, t.accent, Ui.chipRadius(context));
+        for (int i = 0; i < 2; i++) {
+            row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(barH, View.MeasureSpec.EXACTLY));
+            row.layout(0, 0, width, barH);
+        }
+        Bitmap b = Bitmap.createBitmap(width, barH, Bitmap.Config.ARGB_8888);
+        row.draw(new Canvas(b));
+        return b;
     }
 
     /** 테마 화면: 보관함에 테마 셋, 그중 하나를 쓰는 중. */

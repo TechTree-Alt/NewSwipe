@@ -1158,13 +1158,28 @@ public final class KeyboardView extends View {
             if (keyShadow && !pressed && theme.faceAlpha > 0) drawCircleShadow(c, cx, cy, r);
             fill.setColor(pressed ? (theme.keyPressed & 0x00FFFFFF) | (Math.max(theme.faceAlpha, 0x66) << 24)
                     : theme.face(theme.functionKey));
-            if ((fill.getColor() >>> 24) > 0) c.drawCircle(cx, cy, r, fill);
+            int capFace = fill.getColor();
+            boolean keycap = theme.shape == KeyShape.KEYCAP;
+            if ((capFace >>> 24) > 0) {
+                if (keycap) fill.setColor(KeyShapePath.keycapRim(capFace));
+                c.drawCircle(cx, cy, r, fill);
+                if (keycap) {
+                    // 키캡: 다른 키처럼 조금 위로 올라온 둥근 윗면
+                    fill.setColor(capFace);
+                    c.drawCircle(cx, cy - joyCapLift(r), joyCapRadius(r), fill);
+                }
+            }
             if (theme.borderDp > 0) {
                 float bw = borderWidth();
                 stroke().setStrokeWidth(bw);
                 stroke.setColor(theme.border);
                 c.drawCircle(cx, cy, Math.max(0, r - bw / 2), stroke);
+                if (keycap && theme.faceAlpha == 0) {
+                    stroke.setStrokeWidth(bw * 0.7f);
+                    c.drawCircle(cx, cy - joyCapLift(r), joyCapRadius(r), stroke);
+                }
             }
+            if (keycap) cy -= joyCapLift(r);   // 점도 윗면 가운데에
         } else {
             // '키 그림자'를 켜면 다른 키처럼 아래에 그림자 (Nothing에는 그림자가 없다)
             if (keyShadow && !pressed && !theme.nothing) drawCircleShadow(c, cx, cy, r);
@@ -1180,6 +1195,17 @@ public final class KeyboardView extends View {
         // Nothing: 빨강은 엔터 키 하나에만 쓰고, 조이스틱의 점은 제목색
         fill.setColor(theme.metro && pressed ? theme.onAccent : theme.nothing ? theme.display : theme.accent);
         c.drawCircle(dotX, dotY, Math.max(dp(3), r * 0.3f), fill);
+    }
+
+    /** 키캡 조이스틱 윗면의 반지름과 올라온 만큼 (키의 윗면 여백 {@link KeyShape#keycapInsets}과 같은 비율). */
+    private static float joyCapRadius(float r) {
+        float[] in = KeyShape.keycapInsets(2 * r, 2 * r);
+        return r - (in[0] + (in[1] + in[3]) / 2f) / 2f;
+    }
+
+    private static float joyCapLift(float r) {
+        float[] in = KeyShape.keycapInsets(2 * r, 2 * r);
+        return (in[3] - in[1]) / 2f;
     }
 
     /** Shift를 켜면 로마자를 대문자로 보이는 자판 (영어, 중국어 병음, 일본어 로마자). */
@@ -1241,6 +1267,8 @@ public final class KeyboardView extends View {
         Path shape;
         /** 내 테마의 테두리 모양과 그때의 두께 (px). */
         Path border;
+        /** 내 테마 키캡의 윗면 (파낸 자리 둘레에 가장자리를 남긴 모양). */
+        Path keycapTop;
         float borderWidth;
         /** Neumorphism 그림자: 구운 비트맵과 그때의 색·흐림 값. */
         Bitmap neuShadow;
@@ -1395,6 +1423,10 @@ public final class KeyboardView extends View {
                 notch.borderWidth = bw;
             }
             c.drawPath(notch.border, p);
+            if (theme.shape == KeyShape.KEYCAP && theme.faceAlpha == 0) {
+                p.setStrokeWidth(bw * 0.7f);
+                c.drawPath(keycapTop(r, notch), p);
+            }
             return;
         }
         if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP) {
@@ -1403,15 +1435,36 @@ public final class KeyboardView extends View {
             if (theme.shape == KeyShape.KEYCAP && theme.faceAlpha == 0) {
                 // 배경 없는 키캡: 윗면도 조금 가는 선으로
                 p.setStrokeWidth(bw * 0.7f);
-                shapePath.rewind();
-                KeyShapePath.addKeycapTop(shapePath, r.left, r.top, r.right, r.bottom, keyRadius(r));
-                c.drawPath(shapePath, p);
+                c.drawPath(keycapTop(r, null), p);
             }
         } else {
             shapePath.rewind();
             addFace(shapePath, r.left + in, r.top + in, r.right - in, r.bottom - in, in);
             c.drawPath(shapePath, p);
         }
+    }
+
+    /**
+     * 키캡 윗면 모양. 조이스틱에 파인 키는 파낸 원 둘레에도 가장자리가 남게, 윗면을 원보다 가장자리 폭만큼 더 크게 파낸다
+     * (파인 키의 윗면은 Notch에 한 번 만들어 둔다).
+     */
+    private Path keycapTop(RectF r, Notch notch) {
+        if (notch != null && notch.keycapTop != null) return notch.keycapTop;
+        Path top = notch != null ? new Path() : shapePath;
+        top.rewind();
+        KeyShapePath.addKeycapTop(top, r.left, r.top, r.right, r.bottom, keyRadius(r));
+        if (notch != null) {
+            float lip = KeyShape.keycapInsets(r.width(), r.height())[0];
+            Path hole = new Path();
+            for (int i = 0; i < notch.holes.size(); i++) {
+                Key j = notch.holes.get(i);
+                hole.rewind();
+                hole.addCircle(j.rect.centerX(), j.rect.centerY(), joystickHoleRadius(j) + lip, Path.Direction.CW);
+                top.op(hole, Path.Op.DIFFERENCE);
+            }
+            notch.keycapTop = top;
+        }
+        return top;
     }
 
     /** 키 r의 실제 곡률 (짧은 변의 반까지). */
@@ -1538,7 +1591,7 @@ public final class KeyboardView extends View {
                 fill.setColor(theme.face(bg));
             }
             int face = fill.getColor();
-            boolean keycap = theme.shape == KeyShape.KEYCAP && notch == null;
+            boolean keycap = theme.shape == KeyShape.KEYCAP;
             if ((face >>> 24) > 0) {
                 if (keycap) fill.setColor(KeyShapePath.keycapRim(face));   // 키캡: 가장자리는 조금 짙게, 윗면은 면 색
                 if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP) {
@@ -1550,9 +1603,7 @@ public final class KeyboardView extends View {
                 }
                 if (keycap) {
                     fill.setColor(face);
-                    shapePath.rewind();
-                    KeyShapePath.addKeycapTop(shapePath, r.left, r.top, r.right, r.bottom, keyRadius(r));
-                    c.drawPath(shapePath, fill);
+                    c.drawPath(keycapTop(r, notch), fill);
                 }
             }
             drawBorder(c, r, notch);
@@ -1815,42 +1866,53 @@ public final class KeyboardView extends View {
         float left = Math.max(0, Math.min(getWidth() - w, k.rect.centerX() - w / 2));
         float top = Math.max(-overflowTop, k.rect.top + gapY / 2 - h - dp(4));
         tmp.set(left, top, left + w, top + h);
-        if (theme.nothing) {
-            // Nothing: 그림자 대신 1dp 보이는 테두리
-            float b = Math.max(1f, dp(1));
-            fill.setColor(theme.divider);
-            c.drawRoundRect(tmp, radius, radius, fill);
-            tmp.inset(b, b);
-            fill.setColor(theme.popup);
-            float ir = Math.max(0f, radius - b);
-            c.drawRoundRect(tmp, ir, ir, fill);
-            tmp.inset(-b, -b);
-        } else {
-            fill.setColor(theme.divider);
-            tmp.offset(0, dp(1));
-            previewFace(c, tmp, fill, 0);
-            tmp.offset(0, -dp(1));
-            fill.setColor(theme.popup);
-            previewFace(c, tmp, fill, 0);
-            if (theme.custom != null && theme.borderDp > 0) {
-                // 내 테마의 키 테두리를 말풍선에도 (키와 같은 두께·색, 면 안쪽에)
-                float bw = Math.min(borderWidth(), Math.min(tmp.width(), tmp.height()) / 4f);
-                Paint p = stroke();
-                p.setStrokeWidth(bw);
-                p.setColor(theme.border);
-                float in = bw / 2f;
-                tmp.inset(in, in);
-                previewFace(c, tmp, p, in);
-                tmp.inset(-in, -in);
-            }
-        }
+        drawBubble(c, tmp);
         text.setColor(theme.text);
         text.setTypeface(charFace());
         text.setTextSize(spPreview);
         drawCentered(c, label, tmp.centerX(), tmp.centerY());
     }
 
-    /** 누름 말풍선의 면: 내 테마는 키 형태 (키캡은 윗면 없이 둥근 사각형), 다른 모드는 둥근 사각형. */
+    /**
+     * 누름 말풍선과 길게 누름 말풍선의 바탕 (둘이 똑같은 모양이 되게 같이 쓴다): 바깥쪽 1dp 윤곽선(구분선 색), 말풍선 면,
+     * 내 테마면 키와 같은 형태와 테두리. Metro는 모서리 없는 네모에 굵은 윤곽선.
+     */
+    private void drawBubble(Canvas c, RectF r) {
+        if (theme.metro) {
+            float b = dp(2);
+            fill.setColor(theme.divider);
+            r.inset(-b, -b);
+            c.drawRect(r, fill);
+            r.inset(b, b);
+            fill.setColor(theme.popup);
+            c.drawRect(r, fill);
+            return;
+        }
+        boolean border = theme.custom != null && theme.borderDp > 0;
+        if (!border) {
+            // 윤곽선: 면보다 1dp 크게 (내 테마의 테두리가 있으면 그 테두리가 윤곽선이다)
+            float b = Math.max(1f, dp(1));
+            fill.setColor(theme.divider);
+            r.inset(-b, -b);
+            previewFace(c, r, fill, -b);
+            r.inset(b, b);
+        }
+        fill.setColor(theme.popup);
+        previewFace(c, r, fill, 0);
+        if (border) {
+            // 내 테마의 키 테두리 (키와 같은 두께·색, 면 안쪽에)
+            float bw = Math.min(borderWidth(), Math.min(r.width(), r.height()) / 4f);
+            Paint p = stroke();
+            p.setStrokeWidth(bw);
+            p.setColor(theme.border);
+            float in = bw / 2f;
+            r.inset(in, in);
+            previewFace(c, r, p, in);
+            r.inset(-in, -in);
+        }
+    }
+
+    /** 말풍선의 면: 내 테마는 키 형태 (키캡은 윗면 없이 둥근 사각형), 다른 모드는 둥근 사각형. shrink는 면 안쪽으로 줄인 만큼. */
     private void previewFace(Canvas c, RectF r, Paint p, float shrink) {
         if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP) {
             float rr = Math.max(0, Math.min(radius, Math.min(r.width(), r.height()) / 2f + shrink) - shrink);
@@ -1865,14 +1927,7 @@ public final class KeyboardView extends View {
     private void drawPopup(Canvas c) {
         int rows = (popupItems.length + popupCols - 1) / popupCols;
         tmp.set(popupLeft, popupTop, popupLeft + popupCols * popupCellW, popupTop + rows * popupCellH);
-        // Metro: 모서리 없는 네모에 글자 색의 굵은 테두리 (Windows Phone의 팝업).
-        float border = theme.metro ? dp(2) : dp(1), rad = theme.metro ? 0 : radius;
-        fill.setColor(theme.divider);
-        tmp.inset(-border, -border);
-        c.drawRoundRect(tmp, rad, rad, fill);
-        tmp.inset(border, border);
-        fill.setColor(theme.popup);
-        c.drawRoundRect(tmp, rad, rad, fill);
+        drawBubble(c, tmp);
         text.setTypeface(charFace());
         text.setTextSize(spChar * popupTextScale);
         for (int i = 0; i < popupItems.length; i++) {
@@ -1881,7 +1936,8 @@ public final class KeyboardView extends View {
             tmp.set(l + dp(2), t + dp(2), l + popupCellW - dp(2), t + popupCellH - dp(2));
             if (i == popupSelected) {
                 fill.setColor(theme.popupSelected);
-                c.drawRoundRect(tmp, rad, rad, fill);
+                if (theme.metro) c.drawRect(tmp, fill);
+                else previewFace(c, tmp, fill, 0);
                 text.setColor(theme.onPopupSelected());
             } else {
                 text.setColor(theme.text);
