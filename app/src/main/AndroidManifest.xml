@@ -90,6 +90,13 @@
             android:label="@string/app_name"
             android:windowSoftInputMode="adjustPan" />
 
+        <!-- 받은 테마 미리보기 (테마 가져오기·테마 갤러리: 이름·제작자·제작일·설명, 아래에 키보드 미리보기) -->
+        <activity
+            android:name=".ThemePreviewActivity"
+            android:screenOrientation="portrait"
+            android:exported="false"
+            android:label="@string/app_name" />
+
 
         <activity
             android:name=".ToolbarButtonsEditorActivity"

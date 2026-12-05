@@ -33,8 +33,8 @@ import java.util.List;
  *   <li>카드를 누르면 그 테마를 키보드에 적용한다. 쓰고 있는 카드를 누르거나 길게 누르거나 ⋮를 누르면 할 일(편집·복제·이름 바꾸기·
  *       코드 복사·공유·삭제)을 고른다.</li>
  *   <li>'새 테마 만들기'는 지금 키보드 모양에서 시작하는 편집 화면({@link ThemeEditorActivity})을 연다.</li>
- *   <li>'테마 가져오기'는 받은 테마 코드({@link SharedTheme}, 클립보드나 붙여 넣기)를 보여 주고 더한다. 코드 복사·공유도 같은 코드다.</li>
- *   <li>테마 갤러리({@link #buildGallery})는 다른 사람들이 올린 테마를 보여 주고, 내 테마를 GitHub 제출 양식으로 올리게 한다.</li>
+ *   <li>'테마 가져오기'는 받은 테마 코드({@link SharedTheme}, 붙여 넣기)를 미리보기 화면({@link ThemePreviewActivity})에서 보여 주고 더한다. 코드 복사·공유도 같은 코드다.</li>
+ *   <li>테마 갤러리({@link #buildGallery})는 다른 사람들이 올린 테마를 보여 주고(누르면 미리보기 화면), 내 테마를 GitHub 제출 양식으로 올리게 한다.</li>
  * </ul>
  * 테마를 바꾸면 changed를 불러 설정 화면을 새로 그리게 한다.
  */
@@ -386,7 +386,7 @@ final class MyThemesSection {
                     String t = input.getText().toString();
                     try {
                         SharedTheme st = SharedTheme.fromCode(t);
-                        confirmAdd(st.theme, st.name, st.byline(), st.description);
+                        a.startActivity(ThemePreviewActivity.intent(a, st));
                     } catch (IllegalArgumentException ex) {
                         Toast.makeText(a, ex.getMessage(), Toast.LENGTH_LONG).show();
                         askPaste(t);   // 버튼을 누르면 창이 닫히므로 적은 것을 그대로 두고 다시 연다
@@ -394,79 +394,6 @@ final class MyThemesSection {
                 })
                 .setNegativeButton(L.t("취소", "Cancel"), null)
                 .show();
-    }
-
-    /**
-     * 받은 테마를 보여 주고 더할지 묻는다 (가져오기·갤러리). 보관함에 똑같은 테마가 있으면 더하지 않고 그 테마를 적용할지만 묻는다.
-     *
-     * @param byline 만든 사람 (없으면 "")
-     */
-    private void confirmAdd(CustomTheme t, String givenName, String byline, String description) {
-        ThemeLibrary.Entry same = null;
-        java.util.Set<String> names = new java.util.HashSet<>();
-        for (ThemeLibrary.Entry e : lib.list()) {
-            names.add(e.name);
-            if (same == null && e.theme.equals(t)) same = e;
-        }
-        String base = givenName == null || givenName.trim().isEmpty() ? lib.nextName(L.t("가져온 테마", "Imported theme"))
-                : ThemeLibrary.cleanName(givenName);
-        String name = same != null ? same.name : names.contains(base) ? lib.copyName(base) : base;
-
-        Context dc = AppTheme.dialogContext(a);
-        AppTheme dcColors = AppTheme.of(a);
-        LinearLayout box = new LinearLayout(dc);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER_HORIZONTAL);
-        int pad = Ui.dp(a, 20);
-        box.setPadding(pad, Ui.dp(a, 4), pad, 0);
-        ThemeArt art = new ThemeArt(dc);
-        art.set(t, sampleLetters(), false, colors.accent);
-        box.addView(art, new LinearLayout.LayoutParams(Ui.dp(a, 220), Ui.dp(a, 140)));
-        if (!byline.isEmpty() || (description != null && !description.isEmpty())) {
-            StringBuilder b = new StringBuilder();
-            if (!byline.isEmpty()) b.append(L.t("만든 사람: ", "By ")).append(byline);
-            if (description != null && !description.isEmpty()) {
-                if (b.length() > 0) b.append("\n\n");
-                b.append(description);
-            }
-            TextView info = new TextView(dc);
-            info.setText(b);
-            info.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            info.setTextColor(dcColors.text);
-            info.setLineSpacing(Ui.dp(a, 3), 1f);
-            info.setPadding(0, Ui.dp(a, 12), 0, 0);
-            box.addView(info, SettingsWidgets.matchWrap());
-        }
-        android.widget.ScrollView sv = new android.widget.ScrollView(dc);   // 설명이 길어도 버튼이 화면 밖으로 밀리지 않게
-        sv.addView(box);
-        AppDialog.Builder dlg = AppTheme.accentBuilder(dc).setTitle(name).setView(sv);
-        if (same != null) {
-            ThemeLibrary.Entry existing = same;
-            dlg.setMessage(L.t("이미 내 테마에 있는 테마입니다.", "This theme is already in your themes."))
-                    .setPositiveButton(L.t("적용", "Apply"), (d, w) -> {
-                        lib.apply(existing);
-                        changed.run();
-                    });
-        } else {
-            dlg.setMessage(L.t("이 테마를 내 테마에 더할까요?", "Add this theme to your themes?"))
-                    .setPositiveButton(L.t("더하고 적용", "Add and apply"), (d, w) -> {
-                        ThemeLibrary.Entry e = addOrWarn(name, t);
-                        if (e == null) return;
-                        lib.apply(e);
-                        changed.run();
-                    })
-                    .setNeutralButton(L.t("더하기만", "Just add"), (d, w) -> {
-                        if (addOrWarn(name, t) != null) changed.run();
-                    });
-        }
-        dlg.setNegativeButton(L.t("취소", "Cancel"), null).show();
-    }
-
-    /** 보관함에 더한다. 가득 찼으면 알리고 null. */
-    private ThemeLibrary.Entry addOrWarn(String name, CustomTheme t) {
-        ThemeLibrary.Entry e = lib.add(name, t);
-        if (e == null) warnFull(a);
-        return e;
     }
 
     /** 보관함이 가득 차 더할 수 없다고 알린다. */
@@ -580,7 +507,7 @@ final class MyThemesSection {
         card.setClickable(true);
         card.setFocusable(true);
         card.setContentDescription(p.name + (p.byline().isEmpty() ? "" : ", " + p.byline()));
-        card.setOnClickListener(v -> confirmAdd(t, p.name, p.byline(), p.description));
+        card.setOnClickListener(v -> a.startActivity(ThemePreviewActivity.intent(a, p)));
         Metro.tilt(card);
         return card;
     }
