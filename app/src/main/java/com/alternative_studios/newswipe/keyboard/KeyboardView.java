@@ -1645,7 +1645,7 @@ public final class KeyboardView extends View {
         boolean displayFace = theme.nothing && k.type == Key.SHIFT && shiftState == 2 && bg == theme.display;
         if (displayFace) fg = theme.onDisplay;
         float cx = r.centerX(), cy = r.centerY();
-        float hintCy = Float.NaN;   // 힌트를 둘 기준 (NaN이면 글자와 같은 cy)
+        float hintDy = 0f;   // 눌린 키캡: 힌트는 누르기 전 자리에서 이만큼만 내린다
         if (theme.neu) {
             boolean accent = bg == theme.accent;
             if (pressed) {
@@ -1691,8 +1691,9 @@ public final class KeyboardView extends View {
                 drawKeycapPressed(c, r, notch, theme.faceAlpha > 0 ? theme.face(bg)
                         : (theme.keyPressed & 0x00FFFFFF) | 0x66000000);
                 drawBorder(c, r, notch, true);
-                // 글자도 함께 내려앉는다 (윗면 가운데). 길게 누르기 힌트는 누르기 전 자리 그대로 둔다.
-                hintCy = r.centerY() - keycapLift(r);
+                // 글자도 함께 내려앉는다 (윗면 가운데). 힌트도 함께 내리되, 모서리 쪽으로 비켜 놓는 셈은 누르기 전 자리로 해서
+                // 좌우로 움직이지 않게 한다.
+                hintDy = dp(0.5f) + keycapLift(r);
                 cy += dp(0.5f);
             } else {
                 if (pressed) {
@@ -1806,7 +1807,7 @@ public final class KeyboardView extends View {
         drawCentered(c, label, cx, cy);
 
         if (k.flick) {
-            drawFlickHints(c, k, r, cx, Float.isNaN(hintCy) ? cy : hintCy);
+            drawFlickHints(c, k, r, cx, cy);
             return;
         }
         String hint = shiftState != 0 && upperCaseLayout() ? k.hintUpper() : k.hint();
@@ -1818,7 +1819,7 @@ public final class KeyboardView extends View {
             text.setTypeface(monoFace());
             text.setTextSize(letter && hintLarge ? Math.min(spHint * 1.35f, r.width() * 0.3f) : spHint);
             text.getFontMetrics(fm);
-            drawHintAt(c, hint, letter ? hintPosition : 2, r, cx, Float.isNaN(hintCy) ? cy : hintCy);
+            drawHintAt(c, hint, letter ? hintPosition : 2, r, cx, cy - hintDy, hintDy);
         }
         String jamo = dubeolsikHint(k);
         if (jamo != null) {
@@ -1827,12 +1828,17 @@ public final class KeyboardView extends View {
             text.setTextSize(dubeolsikLarge ? Math.min(spHint * 1.35f, r.width() * 0.3f) : spHint);
             int pos = dubeolsikHintPosition;
             if (showHints && pos == hintPosition) pos = (pos + 4) % 8;   // 길게 누르기 힌트와 겹치지 않게
-            drawHintAt(c, jamo, pos, r, cx, Float.isNaN(hintCy) ? cy : hintCy);
+            drawHintAt(c, jamo, pos, r, cx, cy - hintDy, hintDy);
         }
     }
 
     /** 키 안의 여덟 자리(Prefs.HINT_POS_*) 가운데 한 곳에 작은 글자를 그린다. 글자 크기·색은 미리 정해 둔다. */
     private void drawHintAt(Canvas c, String s, int pos, RectF r, float cx, float cy) {
+        drawHintAt(c, s, pos, r, cx, cy, 0f);
+    }
+
+    /** dy: 자리를 다 정한 뒤 위아래로만 더 옮길 만큼 (눌린 키캡의 글자와 함께 내려앉는다). */
+    private void drawHintAt(Canvas c, String s, int pos, RectF r, float cx, float cy, float dy) {
         text.getFontMetrics(fm);
         // 열은 왼쪽(0·6·7)·가운데(1·5)·오른쪽(2·3·4), 줄은 위(0·1·2)·가운데(3·7)·아래(4·5·6).
         float x = pos == 0 || pos == 6 || pos == 7 ? r.left + dp(7) : pos == 1 || pos == 5 ? cx : r.right - dp(7);
@@ -1850,7 +1856,7 @@ public final class KeyboardView extends View {
             x += tx * f;
             y += ty * f;
         }
-        c.drawText(s, x, y, text);
+        c.drawText(s, x, y + dy, text);
     }
 
     /** 영어 자판의 a~z 키에 그릴 두벌식 자모 (Shift를 누르면 쌍자음·ㅒㅖ). 그리지 않으면 null. */
