@@ -1953,7 +1953,7 @@ public final class SettingsActivity extends Activity {
      */
     private void addEditorEntries() {
         if (harvesting) return;
-        LinearLayout card = menuCard(card());
+        LinearLayout card = menuCard(section(L.t("사용자화", "Customize")));
         String[] names = KeyboardPreview.areaNames();
         String[][] rows = {
                 {L.t("키보드 전체 설정", "Whole keyboard settings"), L.t("키 모양, 글자 크기, 키 간격, 키보드 여백", "Key look, text size, key gaps, keyboard padding")},
