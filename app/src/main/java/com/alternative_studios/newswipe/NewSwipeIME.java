@@ -6646,7 +6646,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         boolean typing = panel == PANEL_SEARCH;
         String q = typing ? search + searchComposing : imageQuery;
         if (q.isEmpty()) {
-            searchText.setText(L.t("이미지 검색", "Search images"));
+            searchText.setText(L.t("Duckduckgo에서 이미지 검색", "Search images on DuckDuckGo"));
             searchText.setTextColor(theme.hint);
         } else {
             searchText.setText(q);
