@@ -5,9 +5,10 @@ package com.alternative_studios.newswipe;
  * <ul>
  *   <li>{@link #LAYOUT} 자판 배열·크기: 키보드 사용자화에서 정하는 배열·상세 배열·높이·여백·도구 막대·기능키 등.</li>
  *   <li>{@link #KEYS} 키 동작: 키마다 정한 길게 누르기·밀기·누르기 항목 (키보드 사용자화의 '키마다 정한 설정').</li>
- *   <li>{@link #THEME} 테마: 라이트·다크 모드, 강조 색, 모드(Neumorphism·Metro·Nothing), 색 정렬, 키 곡률·그림자.
- *       나중에 사용자가 직접 만드는 테마의 값도 여기에 든다: 그 값은 이름을 {@link #THEME_PREFIX}로 시작하게 저장하면
- *       따로 손대지 않아도 프리셋에 담기고 적용된다.</li>
+ *   <li>{@link #THEME} 테마: 라이트·다크 모드, 강조 색, 모드(Neumorphism·Metro·Nothing), 색 정렬, 키 곡률·그림자, 그리고 쓰고 있는
+ *       내 테마({@link Prefs#THEME_CUSTOM}과 {@link com.alternative_studios.newswipe.keyboard.CustomTheme#PREFIX} 값).
+ *       이름이 {@link #THEME_PREFIX}로 시작하는 값은 따로 손대지 않아도 프리셋에 담기고 적용된다. 내 테마 보관함
+ *       ({@link ThemeLibrary})과 쓰고 있는 테마가 보관함의 어느 항목인지({@link Prefs#THEME_CUSTOM_ID})는 그 기기의 것이라 담지 않는다.</li>
  * </ul>
  * 어느 부분에도 들지 않는 값(소리·진동, 단어 추천·학습, 클립보드, 단축어, 번역, 실험실, 기기마다 다른 값 등)은 프리셋에 담지 않는다:
  * 개인적이거나 그 기기에서만 맞는 값이기 때문이다. 키보드 사용자화에 새 값을 더하면 Prefs의 범위(EditorScope)에 넣는 것만으로
@@ -25,8 +26,8 @@ final class PresetParts {
     static final String[] ALL = {LAYOUT, KEYS, THEME};
 
     /**
-     * 사용자가 만드는 테마(앞으로 더할 기능)의 값 이름 앞말. 이것으로 시작하는 값은 모두 테마 부분이다
-     * (지금의 라이트·다크 모드 {@link Prefs#THEME_MODE}도 이 앞말로 시작한다).
+     * 테마 값 이름의 앞말. 이것으로 시작하는 값은 모두 테마 부분이다 (라이트·다크 모드 {@link Prefs#THEME_MODE}, 내 테마의 값 등).
+     * {@link Prefs#THEME_CUSTOM_ID}만 뺀다.
      */
     static final String THEME_PREFIX = "theme_";
 
@@ -36,16 +37,16 @@ final class PresetParts {
             Prefs.KEY_SHADOW_STRENGTH};
 
     /**
-     * 키보드 사용자화의 값이지만 프리셋에 담지 않는 것: 설치한 언어 팩에 따라 다른 입력 언어 순서, 기기 화면에 맞춘 폴더블 내부 화면 판정 기준.
+     * 프리셋에 담지 않는 것: 설치한 언어 팩에 따라 다른 입력 언어 순서, 기기 화면에 맞춘 폴더블 내부 화면 판정 기준, 내 테마 보관함의 항목 id.
      */
-    private static final String[] EXCLUDED = {Prefs.LANGUAGE_ORDER, Prefs.LARGE_SCREEN_DP};
+    private static final String[] EXCLUDED = {Prefs.LANGUAGE_ORDER, Prefs.LARGE_SCREEN_DP, Prefs.THEME_CUSTOM_ID};
 
     /** 값 key가 드는 부분 ({@link #LAYOUT}·{@link #KEYS}·{@link #THEME}). 프리셋에 담지 않는 값이면 null. */
     static String partOf(String key) {
         if (key == null || key.isEmpty()) return null;
+        for (String k : EXCLUDED) if (k.equals(key)) return null;
         if (key.startsWith(THEME_PREFIX)) return THEME;
         for (String k : THEME_KEYS) if (k.equals(key)) return THEME;
-        for (String k : EXCLUDED) if (k.equals(key)) return null;
         String scope = Prefs.editorScopeOf(key);
         if (scope == null) return null;
         return Prefs.SCOPE_KEYS.equals(scope) ? KEYS : LAYOUT;

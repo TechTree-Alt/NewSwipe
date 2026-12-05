@@ -226,6 +226,18 @@ final class Preset {
                 created, appVersion(context), "", ordered, settings);
     }
 
+    /** 테마 부분만 담은 프리셋 (내 테마 내보내기: ThemeLibrary). settings 가운데 테마 부분이 아닌 값은 버린다. */
+    static Preset ofTheme(Context context, String name, Map<String, Object> settings) {
+        List<String> parts = new ArrayList<>();
+        parts.add(PresetParts.THEME);
+        Map<String, Object> values = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : settings.entrySet()) {
+            if (PresetParts.THEME.equals(PresetParts.partOf(e.getKey()))) values.put(e.getKey(), e.getValue());
+        }
+        String created = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
+        return new Preset("", clip(name.trim(), MAX_NAME), "", "", created, appVersion(context), "", parts, values);
+    }
+
     private static String appVersion(Context context) {
         try {
             String v = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;

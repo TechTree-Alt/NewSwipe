@@ -32,8 +32,21 @@ public class PresetPartsTest {
                 Prefs.NOTHING, Prefs.GRID_COLORS, Prefs.KEY_RADIUS, Prefs.KEY_SHADOW, Prefs.KEY_SHADOW_STRENGTH}) {
             assertEquals(k, PresetParts.THEME, PresetParts.partOf(k));
         }
-        // 앞으로 더할 사용자 테마의 값도 앞말만 맞으면 테마에 든다.
+        // 앞말만 맞으면 테마에 든다.
         assertEquals(PresetParts.THEME, PresetParts.partOf(PresetParts.THEME_PREFIX + "custom_key_color"));
+    }
+
+    @Test
+    public void customThemeValues() {
+        // 쓰고 있는 내 테마는 테마 부분에 든다
+        assertEquals(PresetParts.THEME, PresetParts.partOf(Prefs.THEME_CUSTOM));
+        for (String k : com.alternative_studios.newswipe.keyboard.CustomTheme.DEFAULT.toValues().keySet()) {
+            assertEquals(k, PresetParts.THEME, PresetParts.partOf(k));
+        }
+        // 보관함과, 쓰고 있는 테마가 보관함의 어느 항목인지는 그 기기의 것이라 담지 않는다
+        assertNull(PresetParts.partOf(Prefs.THEME_CUSTOM_ID));
+        assertNull(PresetParts.partOf(ThemeLibrary.IDS));
+        assertNull(PresetParts.partOf(ThemeLibrary.ENTRY_PREFIX + "abc123"));
     }
 
     @Test

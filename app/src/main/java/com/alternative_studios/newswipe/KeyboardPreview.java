@@ -291,7 +291,7 @@ final class KeyboardPreview extends FrameLayout {
     }
 
     /** 키보드 사용자화가 받은 설정 보기 (한글 자판의 것). refresh가 탭에 맞는 자판의 보기(boardView)를 prefs에 둔다. */
-    private final Prefs basePrefs;
+    private Prefs basePrefs;
 
     /** 글자 키가 두 묶음으로 나뉘어 그려지는지 (키보드 사용자화의 분리 키보드·자·모음 균형 배열, 가로 모드·폴더블 내부 화면의 분리 키보드). */
     private boolean splitLetters() {
@@ -721,7 +721,18 @@ final class KeyboardPreview extends FrameLayout {
     /** 보기 전용 미리보기인지 ({@link #display}). */
     private final boolean displayOnly;
     /** 보기 전용 미리보기의 색 (아니면 null: 지금 앱의 테마). */
-    private final KeyboardTheme fixedTheme;
+    private KeyboardTheme fixedTheme;
+
+    /**
+     * 보기 전용 미리보기가 그릴 설정과 색을 바꿔 다시 그린다 (내 테마 편집 화면: 고칠 때마다 새 뷰를 만들지 않고 이 뷰를 고쳐 그린다).
+     * 보기 전용이 아니면 아무 일도 하지 않는다.
+     */
+    void setDisplay(Prefs prefs, KeyboardTheme theme) {
+        if (!displayOnly || theme == null) return;
+        basePrefs = prefs;
+        fixedTheme = theme;
+        refresh();
+    }
 
     private KeyboardPreview(Context context, Prefs prefs, Listener listener, KeyboardTheme fixedTheme) {
         super(context);
@@ -1011,7 +1022,8 @@ final class KeyboardPreview extends FrameLayout {
         String[][] order = prefs.toolOrder();
         StringBuilder sig = new StringBuilder().append(height).append(',').append(width).append(',')
                 .append(barPadLeft()).append(',').append(barPadRight()).append(',')
-                .append(theme.background).append(',').append(theme.functionKey).append(',').append(theme.text).append('|');
+                .append(theme.background).append(',').append(theme.functionKey).append(',').append(theme.text).append(',')
+                .append(theme.keyPressed).append(',').append(theme.faceAlpha).append('|');
         boolean buttons = prefs.toolbar();   // 꺼 두면 버튼 없이 추천 단어 자리만 남는다
         sig.append(buttons).append('|');
         for (String[] side : order) {

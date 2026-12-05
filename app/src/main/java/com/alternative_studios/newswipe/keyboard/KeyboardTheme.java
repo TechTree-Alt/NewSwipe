@@ -83,12 +83,29 @@ public final class KeyboardTheme {
     /** 강조색 키 면의 그림자. */
     public final int neuLightAccent, neuDarkAccent;
 
+    /**
+     * 내 테마 ({@link CustomTheme})로 그리면 그 테마, 아니면 null. 내 테마는 기본 모드의 평평한 키 위에 키 배경 진하기·테두리·
+     * 굵은 글자를 더해 그린다 (Neumorphism·Metro·Nothing은 늘 꺼져 있다).
+     */
+    public final CustomTheme custom;
+    /** 키 면의 알파 (0~255): 내 테마의 '키 배경 진하기'. 다른 모드는 늘 255. */
+    public final int faceAlpha;
+    /** 키 테두리 두께 (dp, 0이면 없음)와 색: 내 테마만. */
+    public final int borderDp, border;
+    /** 키 글자를 굵게: 내 테마만. */
+    public final boolean bold;
+
     private KeyboardTheme(boolean dark, int accentColor, int onAccentColor, boolean neu, boolean metro, boolean nothing,
                           int[] tune, int[] shadows) {
         this.dark = dark;
         this.nothing = nothing && !metro;
         this.neu = neu && !metro && !this.nothing;
         this.metro = metro;
+        custom = null;
+        faceAlpha = 255;
+        borderDp = 0;
+        border = 0;
+        bold = false;
         display = dark ? 0xFFFFFFFF : 0xFF000000;
         onDisplay = dark ? 0xFF000000 : 0xFFFFFFFF;
         neuTune = tune;
@@ -178,6 +195,71 @@ public final class KeyboardTheme {
         onActive = this.nothing ? onDisplay : onAccentColor;
     }
 
+    /** 내 테마의 키보드 색: 고른 색에 눌린 키·힌트·말풍선처럼 고르지 않는 색을 만들어 더한다. */
+    private KeyboardTheme(CustomTheme t) {
+        dark = t.dark();
+        custom = t;
+        neu = false;
+        metro = false;
+        nothing = false;
+        display = dark ? 0xFFFFFFFF : 0xFF000000;
+        onDisplay = dark ? 0xFF000000 : 0xFFFFFFFF;
+        neuTune = dark ? DARK_TUNE : LIGHT_TUNE;
+        neuShadow = dark ? DARK_SHADOW : LIGHT_SHADOW;
+        neuEdgeDp = EDGE_DP;
+        neuLongLight = dark ? LONG_LIGHT_DARK : LONG_LIGHT_LIGHT;
+        int lo = dark ? 0 : 0xA0A8B6, loFn = dark ? 0 : 0x808A9A;
+        neuLight = alpha(neuShadow[0]) | 0xFFFFFF;
+        neuDark = alpha(neuShadow[1]) | lo;
+        neuLightFunction = alpha(neuShadow[2]) | 0xFFFFFF;
+        neuDarkFunction = alpha(neuShadow[3]) | loFn;
+        neuLightAccent = alpha(neuShadow[4]) | 0xFFFFFF;
+        neuPressedAccent = alpha(neuShadow[6]) | 0xFFFFFF;
+        neuPressedAccentDark = alpha(neuShadow[7]);
+        neuDarkAccent = alpha(neuShadow[5]) | lo;
+        background = t.background;
+        key = t.key;
+        keyPressed = t.keyPressed();
+        functionKey = t.function;
+        text = t.text;
+        hint = t.hint();
+        popup = t.popup();
+        divider = t.divider();
+        lift = dark ? 0xFFFFFFFF : t.background;
+        accent = t.accent;
+        onAccent = t.onAccent();
+        popupSelected = accent;
+        active = accent;
+        onActive = onAccent;
+        faceAlpha = t.faceAlpha();
+        borderDp = t.borderDp;
+        border = t.borderColor;
+        bold = t.bold;
+    }
+
+    /** 내 테마 t의 키보드 색 (미리보기·키보드). 캐시하지 않는다. */
+    public static KeyboardTheme custom(CustomTheme t) {
+        return new KeyboardTheme(t);
+    }
+
+    /**
+     * 이 키보드 색으로 시작하는 내 테마 (새 테마를 '지금 키보드'에서 시작할 때, 내 테마가 아닌 프리셋의 테마를 가져올 때).
+     * 내 테마면 그 테마 그대로. Neumorphism의 그라데이션·Metro의 네모 키처럼 내 테마로 옮길 수 없는 모양은 가장 가까운 평평한 키로.
+     *
+     * @param radiusDp 키 곡률 (Metro는 0으로 둔다)
+     * @param shadow   키 그림자 세기 % (0이면 없음. Neumorphism·Metro·Nothing은 0으로 둔다)
+     */
+    public CustomTheme toCustom(int radiusDp, int shadow) {
+        if (custom != null) return custom;
+        return new CustomTheme(background, key, functionKey, text, accent, CustomTheme.blend(key, text, 0.35f), 100, 0,
+                metro ? 0 : radiusDp, neu || metro || nothing ? 0 : shadow, false);
+    }
+
+    /** 키 면 색 c에 키 배경 진하기를 입힌 색 (기본은 그대로). */
+    public int face(int c) {
+        return faceAlpha >= 255 ? c : (c & 0x00FFFFFF) | (faceAlpha << 24);
+    }
+
     /** popupSelected 위의 글자색. */
     public int onPopupSelected() {
         return nothing ? onDisplay : onAccent;
@@ -203,17 +285,22 @@ public final class KeyboardTheme {
                 dark ? DARK_SHADOW : LIGHT_SHADOW);
     }
 
-    /** 설정(화면 모드, 강조 색, Neumorphism·Metro 모드)이 바뀌지 않았다면 같은 객체를 돌려준다. */
+    /** 설정(화면 모드, 강조 색, Neumorphism·Metro 모드, 내 테마)이 바뀌지 않았다면 같은 객체를 돌려준다. */
     public static synchronized KeyboardTheme of(Context context) {
         AppTheme t = AppTheme.of(context);
         Prefs prefs = new Prefs(context);
+        CustomTheme mine = prefs.customTheme();
+        if (mine != null) {
+            if (cached == null || !mine.equals(cached.custom)) cached = new KeyboardTheme(mine);
+            return cached;
+        }
         boolean neu = prefs.neumorphism();
         boolean metro = t.metro;
         boolean nothing = t.nothing;
         int[] tune = t.dark ? DARK_TUNE : LIGHT_TUNE;
         int[] shadows = t.dark ? DARK_SHADOW : LIGHT_SHADOW;
         // 키보드의 강조색 키는 설정 화면용으로 보정한 색이 아니라 고른 색 그대로 쓴다.
-        if (cached == null || cached.dark != t.dark || cached.accent != t.keyAccent || cached.onAccent != t.keyOnAccent
+        if (cached == null || cached.custom != null || cached.dark != t.dark || cached.accent != t.keyAccent || cached.onAccent != t.keyOnAccent
                 || cached.neu != (neu && !metro && !nothing) || cached.metro != metro || cached.nothing != nothing
                 || !java.util.Arrays.equals(cached.neuTune, tune)
                 || !java.util.Arrays.equals(cached.neuShadow, shadows)) {

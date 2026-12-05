@@ -101,6 +101,8 @@ public final class IconButton extends View {
             setChip(fill == theme.functionKey ? 0 : fill, Ui.tint(iconColor), Ui.dp(c, 2), insetV, radius, false, true);
             return;
         }
+        // 내 테마: 기능키 색 칩은 키처럼 '키 배경 진하기'를 따른다 (배경 없는 키면 칩도 아이콘만).
+        if (theme.custom != null && fill == theme.functionKey) fill = theme.face(fill);
         setChip(fill, Ui.tint(iconColor), Ui.dp(c, 2), insetV, radius, false, false);
         Neu.apply(this, theme, fill, radius, Ui.dp(c, 2), insetV);
     }

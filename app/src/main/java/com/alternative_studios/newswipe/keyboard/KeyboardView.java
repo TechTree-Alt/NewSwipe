@@ -1061,7 +1061,7 @@ public final class KeyboardView extends View {
         // 조이스틱이 있으면 키 면에서 조이스틱 자리를 둥글게 오려 낸다. 바탕색으로 덮어 파내면 그 자리에 깔린 이웃 키의
         // 그림자(Neumorphism)까지 지워지므로, 그림자는 그대로 두고 면만 오린다. 조이스틱이 없으면 아무것도 하지 않는다.
         boolean holes = !joys.isEmpty();
-        if (holes && keyShadow && !theme.neu && !theme.metro && !theme.nothing) {
+        if (holes && keyShadow && !theme.neu && !theme.metro && !theme.nothing && theme.faceAlpha > 0) {
             // 기본 모드의 키 그림자: 조이스틱에 파인 키는 파인 모양 그대로 그림자를 드리운다 (면을 오리기 전에 그려, 파인 가장자리
             // 아래 조이스틱 둘레에도 그림자가 보이게). 네모 그림자는 drawKey가 그리지 않는다.
             for (int i = 0; i < notchList.size(); i++) {
@@ -1153,6 +1153,18 @@ public final class KeyboardView extends View {
             // Metro: 다른 키처럼 그림자 없이, 누르면 강조색으로 빛나고 점은 그 위의 색이 된다.
             fill.setColor(pressed ? theme.accent : theme.functionKey);
             c.drawCircle(cx, cy, r, fill);
+        } else if (theme.custom != null) {
+            // 내 테마: 다른 키처럼 키 배경 진하기와 테두리를 따른다.
+            if (keyShadow && !pressed && theme.faceAlpha > 0) drawCircleShadow(c, cx, cy, r);
+            fill.setColor(pressed ? (theme.keyPressed & 0x00FFFFFF) | (Math.max(theme.faceAlpha, 0x66) << 24)
+                    : theme.face(theme.functionKey));
+            if ((fill.getColor() >>> 24) > 0) c.drawCircle(cx, cy, r, fill);
+            if (theme.borderDp > 0) {
+                float bw = borderWidth();
+                stroke().setStrokeWidth(bw);
+                stroke.setColor(theme.border);
+                c.drawCircle(cx, cy, Math.max(0, r - bw / 2), stroke);
+            }
         } else {
             // '키 그림자'를 켜면 다른 키처럼 아래에 그림자 (Nothing에는 그림자가 없다)
             if (keyShadow && !pressed && !theme.nothing) drawCircleShadow(c, cx, cy, r);
@@ -1196,6 +1208,12 @@ public final class KeyboardView extends View {
         float blur = dp(3);
         c.save();
         c.clipRect(r.left - blur, r.centerY(), r.right + blur, r.bottom + dy + blur);
+        if (theme.faceAlpha < 255) {
+            // 내 테마의 반투명한 키: 면 아래로 그림자가 비쳐 보이지 않게 면 자리를 오려 낸다.
+            facePath.rewind();
+            facePath.addRoundRect(r, radius, radius, Path.Direction.CW);
+            c.clipOutPath(facePath);
+        }
         // 옆으로 번진 부분이 키 가장자리 밖으로 보이지 않도록 좌우를 살짝 줄여 그린다.
         c.drawRoundRect(r.left + dp(0.8f), r.top + dy, r.right - dp(0.8f), r.bottom + dy, radius, radius, shadowPaint);
         c.restore();
@@ -1213,6 +1231,11 @@ public final class KeyboardView extends View {
         final java.util.ArrayList<Key> holes = new java.util.ArrayList<>(1);
         /** 기본 모드 그림자 모양: 뷰 좌표, 좌우를 조금 줄이고 그림자 거리만큼 내린 (네모 - 원). */
         Path flatShadow;
+        /** 면 모양 그대로 (네모 - 원): 내 테마의 반투명한 면 아래 그림자를 오려 낼 때. */
+        Path shape;
+        /** 내 테마의 테두리 모양과 그때의 두께 (px). */
+        Path border;
+        float borderWidth;
         /** Neumorphism 그림자: 구운 비트맵과 그때의 색·흐림 값. */
         Bitmap neuShadow;
         int neuSig;
@@ -1305,6 +1328,10 @@ public final class KeyboardView extends View {
         RectF r = n.face;
         c.save();
         c.clipRect(r.left - blur, r.centerY(), r.right + blur, r.bottom + dy + blur);
+        if (theme.faceAlpha < 255) {
+            if (n.shape == null) n.shape = notchShape(n, 0, 0, 0f);
+            c.clipOutPath(n.shape);   // 반투명한 면 아래로 비쳐 보이지 않게
+        }
         c.drawPath(n.flatShadow, shadowPaint);
         c.restore();
     }
@@ -1320,8 +1347,68 @@ public final class KeyboardView extends View {
         float dy = dp(1.3f), blur = dp(3);
         c.save();
         c.clipRect(cx - r - blur, cy, cx + r + blur, cy + r + dy + blur);   // 아래쪽 절반만 (위·옆으로 번지지 않게)
+        if (theme.faceAlpha < 255) {
+            facePath.rewind();
+            facePath.addCircle(cx, cy, r, Path.Direction.CW);
+            c.clipOutPath(facePath);   // 반투명한 면 아래로 비쳐 보이지 않게
+        }
         c.drawCircle(cx, cy + dy, r - dp(0.4f), shadowPaint);
         c.restore();
+    }
+
+    /** 그림자를 오려 낼 때 쓰는 면 모양 (그릴 때마다 만들지 않게). */
+    private final Path facePath = new Path();
+    /** 내 테마의 테두리 붓 (쓸 때 만든다). */
+    private Paint stroke;
+
+    private Paint stroke() {
+        if (stroke == null) {
+            stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+            stroke.setStyle(Paint.Style.STROKE);
+        }
+        return stroke;
+    }
+
+    /** 내 테마의 테두리 두께 (px). */
+    private float borderWidth() {
+        return dp(theme.borderDp);
+    }
+
+    /** 내 테마의 키 테두리: 면 안쪽에 그린다 (키 사이 간격을 침범하지 않게). 조이스틱에 파인 키는 파인 모양 그대로. */
+    private void drawBorder(Canvas c, RectF r, Notch notch) {
+        if (theme.borderDp <= 0) return;
+        float bw = Math.min(borderWidth(), Math.min(r.width(), r.height()) / 4f);
+        if (bw <= 0) return;
+        Paint p = stroke();
+        p.setStrokeWidth(bw);
+        p.setColor(theme.border);
+        float in = bw / 2f;
+        if (notch != null) {
+            if (notch.border == null || notch.borderWidth != bw) {
+                notch.border = notchBorder(notch, in);
+                notch.borderWidth = bw;
+            }
+            c.drawPath(notch.border, p);
+            return;
+        }
+        float rr = Math.max(0, Math.min(radius, Math.min(r.width(), r.height()) / 2f) - in);
+        c.drawRoundRect(r.left + in, r.top + in, r.right - in, r.bottom - in, rr, rr, p);
+    }
+
+    /** 조이스틱에 파인 키의 테두리 모양: 면을 in만큼 안으로 줄이고, 파낸 원은 in만큼 키운다. */
+    private Path notchBorder(Notch n, float in) {
+        RectF f = n.face;
+        float rr = Math.max(0, Math.min(radius, Math.min(f.width(), f.height()) / 2f) - in);
+        Path shape = new Path();
+        shape.addRoundRect(f.left + in, f.top + in, f.right - in, f.bottom - in, rr, rr, Path.Direction.CW);
+        Path hole = new Path();
+        for (int i = 0; i < n.holes.size(); i++) {
+            Key j = n.holes.get(i);
+            hole.rewind();
+            hole.addCircle(j.rect.centerX(), j.rect.centerY(), joystickHoleRadius(j) + in, Path.Direction.CW);
+            shape.op(hole, Path.Op.DIFFERENCE);
+        }
+        return shape;
     }
 
     /** 아이콘 크기: 기준 크기(최대 capDp)에 글자 크기 배율을 곱하고, 키 안에 들어가게 maxPx로 막는다. */
@@ -1397,6 +1484,20 @@ public final class KeyboardView extends View {
             }
             fill.setColor(bg);
             c.drawRect(r, fill);
+        } else if (theme.custom != null) {
+            // 내 테마: 키 배경 진하기(알파)를 입힌 면, 테두리, 그림자. 배경이 옅은 키는 눌러도 보이게 면을 조금 진하게 덮는다.
+            boolean accentFace = bg == theme.accent && (k.type == Key.ENTER || k.type == Key.SHIFT);
+            if (accentFace && theme.faceAlpha < 0x80) fg = theme.accent;   // 배경이 거의 없으면 강조색 키는 강조색 글자로
+            Notch notch = notches.isEmpty() ? null : notches.get(k);
+            if (keyShadow && !pressed && notch == null && theme.faceAlpha > 0) drawShadow(c, r);   // 파인 키는 onDraw가 파인 모양으로
+            if (pressed) {
+                int pc = k.type == Key.ENTER ? blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
+                fill.setColor((pc & 0x00FFFFFF) | (Math.max(theme.faceAlpha, 0x66) << 24));
+            } else {
+                fill.setColor(theme.face(bg));
+            }
+            if ((fill.getColor() >>> 24) > 0) c.drawRoundRect(r, radius, radius, fill);
+            drawBorder(c, r, notch);
         } else {
             if (pressed) bg = k.type == Key.ENTER ? blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
             if (keyShadow && !pressed && (notches.isEmpty() || !notches.containsKey(k))) drawShadow(c, r);   // 파인 키는 onDraw가 파인 모양으로
@@ -1479,7 +1580,7 @@ public final class KeyboardView extends View {
         boolean longLabel = !label.isEmpty() && k.type != Key.CHAR;
         // Metro에는 굵은 글자가 없다. Nothing은 기능키 이름(?123·ABC)을 Space Mono로, 글자는 Space Grotesk로 쓴다.
         text.setTypeface(theme.nothing ? (longLabel ? monoFace() : charFace())
-                : longLabel && !theme.metro ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                : (longLabel && !theme.metro) || theme.bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         text.setTextSize(longLabel ? spLabel : layout.kind == KeyboardLayout.NUMBER ? spNumber : spChar);
         drawCentered(c, label, cx, cy);
 
