@@ -25,7 +25,7 @@ import java.util.Map;
 /**
  * 받은 테마 미리보기 ('테마 가져오기'로 붙여 넣은 코드, 테마 갤러리의 카드).
  * <ul>
- *   <li>위: 테마 이름, 제작자, 제작일, 설명, 그리고 '내 테마에 더하기'·'더하고 적용' 버튼
+ *   <li>위: 테마 이름(이미 가진 테마면 그렇다고 알린다), 제작자, 제작일, 설명, 그리고 '내 테마에 더하기'·'더하고 적용' 버튼
  *       (보관함에 똑같은 테마가 있으면 그 테마를 '적용'만 한다).</li>
  *   <li>아래: 이 테마를 지금 내 설정(크기·배열·키 모양 등)에 적용하면 보일 키보드. 키보드 사용자화처럼 한글·영어·기호 자판을
  *       연결된 버튼 그룹으로 오가며 본다. 색은 지금 화면 모드(라이트·다크)의 것이다.</li>
@@ -130,13 +130,14 @@ public final class ThemePreviewActivity extends Activity {
         title.setTextIsSelectable(true);
         card.addView(title, SettingsWidgets.matchWrap());
 
-        TextView status = widgets.text(same != null ? L.t("이미 내 테마에 있는 테마입니다", "Already in your themes")
-                : L.t("내 테마에 더하기 전에 키보드에서 어떻게 보이는지 확인하세요", "See how it looks on your keyboard before adding it"),
-                13, colors.hint);
-        status.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 14));
-        card.addView(status, SettingsWidgets.matchWrap());
-
-        card.addView(divider());
+        if (same != null) {
+            TextView status = widgets.text(L.t("이미 가지고 있는 테마입니다.", "You already have this theme."), 13, colors.hint);
+            status.setPadding(0, Ui.dp(this, 4), 0, 0);
+            card.addView(status, SettingsWidgets.matchWrap());
+        }
+        View top = divider();
+        ((LinearLayout.LayoutParams) top.getLayoutParams()).topMargin = Ui.dp(this, 14);
+        card.addView(top);
         String unknown = L.t("알 수 없음", "Unknown");
         String by = shared.byline();
         String date = SharedTheme.displayDate(shared.created, L.ko());
