@@ -1554,12 +1554,18 @@ public final class KeyboardView extends View {
      */
     private void addFace(Path path, float l, float t, float r, float b, float shrink) {
         float rr = Math.max(0, Math.min(radius, Math.min(r - l + shrink * 2, b - t + shrink * 2) / 2f) - shrink);
-        KeyShapePath.add(path, theme.shape, l, t, r, b, rr, lineWidth(), theme.custom != null && theme.custom.lineRound);
+        KeyShapePath.add(path, theme.shape, l, t, r, b, rr, lineWidth(), lineLength(),
+                theme.custom != null && theme.custom.lineRound);
     }
 
     /** 밑줄 형태의 막대 두께 (px, 내 테마만). */
     private float lineWidth() {
         return theme.custom != null ? dp(theme.custom.lineDp()) : 0f;
+    }
+
+    /** 밑줄 형태의 막대 길이 (키 너비에 대한 비율, 내 테마만). */
+    private float lineLength() {
+        return theme.custom != null ? theme.custom.lineFraction() : KeyShape.DEFAULT_BAR_LEN;
     }
 
     /** 조이스틱에 파인 키의 테두리 모양: 면을 in만큼 안으로 줄이고, 파낸 원은 in만큼 키운다. */
@@ -1818,7 +1824,7 @@ public final class KeyboardView extends View {
             float half = text.measureText(s) / 2f;
             float tx = cx - x, ty = cy - (fm.ascent + fm.descent) / 2f - y;
             float f = KeyShape.hintShift(theme.shape, r.width(), r.height(),
-                    theme.shape == KeyShape.UNDERLINE ? lineWidth() : radius,   // 밑줄은 곡률 대신 막대 두께
+                    theme.shape == KeyShape.UNDERLINE ? lineWidth() : radius, lineLength(),   // 밑줄은 곡률 대신 막대 두께
                     x - half - r.left, y + fm.ascent * 0.8f - r.top, x + half - r.left, y + fm.descent * 0.5f - r.top,
                     tx, ty, dp(2.5f + theme.borderDp), 0.6f);   // 테두리 두께만큼 더 띄워 선에 닿지 않게
             x += tx * f;

@@ -49,13 +49,16 @@ public final class KeyShape {
     /** 스쿼클 모서리의 베지어 조절점이 모서리 꼭짓점에서 떨어진 비율 (작을수록 모서리가 꽉 찬다). */
     public static final float SQUIRCLE_HANDLE = 0.12f;
 
+    /** 밑줄 막대의 기본 길이 (키 너비에 대한 비율, {@link CustomTheme#DEFAULT_LINE_LEN}). */
+    public static final float DEFAULT_BAR_LEN = CustomTheme.DEFAULT_LINE_LEN / 100f;
+
     /**
-     * 밑줄 막대: 키 왼쪽 위 기준 {왼쪽, 위, 오른쪽, 아래}. 가로 가운데에 키 너비의 56%, 두께 line (px, 1px부터 키 높이의 30%까지),
-     * 글자·아이콘에서 넉넉히 떨어지게 아랫변 가까이 (키 높이의 4% 위).
+     * 밑줄 막대: 키 왼쪽 위 기준 {왼쪽, 위, 오른쪽, 아래}. 가로 가운데에 키 너비의 len (비율, 0~1), 두께 line (px, 1px부터 키 높이의
+     * 30%까지), 글자·아이콘에서 넉넉히 떨어지게 아랫변 가까이 (키 높이의 4% 위).
      */
-    public static float[] underlineBar(float w, float h, float line) {
+    public static float[] underlineBar(float w, float h, float line, float len) {
         float th = Math.max(1f, Math.min(line, h * 0.3f));
-        float half = w * 0.28f;
+        float half = w * Math.max(0f, Math.min(1f, len)) / 2f;
         float bottom = h * 0.96f;
         return new float[]{w / 2f - half, bottom - th, w / 2f + half, bottom};
     }
@@ -107,6 +110,11 @@ public final class KeyShape {
      * 키를 그릴 때마다 힌트 자리를 셀 때 불리므로 객체를 만들지 않는다.
      */
     public static boolean inside(int shape, float w, float h, float radius, float x, float y, float margin) {
+        return inside(shape, w, h, radius, DEFAULT_BAR_LEN, x, y, margin);
+    }
+
+    /** {@link #inside}와 같되 밑줄 막대 길이 barLen (키 너비에 대한 비율)을 준다. */
+    public static boolean inside(int shape, float w, float h, float radius, float barLen, float x, float y, float margin) {
         if (w <= 0 || h <= 0) return false;
         if (shape == KEYCAP) {
             float side = keycapSide(w, h);
@@ -121,7 +129,7 @@ public final class KeyShape {
             }
             case UNDERLINE: {   // 면은 키 전체 (네모)이되 막대와 그 위 margin만큼은 비운다 (아래 가운데 힌트가 막대에 겹치지 않게)
                 if (!insideCorners(w, h, 0, 0, x, y, margin)) return false;
-                float[] bar = underlineBar(w, h, radius);
+                float[] bar = underlineBar(w, h, radius, barLen);
                 return x < bar[0] - margin || x > bar[2] + margin || y < bar[1] - margin;
             }
             default: {
@@ -154,21 +162,28 @@ public final class KeyShape {
      */
     public static float hintShift(int shape, float w, float h, float radius, float left, float top, float right, float bottom,
                                   float towardX, float towardY, float margin, float maxShift) {
-        if (boxInside(shape, w, h, radius, left, top, right, bottom, margin)) return 0f;
+        return hintShift(shape, w, h, radius, DEFAULT_BAR_LEN, left, top, right, bottom, towardX, towardY, margin, maxShift);
+    }
+
+    /** {@link #hintShift}와 같되 밑줄 막대 길이 barLen (키 너비에 대한 비율)을 준다. */
+    public static float hintShift(int shape, float w, float h, float radius, float barLen, float left, float top, float right,
+                                  float bottom, float towardX, float towardY, float margin, float maxShift) {
+        if (boxInside(shape, w, h, radius, barLen, left, top, right, bottom, margin)) return 0f;
         float dx = towardX * maxShift, dy = towardY * maxShift;
-        if (!boxInside(shape, w, h, radius, left + dx, top + dy, right + dx, bottom + dy, margin)) return maxShift;
+        if (!boxInside(shape, w, h, radius, barLen, left + dx, top + dy, right + dx, bottom + dy, margin)) return maxShift;
         float lo = 0f, hi = maxShift;
         for (int i = 0; i < 12; i++) {
             float mid = (lo + hi) / 2f;
             float mx = towardX * mid, my = towardY * mid;
-            if (boxInside(shape, w, h, radius, left + mx, top + my, right + mx, bottom + my, margin)) hi = mid;
+            if (boxInside(shape, w, h, radius, barLen, left + mx, top + my, right + mx, bottom + my, margin)) hi = mid;
             else lo = mid;
         }
         return hi;
     }
 
-    private static boolean boxInside(int shape, float w, float h, float radius, float l, float t, float r, float b, float m) {
-        return inside(shape, w, h, radius, l, t, m) && inside(shape, w, h, radius, r, t, m)
-                && inside(shape, w, h, radius, l, b, m) && inside(shape, w, h, radius, r, b, m);
+    private static boolean boxInside(int shape, float w, float h, float radius, float len, float l, float t, float r, float b,
+                                     float m) {
+        return inside(shape, w, h, radius, len, l, t, m) && inside(shape, w, h, radius, len, r, t, m)
+                && inside(shape, w, h, radius, len, l, b, m) && inside(shape, w, h, radius, len, r, b, m);
     }
 }

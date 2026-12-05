@@ -27,7 +27,7 @@ public final class CustomTheme {
             TEXT = PREFIX + "text", ACCENT = PREFIX + "accent", BORDER_COLOR = PREFIX + "border_color",
             FILL = PREFIX + "fill", BORDER = PREFIX + "border_q", RADIUS = PREFIX + "radius",
             SHADOW = PREFIX + "shadow", BOLD = PREFIX + "bold", SHAPE = PREFIX + "shape",
-            LINE = PREFIX + "line", LINE_ROUND = PREFIX + "line_round";
+            LINE = PREFIX + "line", LINE_LEN = PREFIX + "line_len", LINE_ROUND = PREFIX + "line_round";
     /** 다크 모드 색 이름의 앞말 (따로 고른 색만 저장한다): 예 "theme_c_dark_bg". */
     public static final String DARK_PREFIX = PREFIX + "dark_";
     /** 예전 테두리 두께 (dp 단위). 읽을 때만 쓴다: {@link #BORDER}(0.25dp 단위)가 없으면 이 값의 네 배. */
@@ -47,6 +47,8 @@ public final class CustomTheme {
     public static final int BORDER_STEPS_PER_DP = 4, MAX_BORDER_Q = MAX_BORDER * BORDER_STEPS_PER_DP;
     /** 밑줄 형태의 막대 두께: 0.5dp 단위로 1dp~6dp, 기본 2dp. */
     public static final int LINE_STEPS_PER_DP = 2, MIN_LINE_Q = 2, MAX_LINE_Q = 12, DEFAULT_LINE_Q = 4;
+    /** 밑줄 형태의 막대 길이: 키 너비의 %, 5%씩 20%~100%, 기본 55%. */
+    public static final int MIN_LINE_LEN = 20, MAX_LINE_LEN = 100, DEFAULT_LINE_LEN = 55;
 
     /** 키보드 바탕 (라이트 모드). */
     public final int background;
@@ -74,6 +76,8 @@ public final class CustomTheme {
     public final int shape;
     /** 밑줄 형태의 막대 두께, 0.5dp 단위 ({@link #lineDp()}). 다른 형태는 쓰지 않는다. */
     public final int lineQ;
+    /** 밑줄 형태의 막대 길이, 키 너비의 % ({@link #lineFraction()}). */
+    public final int lineLen;
     /** 밑줄 형태의 막대 끝을 둥글리는지 (아니면 네모난 막대). */
     public final boolean lineRound;
     /** 다크 모드에 따로 고른 색 (칸마다, darkMask의 그 비트가 켜진 칸만 쓴다). */
@@ -93,11 +97,11 @@ public final class CustomTheme {
     public CustomTheme(int background, int key, int function, int text, int accent, int borderColor, boolean filled,
                        int borderQ, int radiusDp, int shadow, boolean bold, int shape) {
         this(new int[]{background, key, function, text, accent, borderColor}, new int[SLOTS], 0, filled, borderQ, radiusDp,
-                shadow, bold, shape, DEFAULT_LINE_Q, true);
+                shadow, bold, shape, DEFAULT_LINE_Q, DEFAULT_LINE_LEN, true);
     }
 
     private CustomTheme(int[] light, int[] dark, int darkMask, boolean filled, int borderQ, int radiusDp, int shadow,
-                        boolean bold, int shape, int lineQ, boolean lineRound) {
+                        boolean bold, int shape, int lineQ, int lineLen, boolean lineRound) {
         this.background = opaque(light[0]);
         this.key = opaque(light[1]);
         this.function = opaque(light[2]);
@@ -112,6 +116,7 @@ public final class CustomTheme {
         this.bold = bold;
         this.shape = KeyShape.valid(shape) ? shape : KeyShape.ROUNDED;
         this.lineQ = clamp(lineQ, MIN_LINE_Q, MAX_LINE_Q);
+        this.lineLen = clamp(lineLen, MIN_LINE_LEN, MAX_LINE_LEN);
         this.lineRound = lineRound;
         this.darkMask = darkMask & ((1 << SLOTS) - 1);
         this.darkColors = new int[SLOTS];
@@ -142,7 +147,7 @@ public final class CustomTheme {
 
     /** 모양 값만 바꾼 새 테마 (색은 그대로). */
     private CustomTheme look(boolean fill, int bq, int rad, int sh, boolean b, int shp) {
-        return new CustomTheme(lightColors(), darkColors, darkMask, fill, bq, rad, sh, b, shp, lineQ, lineRound);
+        return new CustomTheme(lightColors(), darkColors, darkMask, fill, bq, rad, sh, b, shp, lineQ, lineLen, lineRound);
     }
 
     /** NewSwipe 기본 모드의 라이트·다크 색 (칸 차례). DEFAULT보다 먼저 정해야 한다 (DEFAULT를 만들 때 autoDark가 읽는다). */
@@ -188,14 +193,14 @@ public final class CustomTheme {
     public CustomTheme withColor(int slot, int c) {
         int[] light = lightColors();
         light[slot] = c;
-        return new CustomTheme(light, darkColors, darkMask, filled, borderQ, radiusDp, shadow, bold, shape, lineQ, lineRound);
+        return new CustomTheme(light, darkColors, darkMask, filled, borderQ, radiusDp, shadow, bold, shape, lineQ, lineLen, lineRound);
     }
 
     /** 다크 모드 색을 따로 고른다. */
     public CustomTheme withDarkColor(int slot, int c) {
         int[] dark = darkColors.clone();
         dark[slot] = c;
-        return new CustomTheme(lightColors(), dark, darkMask | (1 << slot), filled, borderQ, radiusDp, shadow, bold, shape, lineQ, lineRound);
+        return new CustomTheme(lightColors(), dark, darkMask | (1 << slot), filled, borderQ, radiusDp, shadow, bold, shape, lineQ, lineLen, lineRound);
     }
 
     /** dark면 {@link #withDarkColor}, 아니면 {@link #withColor}. */
@@ -205,13 +210,13 @@ public final class CustomTheme {
 
     /** 다크 모드 색을 모두 자동으로 되돌린다. */
     public CustomTheme withDarkAuto() {
-        return new CustomTheme(lightColors(), new int[SLOTS], 0, filled, borderQ, radiusDp, shadow, bold, shape, lineQ, lineRound);
+        return new CustomTheme(lightColors(), new int[SLOTS], 0, filled, borderQ, radiusDp, shadow, bold, shape, lineQ, lineLen, lineRound);
     }
 
     /** 한 모드의 색 여섯 가지를 한꺼번에 (다크 모드면 모두 따로 고른 색이 된다). */
     public CustomTheme withPalette(int[] colors, boolean dark) {
-        if (!dark) return new CustomTheme(colors, darkColors, darkMask, filled, borderQ, radiusDp, shadow, bold, shape, lineQ, lineRound);
-        return new CustomTheme(lightColors(), colors, (1 << SLOTS) - 1, filled, borderQ, radiusDp, shadow, bold, shape, lineQ, lineRound);
+        if (!dark) return new CustomTheme(colors, darkColors, darkMask, filled, borderQ, radiusDp, shadow, bold, shape, lineQ, lineLen, lineRound);
+        return new CustomTheme(lightColors(), colors, (1 << SLOTS) - 1, filled, borderQ, radiusDp, shadow, bold, shape, lineQ, lineLen, lineRound);
     }
 
     /**
@@ -220,7 +225,7 @@ public final class CustomTheme {
      */
     public CustomTheme forMode(boolean dark) {
         if (!dark) return this;
-        return new CustomTheme(darkResolved, new int[SLOTS], 0, filled, borderQ, radiusDp, shadow, bold, shape, lineQ, lineRound);
+        return new CustomTheme(darkResolved, new int[SLOTS], 0, filled, borderQ, radiusDp, shadow, bold, shape, lineQ, lineLen, lineRound);
     }
 
     /**
@@ -299,12 +304,23 @@ public final class CustomTheme {
 
     /** 밑줄 막대 두께 (0.5dp 단위). */
     public CustomTheme withLineQ(int q) {
-        return new CustomTheme(lightColors(), darkColors, darkMask, filled, borderQ, radiusDp, shadow, bold, shape, q, lineRound);
+        return new CustomTheme(lightColors(), darkColors, darkMask, filled, borderQ, radiusDp, shadow, bold, shape, q, lineLen, lineRound);
+    }
+
+    /** 밑줄 막대 길이 (키 너비의 %). */
+    public CustomTheme withLineLen(int percent) {
+        return new CustomTheme(lightColors(), darkColors, darkMask, filled, borderQ, radiusDp, shadow, bold, shape, lineQ, percent,
+                lineRound);
+    }
+
+    /** 밑줄 막대 길이 (키 너비에 대한 비율, 0.2~1). */
+    public float lineFraction() {
+        return lineLen / 100f;
     }
 
     /** 밑줄 막대 끝을 둥글릴지. */
     public CustomTheme withLineRound(boolean round) {
-        return new CustomTheme(lightColors(), darkColors, darkMask, filled, borderQ, radiusDp, shadow, bold, shape, lineQ, round);
+        return new CustomTheme(lightColors(), darkColors, darkMask, filled, borderQ, radiusDp, shadow, bold, shape, lineQ, lineLen, round);
     }
 
     /** 밑줄 막대 두께 (dp). */
@@ -340,7 +356,7 @@ public final class CustomTheme {
             light[SLOT_BORDER] = visibleBorder(light, face);
             if (darkCustom(SLOT_BORDER)) dark[SLOT_BORDER] = visibleBorder(darkResolved, face);
         }
-        return new CustomTheme(light, dark, darkMask, face, border, radiusDp, face ? shadow : 0, bold, shape, lineQ, lineRound);
+        return new CustomTheme(light, dark, darkMask, face, border, radiusDp, face ? shadow : 0, bold, shape, lineQ, lineLen, lineRound);
     }
 
     /** 테두리를 처음 켤 때의 테두리 색: 지금 색이 바탕·키에 묻히면 글자 색 쪽으로. */
@@ -487,7 +503,8 @@ public final class CustomTheme {
         s.add(new Starter("노트", "Notebook", new CustomTheme(0xFFF7F3EA, 0xFFCFC4B0, 0xFFB3A68E, 0xFF2B2A28, 0xFFD2603A,
                 0xFF8C7351, true, 0, 7, 0, false).withShape(KeyShape.UNDERLINE).withLineQ(3)));
         s.add(new Starter("그래파이트", "Graphite", new CustomTheme(0xFF121417, 0xFF454B54, 0xFF30353C, 0xFFEDEFF2, 0xFF5BE3C4,
-                0xFF6B727C, true, 0, 7, 0, true).withShape(KeyShape.UNDERLINE).withLineQ(6).withLineRound(false)));
+                0xFF6B727C, true, 0, 7, 0, true).withShape(KeyShape.UNDERLINE).withLineQ(6).withLineLen(70)
+                .withLineRound(false)));
         STARTERS = Collections.unmodifiableList(s);
     }
 
@@ -509,6 +526,7 @@ public final class CustomTheme {
         m.put(BOLD, bold);
         m.put(SHAPE, shape);
         m.put(LINE, lineQ);
+        m.put(LINE_LEN, lineLen);
         m.put(LINE_ROUND, lineRound);
         return m;
     }
@@ -569,7 +587,7 @@ public final class CustomTheme {
         }
         return new CustomTheme(light, dark, mask, fill, bq, intOf(src, RADIUS, d.radiusDp), intOf(src, SHADOW, d.shadow),
                 boolOf(src, BOLD, d.bold), intOf(src, SHAPE, d.shape), intOf(src, LINE, d.lineQ),
-                boolOf(src, LINE_ROUND, d.lineRound));
+                intOf(src, LINE_LEN, d.lineLen), boolOf(src, LINE_ROUND, d.lineRound));
     }
 
     /** 이 테마가 쓰는 값 이름인지. */
@@ -594,7 +612,7 @@ public final class CustomTheme {
         return background == t.background && key == t.key && function == t.function && text == t.text
                 && accent == t.accent && borderColor == t.borderColor && filled == t.filled && borderQ == t.borderQ
                 && radiusDp == t.radiusDp && shadow == t.shadow && bold == t.bold && shape == t.shape
-                && lineQ == t.lineQ && lineRound == t.lineRound
+                && lineQ == t.lineQ && lineLen == t.lineLen && lineRound == t.lineRound
                 && darkMask == t.darkMask && java.util.Arrays.equals(darkColors, t.darkColors);
     }
 
@@ -612,6 +630,7 @@ public final class CustomTheme {
         h = h * 31 + shadow;
         h = h * 31 + shape;
         h = h * 31 + lineQ;
+        h = h * 31 + lineLen;
         h = h * 31 + (lineRound ? 1 : 0);
         h = h * 31 + darkMask;
         h = h * 31 + java.util.Arrays.hashCode(darkColors);

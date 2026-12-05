@@ -44,9 +44,13 @@ public class CustomThemeTest {
         assertEquals(t, CustomTheme.fromValues(t.toValues()));
         assertEquals(t.hashCode(), CustomTheme.fromValues(t.toValues()).hashCode());
         // 밑줄 두께·둥근 끝도 저장되고, 두께는 범위 안으로
-        CustomTheme u = CustomTheme.DEFAULT.withShape(KeyShape.UNDERLINE).withLineQ(7).withLineRound(false);
+        CustomTheme u = CustomTheme.DEFAULT.withShape(KeyShape.UNDERLINE).withLineQ(7).withLineLen(80).withLineRound(false);
         assertEquals(u, CustomTheme.fromValues(u.toValues()));
         assertNotEquals(u, u.withLineRound(true));
+        assertNotEquals(u, u.withLineLen(60));
+        assertEquals(0.8f, u.lineFraction(), 0.0001f);
+        assertEquals(CustomTheme.MAX_LINE_LEN, u.withLineLen(500).lineLen);
+        assertEquals(CustomTheme.MIN_LINE_LEN, u.withLineLen(0).lineLen);
         assertEquals(CustomTheme.MAX_LINE_Q, u.withLineQ(99).lineQ);
         assertEquals(CustomTheme.MIN_LINE_Q, u.withLineQ(0).lineQ);
         assertEquals(3.5f, u.lineDp(), 0f);
@@ -56,6 +60,8 @@ public class CustomThemeTest {
         java.util.Map<String, Object> old = CustomTheme.DEFAULT.toValues();
         old.remove(CustomTheme.LINE);
         old.remove(CustomTheme.LINE_ROUND);
+        old.remove(CustomTheme.LINE_LEN);
+        assertEquals(CustomTheme.DEFAULT_LINE_LEN, CustomTheme.fromValues(old).lineLen);
         assertEquals(CustomTheme.DEFAULT_LINE_Q, CustomTheme.fromValues(old).lineQ);
         assertTrue(CustomTheme.fromValues(old).lineRound);
     }
