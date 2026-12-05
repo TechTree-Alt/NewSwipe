@@ -79,8 +79,6 @@ final class MyThemesSection {
                     "No themes yet. Style not just key colors but key shape, borders and key backgrounds. "
                             + "Starting from a suggested style makes it easy.")));
         } else {
-            box.addView(widgets.note(L.t("길게 누르거나 ⋮를 누르면 편집·공유·삭제할 수 있습니다.",
-                    "Long-press or tap ⋮ to edit, share or delete.")));
             LinearLayout row = null;
             for (int i = 0; i < all.size(); i++) {
                 if (i % 2 == 0) {
