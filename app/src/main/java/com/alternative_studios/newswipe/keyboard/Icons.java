@@ -428,7 +428,24 @@ public final class Icons {
                 p.setStyle(Paint.Style.STROKE);
                 break;
             case MENU_NUMBER_ROW:
-                drawLabel(c, p, "123", 12, 12, 10.5f);
+                // 1·2·3을 다른 아이콘과 같은 굵기의 선으로 그린다 (글꼴 글자는 얇아 보인다)
+                path.moveTo(3.4f, 9.3f);           // 1
+                path.lineTo(5.2f, 7.5f);
+                path.lineTo(5.2f, 16.5f);
+                path.moveTo(8.1f, 9.9f);           // 2
+                path.cubicTo(8.1f, 8.5f, 9.1f, 7.5f, 10.35f, 7.5f);
+                path.cubicTo(11.6f, 7.5f, 12.6f, 8.5f, 12.6f, 9.8f);
+                path.cubicTo(12.6f, 11, 12, 11.8f, 11.2f, 12.6f);
+                path.lineTo(8.1f, 16.5f);
+                path.lineTo(12.7f, 16.5f);
+                path.moveTo(15.7f, 9);             // 3
+                path.cubicTo(16.1f, 8, 16.9f, 7.5f, 17.8f, 7.5f);
+                path.cubicTo(19.1f, 7.5f, 20, 8.4f, 20, 9.6f);
+                path.cubicTo(20, 10.9f, 19, 11.8f, 17.6f, 11.8f);
+                path.cubicTo(19.3f, 11.8f, 20.3f, 12.8f, 20.3f, 14.2f);
+                path.cubicTo(20.3f, 15.6f, 19.2f, 16.5f, 17.8f, 16.5f);
+                path.cubicTo(16.8f, 16.5f, 15.9f, 16, 15.5f, 15);
+                c.drawPath(path, p);
                 break;
             case MENU_LETTER_KEY:
                 // 키 하나(둥근 네모)에 ㄱ (영어 화면은 A)
@@ -436,9 +453,9 @@ public final class Icons {
                 c.drawRoundRect(oval, 3, 3, p);
                 if (com.alternative_studios.newswipe.L.ko()) {
                     // ㄱ은 글꼴의 낱자모가 작게 그려져서 선으로 직접 그린다
-                    path.moveTo(8, 8);
-                    path.lineTo(15.5f, 8);
-                    path.quadTo(15.5f, 13.5f, 13, 16.5f);
+                    path.moveTo(8.5f, 8.5f);
+                    path.lineTo(15.5f, 8.5f);
+                    path.lineTo(15.5f, 15);
                     c.drawPath(path, p);
                 } else {
                     drawLabel(c, p, "A", 12, 12, 11);
