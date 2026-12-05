@@ -4142,9 +4142,11 @@ public final class SettingsActivity extends Activity {
         if (current == MODE_CUSTOM) {
             // 내 테마: 보관함(만들기·편집·가져오기)과 테마 갤러리는 '테마 사용자화' 화면에
             View custom = iconButton(L.t("테마 사용자화", "Customize themes"), Icons.MENU_THEME, v -> openSection(MY_THEMES));
-            LinearLayout.LayoutParams clp = matchWrap();
-            clp.topMargin = Ui.dp(this, 10);
-            box.addView(custom, clp);
+            // 버튼의 아래 여백은 그대로 두고 (다른 카드의 마지막 버튼과 같게) 위 여백만 바꾼다
+            if (custom.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                ((LinearLayout.LayoutParams) custom.getLayoutParams()).topMargin = Ui.dp(this, 10);
+            }
+            box.addView(custom);
         }
         if (current == MODE_METRO) {
             View tilesToggle = toggle(L.t("메인 화면을 타일로 보기", "Show main screen as tiles"),
