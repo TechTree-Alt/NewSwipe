@@ -1664,9 +1664,11 @@ public final class KeyboardView extends View {
                     fill.setColor(theme.face(bg));
                 }
                 int face = fill.getColor();
+                boolean underlinePressed = pressed && theme.shape == KeyShape.UNDERLINE;
                 if ((face >>> 24) > 0) {
                     if (keycap) fill.setColor(KeyShapePath.keycapRim(face));   // 키캡: 가장자리는 조금 짙게, 윗면은 면 색
-                    if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP) {
+                    // 밑줄: 누른 동안은 키 전체를 눌린 색 둥근 사각형으로 덮고, 그 위에 막대를 평소 색으로 둔다
+                    if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP || underlinePressed) {
                         c.drawRoundRect(r, radius, radius, fill);
                     } else {
                         shapePath.rewind();
@@ -1677,6 +1679,12 @@ public final class KeyboardView extends View {
                         fill.setColor(face);
                         c.drawPath(keycapTop(r, notch), fill);
                     }
+                }
+                if (underlinePressed && (theme.face(bg) >>> 24) > 0) {
+                    fill.setColor(theme.face(bg));
+                    shapePath.rewind();
+                    addFace(shapePath, r.left, r.top, r.right, r.bottom, 0);
+                    c.drawPath(shapePath, fill);
                 }
                 drawBorder(c, r, notch);
                 if (keycap) cy -= keycapLift(r);
@@ -1990,9 +1998,12 @@ public final class KeyboardView extends View {
         }
     }
 
-    /** 말풍선의 면: 내 테마는 키 형태 (키캡은 윗면 없이 둥근 사각형), 다른 모드는 둥근 사각형. shrink는 면 안쪽으로 줄인 만큼. */
+    /**
+     * 말풍선의 면: 내 테마는 키 형태 (키캡은 윗면 없이, 밑줄은 막대 대신 둥근 사각형), 다른 모드는 둥근 사각형.
+     * shrink는 면 안쪽으로 줄인 만큼.
+     */
     private void previewFace(Canvas c, RectF r, Paint p, float shrink) {
-        if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP) {
+        if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP || theme.shape == KeyShape.UNDERLINE) {
             float rr = Math.max(0, Math.min(radius, Math.min(r.width(), r.height()) / 2f + shrink) - shrink);
             c.drawRoundRect(r, rr, rr, p);
         } else {

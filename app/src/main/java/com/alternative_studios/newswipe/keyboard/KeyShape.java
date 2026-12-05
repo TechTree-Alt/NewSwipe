@@ -1,11 +1,12 @@
 package com.alternative_studios.newswipe.keyboard;
 
 /**
- * 키 형태: 둥근 사각형(곡률), 스쿼클, 알약, 잎새, 키캡. 내 테마({@link CustomTheme#shape})가 고르고, 다른 모드는 늘 둥근 사각형이다.
+ * 키 형태: 둥근 사각형(곡률), 스쿼클, 알약, 밑줄, 키캡. 내 테마({@link CustomTheme#shape})가 고르고, 다른 모드는 늘 둥근 사각형이다.
  *
  * <ul>
  *   <li>스쿼클: 모서리가 원이 아니라 곡률이 서서히 변하는 곡선이라 같은 크기의 둥근 사각형보다 부드럽게 보인다.</li>
- *   <li>잎새: 왼쪽 위·오른쪽 아래 모서리는 크게, 나머지 두 모서리는 작게 둥글린다.</li>
+ *   <li>밑줄: 키 면 대신 글자 아래에 짧고 둥근 막대 하나만 그린다 ({@link #underlineBar}). 누른 동안과 말풍선·물결은 곡률을 쓰는
+ *   둥근 사각형이다.</li>
  *   <li>키캡: 기계식 키보드의 키처럼 둥근 사각형 안에 조금 위로 올라온 윗면이 있다 (가장자리는 면보다 조금 짙게).</li>
  * </ul>
  *
@@ -13,22 +14,22 @@ package com.alternative_studios.newswipe.keyboard;
  * {@link #hintShift}는 키 모서리 근처에 그리는 작은 힌트 글자가 면 밖으로 나가면(곡률이 크거나 모서리가 큰 형태) 키 가운데 쪽으로
  * 얼마나 옮겨야 다 들어오는지 센다.
  *
- * <p>값은 설정에 저장되므로 바꾸지 않는다 (2~4는 예전에 쓰던 형태로, 읽으면 둥근 사각형이 된다).
+ * <p>값은 설정에 저장되므로 바꾸지 않는다 (2~4·6은 예전에 쓰던 형태로 (6은 잎새), 읽으면 둥근 사각형이 된다).
  */
 public final class KeyShape {
     private KeyShape() {
     }
 
-    public static final int ROUNDED = 0, PILL = 1, SQUIRCLE = 5, LEAF = 6, KEYCAP = 7;
+    public static final int ROUNDED = 0, PILL = 1, SQUIRCLE = 5, KEYCAP = 7, UNDERLINE = 8;
     /** 편집 화면에 보이는 차례. */
-    public static final int[] ALL = {ROUNDED, SQUIRCLE, PILL, LEAF, KEYCAP};
+    public static final int[] ALL = {ROUNDED, SQUIRCLE, PILL, UNDERLINE, KEYCAP};
 
     public static boolean valid(int shape) {
         for (int s : ALL) if (s == shape) return true;
         return false;
     }
 
-    /** 모서리 곡률을 쓰는 형태인지 (알약은 형태가 곡선을 정한다). */
+    /** 모서리 곡률을 쓰는 형태인지 (알약은 형태가 곡선을 정한다. 밑줄은 누른 동안의 둥근 사각형에 쓴다). */
     public static boolean usesRadius(int shape) {
         return valid(shape) && shape != PILL;
     }
@@ -48,15 +49,15 @@ public final class KeyShape {
     /** 스쿼클 모서리의 베지어 조절점이 모서리 꼭짓점에서 떨어진 비율 (작을수록 모서리가 꽉 찬다). */
     public static final float SQUIRCLE_HANDLE = 0.12f;
 
-    /** 잎새의 큰 모서리 (왼쪽 위·오른쪽 아래). */
-    public static float leafBig(float w, float h, float radius) {
-        float m = Math.min(w, h);
-        return Math.min(Math.max(radius * 2f, m * 0.36f), m / 2f);
-    }
-
-    /** 잎새의 작은 모서리 (오른쪽 위·왼쪽 아래). */
-    public static float leafSmall(float w, float h, float radius) {
-        return Math.max(0, Math.min(radius * 0.35f, Math.min(w, h) / 2f));
+    /**
+     * 밑줄 막대: 키 왼쪽 위 기준 {왼쪽, 위, 오른쪽, 아래}. 가로 가운데에 키 너비의 56%, 두께는 짧은 변의 6% (1.5px 이상),
+     * 아랫변에서 키 높이의 13% 위. 막대 끝은 두께의 반으로 둥글린다.
+     */
+    public static float[] underlineBar(float w, float h) {
+        float th = Math.max(1.5f, Math.min(w, h) * 0.06f);
+        float half = w * 0.28f;
+        float bottom = h * 0.87f;
+        return new float[]{w / 2f - half, bottom - th, w / 2f + half, bottom};
     }
 
     /**
@@ -117,8 +118,11 @@ public final class KeyShape {
                 float r = squircleExtent(w, h, radius) * 0.6f;
                 return insideCorners(w, h, r, r, x, y, margin);
             }
-            case LEAF:   // 왼쪽 위·오른쪽 아래는 큰 모서리, 나머지는 작은 모서리
-                return insideCorners(w, h, leafBig(w, h, radius), leafSmall(w, h, radius), x, y, margin);
+            case UNDERLINE: {   // 면은 키 전체 (네모)이되 막대와 그 위 margin만큼은 비운다 (아래 가운데 힌트가 막대에 겹치지 않게)
+                if (!insideCorners(w, h, 0, 0, x, y, margin)) return false;
+                float[] bar = underlineBar(w, h);
+                return x < bar[0] - margin || x > bar[2] + margin || y < bar[1] - margin;
+            }
             default: {
                 float r = cornerRadius(shape, w, h, radius);
                 return insideCorners(w, h, r, r, x, y, margin);

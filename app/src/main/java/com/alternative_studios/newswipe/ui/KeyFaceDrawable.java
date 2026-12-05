@@ -155,7 +155,8 @@ final class KeyFaceDrawable extends Drawable {
         paint.setStyle(Paint.Style.FILL);
         if (mask) {
             paint.setColor(0xFFFFFFFF);
-            outline(c, shape, l, top, r, bt, radius);
+            // 밑줄은 막대만 그리지만 누르면 물결은 키 전체(둥근 사각형)에 퍼진다
+            outline(c, shape == KeyShape.UNDERLINE ? KeyShape.ROUNDED : shape, l, top, r, bt, radius);
         } else if (pressed && shape == KeyShape.KEYCAP) {
             drawSunk(c, l, top, r, bt, radius, face, bw);
         } else {

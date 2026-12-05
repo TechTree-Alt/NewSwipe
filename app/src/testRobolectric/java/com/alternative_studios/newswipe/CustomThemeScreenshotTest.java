@@ -62,7 +62,7 @@ public class CustomThemeScreenshotTest {
         CustomTheme[] themes = {s.get(1).theme, s.get(2).theme, s.get(3).theme, s.get(4).theme, s.get(5).theme,
                 s.get(9).theme.withFilled(false).withBorder(1).withShadow(60), s.get(10).theme, s.get(12).theme.withBold(true),
                 s.get(1).theme.withShape(KeyShape.PILL).withBorderQ(3), s.get(5).theme.withShape(KeyShape.SQUIRCLE),
-                s.get(2).theme.withShape(KeyShape.LEAF).withShadow(50), s.get(7).theme.withShape(KeyShape.KEYCAP).withShadow(40),
+                s.get(2).theme.withShape(KeyShape.UNDERLINE).withShadow(50), s.get(7).theme.withShape(KeyShape.KEYCAP).withShadow(40),
                 s.get(4).theme.withShape(KeyShape.KEYCAP).withFilled(false).withBorderQ(5),
                 s.get(3).theme.withRadius(CustomTheme.MAX_RADIUS),
                 // 다크 모드 (자동으로 맞춘 색)

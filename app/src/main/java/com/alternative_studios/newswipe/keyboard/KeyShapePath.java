@@ -15,7 +15,7 @@ public final class KeyShapePath {
 
     /**
      * path에 형태의 바깥 모양을 더한다 (rewind는 부르는 쪽이). radius는 모서리 곡률 (px): 알약은 쓰지 않는다.
-     * 키캡은 바깥 모양만이고, 윗면은 {@link #addKeycapTop}으로 따로 그린다.
+     * 키캡은 바깥 모양만이고, 윗면은 {@link #addKeycapTop}으로 따로 그린다. 밑줄은 막대만이다.
      */
     public static void add(Path path, int shape, float l, float t, float r, float b, float radius) {
         float w = r - l, h = b - t;
@@ -24,9 +24,10 @@ public final class KeyShapePath {
             case KeyShape.SQUIRCLE:
                 squircle(path, l, t, r, b, KeyShape.squircleExtent(w, h, radius));
                 return;
-            case KeyShape.LEAF: {
-                float big = KeyShape.leafBig(w, h, radius), small = KeyShape.leafSmall(w, h, radius);
-                path.addRoundRect(l, t, r, b, new float[]{big, big, small, small, big, big, small, small}, Path.Direction.CW);
+            case KeyShape.UNDERLINE: {
+                float[] bar = KeyShape.underlineBar(w, h);
+                float end = (bar[3] - bar[1]) / 2f;
+                path.addRoundRect(l + bar[0], t + bar[1], l + bar[2], t + bar[3], end, end, Path.Direction.CW);
                 return;
             }
             default: {

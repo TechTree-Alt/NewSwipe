@@ -298,7 +298,7 @@ public class CustomThemeTest {
         assertNotEquals(t.color(CustomTheme.SLOT_BACKGROUND, true), changed.color(CustomTheme.SLOT_BACKGROUND, true));
         assertEquals("따로 고른 다크 색은 라이트 색을 바꿔도 그대로", 0xFF102030, changed.color(CustomTheme.SLOT_KEY, true));
         // 모양을 바꿔도 다크 색은 남는다
-        assertEquals(0xFF102030, changed.withRadius(3).withShape(KeyShape.LEAF).withFilled(false).color(CustomTheme.SLOT_KEY, true));
+        assertEquals(0xFF102030, changed.withRadius(3).withShape(KeyShape.UNDERLINE).withFilled(false).color(CustomTheme.SLOT_KEY, true));
     }
 
     @Test

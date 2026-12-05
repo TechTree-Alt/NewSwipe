@@ -305,10 +305,10 @@ public final class ThemeEditorActivity extends Activity {
         colorBox.addView(widgets.note(L.t("고른 색에 어울리게 바탕·키·글자 색을 한 번에 정합니다 (지금 고치는 모드의 색만).",
                 "Sets the background, key and label colors to go with the color you pick (for the mode you're editing).")));
 
-        // 키 모양: 형태(사각형·스쿼클·알약·잎새·키캡)와 채우기(채움·테두리·글자만). 도구 막대 버튼도 같은 모양이다.
+        // 키 모양: 형태(사각형·스쿼클·알약·밑줄·키캡)와 채우기(채움·테두리·글자만). 도구 막대 버튼도 같은 모양이다.
         LinearLayout shape = widgets.section(list, L.t("키 모양", "Key shape"));
         widgets.fieldHeader(shape, L.t("형태", "Shape"));
-        String[] shapeNames = {L.t("사각형", "Rounded"), L.t("스쿼클", "Squircle"), L.t("알약", "Pill"), L.t("잎새", "Leaf"),
+        String[] shapeNames = {L.t("사각형", "Rounded"), L.t("스쿼클", "Squircle"), L.t("알약", "Pill"), L.t("밑줄", "Underline"),
                 L.t("키캡", "Keycap")};
         LinearLayout forms = tileRow();
         for (int i = 0; i < KeyShape.ALL.length; i++) addTile(forms, new StyleTile(this, StyleTile.SHAPE, KeyShape.ALL[i], shapeNames[i]));
