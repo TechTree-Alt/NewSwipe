@@ -62,6 +62,7 @@ final class LegacySwipeSettings {
         SharedPreferences sp = prefs.raw();
         // 예전 버전에서 쓰던 설정인지: 아래 옮기기들이 표시를 남기기 전에 판단한다 (처음 설치하면 설정이 비어 있다).
         boolean legacyUser = !sp.getBoolean(DONE, false) && !sp.getAll().isEmpty();
+        boolean fresh = sp.getAll().isEmpty();   // 처음 설치: 옮길 것 없이 새 기본값을 쓴다
         if (!sp.getBoolean(DONE, false)) {
             if (!sp.getAll().isEmpty()) migrate(prefs, sp);
             SharedPreferences.Editor e = sp.edit();
@@ -82,6 +83,10 @@ final class LegacySwipeSettings {
             }
             sp.edit().remove(SPACE_SELECT).putBoolean(SPACE_SELECT_DONE, true).apply();
         }
+        if (!sp.getBoolean(ONLINE_LONG_PRESS_DONE, false)) {
+            if (!fresh) keepOldLongPressDefaults(prefs);
+            sp.edit().putBoolean(ONLINE_LONG_PRESS_DONE, true).apply();
+        }
         LegacyLayoutSettings.migrateIfNeeded(prefs, legacyUser);
         prefs.migrateProfileSides();   // 폴더블 내부 화면 세로·가로 나누기 (위의 옮기기가 적은 값까지 보고 옮긴다)
     }
@@ -90,6 +95,24 @@ final class LegacySwipeSettings {
     static final String SPACE_SELECT_DONE = "space_long_press_v1";
     /** 예전 '스페이스바를 길게 누른 뒤 밀어서 선택' 스위치. */
     static final String SPACE_SELECT = "space_select";
+
+    /** 엔터 키·언어 전환 키 길게 누르기의 기본값을 이미지 검색·번역 열기로 바꾸면서 예전 기본값을 지켰다는 표시. */
+    static final String ONLINE_LONG_PRESS_DONE = "long_press_online_v1";
+
+    /**
+     * 예전에는 언어 전환 키를 길게 누르면 입력 방법 전환 창, 엔터 키는 없음이 기본이었다. 이제 기본은 번역 열기·이미지 검색 열기이므로,
+     * 업데이트한 사용자가 정하지 않은 칸에는 예전 기본값을 적어 두어 업데이트 전과 똑같이 동작하게 한다 (정해 둔 값은 그대로).
+     */
+    private static void keepOldLongPressDefaults(Prefs prefs) {
+        keepIfUnset(prefs, LongPressActions.GLOBE, SwipeAction.IME_PICKER);
+        keepIfUnset(prefs, LongPressActions.ENTER, SwipeAction.NONE);
+    }
+
+    private static void keepIfUnset(Prefs prefs, int slot, String old) {
+        SwipeSpec spec = LongPressActions.SPEC;
+        String dir = SwipeCustom.dirName(LongPressActions.DIR);
+        if (prefs.swipeActionOverride(spec.group, spec.slotName(slot), dir) == null) spec.set(prefs, slot, LongPressActions.DIR, old);
+    }
 
     // ---------------------------------------------------------------- 길게 누르기 스위치
 

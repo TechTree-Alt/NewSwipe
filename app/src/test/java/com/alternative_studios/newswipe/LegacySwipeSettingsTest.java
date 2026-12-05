@@ -116,6 +116,44 @@ public class LegacySwipeSettingsTest {
     }
 
     @Test
+    public void freshInstallGetsOnlineLongPressDefaults() throws Exception {
+        MapSp sp = new MapSp();
+        Prefs p = prefs(sp);
+        LegacySwipeSettings.migrateIfNeeded(p);
+        // 인터넷 기능을 쓸 수 있으면 번역·이미지 검색 열기 (오프라인 판은 예전 기본값)
+        assertEquals(Edition.ONLINE ? SwipeAction.TRANSLATE_OPEN : SwipeAction.IME_PICKER,
+                LongPressActions.SPEC.get(p, LongPressActions.GLOBE, LongPressActions.DIR));
+        assertEquals(Edition.ONLINE ? SwipeAction.IMAGE_SEARCH_OPEN : SwipeAction.NONE,
+                LongPressActions.SPEC.get(p, LongPressActions.ENTER, LongPressActions.DIR));
+        // 인터넷 연결 권한을 끄면 오프라인 판과 같은 기본값
+        sp.m.put(Prefs.INTERNET, false);
+        assertEquals(SwipeAction.IME_PICKER, LongPressActions.SPEC.get(p, LongPressActions.GLOBE, LongPressActions.DIR));
+        assertEquals(SwipeAction.NONE, LongPressActions.SPEC.get(p, LongPressActions.ENTER, LongPressActions.DIR));
+        assertEquals(SwipeAction.IME_PICKER, LongPressActions.actions(p)[LongPressActions.GLOBE]);
+    }
+
+    @Test
+    public void updatedUserKeepsOldLongPressDefaults() throws Exception {
+        MapSp sp = new MapSp();
+        sp.m.put(LegacySwipeSettings.DONE, true);   // 이미 새 밀기 표를 쓰던 사용자
+        sp.m.put(LegacySwipeSettings.LONG_PRESS_DONE, true);
+        sp.m.put(LegacySwipeSettings.SPACE_SELECT_DONE, true);
+        sp.m.put("swipe_lp_enter_down", SwipeAction.CLIPBOARD_OPEN);   // 직접 정한 값은 그대로
+        Prefs p = prefs(sp);
+        LegacySwipeSettings.migrateIfNeeded(p);
+        assertEquals(SwipeAction.IME_PICKER, LongPressActions.SPEC.get(p, LongPressActions.GLOBE, LongPressActions.DIR));
+        assertEquals(SwipeAction.CLIPBOARD_OPEN, LongPressActions.SPEC.get(p, LongPressActions.ENTER, LongPressActions.DIR));
+        assertTrue(sp.getBoolean(LegacySwipeSettings.ONLINE_LONG_PRESS_DONE, false));
+
+        MapSp sp2 = new MapSp();
+        sp2.m.put(Prefs.ONBOARDING_DONE, true);
+        Prefs p2 = prefs(sp2);
+        LegacySwipeSettings.migrateIfNeeded(p2);
+        assertEquals(SwipeAction.IME_PICKER, LongPressActions.SPEC.get(p2, LongPressActions.GLOBE, LongPressActions.DIR));
+        assertEquals(SwipeAction.NONE, LongPressActions.SPEC.get(p2, LongPressActions.ENTER, LongPressActions.DIR));
+    }
+
+    @Test
     public void changedSwitchesAreKept() throws Exception {
         MapSp sp = new MapSp();
         sp.m.put("swipe_double", false);
@@ -187,7 +225,7 @@ public class LegacySwipeSettingsTest {
         MapSp sp = new MapSp();
         Prefs p = prefs(sp);
         LegacySwipeSettings.migrateIfNeeded(p);
-        assertEquals(5, sp.getAll().size());   // 옮김 표시 다섯 개뿐 (자판 모양 옮기기, 폴더블 내부 화면 세로·가로 나누기 포함)
+        assertEquals(6, sp.getAll().size());   // 옮김 표시 여섯 개뿐 (자판 모양 옮기기, 폴더블 내부 화면 세로·가로 나누기, 길게 누르기 온라인 기본값 포함)
         assertEquals(SwipeAction.SPACE_SELECT, LongPressActions.SPEC.get(p, LongPressActions.SPACE, LongPressActions.DIR));
         assertEquals(SwipeAction.UNDO, KeyboardSwipes.SPEC.get(p, KeyboardSwipes.TWO, Key.SWIPE_LEFT));
     }
@@ -283,7 +321,8 @@ public class LegacySwipeSettingsTest {
         assertEquals(SwipeAction.NONE, LongPressActions.LONG_SWIPES.table(p)[LongPressActions.ENTER][Key.SWIPE_DOWN]);
         assertEquals(SwipeAction.NONE, LongPressActions.LONG_SWIPES.table(p)[LongPressActions.SPACE][Key.SWIPE_UP]);
         // 길게 누르기 칸 자체는 그대로
-        assertEquals(SwipeAction.NONE, LongPressActions.SPEC.get(p, LongPressActions.ENTER, LongPressActions.DIR));
+        assertEquals(LongPressActions.SPEC.defaultAction(p, LongPressActions.ENTER, LongPressActions.DIR),
+                LongPressActions.SPEC.get(p, LongPressActions.ENTER, LongPressActions.DIR));
         // 누르고 있는 동안 되풀이하는 기능은 방향에 둘 수 없다
         LongPressActions.LONG_SWIPES.set(p, LongPressActions.ENTER, Key.SWIPE_LEFT, SwipeAction.DELETE_REPEAT);
         assertEquals(SwipeAction.NONE, LongPressActions.LONG_SWIPES.get(p, LongPressActions.ENTER, Key.SWIPE_LEFT));

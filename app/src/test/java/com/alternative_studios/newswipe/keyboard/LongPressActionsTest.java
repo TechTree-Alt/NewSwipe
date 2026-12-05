@@ -14,9 +14,16 @@ public class LongPressActionsTest {
         String[] a = LongPressActions.actions(null);
         assertEquals(SwipeAction.NONE, a[LongPressActions.SHIFT]);
         assertEquals(SwipeAction.EMOJI_OPEN, a[LongPressActions.MODE]);
-        assertEquals(SwipeAction.IME_PICKER, a[LongPressActions.GLOBE]);
-        assertEquals(SwipeAction.NONE, a[LongPressActions.ENTER]);
+        assertEquals(SwipeAction.TRANSLATE_OPEN, a[LongPressActions.GLOBE]);
+        assertEquals(SwipeAction.IMAGE_SEARCH_OPEN, a[LongPressActions.ENTER]);
         assertEquals(SwipeAction.DELETE_REPEAT, a[LongPressActions.DELETE]);
+    }
+
+    @Test
+    public void offlineDefaultsKeepImePickerAndNone() {
+        assertEquals(SwipeAction.IME_PICKER, LongPressActions.SPEC.offlineDefaultAction(LongPressActions.GLOBE, LongPressActions.DIR));
+        assertEquals(SwipeAction.NONE, LongPressActions.SPEC.offlineDefaultAction(LongPressActions.ENTER, LongPressActions.DIR));
+        assertEquals(SwipeAction.EMOJI_OPEN, LongPressActions.SPEC.offlineDefaultAction(LongPressActions.MODE, LongPressActions.DIR));
     }
 
     @Test

@@ -275,7 +275,7 @@ public class ExtraBottomKeysTest {
         String[][] t = LongPressActions.SPEC.table((slot, dir) -> m.get(slot + "/" + dir));
         assertEquals(SwipeAction.PASTE, t[LongPressActions.CLIPBOARD][LongPressActions.DIR]);
         assertEquals(SwipeAction.NONE, t[LongPressActions.CURSOR][LongPressActions.DIR]);
-        assertEquals(SwipeAction.IME_PICKER, t[LongPressActions.GLOBE][LongPressActions.DIR]);   // 기존 기본값 그대로
+        assertEquals(SwipeAction.TRANSLATE_OPEN, t[LongPressActions.GLOBE][LongPressActions.DIR]);   // 기본값 그대로
     }
 
     @Test
