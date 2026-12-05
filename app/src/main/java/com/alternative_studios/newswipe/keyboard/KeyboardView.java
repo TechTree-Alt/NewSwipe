@@ -1061,7 +1061,7 @@ public final class KeyboardView extends View {
         // 조이스틱이 있으면 키 면에서 조이스틱 자리를 둥글게 오려 낸다. 바탕색으로 덮어 파내면 그 자리에 깔린 이웃 키의
         // 그림자(Neumorphism)까지 지워지므로, 그림자는 그대로 두고 면만 오린다. 조이스틱이 없으면 아무것도 하지 않는다.
         boolean holes = !joys.isEmpty();
-        if (holes && keyShadow && !theme.neu && !theme.metro && !theme.nothing) {
+        if (holes && keyShadow && !theme.neu && !theme.metro && !theme.nothing && theme.faceAlpha > 0) {
             // 기본 모드의 키 그림자: 조이스틱에 파인 키는 파인 모양 그대로 그림자를 드리운다 (면을 오리기 전에 그려, 파인 가장자리
             // 아래 조이스틱 둘레에도 그림자가 보이게). 네모 그림자는 drawKey가 그리지 않는다.
             for (int i = 0; i < notchList.size(); i++) {
@@ -1153,6 +1153,55 @@ public final class KeyboardView extends View {
             // Metro: 다른 키처럼 그림자 없이, 누르면 강조색으로 빛나고 점은 그 위의 색이 된다.
             fill.setColor(pressed ? theme.accent : theme.functionKey);
             c.drawCircle(cx, cy, r, fill);
+        } else if (theme.custom != null) {
+            // 내 테마: 다른 키처럼 키 배경 진하기와 테두리를 따른다.
+            if (keyShadow && !pressed && theme.faceAlpha > 0) drawCircleShadow(c, cx, cy, r);
+            boolean keycap = theme.shape == KeyShape.KEYCAP;
+            if (keycap && pressed) {
+                // 키캡: 다른 키처럼 색을 바꾸지 않고 윗면이 가운데로 내려앉는다 (음각)
+                int sunkFace = theme.faceAlpha > 0 ? theme.face(theme.functionKey) : (theme.keyPressed & 0x00FFFFFF) | 0x66000000;
+                fill.setColor(KeyShapePath.keycapRim(KeyShapePath.keycapRim(sunkFace)));
+                c.drawCircle(cx, cy, r, fill);
+                float tr = joyCapRadius(r);
+                fill.setColor(sunkFace);
+                c.drawCircle(cx, cy, tr, fill);
+                drawSunkCircle(c, cx, cy, tr);
+                if (theme.borderDp > 0) {
+                    float bw = borderWidth();
+                    stroke().setStrokeWidth(bw);
+                    stroke.setColor(theme.border);
+                    c.drawCircle(cx, cy, Math.max(0, r - bw / 2), stroke);
+                    if (theme.faceAlpha == 0) {
+                        stroke.setStrokeWidth(bw * 0.7f);
+                        c.drawCircle(cx, cy, tr, stroke);
+                    }
+                }
+                keycap = false;   // 점은 가운데 그대로
+            } else {
+            fill.setColor(pressed ? (theme.keyPressed & 0x00FFFFFF) | (Math.max(theme.faceAlpha, 0x66) << 24)
+                    : theme.face(theme.functionKey));
+            int capFace = fill.getColor();
+            if ((capFace >>> 24) > 0) {
+                if (keycap) fill.setColor(KeyShapePath.keycapRim(capFace));
+                c.drawCircle(cx, cy, r, fill);
+                if (keycap) {
+                    // 키캡: 다른 키처럼 조금 위로 올라온 둥근 윗면
+                    fill.setColor(capFace);
+                    c.drawCircle(cx, cy - joyCapLift(r), joyCapRadius(r), fill);
+                }
+            }
+            if (theme.borderDp > 0) {
+                float bw = borderWidth();
+                stroke().setStrokeWidth(bw);
+                stroke.setColor(theme.border);
+                c.drawCircle(cx, cy, Math.max(0, r - bw / 2), stroke);
+                if (keycap && theme.faceAlpha == 0) {
+                    stroke.setStrokeWidth(bw * 0.7f);
+                    c.drawCircle(cx, cy - joyCapLift(r), joyCapRadius(r), stroke);
+                }
+            }
+            }
+            if (keycap) cy -= joyCapLift(r);   // 점도 윗면 가운데에
         } else {
             // '키 그림자'를 켜면 다른 키처럼 아래에 그림자 (Nothing에는 그림자가 없다)
             if (keyShadow && !pressed && !theme.nothing) drawCircleShadow(c, cx, cy, r);
@@ -1168,6 +1217,17 @@ public final class KeyboardView extends View {
         // Nothing: 빨강은 엔터 키 하나에만 쓰고, 조이스틱의 점은 제목색
         fill.setColor(theme.metro && pressed ? theme.onAccent : theme.nothing ? theme.display : theme.accent);
         c.drawCircle(dotX, dotY, Math.max(dp(3), r * 0.3f), fill);
+    }
+
+    /** 키캡 조이스틱 윗면의 반지름과 올라온 만큼 (키의 윗면 여백 {@link KeyShape#keycapInsets}과 같은 비율). */
+    private static float joyCapRadius(float r) {
+        float[] in = KeyShape.keycapInsets(2 * r, 2 * r);
+        return r - (in[0] + (in[1] + in[3]) / 2f) / 2f;
+    }
+
+    private static float joyCapLift(float r) {
+        float[] in = KeyShape.keycapInsets(2 * r, 2 * r);
+        return (in[3] - in[1]) / 2f;
     }
 
     /** Shift를 켜면 로마자를 대문자로 보이는 자판 (영어, 중국어 병음, 일본어 로마자). */
@@ -1196,8 +1256,20 @@ public final class KeyboardView extends View {
         float blur = dp(3);
         c.save();
         c.clipRect(r.left - blur, r.centerY(), r.right + blur, r.bottom + dy + blur);
+        if (theme.faceAlpha < 255) {
+            // 내 테마의 반투명한 키: 면 아래로 그림자가 비쳐 보이지 않게 면 자리를 오려 낸다.
+            facePath.rewind();
+            addFace(facePath, r.left, r.top, r.right, r.bottom, 0);
+            c.clipOutPath(facePath);
+        }
         // 옆으로 번진 부분이 키 가장자리 밖으로 보이지 않도록 좌우를 살짝 줄여 그린다.
-        c.drawRoundRect(r.left + dp(0.8f), r.top + dy, r.right - dp(0.8f), r.bottom + dy, radius, radius, shadowPaint);
+        if (theme.shape == KeyShape.ROUNDED) {
+            c.drawRoundRect(r.left + dp(0.8f), r.top + dy, r.right - dp(0.8f), r.bottom + dy, radius, radius, shadowPaint);
+        } else {
+            shapePath.rewind();
+            addFace(shapePath, r.left + dp(0.8f), r.top + dy, r.right - dp(0.8f), r.bottom + dy, 0);
+            c.drawPath(shapePath, shadowPaint);
+        }
         c.restore();
     }
 
@@ -1213,6 +1285,13 @@ public final class KeyboardView extends View {
         final java.util.ArrayList<Key> holes = new java.util.ArrayList<>(1);
         /** 기본 모드 그림자 모양: 뷰 좌표, 좌우를 조금 줄이고 그림자 거리만큼 내린 (네모 - 원). */
         Path flatShadow;
+        /** 면 모양 그대로 (네모 - 원): 내 테마의 반투명한 면 아래 그림자를 오려 낼 때. */
+        Path shape;
+        /** 내 테마의 테두리 모양과 그때의 두께 (px). */
+        Path border;
+        /** 내 테마 키캡의 윗면 (파낸 자리 둘레에 가장자리를 남긴 모양). */
+        Path keycapTop;
+        float borderWidth;
         /** Neumorphism 그림자: 구운 비트맵과 그때의 색·흐림 값. */
         Bitmap neuShadow;
         int neuSig;
@@ -1272,7 +1351,7 @@ public final class KeyboardView extends View {
     private Path notchShape(Notch n, float dx, float dy, float inset) {
         RectF f = n.face;
         Path shape = new Path();
-        shape.addRoundRect(f.left + inset + dx, f.top + dy, f.right - inset + dx, f.bottom + dy, radius, radius, Path.Direction.CW);
+        addFace(shape, f.left + inset + dx, f.top + dy, f.right - inset + dx, f.bottom + dy, 0);
         Path hole = new Path();
         for (int i = 0; i < n.holes.size(); i++) {
             Key j = n.holes.get(i);
@@ -1305,6 +1384,10 @@ public final class KeyboardView extends View {
         RectF r = n.face;
         c.save();
         c.clipRect(r.left - blur, r.centerY(), r.right + blur, r.bottom + dy + blur);
+        if (theme.faceAlpha < 255) {
+            if (n.shape == null) n.shape = notchShape(n, 0, 0, 0f);
+            c.clipOutPath(n.shape);   // 반투명한 면 아래로 비쳐 보이지 않게
+        }
         c.drawPath(n.flatShadow, shadowPaint);
         c.restore();
     }
@@ -1320,8 +1403,206 @@ public final class KeyboardView extends View {
         float dy = dp(1.3f), blur = dp(3);
         c.save();
         c.clipRect(cx - r - blur, cy, cx + r + blur, cy + r + dy + blur);   // 아래쪽 절반만 (위·옆으로 번지지 않게)
+        if (theme.faceAlpha < 255) {
+            facePath.rewind();
+            facePath.addCircle(cx, cy, r, Path.Direction.CW);
+            c.clipOutPath(facePath);   // 반투명한 면 아래로 비쳐 보이지 않게
+        }
         c.drawCircle(cx, cy + dy, r - dp(0.4f), shadowPaint);
         c.restore();
+    }
+
+    /** 그림자를 오려 낼 때 쓰는 면 모양 (그릴 때마다 만들지 않게). */
+    private final Path facePath = new Path();
+    /** 내 테마의 테두리 붓 (쓸 때 만든다). */
+    private Paint stroke;
+
+    private Paint stroke() {
+        if (stroke == null) {
+            stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+            stroke.setStyle(Paint.Style.STROKE);
+        }
+        return stroke;
+    }
+
+    /** 내 테마의 테두리 두께 (px). */
+    private float borderWidth() {
+        return dp(theme.borderDp);
+    }
+
+    /** 내 테마의 키 테두리: 면 안쪽에 그린다 (키 사이 간격을 침범하지 않게). 조이스틱에 파인 키는 파인 모양 그대로. */
+    private void drawBorder(Canvas c, RectF r, Notch notch) {
+        drawBorder(c, r, notch, false);
+    }
+
+    /** sunk: 눌려 들어간 키캡 (배경 없는 키캡의 윗면 선도 내려앉은 자리에). */
+    private void drawBorder(Canvas c, RectF r, Notch notch, boolean sunk) {
+        if (theme.borderDp <= 0) return;
+        float bw = Math.min(borderWidth(), Math.min(r.width(), r.height()) / 4f);
+        if (bw <= 0) return;
+        Paint p = stroke();
+        p.setStrokeWidth(bw);
+        p.setColor(theme.border);
+        float in = bw / 2f;
+        if (notch != null) {
+            if (notch.border == null || notch.borderWidth != bw) {
+                notch.border = notchBorder(notch, in);
+                notch.borderWidth = bw;
+            }
+            c.drawPath(notch.border, p);
+            if (theme.shape == KeyShape.KEYCAP && theme.faceAlpha == 0) {
+                p.setStrokeWidth(bw * 0.7f);
+                c.drawPath(sunk ? keycapSunkTop(r, notch) : keycapTop(r, notch), p);
+            }
+            return;
+        }
+        if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP) {
+            float rr = Math.max(0, Math.min(radius, Math.min(r.width(), r.height()) / 2f) - in);
+            c.drawRoundRect(r.left + in, r.top + in, r.right - in, r.bottom - in, rr, rr, p);
+            if (theme.shape == KeyShape.KEYCAP && theme.faceAlpha == 0) {
+                // 배경 없는 키캡: 윗면도 조금 가는 선으로
+                p.setStrokeWidth(bw * 0.7f);
+                c.drawPath(sunk ? keycapSunkTop(r, null) : keycapTop(r, null), p);
+            }
+        } else {
+            shapePath.rewind();
+            addFace(shapePath, r.left + in, r.top + in, r.right - in, r.bottom - in, in);
+            c.drawPath(shapePath, p);
+        }
+    }
+
+    /**
+     * 키캡 윗면 모양. 조이스틱에 파인 키는 파낸 원 둘레에도 가장자리가 남게, 윗면을 원보다 가장자리 폭만큼 더 크게 파낸다
+     * (파인 키의 윗면은 Notch에 한 번 만들어 둔다).
+     */
+    private Path keycapTop(RectF r, Notch notch) {
+        if (notch != null && notch.keycapTop != null) return notch.keycapTop;
+        Path top = notch != null ? new Path() : shapePath;
+        top.rewind();
+        KeyShapePath.addKeycapTop(top, r.left, r.top, r.right, r.bottom, keyRadius(r));
+        if (notch != null) {
+            float lip = KeyShape.keycapInsets(r.width(), r.height())[0];
+            Path hole = new Path();
+            for (int i = 0; i < notch.holes.size(); i++) {
+                Key j = notch.holes.get(i);
+                hole.rewind();
+                hole.addCircle(j.rect.centerX(), j.rect.centerY(), joystickHoleRadius(j) + lip, Path.Direction.CW);
+                top.op(hole, Path.Op.DIFFERENCE);
+            }
+            notch.keycapTop = top;
+        }
+        return top;
+    }
+
+    /** 눌린 키캡의 내려앉은 윗면 모양 (조이스틱에 파인 키는 파낸 자리 둘레를 남기고). 누를 때만 쓰므로 그때그때 만든다. */
+    private Path keycapSunkTop(RectF r, Notch notch) {
+        Path top = shapePath;
+        top.rewind();
+        KeyShapePath.addKeycapPressedTop(top, r.left, r.top, r.right, r.bottom, keyRadius(r));
+        if (notch != null) {
+            float lip = KeyShape.keycapInsets(r.width(), r.height())[0];
+            Path hole = new Path();
+            for (int i = 0; i < notch.holes.size(); i++) {
+                Key j = notch.holes.get(i);
+                hole.rewind();
+                hole.addCircle(j.rect.centerX(), j.rect.centerY(), joystickHoleRadius(j) + lip, Path.Direction.CW);
+                top.op(hole, Path.Op.DIFFERENCE);
+            }
+        }
+        return top;
+    }
+
+    /** 오목한 면 안쪽 그림자를 그리는 흐린 선. */
+    private Paint sunkPaint;
+
+    /**
+     * 눌린 키캡 (음각): 가장자리(짙은 색) 안으로 윗면이 내려앉고, 내려앉은 윗면 안쪽 위 가장자리에 그림자, 아래 가장자리에 옅은 빛이
+     * 든다 (Neumorphism의 눌린 키처럼). 면 색은 바꾸지 않는다.
+     */
+    private void drawKeycapPressed(Canvas c, RectF r, Notch notch, int face) {
+        fill.setColor(KeyShapePath.keycapRim(KeyShapePath.keycapRim(face)));   // 우물 벽: 평소 가장자리보다 조금 더 짙게
+        c.drawRoundRect(r, radius, radius, fill);
+        Path top = keycapSunkTop(r, notch);
+        fill.setColor(face);
+        c.drawPath(top, fill);
+        float off = Math.max(dp(1), Math.min(dp(2f), Math.min(r.width(), r.height()) * 0.03f));
+        float blur = off * 1.4f;
+        ensureSunkPaint(blur);
+        float[] in = KeyShape.keycapPressedInsets(r.width(), r.height());
+        float tl = r.left + in[0], tt = r.top + in[1], tr = r.right - in[2], tb = r.bottom - in[3];
+        float rr = KeyShape.keycapTopRadius(r.width(), r.height(), radius);
+        c.save();
+        c.clipPath(top);
+        // 윗면 바깥을 감싸는 굵은 흐린 선을 아래로 비켜 그리면 위 가장자리 안쪽에만 그림자가 든다.
+        sunkPaint.setColor(((theme.dark ? 210 : 100) << 24));
+        c.drawRoundRect(tl - blur, tt + off - blur, tr + blur, tb + off + blur, rr + blur, rr + blur, sunkPaint);
+        sunkPaint.setColor(((theme.dark ? 22 : 120) << 24) | 0xFFFFFF);
+        c.drawRoundRect(tl - blur, tt - off - blur, tr + blur, tb - off + blur, rr + blur, rr + blur, sunkPaint);
+        c.restore();
+    }
+
+    /** 오목하게 내려앉은 둥근 면(눌린 키캡 조이스틱)의 안쪽 그림자. */
+    private void drawSunkCircle(Canvas c, float cx, float cy, float r) {
+        float off = Math.max(dp(1), Math.min(dp(2f), r * 0.06f)), blur = off * 1.4f;
+        ensureSunkPaint(blur);
+        c.save();
+        Path clip = new Path();
+        clip.addCircle(cx, cy, r, Path.Direction.CW);
+        c.clipPath(clip);
+        sunkPaint.setColor(((theme.dark ? 210 : 100) << 24));
+        c.drawCircle(cx, cy + off, r + blur, sunkPaint);
+        sunkPaint.setColor(((theme.dark ? 22 : 120) << 24) | 0xFFFFFF);
+        c.drawCircle(cx, cy - off, r + blur, sunkPaint);
+        c.restore();
+    }
+
+    private void ensureSunkPaint(float blur) {
+        if (sunkPaint == null) {
+            sunkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            sunkPaint.setStyle(Paint.Style.STROKE);
+        }
+        if (sunkPaint.getStrokeWidth() != blur * 2) {
+            sunkPaint.setStrokeWidth(blur * 2);
+            sunkPaint.setMaskFilter(new android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        }
+    }
+
+    /** 키 r의 실제 곡률 (짧은 변의 반까지). */
+    private float keyRadius(RectF r) {
+        return Math.min(radius, Math.min(r.width(), r.height()) / 2f);
+    }
+
+    /** 키캡은 글자·아이콘을 윗면 가운데로 (조금 위로) 올린다. */
+    private static float keycapLift(RectF r) {
+        float[] in = KeyShape.keycapInsets(r.width(), r.height());
+        return (in[3] - in[1]) / 2f;
+    }
+
+    /** 형태를 그릴 때 쓰는 모양 (그릴 때마다 만들지 않게). */
+    private final Path shapePath = new Path();
+
+    /**
+     * path에 키 면 모양을 더한다: 내 테마는 고른 형태({@link KeyShape}), 다른 모드는 둥근 사각형. shrink는 면 안쪽으로 줄인 만큼 (테두리):
+     * 그만큼 곡률도 줄여 바깥 모양과 나란하게 한다.
+     */
+    private void addFace(Path path, float l, float t, float r, float b, float shrink) {
+        float rr = Math.max(0, Math.min(radius, Math.min(r - l + shrink * 2, b - t + shrink * 2) / 2f) - shrink);
+        KeyShapePath.add(path, theme.shape, l, t, r, b, rr);
+    }
+
+    /** 조이스틱에 파인 키의 테두리 모양: 면을 in만큼 안으로 줄이고, 파낸 원은 in만큼 키운다. */
+    private Path notchBorder(Notch n, float in) {
+        RectF f = n.face;
+        Path shape = new Path();
+        addFace(shape, f.left + in, f.top + in, f.right - in, f.bottom - in, in);
+        Path hole = new Path();
+        for (int i = 0; i < n.holes.size(); i++) {
+            Key j = n.holes.get(i);
+            hole.rewind();
+            hole.addCircle(j.rect.centerX(), j.rect.centerY(), joystickHoleRadius(j) + in, Path.Direction.CW);
+            shape.op(hole, Path.Op.DIFFERENCE);
+        }
+        return shape;
     }
 
     /** 아이콘 크기: 기준 크기(최대 capDp)에 글자 크기 배율을 곱하고, 키 안에 들어가게 maxPx로 막는다. */
@@ -1364,6 +1645,7 @@ public final class KeyboardView extends View {
         boolean displayFace = theme.nothing && k.type == Key.SHIFT && shiftState == 2 && bg == theme.display;
         if (displayFace) fg = theme.onDisplay;
         float cx = r.centerX(), cy = r.centerY();
+        float hintDy = 0f;   // 눌린 키캡: 힌트는 누르기 전 자리에서 이만큼만 내린다
         if (theme.neu) {
             boolean accent = bg == theme.accent;
             if (pressed) {
@@ -1397,6 +1679,47 @@ public final class KeyboardView extends View {
             }
             fill.setColor(bg);
             c.drawRect(r, fill);
+        } else if (theme.custom != null) {
+            // 내 테마: 키 배경 진하기(알파)를 입힌 면, 테두리, 그림자. 배경이 옅은 키는 눌러도 보이게 면을 조금 진하게 덮는다.
+            boolean accentFace = bg == theme.accent && (k.type == Key.ENTER || k.type == Key.SHIFT);
+            if (accentFace && theme.faceAlpha < 0x80) fg = theme.accent;   // 배경이 거의 없으면 강조색 키는 강조색 글자로
+            Notch notch = notches.isEmpty() ? null : notches.get(k);
+            if (keyShadow && !pressed && notch == null && theme.faceAlpha > 0) drawShadow(c, r);   // 파인 키는 onDraw가 파인 모양으로
+            boolean keycap = theme.shape == KeyShape.KEYCAP;
+            if (pressed && keycap) {
+                // 키캡: 색을 바꾸지 않고 윗면이 가장자리 안으로 눌려 들어간다 (음각). 배경 없는 키캡만 눌린 자리를 옅게 칠한다.
+                drawKeycapPressed(c, r, notch, theme.faceAlpha > 0 ? theme.face(bg)
+                        : (theme.keyPressed & 0x00FFFFFF) | 0x66000000);
+                drawBorder(c, r, notch, true);
+                // 글자도 함께 내려앉는다 (윗면 가운데). 힌트도 함께 내리되, 모서리 쪽으로 비켜 놓는 셈은 누르기 전 자리로 해서
+                // 좌우로 움직이지 않게 한다.
+                hintDy = dp(0.5f) + keycapLift(r);
+                cy += dp(0.5f);
+            } else {
+                if (pressed) {
+                    int pc = k.type == Key.ENTER ? blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
+                    fill.setColor((pc & 0x00FFFFFF) | (Math.max(theme.faceAlpha, 0x66) << 24));
+                } else {
+                    fill.setColor(theme.face(bg));
+                }
+                int face = fill.getColor();
+                if ((face >>> 24) > 0) {
+                    if (keycap) fill.setColor(KeyShapePath.keycapRim(face));   // 키캡: 가장자리는 조금 짙게, 윗면은 면 색
+                    if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP) {
+                        c.drawRoundRect(r, radius, radius, fill);
+                    } else {
+                        shapePath.rewind();
+                        addFace(shapePath, r.left, r.top, r.right, r.bottom, 0);
+                        c.drawPath(shapePath, fill);
+                    }
+                    if (keycap) {
+                        fill.setColor(face);
+                        c.drawPath(keycapTop(r, notch), fill);
+                    }
+                }
+                drawBorder(c, r, notch);
+                if (keycap) cy -= keycapLift(r);
+            }
         } else {
             if (pressed) bg = k.type == Key.ENTER ? blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
             if (keyShadow && !pressed && (notches.isEmpty() || !notches.containsKey(k))) drawShadow(c, r);   // 파인 키는 onDraw가 파인 모양으로
@@ -1479,7 +1802,7 @@ public final class KeyboardView extends View {
         boolean longLabel = !label.isEmpty() && k.type != Key.CHAR;
         // Metro에는 굵은 글자가 없다. Nothing은 기능키 이름(?123·ABC)을 Space Mono로, 글자는 Space Grotesk로 쓴다.
         text.setTypeface(theme.nothing ? (longLabel ? monoFace() : charFace())
-                : longLabel && !theme.metro ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                : (longLabel && !theme.metro) || theme.bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         text.setTextSize(longLabel ? spLabel : layout.kind == KeyboardLayout.NUMBER ? spNumber : spChar);
         drawCentered(c, label, cx, cy);
 
@@ -1496,7 +1819,7 @@ public final class KeyboardView extends View {
             text.setTypeface(monoFace());
             text.setTextSize(letter && hintLarge ? Math.min(spHint * 1.35f, r.width() * 0.3f) : spHint);
             text.getFontMetrics(fm);
-            drawHintAt(c, hint, letter ? hintPosition : 2, r, cx, cy);
+            drawHintAt(c, hint, letter ? hintPosition : 2, r, cx, cy - hintDy, hintDy);
         }
         String jamo = dubeolsikHint(k);
         if (jamo != null) {
@@ -1505,12 +1828,17 @@ public final class KeyboardView extends View {
             text.setTextSize(dubeolsikLarge ? Math.min(spHint * 1.35f, r.width() * 0.3f) : spHint);
             int pos = dubeolsikHintPosition;
             if (showHints && pos == hintPosition) pos = (pos + 4) % 8;   // 길게 누르기 힌트와 겹치지 않게
-            drawHintAt(c, jamo, pos, r, cx, cy);
+            drawHintAt(c, jamo, pos, r, cx, cy - hintDy, hintDy);
         }
     }
 
     /** 키 안의 여덟 자리(Prefs.HINT_POS_*) 가운데 한 곳에 작은 글자를 그린다. 글자 크기·색은 미리 정해 둔다. */
     private void drawHintAt(Canvas c, String s, int pos, RectF r, float cx, float cy) {
+        drawHintAt(c, s, pos, r, cx, cy, 0f);
+    }
+
+    /** dy: 자리를 다 정한 뒤 위아래로만 더 옮길 만큼 (눌린 키캡의 글자와 함께 내려앉는다). */
+    private void drawHintAt(Canvas c, String s, int pos, RectF r, float cx, float cy, float dy) {
         text.getFontMetrics(fm);
         // 열은 왼쪽(0·6·7)·가운데(1·5)·오른쪽(2·3·4), 줄은 위(0·1·2)·가운데(3·7)·아래(4·5·6).
         float x = pos == 0 || pos == 6 || pos == 7 ? r.left + dp(7) : pos == 1 || pos == 5 ? cx : r.right - dp(7);
@@ -1518,7 +1846,17 @@ public final class KeyboardView extends View {
         float y = pos <= 2 ? r.top + shift - fm.ascent + dp(2)
                 : pos >= 4 && pos <= 6 ? r.bottom + shift - fm.descent - dp(2)
                 : cy - (fm.ascent + fm.descent) / 2f;
-        c.drawText(s, x, y, text);
+        if (radius > 0 || theme.shape != KeyShape.ROUNDED) {
+            // 곡률이 크거나 모서리가 깎인 형태면 모서리 쪽 힌트가 면 밖으로 나간다: 다 들어올 때까지 키 가운데 쪽으로 옮긴다.
+            float half = text.measureText(s) / 2f;
+            float tx = cx - x, ty = cy - (fm.ascent + fm.descent) / 2f - y;
+            float f = KeyShape.hintShift(theme.shape, r.width(), r.height(), radius,
+                    x - half - r.left, y + fm.ascent * 0.8f - r.top, x + half - r.left, y + fm.descent * 0.5f - r.top,
+                    tx, ty, dp(2.5f + theme.borderDp), 0.6f);   // 테두리 두께만큼 더 띄워 선에 닿지 않게
+            x += tx * f;
+            y += ty * f;
+        }
+        c.drawText(s, x, y + dy, text);
     }
 
     /** 영어 자판의 a~z 키에 그릴 두벌식 자모 (Shift를 누르면 쌍자음·ㅒㅖ). 그리지 않으면 null. */
@@ -1645,41 +1983,68 @@ public final class KeyboardView extends View {
         float left = Math.max(0, Math.min(getWidth() - w, k.rect.centerX() - w / 2));
         float top = Math.max(-overflowTop, k.rect.top + gapY / 2 - h - dp(4));
         tmp.set(left, top, left + w, top + h);
-        if (theme.nothing) {
-            // Nothing: 그림자 대신 1dp 보이는 테두리
-            float b = Math.max(1f, dp(1));
-            fill.setColor(theme.divider);
-            c.drawRoundRect(tmp, radius, radius, fill);
-            tmp.inset(b, b);
-            fill.setColor(theme.popup);
-            float ir = Math.max(0f, radius - b);
-            c.drawRoundRect(tmp, ir, ir, fill);
-            tmp.inset(-b, -b);
-        } else {
-            fill.setColor(theme.divider);
-            tmp.offset(0, dp(1));
-            c.drawRoundRect(tmp, radius, radius, fill);
-            tmp.offset(0, -dp(1));
-            fill.setColor(theme.popup);
-            c.drawRoundRect(tmp, radius, radius, fill);
-        }
+        drawBubble(c, tmp);
         text.setColor(theme.text);
         text.setTypeface(charFace());
         text.setTextSize(spPreview);
         drawCentered(c, label, tmp.centerX(), tmp.centerY());
     }
 
+    /**
+     * 누름 말풍선과 길게 누름 말풍선의 바탕 (둘이 똑같은 모양이 되게 같이 쓴다): 바깥쪽 1dp 윤곽선(구분선 색), 말풍선 면,
+     * 내 테마면 키와 같은 형태와 테두리. Metro는 모서리 없는 네모에 굵은 윤곽선.
+     */
+    private void drawBubble(Canvas c, RectF r) {
+        if (theme.metro) {
+            float b = dp(2);
+            fill.setColor(theme.divider);
+            r.inset(-b, -b);
+            c.drawRect(r, fill);
+            r.inset(b, b);
+            fill.setColor(theme.popup);
+            c.drawRect(r, fill);
+            return;
+        }
+        boolean border = theme.custom != null && theme.borderDp > 0;
+        if (!border) {
+            // 윤곽선: 면보다 1dp 크게 (내 테마의 테두리가 있으면 그 테두리가 윤곽선이다)
+            float b = Math.max(1f, dp(1));
+            fill.setColor(theme.divider);
+            r.inset(-b, -b);
+            previewFace(c, r, fill, -b);
+            r.inset(b, b);
+        }
+        fill.setColor(theme.popup);
+        previewFace(c, r, fill, 0);
+        if (border) {
+            // 내 테마의 키 테두리 (키와 같은 두께·색, 면 안쪽에)
+            float bw = Math.min(borderWidth(), Math.min(r.width(), r.height()) / 4f);
+            Paint p = stroke();
+            p.setStrokeWidth(bw);
+            p.setColor(theme.border);
+            float in = bw / 2f;
+            r.inset(in, in);
+            previewFace(c, r, p, in);
+            r.inset(-in, -in);
+        }
+    }
+
+    /** 말풍선의 면: 내 테마는 키 형태 (키캡은 윗면 없이 둥근 사각형), 다른 모드는 둥근 사각형. shrink는 면 안쪽으로 줄인 만큼. */
+    private void previewFace(Canvas c, RectF r, Paint p, float shrink) {
+        if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP) {
+            float rr = Math.max(0, Math.min(radius, Math.min(r.width(), r.height()) / 2f + shrink) - shrink);
+            c.drawRoundRect(r, rr, rr, p);
+        } else {
+            shapePath.rewind();
+            addFace(shapePath, r.left, r.top, r.right, r.bottom, shrink);
+            c.drawPath(shapePath, p);
+        }
+    }
+
     private void drawPopup(Canvas c) {
         int rows = (popupItems.length + popupCols - 1) / popupCols;
         tmp.set(popupLeft, popupTop, popupLeft + popupCols * popupCellW, popupTop + rows * popupCellH);
-        // Metro: 모서리 없는 네모에 글자 색의 굵은 테두리 (Windows Phone의 팝업).
-        float border = theme.metro ? dp(2) : dp(1), rad = theme.metro ? 0 : radius;
-        fill.setColor(theme.divider);
-        tmp.inset(-border, -border);
-        c.drawRoundRect(tmp, rad, rad, fill);
-        tmp.inset(border, border);
-        fill.setColor(theme.popup);
-        c.drawRoundRect(tmp, rad, rad, fill);
+        drawBubble(c, tmp);
         text.setTypeface(charFace());
         text.setTextSize(spChar * popupTextScale);
         for (int i = 0; i < popupItems.length; i++) {
@@ -1688,7 +2053,8 @@ public final class KeyboardView extends View {
             tmp.set(l + dp(2), t + dp(2), l + popupCellW - dp(2), t + popupCellH - dp(2));
             if (i == popupSelected) {
                 fill.setColor(theme.popupSelected);
-                c.drawRoundRect(tmp, rad, rad, fill);
+                if (theme.metro) c.drawRect(tmp, fill);
+                else previewFace(c, tmp, fill, 0);
                 text.setColor(theme.onPopupSelected());
             } else {
                 text.setColor(theme.text);

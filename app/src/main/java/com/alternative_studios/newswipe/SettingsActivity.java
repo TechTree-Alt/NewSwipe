@@ -43,6 +43,7 @@ import com.alternative_studios.newswipe.ui.Metro;
 import com.alternative_studios.newswipe.ui.MetroTiles;
 import com.alternative_studios.newswipe.ui.ModePreview;
 import com.alternative_studios.newswipe.ui.Nothing;
+import com.alternative_studios.newswipe.ui.ThemeArt;
 import com.alternative_studios.newswipe.ui.Ui;
 
 import java.io.File;
@@ -94,7 +95,7 @@ public final class SettingsActivity extends Activity {
      */
     private static int importGeneration;
 
-    /** 다른 화면(프리셋)이 설정을 한꺼번에 바꿨다: 뒤에 쌓인 설정 화면도 돌아오면 바뀐 값으로 다시 그린다. */
+    /** 다른 화면(테마 편집 등)이 설정을 한꺼번에 바꿨다: 뒤에 쌓인 설정 화면도 돌아오면 바뀐 값으로 다시 그린다. */
     static void settingsReplaced() {
         importGeneration++;
     }
@@ -300,14 +301,6 @@ public final class SettingsActivity extends Activity {
      * 이 화면의 피벗 한 칸으로 연다 (내용은 둘 다 LanguageOrderEditor가 만든다).
      */
     static final String LANGUAGES = "languages";
-    /** 프리셋 화면. 메뉴와 검색에서 설정 화면 대신 PresetActivity를 연다. */
-    static final String PRESETS = "presets";
-    /**
-     * 프리셋 메뉴를 보일지. 지금은 숨긴다 (설정 메뉴·타일·검색 어디에도 나오지 않는다). 프리셋 코드(Preset·PresetCode·PresetParts·
-     * PresetActivity)는 나중에 사용자 테마를 저장하고 나누는 데 다시 쓰려고 그대로 둔다. 다시 보이려면 true로 하고, 개인정보 처리방침·
-     * README의 프리셋 안내와 GitHub 이슈 양식(tools/presets/preset.yml → .github/ISSUE_TEMPLATE)을 되살린다.
-     */
-    static final boolean PRESETS_SHOWN = false;
 
     /** 하위 메뉴 정의: {id, 제목, 설명}. */
     /**
@@ -325,7 +318,6 @@ public final class SettingsActivity extends Activity {
         java.util.List<String[]> out = new java.util.ArrayList<>();
         for (String[] s : sectionsAll()) {
             if (SECTION_TRANSLATE.equals(s[0]) && !translateMenu) continue;
-            if (PRESETS.equals(s[0]) && !PRESETS_SHOWN) continue;
             out.add(s);
         }
         return out.toArray(new String[0][]);
@@ -336,7 +328,6 @@ public final class SettingsActivity extends Activity {
             {LANGUAGES, L.t("언어", "Languages"), L.t("입력 언어, 앱 언어", "Input languages, app language")},
             {KEYBOARD, L.t("키보드 사용자화", "Customize keyboard"), L.t("자판 배열, 모양, 입력, 길게 누르기, 밀기", "Layout, look, input, long press, swipe")},
             {"theme", L.t("테마", "Theme"), L.t("모드, 라이트/다크 모드, 강조 색", "Mode, light/dark mode, accent color")},
-            {PRESETS, L.t("프리셋", "Presets"), L.t("다른 사람이 만든 자판·테마 받기, 내 설정 나누기", "Get layouts and themes others made, share your setup")},
             {"feedback", L.t("소리 및 진동", "Sound & vibration"), L.t("키를 누를 때의 진동과 소리", "Vibration and sound when you press keys")},
             {"words", L.t("추천, 학습 및 완성", "Suggestions, learning & autofill"), L.t("단어 추천, 학습, 단축어, 자동 완성", "Word suggestions, learning, text shortcuts, autofill")},
             {"clipemoji", L.t("클립보드 및 이모지", "Clipboard & emoji"), L.t("클립보드 기록, 편집 버튼, 이모지 크기·추천", "Clipboard history, edit buttons, emoji size and suggestions")},
@@ -355,6 +346,8 @@ public final class SettingsActivity extends Activity {
     /** 메뉴에는 없고 다른 화면에서 여는 하위 화면. */
     private static final String LEARNED = "learned", BLOCKED = "blocked", PRIVACY = "privacy", LICENSES = "licenses",
             HALL_OF_FAME = "halloffame";
+    /** 테마 사용자화: 내 테마 보관함과 테마 갤러리 (테마 화면에서 '내 테마' 모드일 때 연다). */
+    static final String MY_THEMES = "mythemes";
 
     private static final String SOURCE_URL = "https://github.com/TechTree-Alt/NewSwipe";
     private static final String ISSUES_URL = SOURCE_URL + "/issues";
@@ -369,6 +362,7 @@ public final class SettingsActivity extends Activity {
             case PRIVACY: return L.t("개인정보 처리방침", "Privacy policy");
             case LICENSES: return L.t("오픈소스 라이선스", "Open source licenses");
             case HALL_OF_FAME: return L.t("명예의 전당", "Hall of fame");
+            case MY_THEMES: return L.t("테마 사용자화", "Customize themes");
             default: return null;
         }
     }
@@ -391,6 +385,7 @@ public final class SettingsActivity extends Activity {
             case LANGUAGES: new LanguageOrderEditor(this, list, true).render(); break;
             case "onehand": buildOneHand(); break;
             case "theme": buildTheme(); break;
+            case MY_THEMES: buildMyThemes(); break;
             case "words": buildWords(); break;
             case "clipemoji": buildTools(); break;
             case SECTION_TRANSLATE: buildTranslate(); break;
@@ -622,7 +617,6 @@ public final class SettingsActivity extends Activity {
             case LANGUAGES: return L.t("언어", "languages");
             case KEYBOARD: return L.t("사용자화", "customize");
             case "theme": return L.t("테마", "theme");
-            case PRESETS: return L.t("프리셋", "presets");
             case "feedback": return L.t("소리 & 진동", "sound");
             case "words": return L.t("추천", "suggestions");
             case "clipemoji": return L.t("클립보드", "clipboard");
@@ -865,10 +859,6 @@ public final class SettingsActivity extends Activity {
             startActivity(LanguageOrderEditorActivity.intent(this));
             return;
         }
-        if (PRESETS.equals(id)) {
-            startActivity(new Intent(this, PresetActivity.class));
-            return;
-        }
         startActivity(new Intent(this, SettingsActivity.class).putExtra(EXTRA_SECTION, id));
     }
 
@@ -912,6 +902,8 @@ public final class SettingsActivity extends Activity {
             {"theme", L.t("테마", "Theme"), L.t("다크 라이트 어두운 밝은 야간 화면 모드 라이트/다크 모드 색상 컬러 포인트 강조 색 디자인 모드 뉴모피즘 Neumorphism 메트로 Metro 윈도우 폰 윈도우폰 타일 루미아 낫싱 Nothing 점 행렬 도트 모노크롬 단색",
                     "dark light night mode theme color accent design mode neumorphism metro windows phone wp7 wp8 tiles lumia nothing dot matrix monochrome")},
             {"theme", L.t("색 정렬", "Color alignment"), L.t("키 색", "Key colors")},
+            {MY_THEMES, L.t("내 테마", "My themes"), L.t("사용자 테마 테마 갤러리 다른 사람 테마 받기 올리기 커스텀 테마 만들기 꾸미기 테마 편집 키 모양 테두리 외곽선 키 배경 투명 반투명 글자만 모서리 곡률 그림자 굵은 글자 색 고르기 컬러 피커 테마 가져오기 내보내기 공유 테마 코드",
+                    "custom theme create design edit key shape border outline key background transparent text only corner radius shadow bold color picker import export share theme code")},
             {KEYBOARD, L.t("문자 길게 누르기 시간", "Character long-press delay"), L.t("롱프레스 길게 누르기 시간 지연 특수문자 반복 입력 연타 연속 입력", "long press delay time special characters repeat")},
             {KEYBOARD, L.t("기능키 길게 누르기 시간", "Function key long-press delay"), L.t("롱프레스 시간 길게 눌러 지우기 이모지 입력기 선택", "long press delay hold delete emoji keyboard picker")},
             {KEYBOARD, L.t("쌍자음 인식 시간", "Double consonant tap window"), L.t("연속 탭 연속 누르기 된소리 ㄲ ㅆ 시간", "double tap repeat ㄲ ㅆ time")},
@@ -1087,7 +1079,7 @@ public final class SettingsActivity extends Activity {
     private final android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
 
     /** 검색 목록에 넣을 화면 (개인정보 처리방침 같은 안내문과 학습한 단어는 뺀다). */
-    private static final String[] HARVEST_IDS = {KEYBOARD, EDITOR_PARTS, "theme", "feedback", "words", "clipemoji", "onehand", "backup", "lab", "app"};
+    private static final String[] HARVEST_IDS = {KEYBOARD, EDITOR_PARTS, "theme", MY_THEMES, "feedback", "words", "clipemoji", "onehand", "backup", "lab", "app"};
 
     private void ensureSearchIndex() {
         if (searchEntries != null || harvestRunning) return;
@@ -1755,7 +1747,7 @@ public final class SettingsActivity extends Activity {
     }
 
     private void openSection(String id, String highlight) {
-        if (LANGUAGES.equals(id) || PRESETS.equals(id)) {
+        if (LANGUAGES.equals(id)) {
             openSection(id);
             return;
         }
@@ -2840,17 +2832,27 @@ public final class SettingsActivity extends Activity {
         Prefs v = editorView();
         look.addView(own(slider(L.t("키 글자 크기", "Key text size"), editingOwn() ? v.textSizeKey() : Prefs.KEY_TEXT_SIZE, v.keyTextSize(),
                 editingOwn() ? Prefs.PROFILE_HEIGHT_MIN : 70, 140, 5, "%")));
+        boolean custom = prefs.customThemeOn();
         View radiusRow = slider(L.t("키 곡률", "Key corner radius"), Prefs.KEY_RADIUS, prefs.keyRadiusDp(), 0, 24, 1, "dp");
-        if (prefs.metro()) {
-            // Metro UI는 키 모서리가 늘 각져 있다. 저장된 값은 그대로 두고 흐리게 막아 둔다.
+        if (prefs.metro() || custom) {
+            // Metro UI는 키 모서리가 늘 각져 있고, 내 테마는 테마가 곡률을 정한다. 저장된 값은 그대로 두고 흐리게 막아 둔다.
             setEnabledDeep(radiusRow, false);
             radiusRow.setAlpha(0.38f);
         }
         look.addView(radiusRow);
+        if (custom) {
+            look.addView(note(L.t("내 테마를 쓰는 동안 키 곡률과 그림자는 테마 화면의 테마 편집에서 정합니다.",
+                    "While you use one of your themes, key corner radius and shadow are set in the theme editor (Theme screen).")));
+        }
         look.addView(slider(L.t("키 사이 좌우 간격", "Horizontal key gap"), Prefs.KEY_GAP_X, prefs.keyGapXDp(), 0, 12, 1, "dp"));
         look.addView(slider(L.t("키 사이 상하 간격", "Vertical key gap"), Prefs.KEY_GAP_Y, prefs.keyGapYDp(), 0, 20, 1, "dp"));
         View shadowStrength = subGroup(slider(L.t("그림자 세기", "Shadow strength"), Prefs.KEY_SHADOW_STRENGTH, prefs.keyShadowStrength(), 10, 100, 5, "%"));
-        if (prefs.neumorphism() || prefs.metro() || prefs.nothing()) {
+        if (custom) {
+            View row = toggle(L.t("키 그림자", "Key shadow"), L.t("내 테마의 그림자를 씁니다.", "Uses your theme's shadow."),
+                    prefs.keyShadow(), on -> { });
+            disableToggle(row);
+            look.addView(row);
+        } else if (prefs.neumorphism() || prefs.metro() || prefs.nothing()) {
             // Neumorphism·Metro 디자인이 키 그림자 대신 쓰이고 Nothing에는 그림자가 없으므로, 저장된 값은 그대로 두고 꺼진 모양으로
             // 흐리게 막아 둔다.
             View row = toggle(L.t("키 그림자", "Key shadow"), prefs.metro()
@@ -4008,7 +4010,13 @@ public final class SettingsActivity extends Activity {
     };
 
     private void buildTheme() {
-        buildDesignMode();   // 화면 전체의 모양을 정하므로 맨 위에
+        MyThemesSection themes = new MyThemesSection(this, widgets, AppTheme.of(this), prefs, () -> {
+            settingsReplaced();   // 뒤에 쌓인 설정 화면(키보드 미리보기)도 돌아오면 새 테마로 다시 그린다
+            recreateQuietly(false);
+        });
+        themes.adoptActive();   // 백업으로 들어온 테마를 보관함에 (모드 줄이 그 테마를 보이게 먼저)
+        buildDesignMode(themes);   // 화면 전체의 모양을 정하므로 맨 위에
+        boolean custom = prefs.customThemeOn();
 
         // Metro: 라이트/다크 모드·강조 색·키 색은 '색' 피벗 한 페이지에 묶음 머리글과 함께 모인다 (pivotPlan).
         LinearLayout mode = section(L.t("라이트/다크 모드", "Light/dark mode"));
@@ -4017,7 +4025,10 @@ public final class SettingsActivity extends Activity {
             prefs.raw().edit().putString(Prefs.THEME_MODE, modeValues[i]).apply();
             recreateQuietly(false);
         }));
-        mode.addView(note(L.t("시스템을 고르면 기기의 라이트/다크 설정을 따릅니다. 설정 화면과 키보드에 모두 적용됩니다.", "System follows your device's light/dark setting. Applies to both the settings and the keyboard.")));
+        mode.addView(note(custom
+                ? L.t("시스템을 고르면 기기의 라이트/다크 설정을 따릅니다. 내 테마를 쓰는 동안 키보드는 테마의 색을 쓰고, 여기서 고른 모드는 설정 화면에만 쓰입니다.",
+                "System follows your device's light/dark setting. While you use one of your themes, the keyboard uses the theme's colors and this applies only to the settings.")
+                : L.t("시스템을 고르면 기기의 라이트/다크 설정을 따릅니다. 설정 화면과 키보드에 모두 적용됩니다.", "System follows your device's light/dark setting. Applies to both the settings and the keyboard.")));
 
         LinearLayout accent = section(L.t("강조 색", "Accent color"));
         if (Nothing.on) {
@@ -4028,12 +4039,27 @@ public final class SettingsActivity extends Activity {
                             + "keyboard's enter key and actions that can't be undone. Your accent color comes back when you switch to another mode.")));
         } else {
             buildAccentChoices(accent);
+            if (custom) {
+                accent.addView(note(L.t("내 테마를 쓰는 동안 키보드는 테마의 강조 색(엔터 키)을 쓰고, 여기서 고른 색은 설정 화면에만 쓰입니다.",
+                        "While you use one of your themes, the keyboard uses the theme's accent color (enter key) and this color applies only to the settings.")));
+            }
         }
 
         LinearLayout keyColors = section(L.t("키 색", "Key colors"));
         keyColors.addView(toggle(L.t("색 정렬", "Color alignment"),
                 L.t("Shift 키와 ⌫를 글자 키 색으로, 스페이스바는 다른 기능키 색으로 바꿉니다.", "Gives Shift and ⌫ the letter key color, and the space bar the other function key color."),
                 Prefs.GRID_COLORS, prefs.gridColors()));
+    }
+
+    /** 테마 사용자화: 내 테마(보관함 카드·만들기·가져오기)와 테마 갤러리. */
+    private void buildMyThemes() {
+        MyThemesSection themes = new MyThemesSection(this, widgets, AppTheme.of(this), prefs, () -> {
+            settingsReplaced();   // 뒤에 쌓인 테마 화면·첫 화면(키보드 미리보기)도 돌아오면 새 테마로 다시 그린다
+            recreateQuietly(false);
+        });
+        themes.adoptActive();
+        themes.build(section(L.t("내 테마", "My themes")));
+        themes.buildGallery(section(L.t("테마 갤러리", "Theme gallery")), Edition.online(prefs));
     }
 
     /** 강조 색 고르기: 시스템·지정 색상, 색 동그라미(Metro는 타일), 색 코드 입력. */
@@ -4073,19 +4099,22 @@ public final class SettingsActivity extends Activity {
      * 켜진다 (예전 백업은 NOTHING 없이도 그대로 읽힌다).
      */
     private static final int MODE_DEFAULT = 0, MODE_NEU = 1, MODE_METRO = 2, MODE_NOTHING = 3;
+    /** 내 테마: 키보드를 보관함의 테마로 그린다 (설정 화면은 기본 모드 모양). 디자인 모드 스위치와 따로 THEME_CUSTOM에 저장한다. */
+    private static final int MODE_CUSTOM = 4;
 
     /**
      * 테마 화면 맨 위의 '모드': 앱 전체의 디자인을 고른다. 모드마다 한 줄씩, 왼쪽에 그 모드의 키·스위치·슬라이더 그림(ModePreview), 오른쪽에 이름과
      * 설명을 둔다. 고르면 화면 전체의 모양이 바뀌므로 이 화면을 새 모양으로 다시 만든다.
      */
-    private void buildDesignMode() {
+    private void buildDesignMode(MyThemesSection themes) {
         LinearLayout box = section(L.t("모드", "Mode"));
         box.setClipToPadding(false);   // 고른 줄의 바탕은 카드 안쪽 여백까지 넓게 깔리므로 여백에서 잘리지 않게
         // '키 소리'의 '모드' 링크로 들어오면 머리글만이 아니라 목록을 함께 깜빡인다.
         int at = list.indexOfChild(box);
         if (at > 0 && list.getChildAt(at - 1) instanceof TextView) markItem((TextView) list.getChildAt(at - 1), box);
         if (Metro.on) widgets.fieldHeader(box, L.t("모드", "Mode"));   // 소제목은 피벗 이름이 되므로 목록 위에 옅은 머리글
-        int current = prefs.metro() ? MODE_METRO : prefs.nothing() ? MODE_NOTHING : prefs.neumorphism() ? MODE_NEU : MODE_DEFAULT;
+        int current = prefs.customThemeOn() ? MODE_CUSTOM : prefs.metro() ? MODE_METRO : prefs.nothing() ? MODE_NOTHING
+                : prefs.neumorphism() ? MODE_NEU : MODE_DEFAULT;
         addModeRow(box, MODE_DEFAULT, current, "NewSwipe",
                 L.t("Material 3 Expressive에서 영감을 받은 NewSwipe의 기본 모드입니다.",
                         "NewSwipe's default mode, inspired by Material 3 Expressive."),
@@ -4104,6 +4133,21 @@ public final class SettingsActivity extends Activity {
                 L.t("Nothing의 디자인을 기반으로 한 모드입니다. 깔끔한 단색과 독특한 타이포그래피가 특징입니다.",
                         "A mode based on Nothing's design, featuring clean monochrome and distinctive typography."),
                 false, false, true);
+        ThemeArt mine = new ThemeArt(this);
+        mine.set(themes.modeArt(), "", current == MODE_CUSTOM, accentColor);
+        modeRow(box, current == MODE_CUSTOM, L.t("내 테마", "My theme"),
+                L.t("키 색·모양·테두리·키 배경을 마음대로 꾸민 나만의 키보드입니다. 설정 화면은 NewSwipe 모드로 보입니다.",
+                        "Your own keyboard, with key colors, shapes, borders and backgrounds just the way you like. The settings use the NewSwipe mode."),
+                mine, themes::switchOn);
+        if (current == MODE_CUSTOM) {
+            // 내 테마: 보관함(만들기·편집·가져오기)과 테마 갤러리는 '테마 사용자화' 화면에
+            View custom = iconButton(L.t("테마 사용자화", "Customize themes"), Icons.MENU_THEME, v -> openSection(MY_THEMES));
+            // 버튼의 아래 여백은 그대로 두고 (다른 카드의 마지막 버튼과 같게) 위 여백만 바꾼다
+            if (custom.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                ((LinearLayout.LayoutParams) custom.getLayoutParams()).topMargin = Ui.dp(this, 10);
+            }
+            box.addView(custom);
+        }
         if (current == MODE_METRO) {
             View tilesToggle = toggle(L.t("메인 화면을 타일로 보기", "Show main screen as tiles"),
                     L.t("설정 메뉴를 목록 대신 Windows Phone 시작 화면처럼 라이브 타일로 보여 줍니다.",
@@ -4131,15 +4175,6 @@ public final class SettingsActivity extends Activity {
     private void addModeRow(LinearLayout box, int mode, int current, String name, String desc,
                             boolean neu, boolean metro, boolean nothing) {
         boolean selected = mode == current;
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        int side = Metro.on ? 0 : Ui.dp(this, 10);   // Metro는 카드 여백이 없어 줄이 목록 왼쪽 선에 바로 붙는다
-        row.setPadding(side, Ui.dp(this, 8), side, Ui.dp(this, 8));
-        float r = Ui.dp(this, 14);
-        row.setBackground(Ui.ripple(Ui.tint(textColor), selected && !Metro.on ? Ui.round(Ui.tint(accentColor), r) : null, r));
-        if (NeuUi.on && selected) NeuUi.sunken(row, r);
-        row.setSelected(selected);
-
         // 그림은 지금 라이트/다크 설정과 고른 강조 색으로 그린다 (키는 키보드처럼 보정 전 색, 화면은 바탕에 맞게 보정한 색).
         // Nothing은 화면의 강조가 제목색이고 키보드의 강조색 키는 신호 빨강이다.
         boolean dark = AppTheme.isDark(this, prefs);
@@ -4148,6 +4183,26 @@ public final class SettingsActivity extends Activity {
                 KeyboardTheme.preview(dark, key, AppTheme.onAccent(this, prefs, dark, key), neu, metro, nothing),
                 AppTheme.preview(dark, shown, AppTheme.onAccent(this, prefs, dark, shown), neu, metro, nothing),
                 L.t("가", "A"), prefs.keyRadiusDp(), (textColor & 0x00FFFFFF) | 0x24000000, accentColor, selected);
+        modeRow(box, selected, name, desc, art, () -> {
+            prefs.raw().edit().putBoolean(Prefs.NEUMORPHISM, mode == MODE_NEU).putBoolean(Prefs.METRO, mode == MODE_METRO)
+                    .putBoolean(Prefs.NOTHING, mode == MODE_NOTHING).putBoolean(Prefs.THEME_CUSTOM, false).apply();
+            return true;
+        });
+    }
+
+    /**
+     * 모드 목록의 한 줄 (그림 art와 이름·설명). 고르면 onPick을 부르고, true를 돌려주면(설정을 바꿨으면) 화면을 새 모양으로 다시 만든다.
+     */
+    private void modeRow(LinearLayout box, boolean selected, String name, String desc, View art,
+                         java.util.function.BooleanSupplier onPick) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int side = Metro.on ? 0 : Ui.dp(this, 10);   // Metro는 카드 여백이 없어 줄이 목록 왼쪽 선에 바로 붙는다
+        row.setPadding(side, Ui.dp(this, 8), side, Ui.dp(this, 8));
+        float r = Ui.dp(this, 14);
+        row.setBackground(Ui.ripple(Ui.tint(textColor), selected && !Metro.on ? Ui.round(Ui.tint(accentColor), r) : null, r));
+        if (NeuUi.on && selected) NeuUi.sunken(row, r);
+        row.setSelected(selected);
         row.addView(art, new LinearLayout.LayoutParams(Ui.dp(this, 96), Ui.dp(this, 64)));
 
         LinearLayout texts = new LinearLayout(this);
@@ -4183,14 +4238,14 @@ public final class SettingsActivity extends Activity {
         }
 
         row.setOnClickListener(v -> {
-            if (mode == current || modeSwitching) return;
-            modeSwitching = true;
+            if (selected || modeSwitching) return;
             if (v.isHapticFeedbackEnabled()) {
                 v.performHapticFeedback(Build.VERSION.SDK_INT >= 30 ? android.view.HapticFeedbackConstants.CONFIRM
                         : android.view.HapticFeedbackConstants.KEYBOARD_TAP);
             }
-            prefs.raw().edit().putBoolean(Prefs.NEUMORPHISM, mode == MODE_NEU).putBoolean(Prefs.METRO, mode == MODE_METRO)
-                    .putBoolean(Prefs.NOTHING, mode == MODE_NOTHING).apply();
+            if (!onPick.getAsBoolean()) return;   // 바꾸지 않았다 (예: 내 테마가 없어 만들기 화면을 열었다)
+            modeSwitching = true;
+            settingsReplaced();
             recreateQuietly(false);
         });
         Metro.tilt(row);   // Metro: 목록 줄은 누르면 기울어진다
@@ -6088,7 +6143,6 @@ public final class SettingsActivity extends Activity {
             case LANGUAGES: return Icons.GLOBE;
             case "onehand": return Icons.ONE_HAND;
             case "theme": return Icons.MENU_THEME;
-            case PRESETS: return Icons.MENU_PRESET;
             case "words": return Icons.MENU_WORDS;
             case "clipemoji": return Icons.CLIPBOARD;
             case SECTION_TRANSLATE: return Icons.TRANSLATE;

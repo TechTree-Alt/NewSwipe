@@ -136,7 +136,7 @@ public final class ClipChip extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         if (fitted == null) refit(getWidth());
-        float cy = getHeight() / 2f;
+        float cy = getHeight() / 2f - KeyFaceDrawable.lift(this);   // 키캡: 키 글자처럼 윗면 가운데로
         boolean text = fitted.length() > 0;
         // 글이 없으면 아이콘을 가운데에 둔다.
         float iconX = text ? padH - iconBlank + iconSize / 2f : getWidth() / 2f;

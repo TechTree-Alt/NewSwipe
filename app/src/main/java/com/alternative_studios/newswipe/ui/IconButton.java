@@ -43,7 +43,7 @@ public final class IconButton extends View {
 
     /**
      * metro·nothing: 칩을 그릴 디자인 모드. 보통은 앱의 모드(Metro.on·Nothing.on)이고, 도구 막대 버튼은 키보드 테마의 모드를 따른다
-     * (프리셋 미리보기처럼 앱과 다른 모드의 키보드를 그릴 때도 키와 같은 모양이 되게).
+     * (테마 편집 화면의 미리보기처럼 앱과 다른 모드의 키보드를 그릴 때도 키와 같은 모양이 되게).
      */
     private void setChip(int fill, int pressed, int insetH, int insetV, float radius, boolean metro, boolean nothing) {
         // 도구 버튼 아이콘은 자판 기능키 아이콘보다 조금 크게 그려서, 같은 굵기(1.9)로는 더 굵어 보인다.
@@ -101,6 +101,16 @@ public final class IconButton extends View {
             setChip(fill == theme.functionKey ? 0 : fill, Ui.tint(iconColor), Ui.dp(c, 2), insetV, radius, false, true);
             return;
         }
+        if (theme.custom != null) {
+            // 내 테마: 버튼도 키와 같은 형태·채우기·테두리·곡률·그림자 (배경 없는 키면 버튼도 테두리·아이콘만).
+            // 따로 칠한 버튼(고정한 핀 등)은 배경 없는 테마에서도 면을 칠한다.
+            stroke = CHIP_STROKE;
+            invalidate();
+            float d = c.getResources().getDisplayMetrics().density;
+            boolean own = fill != theme.functionKey;
+            setBackground(KeyFaceDrawable.background(theme, fill, own, Ui.tint(iconColor), Ui.dp(c, 2), insetV, d));
+            return;
+        }
         setChip(fill, Ui.tint(iconColor), Ui.dp(c, 2), insetV, radius, false, false);
         Neu.apply(this, theme, fill, radius, Ui.dp(c, 2), insetV);
     }
@@ -133,7 +143,8 @@ public final class IconButton extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         float size = Math.min(iconSize, Math.min(getWidth(), getHeight()) * 0.7f);
-        if (flipped) canvas.rotate(180, getWidth() / 2f, getHeight() / 2f);
-        Icons.draw(canvas, icon, getWidth() / 2f, getHeight() / 2f, size, paint, stroke);
+        float cy = getHeight() / 2f - KeyFaceDrawable.lift(this);   // 키캡: 키 글자처럼 윗면 가운데로
+        if (flipped) canvas.rotate(180, getWidth() / 2f, cy);
+        Icons.draw(canvas, icon, getWidth() / 2f, cy, size, paint, stroke);
     }
 }

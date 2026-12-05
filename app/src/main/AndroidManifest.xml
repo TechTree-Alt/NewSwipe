@@ -82,13 +82,14 @@
             android:exported="false"
             android:label="@string/app_name" />
 
-        <!-- 프리셋: 갤러리, 프리셋 만들기·가져오기, 자세히 보기 -->
+        <!-- 내 테마 만들기·고치기 (색·키 모양, 아래에 키보드 미리보기) -->
         <activity
-            android:name=".PresetActivity"
+            android:name=".ThemeEditorActivity"
             android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/app_name"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustPan" />
+
 
         <activity
             android:name=".ToolbarButtonsEditorActivity"

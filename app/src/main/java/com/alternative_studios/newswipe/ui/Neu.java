@@ -416,7 +416,10 @@ public final class Neu {
         c.restore();
     }
 
-    /** Neumorphism 모드면 v의 바탕을 fill 색 면으로 바꾼다 (꺼져 있으면 그대로 둔다). */
+    /**
+     * Neumorphism 모드면 v의 바탕을 fill 색 면으로, 내 테마면 키와 같은 모양의 면으로 바꾼다 (그 밖에는 그대로 둔다).
+     * 도구 막대 자리의 칩(복사한 내용, 선택 편집, 번역, 검색창, 취소·확인 등)이 함께 쓴다.
+     */
     public static void apply(View v, KeyboardTheme t, int fill, float radius) {
         apply(v, t, fill, radius, 0, 0);
     }
@@ -426,6 +429,15 @@ public final class Neu {
      * 그림자가 잘리지 않게 붙은 뒤 부모 두 단계의 자식 자르기를 끈다.
      */
     public static void apply(View v, KeyboardTheme t, int fill, float radius, int insetH, int insetV) {
+        if (t.custom != null) {
+            // 내 테마: 칩도 키와 같은 형태·채우기·테두리·곡률·그림자 (그림자가 잘리지 않게 부모의 자르기를 끈다)
+            boolean own = fill == t.accent;   // 강조색 칩(확인 버튼 등)은 배경 없는 테마에서도 면을 칠한다
+            v.setBackground(KeyFaceDrawable.background(t, fill, own, Ui.tint(t.text), insetH, insetV,
+                    v.getResources().getDisplayMetrics().density));
+            if (t.custom.shape == com.alternative_studios.newswipe.keyboard.KeyShape.KEYCAP) KeyFaceDrawable.liftContent(v);
+            unclipParents(v);
+            return;
+        }
         if (!t.neu) return;
         v.setBackground(new Chip(t, fill, radius, insetH, insetV));
         unclipParents(v);

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import com.alternative_studios.newswipe.clipboard.ClipboardHistory;
+import com.alternative_studios.newswipe.keyboard.CustomTheme;
 
 /** 설정값. 키보드 서비스와 설정 화면이 함께 쓴다. */
 public final class Prefs {
@@ -415,6 +416,10 @@ public final class Prefs {
     public static final String THEME_MODE = "theme_mode";
     public static final String ACCENT_MODE = "accent_mode";
     public static final String ACCENT_COLOR = "accent_color";
+    /** 내 테마를 쓰는지 (CustomTheme). 테마의 값은 CustomTheme.PREFIX로 시작하는 이름에 있다. */
+    public static final String THEME_CUSTOM = "theme_custom";
+    /** 쓰고 있는 내 테마의 보관함 id (ThemeLibrary). */
+    public static final String THEME_CUSTOM_ID = "theme_custom_id";
     public static final String THEME_SYSTEM = "system", THEME_LIGHT = "light", THEME_DARK = "dark";
     public static final String ACCENT_SYSTEM = "system", ACCENT_CUSTOM = "custom";
     public static final String DELETE_PRESS_MS = "delete_press_ms";       // 기능키 길게 누르기 시간 200~800 (옛 이름 그대로 저장)
@@ -920,7 +925,10 @@ public final class Prefs {
     /** 메뉴별로 키 앞부분이 같은 값들 (배열·방향·칸마다 따로 저장하는 값). */
     private static final java.util.Map<String, String[]> MENU_PREFIXES = new java.util.HashMap<>();
     static {
-        MENU_KEYS.put("theme", keys(THEME_MODE, ACCENT_MODE, ACCENT_COLOR, GRID_COLORS, NEUMORPHISM, METRO, METRO_TILES, NOTHING));
+        // 내 테마는 끄기만 한다 (보관함의 테마는 지우지 않는다: ThemeLibrary의 값은 테마 메뉴의 값이 아니다).
+        MENU_KEYS.put("theme", keys(THEME_MODE, ACCENT_MODE, ACCENT_COLOR, GRID_COLORS, NEUMORPHISM, METRO, METRO_TILES, NOTHING,
+                THEME_CUSTOM, THEME_CUSTOM_ID));
+        MENU_PREFIXES.put("theme", keys(CustomTheme.PREFIX));
         MENU_KEYS.put("feedback", keys(VIBRATE, VIBRATE_MS, VIBRATE_STYLE, VIBRATE_AMP, VIBRATE_PRIMITIVE, VIBRATE_PER_KEY,
                 VIBRATE_DELETE, VIBRATE_SPACE, VIBRATE_ENTER, VIBRATE_SHIFT, VIBRATE_SYMBOL, VIBRATE_LANGUAGE, VIBRATE_TOOLBAR,
                 VIBRATE_GESTURE_ON, VIBRATE_GESTURE_LEVEL, VIBRATE_GESTURE_STYLE, VIBRATE_GESTURE_PRIMITIVE, VIBRATE_GESTURE_AMP,
@@ -1060,23 +1068,11 @@ public final class Prefs {
     }
 
     /** 키보드 사용자화가 다루는 값인지: 키보드 사용자화의 '되돌리기'가 이 값들의 변경을 기억한다. */
-    /** 키보드 사용자화의 '키마다 정한 설정' 범위 id ({@link #editorScopeOf}가 돌려준다). */
+    /** 키보드 사용자화의 '키마다 정한 설정' 범위 id. */
     public static final String SCOPE_KEYS = "keys";
 
     /**
-     * 키보드 사용자화가 다루는 값이면 그 범위 id (AREA_SCOPES, SCOPE_*, "large", "landscape" 등), 아니면 null.
-     * 여러 범위의 앞말에 걸리면 목록에서 먼저 나오는 범위다 ({@link #isEditorKey}와 같은 차례). 프리셋(PresetParts)이 값을 나눌 때 쓴다.
-     */
-    public static String editorScopeOf(String key) {
-        for (EditorScope sc : editorScopes()) {
-            for (String k : sc.keys) if (k.equals(key)) return sc.id;
-            for (String p : sc.prefixes) if (key.startsWith(p)) return sc.id;
-        }
-        return null;
-    }
-
-    /**
-     * 저장된 설정 대신 values만 읽는 보기 (프리셋 미리보기처럼 아직 적용하지 않은 설정을 그려 볼 때). 쓰면 이 보기 안에만 남는다.
+     * 저장된 설정 대신 values만 읽는 보기 (테마 편집 화면의 미리보기처럼 아직 적용하지 않은 설정을 그려 볼 때). 쓰면 이 보기 안에만 남는다.
      * 예전 설정을 옮기는 일(마이그레이션)은 하지 않는다.
      */
     static Prefs detached(java.util.Map<String, ?> values) {
@@ -2231,20 +2227,60 @@ public final class Prefs {
         e.apply();
     }
 
-    public boolean keyShadow() { return sp.getBoolean(KEY_SHADOW, false); }
-    public int keyRadiusDp() { return clamp(sp.getInt(KEY_RADIUS, 7), 0, 24); }
-    public int keyShadowStrength() { return sp.getInt(KEY_SHADOW_STRENGTH, 50); }
-    /** Neumorphism 모드. Nothing 모드가 켜져 있으면 쓰이지 않는다 (Metro가 켜져 있을 때는 부르는 쪽이 따로 거른다). */
-    public boolean neumorphism() { return sp.getBoolean(NEUMORPHISM, false) && !nothing(); }
-    /** Metro UI 모드 (실험적). 켜져 있으면 Neumorphism·키 그림자·키 곡률은 쓰이지 않는다. */
-    public boolean metro() { return sp.getBoolean(METRO, false); }
+    /** 키 그림자. 내 테마를 쓰면 그 테마의 그림자 (키보드 사용자화의 값은 그대로 남는다). */
+    public boolean keyShadow() {
+        CustomTheme t = customTheme();
+        return t != null ? t.shadow > 0 : sp.getBoolean(KEY_SHADOW, false);
+    }
+    /** 키 모서리 곡률 dp. 내 테마를 쓰면 그 테마의 곡률. */
+    public int keyRadiusDp() {
+        CustomTheme t = customTheme();
+        return t != null ? t.radiusDp : clamp(sp.getInt(KEY_RADIUS, 7), 0, 24);
+    }
+    /** 키 그림자 세기 %. 내 테마를 쓰면 그 테마의 세기. */
+    public int keyShadowStrength() {
+        CustomTheme t = customTheme();
+        return t != null && t.shadow > 0 ? t.shadow : sp.getInt(KEY_SHADOW_STRENGTH, 50);
+    }
+    /**
+     * 내 테마({@link CustomTheme})를 쓰는지. 쓰면 디자인 모드는 기본(NewSwipe)으로 보고 Neumorphism·Metro·Nothing은 꺼진 것으로 읽는다
+     * (저장된 모드 값은 그대로 두어 내 테마를 끄면 돌아온다).
+     */
+    public boolean customThemeOn() { return sp.getBoolean(THEME_CUSTOM, false); }
+    /** 쓰고 있는 내 테마의 보관함 id (ThemeLibrary, 없으면 ""). */
+    public String customThemeId() { return sp.getString(THEME_CUSTOM_ID, ""); }
+    /** 쓰고 있는 내 테마. 쓰지 않으면 null. 없거나 잘못된 값은 기본값으로 읽는다. */
+    public CustomTheme customTheme() {
+        if (!customThemeOn()) return null;
+        // 설정 파일 전체를 복사하지 않고 값 이름마다 읽는다 (키보드가 자주 부른다). 타입이 다르면 없는 것으로 (기본값).
+        return CustomTheme.from(new CustomTheme.Source() {
+            @Override
+            public Integer intValue(String k) {
+                if (!sp.contains(k)) return null;
+                // SafePrefs는 타입이 다르면 기본값을 돌려준다: 저장되지 않는 값(색은 늘 불투명)을 기본값으로 주어 가려낸다.
+                int v = sp.getInt(k, Integer.MIN_VALUE);
+                return v == Integer.MIN_VALUE ? null : v;
+            }
+
+            @Override
+            public Boolean boolValue(String k) {
+                if (!sp.contains(k)) return null;
+                boolean a = sp.getBoolean(k, false), b = sp.getBoolean(k, true);
+                return a == b ? a : null;   // 기본값에 따라 달라지면 Boolean이 아니다
+            }
+        });
+    }
+    /** Neumorphism 모드. Nothing 모드나 내 테마가 켜져 있으면 쓰이지 않는다 (Metro가 켜져 있을 때는 부르는 쪽이 따로 거른다). */
+    public boolean neumorphism() { return sp.getBoolean(NEUMORPHISM, false) && !nothing() && !customThemeOn(); }
+    /** Metro UI 모드 (실험적). 켜져 있으면 Neumorphism·키 그림자·키 곡률은 쓰이지 않는다. 내 테마를 쓰면 꺼진 것으로 읽는다. */
+    public boolean metro() { return sp.getBoolean(METRO, false) && !customThemeOn(); }
     /** Metro UI에서 메인 화면의 메뉴를 Windows Phone 시작 화면처럼 타일로 보이는지 (Metro가 꺼져 있으면 쓰이지 않는다). */
     public boolean metroTiles() { return sp.getBoolean(METRO_TILES, false); }
     /**
      * Nothing 모드: 단색 바탕과 글자, Space Grotesk·Space Mono·Doto 글꼴, 점 행렬, 빨간 신호색 하나 (ui.Nothing).
      * 모드는 하나만 켜지지만, 예전 백업 등으로 함께 켜져 있으면 Metro가 먼저다. 켜져 있으면 Neumorphism·키 그림자는 쓰이지 않는다.
      */
-    public boolean nothing() { return sp.getBoolean(NOTHING, false) && !metro(); }
+    public boolean nothing() { return sp.getBoolean(NOTHING, false) && !metro() && !customThemeOn(); }
     public boolean suggestWords() { return sp.getBoolean(SUGGEST_WORDS, false); }
     /** 이모지 창을 열 때 커서 앞의 글에 맞는 이모지를 최근 탭 맨 위에 추천하는지. */
     public boolean emojiSuggest() { return sp.getBoolean(EMOJI_SUGGEST, true); }

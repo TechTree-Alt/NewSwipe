@@ -72,8 +72,6 @@ public final class Icons {
     public static final int TRANSLATE = 66;
     /** 이미지 검색 (사진 틀 안의 산과 해). */
     public static final int IMAGE_SEARCH = 67;
-    /** 프리셋 (겹쳐 놓인 세 겹: 프리셋에 묶이는 자판·키 동작·테마). */
-    public static final int MENU_PRESET = 68;
     /** 새로 고침 (시계 방향으로 돌아 오른쪽 위에서 끝나는 원호와 ㄱ자 화살촉). */
     public static final int REFRESH = 69;
     /** 키보드 사용자화 목록의 영역 아이콘: 도구 막대(버튼 셋이 든 긴 띠), 숫자 줄(123), 글자 키(ㄱ/A 키), 기능키(엔터 키). */
@@ -128,24 +126,6 @@ public final class Icons {
     }
 
     private static final RectF REFRESH_ARC = new RectF(4, 4, 20, 20);
-
-    /** 프리셋 아이콘: 납작한 마름모 한 겹과 그 아래 겹친 두 겹(꺾인 선). Metro는 모양을 따로 맞춰 그린다 (MetroIcons). */
-    private static void drawLayers(Canvas c, Paint p, Path path) {
-        path.reset();
-        path.moveTo(12, 3);
-        path.lineTo(21, 8);
-        path.lineTo(12, 13);
-        path.lineTo(3, 8);
-        path.close();
-        path.moveTo(3, 12);
-        path.lineTo(12, 17);
-        path.lineTo(21, 12);
-        path.moveTo(3, 16);
-        path.lineTo(12, 21);
-        path.lineTo(21, 16);
-        c.drawPath(path, p);
-        path.reset();
-    }
 
     /** 새로 고침 아이콘 (MetroIcons도 같은 모양: 선 끝·꺾인 곳만 Paint 설정대로 다르다). */
     static void drawRefresh(Canvas c, Paint p, Path path) {
@@ -624,9 +604,6 @@ public final class Icons {
                 path.moveTo(7.2f, 14.5f);
                 path.lineTo(16.8f, 14.5f);
                 c.drawPath(path, p);
-                break;
-            case MENU_PRESET:
-                drawLayers(c, p, path);
                 break;
             case REFRESH:
                 // 오른쪽(0도)에서 시계 방향으로 315도 돈 원호가 오른쪽 위로 이어지고, 그 끝에 ㄱ자 화살촉 (위에서 내려와 왼쪽으로 꺾인다).

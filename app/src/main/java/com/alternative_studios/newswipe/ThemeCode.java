@@ -8,25 +8,25 @@ import java.util.zip.Deflater;
 import java.util.zip.Inflater;
 
 /**
- * 프리셋을 한 줄 글자로 바꾸고 되돌린다: 메신저·메모·GitHub 이슈에 붙여 넣어 주고받을 수 있게.
+ * 테마 코드: 나누는 테마({@link SharedTheme})의 글을 한 줄 글자로 바꾸고 되돌린다. 메신저·메모·GitHub 이슈에 붙여 넣어 주고받을 수 있게.
  *
- * <p>형식: {@link #PREFIX} 다음에 프리셋 JSON(UTF-8)을 zlib으로 압축해 URL-safe Base64(채움 문자 없이)로 쓴 것.
- * 예: {@code NewSwipe-Preset:eJyrVkrOz...}. 읽을 때는 앞뒤에 다른 글이 있거나, 메신저가 줄을 바꿔 넣거나 띄어 써도 된다.
- * GitHub의 프리셋 워크플로(tools/presets.py)도 같은 형식을 읽는다.
+ * <p>형식: {@link #PREFIX} 다음에 글(UTF-8)을 zlib으로 압축해 URL-safe Base64(채움 문자 없이)로 쓴 것.
+ * 예: {@code NewSwipe-Theme:eJyrVkrOz...}. 읽을 때는 앞뒤에 다른 글이 있거나, 메신저가 줄을 바꿔 넣거나 띄어 써도 된다.
+ * GitHub의 테마 갤러리 워크플로(tools/themes.py)도 같은 형식을 읽는다.
  *
  * <p>Android API를 쓰지 않아 순수 JUnit으로 시험한다.
  */
-final class PresetCode {
-    private PresetCode() {
+final class ThemeCode {
+    private ThemeCode() {
     }
 
-    static final String PREFIX = "NewSwipe-Preset:";
-    /** 풀었을 때 이보다 크면 읽지 않는다 (프리셋은 보통 몇 KB다). */
-    static final int MAX_JSON = 1 << 20;
+    static final String PREFIX = "NewSwipe-Theme:";
+    /** 풀었을 때 이보다 크면 읽지 않는다 (테마는 1KB도 되지 않는다). */
+    static final int MAX_TEXT = 64 << 10;
 
-    /** JSON을 한 줄 글자로. */
-    static String encode(String json) {
-        byte[] in = json.getBytes(StandardCharsets.UTF_8);
+    /** 글을 한 줄 글자로. */
+    static String encode(String text) {
+        byte[] in = text.getBytes(StandardCharsets.UTF_8);
         Deflater d = new Deflater(Deflater.BEST_COMPRESSION);
         try {
             d.setInput(in);
@@ -40,13 +40,13 @@ final class PresetCode {
         }
     }
 
-    /** 글에 프리셋 코드가 들어 있는지. */
+    /** 글에 테마 코드가 들어 있는지. */
     static boolean contains(String text) {
         return text != null && text.contains(PREFIX);
     }
 
     /**
-     * 글에서 프리셋 코드를 찾아 JSON으로 되돌린다. 코드가 없으면 null.
+     * 글에서 테마 코드를 찾아 원래 글로 되돌린다. 코드가 없으면 null.
      * 코드 안에 줄바꿈·띄어쓰기가 끼어 있어도 되고, 코드 뒤에 다른 글(다음 줄의 영어 낱말 등)이 이어져도 된다: 띄어 쓴 조각을 하나씩
      * 이어 붙여 보며 압축이 온전히 끝나는 데까지만 쓴다.
      *
@@ -77,8 +77,8 @@ final class PresetCode {
         StringBuilder b64 = new StringBuilder();
         for (String p : pieces) {
             b64.append(p);
-            String json = inflate(b64);
-            if (json != null) return json;
+            String out = inflate(b64);
+            if (out != null) return out;
         }
         throw new IllegalArgumentException(broken());
     }
@@ -104,7 +104,7 @@ final class PresetCode {
                 int n = inf.inflate(buf);
                 if (n == 0 && (inf.needsInput() || inf.needsDictionary())) return null;
                 out.write(buf, 0, n);
-                if (out.size() > MAX_JSON) throw new IllegalArgumentException(L.t("프리셋이 너무 큽니다", "The preset is too large"));
+                if (out.size() > MAX_TEXT) throw new IllegalArgumentException(L.t("테마 코드가 너무 큽니다", "The theme code is too large"));
             }
             return new String(out.toByteArray(), StandardCharsets.UTF_8);
         } catch (DataFormatException e) {
@@ -115,7 +115,7 @@ final class PresetCode {
     }
 
     private static String broken() {
-        return L.t("프리셋 코드가 손상되었습니다. 처음부터 끝까지 빠짐없이 복사했는지 확인해 주세요",
-                "The preset code is damaged. Make sure you copied all of it");
+        return L.t("테마 코드가 손상되었습니다. 처음부터 끝까지 빠짐없이 복사했는지 확인해 주세요",
+                "The theme code is damaged. Make sure you copied all of it");
     }
 }

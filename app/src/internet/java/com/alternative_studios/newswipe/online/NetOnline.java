@@ -252,21 +252,25 @@ public abstract class NetOnline implements Online {
         }
     }
 
-    // ---------------------------------------------------------------- 프리셋 갤러리
+    // ---------------------------------------------------------------- 테마 갤러리
 
     /** 갤러리 파일은 이보다 클 수 없다. */
     private static final long MAX_GALLERY = 8L * 1024 * 1024;
 
     /** 갤러리 파일을 인터넷 프로세스에서 앱 캐시의 임시 파일로 받아 읽는다. 임시 파일은 읽은 뒤 지운다. */
     @Override
-    public void getPresetGallery(Activity activity, Consumer<String> done) {
-        ProgressBox box = new ProgressBox(activity, L.t("프리셋 갤러리", "Preset gallery"),
-                L.t("GitHub에서 프리셋 목록을 받는 중입니다…", "Getting the preset list from GitHub…"));
+    public void getThemeGallery(Activity activity, Consumer<String> done) {
+        getGallery(activity, GitHub.THEME_GALLERY, L.t("테마 갤러리", "Theme gallery"),
+                L.t("GitHub에서 테마 목록을 받는 중입니다…", "Getting the theme list from GitHub…"), done);
+    }
+
+    private void getGallery(Activity activity, String url, String title, String message, Consumer<String> done) {
+        ProgressBox box = new ProgressBox(activity, title, message);
         Context app = activity.getApplicationContext();
         background(() -> {
             File tmp = new File(app.getCacheDir(), "gallery-" + System.nanoTime() + ".json");
             try {
-                githubFetch(app, GitHub.PRESET_GALLERY, -1, MAX_GALLERY, tmp, box);
+                githubFetch(app, url, -1, MAX_GALLERY, tmp, box);
                 String text;
                 try (InputStream in = new FileInputStream(tmp)) {
                     java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();

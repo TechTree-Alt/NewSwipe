@@ -106,7 +106,7 @@ public final class EditChip extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        float cy = getHeight() / 2f;
+        float cy = getHeight() / 2f - KeyFaceDrawable.lift(this);   // 키캡: 키 글자처럼 윗면 가운데로
         float textW = textPaint.measureText(label);
         boolean text = !iconOnly && rowFits();
         // 아이콘과 이름을 한 덩어리로 칩 가운데에 둔다. 이름이 들어가지 않으면 아이콘만 가운데에.

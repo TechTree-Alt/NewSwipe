@@ -40,16 +40,17 @@ final class SettingsWidgets {
         private final TextView value;
         private final ExpressiveSlider bar;
         private final int min, max, step;
-        private final String unit;
+        private final java.util.function.IntFunction<String> format;
 
-        Slider(View view, TextView value, ExpressiveSlider bar, int min, int max, int step, String unit) {
+        Slider(View view, TextView value, ExpressiveSlider bar, int min, int max, int step,
+               java.util.function.IntFunction<String> format) {
             this.view = view;
             this.value = value;
             this.bar = bar;
             this.min = min;
             this.max = max;
             this.step = step;
-            this.unit = unit;
+            this.format = format;
         }
 
         /** 사용자가 슬라이더에서 손을 뗄 때마다 부를 작업 (끄는 동안에는 부르지 않는다). */
@@ -60,7 +61,7 @@ final class SettingsWidgets {
         /** 사용자 입력 없이 값을 보여 준다 (콜백은 부르지 않는다). */
         void set(int v) {
             int c = Math.max(min, Math.min(max, v));
-            value.setText(c + unit);
+            value.setText(format.apply(c));
             bar.setProgress(Math.round((c - min) / (float) step));
         }
     }
@@ -432,6 +433,12 @@ final class SettingsWidgets {
      * @param onUserChange 사용자가 값을 바꿀 때마다 새 값으로 부른다
      */
     Slider slider(String label, int value, int min, int max, int step, String unit, IntConsumer onUserChange) {
+        return slider(label, value, min, max, step, v -> v + unit, onUserChange);
+    }
+
+    /** 값 글자를 format으로 쓰는 슬라이더 (예: 0.25dp 단위 값을 "1.25dp"로). */
+    Slider slider(String label, int value, int min, int max, int step, java.util.function.IntFunction<String> format,
+                  IntConsumer onUserChange) {
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 4));
@@ -448,7 +455,7 @@ final class SettingsWidgets {
         }
         mark(t, box);
         top.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView v = text(value + unit, 14, hint);
+        TextView v = text(format.apply(Math.max(min, Math.min(max, value))), 14, hint);
         if (Metro.on) {
             v.setTextColor(text);
             Metro.text(v, Metro.sp(Metro.FONT_NORMAL), Metro.regular(), 14);
@@ -464,11 +471,11 @@ final class SettingsWidgets {
         bar.setProgress(Math.round((Math.max(min, Math.min(max, value)) - min) / (float) step));
         bar.setOnChangeListener((progress, fromUser) -> {
             int val = min + progress * step;
-            v.setText(val + unit);
+            v.setText(format.apply(val));
             if (fromUser) onUserChange.accept(val);
         });
         box.addView(bar, matchWrap());
-        return new Slider(box, v, bar, min, max, step, unit);
+        return new Slider(box, v, bar, min, max, step, format);
     }
 
     /** 이름과 지금 값을 보여 주는 누를 수 있는 줄 (누르면 값을 고르는 창이 뜬다). */

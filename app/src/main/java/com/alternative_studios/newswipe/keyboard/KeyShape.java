@@ -1,0 +1,167 @@
+package com.alternative_studios.newswipe.keyboard;
+
+/**
+ * 키 형태: 둥근 사각형(곡률), 스쿼클, 알약, 잎새, 키캡. 내 테마({@link CustomTheme#shape})가 고르고, 다른 모드는 늘 둥근 사각형이다.
+ *
+ * <ul>
+ *   <li>스쿼클: 모서리가 원이 아니라 곡률이 서서히 변하는 곡선이라 같은 크기의 둥근 사각형보다 부드럽게 보인다.</li>
+ *   <li>잎새: 왼쪽 위·오른쪽 아래 모서리는 크게, 나머지 두 모서리는 작게 둥글린다.</li>
+ *   <li>키캡: 기계식 키보드의 키처럼 둥근 사각형 안에 조금 위로 올라온 윗면이 있다 (가장자리는 면보다 조금 짙게).</li>
+ * </ul>
+ *
+ * <p>여기는 모양의 셈만 한다 (Android API 없이, 순수 JUnit으로 시험한다). 그리기는 {@link KeyShapePath}가 한다.
+ * {@link #hintShift}는 키 모서리 근처에 그리는 작은 힌트 글자가 면 밖으로 나가면(곡률이 크거나 모서리가 큰 형태) 키 가운데 쪽으로
+ * 얼마나 옮겨야 다 들어오는지 센다.
+ *
+ * <p>값은 설정에 저장되므로 바꾸지 않는다 (2~4는 예전에 쓰던 형태로, 읽으면 둥근 사각형이 된다).
+ */
+public final class KeyShape {
+    private KeyShape() {
+    }
+
+    public static final int ROUNDED = 0, PILL = 1, SQUIRCLE = 5, LEAF = 6, KEYCAP = 7;
+    /** 편집 화면에 보이는 차례. */
+    public static final int[] ALL = {ROUNDED, SQUIRCLE, PILL, LEAF, KEYCAP};
+
+    public static boolean valid(int shape) {
+        for (int s : ALL) if (s == shape) return true;
+        return false;
+    }
+
+    /** 모서리 곡률을 쓰는 형태인지 (알약은 형태가 곡선을 정한다). */
+    public static boolean usesRadius(int shape) {
+        return valid(shape) && shape != PILL;
+    }
+
+    /** 둥근 사각형·키캡의 모서리 반지름: 알약은 짧은 변의 반, 그 밖에는 radius를 짧은 변의 반까지. */
+    public static float cornerRadius(int shape, float w, float h, float radius) {
+        float half = Math.min(w, h) / 2f;
+        return shape == PILL ? half : Math.max(0, Math.min(radius, half));
+    }
+
+    /** 스쿼클 모서리 곡선이 차지하는 길이: 곡률이 0이어도 스쿼클로 보이게 짧은 변의 20%부터. */
+    public static float squircleExtent(float w, float h, float radius) {
+        float m = Math.min(w, h);
+        return Math.min(Math.max(radius, m * 0.2f) * 1.8f, m / 2f);
+    }
+
+    /** 스쿼클 모서리의 베지어 조절점이 모서리 꼭짓점에서 떨어진 비율 (작을수록 모서리가 꽉 찬다). */
+    public static final float SQUIRCLE_HANDLE = 0.12f;
+
+    /** 잎새의 큰 모서리 (왼쪽 위·오른쪽 아래). */
+    public static float leafBig(float w, float h, float radius) {
+        float m = Math.min(w, h);
+        return Math.min(Math.max(radius * 2f, m * 0.36f), m / 2f);
+    }
+
+    /** 잎새의 작은 모서리 (오른쪽 위·왼쪽 아래). */
+    public static float leafSmall(float w, float h, float radius) {
+        return Math.max(0, Math.min(radius * 0.35f, Math.min(w, h) / 2f));
+    }
+
+    /**
+     * 키캡 윗면: 키 왼쪽 위 기준 {왼쪽, 위, 오른쪽, 아래} 안쪽 여백. 아래쪽 가장자리를 넓게 남겨 윗면이 올라와 보이게 한다.
+     */
+    public static float[] keycapInsets(float w, float h) {
+        float side = Math.min(w, h) * 0.075f;
+        return new float[]{side, side * 0.55f, side, side * 1.9f};
+    }
+
+    /** 눌린 키캡의 윗면 여백: 위아래가 같다 (올라와 있던 윗면이 내려앉는다). 글자는 키 가운데에 놓인다. */
+    public static float[] keycapPressedInsets(float w, float h) {
+        float[] in = keycapInsets(w, h);
+        float v = (in[1] + in[3]) / 2f;
+        return new float[]{in[0], v, in[2], v};
+    }
+
+    /**
+     * 키캡 가장자리 색이 면 색을 검정 쪽으로 섞는 비율: 밝은 면은 13%, 면이 어두울수록 더 짙게 (아주 어두운 면 36%).
+     * 다크 모드의 어두운 키는 조금만 짙게 하면 윗면과 가장자리가 구분되지 않는다.
+     */
+    public static float keycapRimAmount(int face) {
+        double l = CustomTheme.luminance(face | 0xFF000000);
+        if (l >= 0.4) return 0.13f;
+        return (float) (0.13 + (0.4 - l) / 0.4 * 0.23);
+    }
+
+    /** 키캡 윗면의 모서리 반지름: 바깥 곡률에서 여백만큼 줄이되 윗면이 너무 각지지 않게. */
+    public static float keycapTopRadius(float w, float h, float radius) {
+        float side = Math.min(w, h) * 0.075f;
+        return Math.max(Math.min(radius, Math.min(w, h) / 2f) - side, Math.min(radius, side));
+    }
+
+    /**
+     * 네 모서리를 원으로 볼 때의 반지름 {왼쪽 위, 오른쪽 위, 오른쪽 아래, 왼쪽 아래}: 점이 면 안에 드는지 셀 때 쓴다.
+     * 스쿼클은 같은 길이의 원보다 모서리를 더 채우므로 그에 맞는 원(길이의 60%)으로 어림한다.
+     */
+    static float[] cornerCircles(int shape, float w, float h, float radius) {
+        switch (shape) {
+            case SQUIRCLE: {
+                float r = squircleExtent(w, h, radius) * 0.6f;
+                return new float[]{r, r, r, r};
+            }
+            case LEAF: {
+                float big = leafBig(w, h, radius), small = leafSmall(w, h, radius);
+                return new float[]{big, small, big, small};
+            }
+            default: {
+                float r = cornerRadius(shape, w, h, radius);
+                return new float[]{r, r, r, r};
+            }
+        }
+    }
+
+    /**
+     * 점 (x, y)가 키 면 안에 드는지. 좌표는 키의 왼쪽 위가 (0, 0), 크기 w×h. margin만큼 안쪽이어야 든 것으로 본다.
+     * 키캡은 윗면 안에 들어야 한다 (글자는 윗면에 놓인다).
+     */
+    public static boolean inside(int shape, float w, float h, float radius, float x, float y, float margin) {
+        if (w <= 0 || h <= 0) return false;
+        if (shape == KEYCAP) {
+            float[] in = keycapInsets(w, h);
+            float tw = w - in[0] - in[2], th = h - in[1] - in[3];
+            float r = keycapTopRadius(w, h, radius);
+            return insideCorners(tw, th, new float[]{r, r, r, r}, x - in[0], y - in[1], margin);
+        }
+        return insideCorners(w, h, cornerCircles(shape, w, h, radius), x, y, margin);
+    }
+
+    /** 모서리마다 반지름이 다른 둥근 사각형 안 ({왼쪽 위, 오른쪽 위, 오른쪽 아래, 왼쪽 아래}). */
+    private static boolean insideCorners(float w, float h, float[] rr, float x, float y, float margin) {
+        if (w <= 0 || h <= 0) return false;
+        if (x < margin || y < margin || x > w - margin || y > h - margin) return false;
+        boolean left = x < w / 2f, top = y < h / 2f;
+        float r = Math.min(rr[top ? (left ? 0 : 1) : (left ? 3 : 2)], Math.min(w, h) / 2f);
+        if (r <= margin) return true;   // 곧은 변은 위에서 이미 확인했다
+        float cx = left ? r : w - r, cy = top ? r : h - r;
+        boolean inCorner = (left ? x < cx : x > cx) && (top ? y < cy : y > cy);
+        if (!inCorner) return true;
+        float dx = x - cx, dy = y - cy, lim = r - margin;
+        return dx * dx + dy * dy <= lim * lim;
+    }
+
+    /**
+     * 힌트 글자 상자(키 왼쪽 위 기준 좌표 left·top·right·bottom)가 면 안에 다 들어오게 키 가운데 쪽으로 옮길 비율 (0~maxShift).
+     * 상자를 (towardX, towardY) × 비율만큼 옮긴다 (보통 힌트 자리에서 키 가운데까지의 거리). 이미 다 들어오면 0, maxShift까지 옮겨도
+     * 안 되면 maxShift.
+     */
+    public static float hintShift(int shape, float w, float h, float radius, float left, float top, float right, float bottom,
+                                  float towardX, float towardY, float margin, float maxShift) {
+        if (boxInside(shape, w, h, radius, left, top, right, bottom, margin)) return 0f;
+        float dx = towardX * maxShift, dy = towardY * maxShift;
+        if (!boxInside(shape, w, h, radius, left + dx, top + dy, right + dx, bottom + dy, margin)) return maxShift;
+        float lo = 0f, hi = maxShift;
+        for (int i = 0; i < 12; i++) {
+            float mid = (lo + hi) / 2f;
+            float mx = towardX * mid, my = towardY * mid;
+            if (boxInside(shape, w, h, radius, left + mx, top + my, right + mx, bottom + my, margin)) hi = mid;
+            else lo = mid;
+        }
+        return hi;
+    }
+
+    private static boolean boxInside(int shape, float w, float h, float radius, float l, float t, float r, float b, float m) {
+        return inside(shape, w, h, radius, l, t, m) && inside(shape, w, h, radius, r, t, m)
+                && inside(shape, w, h, radius, l, b, m) && inside(shape, w, h, radius, r, b, m);
+    }
+}

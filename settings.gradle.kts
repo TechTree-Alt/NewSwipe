@@ -7,7 +7,8 @@ pluginManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
-        // Android Gradle 플러그인이 딸려 받는 라이브러리(kotlin, jaxb 등)도 Maven Central의 IP별 한도(429)를 피해 Google 미러에서 먼저 찾는다.
+        // 빌드 플러그인이 딸려 받는 라이브러리(guava, kotlin-reflect 등)도 Maven Central 대신 Google 미러에서 먼저 찾는다
+        // (Maven Central의 IP별 한도 429를 피한다). 미러에 없을 때만 Maven Central로 간다.
         maven("https://maven-central.storage-download.googleapis.com/maven2") { name = "MavenCentralGoogleMirrorPlugins" }
         mavenCentral()
         gradlePluginPortal()

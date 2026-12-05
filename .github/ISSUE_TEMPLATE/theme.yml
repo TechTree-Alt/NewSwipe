@@ -1,0 +1,36 @@
+name: 테마 올리기 (Share a theme)
+description: 내가 만든 NewSwipe 키보드 테마를 앱의 테마 갤러리에 올립니다. Share your NewSwipe keyboard theme in the in-app theme gallery.
+title: "[테마] "
+labels: ["테마 제출(Theme submission)"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        NewSwipe의 **테마 › 테마 사용자화 › 내 테마 갤러리에 올리기**로 열면 아래 칸에 테마 코드가 채워져 있습니다. 비어 있으면 앱이 복사해 둔 코드를 붙여 넣어 주세요.
+        제출하면 봇이 코드를 확인해 댓글로 알려 줍니다. 관리자가 확인하면 앱의 테마 갤러리에 실립니다.
+        갤러리에는 코드에 담긴 이름·만든 사람·설명·만든 날과, 이 이슈를 연 GitHub 아이디가 보입니다.
+
+        If you opened this from **Theme › Customize themes › Share my theme in the gallery** in NewSwipe, the theme code below is already filled in. If it's empty, paste the code the app copied for you.
+        A bot checks the code and replies. Once a maintainer approves it, it appears in the in-app theme gallery with the name, author, description and date from the code, and your GitHub username.
+  - type: textarea
+    id: code
+    attributes:
+      label: 테마 코드 (Theme code)
+      description: "`NewSwipe-Theme:`로 시작하는 글 전체 (The whole text starting with `NewSwipe-Theme:`)"
+      placeholder: "NewSwipe-Theme:eJ..."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: note
+    attributes:
+      label: 관리자에게 남길 말 (Notes for maintainers, optional)
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 확인 (Confirm)
+      options:
+        - label: 이 테마가 갤러리에 공개되어 누구나 받아 쓸 수 있는 데 동의합니다. (I agree that anyone can download and use this theme from the gallery.)
+          required: true

@@ -109,21 +109,6 @@ public final class AppTheme {
     }
 
     /**
-     * 설정 보기 prefs대로라면 키보드가 쓸 색 (프리셋 미리보기: 아직 적용하지 않은 설정의 키보드). 지금 앱의 모드·색과 상관없고,
-     * 앱 전체의 Metro·Nothing·Neumorphism 상태(Metro.set 등)도 바꾸지 않는다. 사용자가 만드는 테마를 더하면 그 색도 여기서 읽어
-     * {@link #of}와 같은 결과를 내게 한다.
-     */
-    public static com.alternative_studios.newswipe.keyboard.KeyboardTheme keyboardThemeFor(Context context, Prefs prefs) {
-        boolean dark = isDark(context, prefs);
-        boolean metro = prefs.metro();
-        int key = keyAccent(context, prefs, dark);
-        int onKey = onAccent(context, prefs, dark, key);
-        if (metro) onKey = metroInk(key, onKey);
-        return com.alternative_studios.newswipe.keyboard.KeyboardTheme.preview(dark, key, onKey, prefs.neumorphism(), metro,
-                prefs.nothing());
-    }
-
-    /**
      * Nothing 모드면 이 화면의 테마에 Nothing 글꼴(Space Grotesk)을 덧입힌다. 화면을 만들기 전(onCreate에서 setContentView 앞)에
      * 부른다. 모드를 바꾸면 화면을 다시 만들므로(recreate) 새 테마에서 다시 정해진다.
      */
@@ -373,7 +358,7 @@ public final class AppTheme {
     public static String signature(Context context) {
         Prefs p = new Prefs(context);
         return p.themeMode() + "/" + p.accentMode() + "/" + p.accentColor() + "/" + p.metro() + "/" + p.neumorphism()
-                + "/" + p.nothing()
+                + "/" + p.nothing() + "/" + p.customThemeOn()
                 + "/" + L.ko();   // 앱 언어가 바뀌어도 뒤에 쌓인 화면을 다시 그린다
     }
 
