@@ -33,11 +33,9 @@ final class GitHub {
     static final String PAGE = "https://github.com/" + REPO;
     private static final String API = "https://api.github.com/repos/" + REPO;
     /**
-     * 프리셋 갤러리: presets 브랜치의 gallery.json (승인된 프리셋 제출 이슈를 .github/workflows/presets.yml이 모아 둔다).
+     * 테마 갤러리: themes 브랜치의 themes.json (승인된 테마 제출 이슈를 .github/workflows/themes.yml이 모아 둔다).
      * raw.githubusercontent.com은 API가 아니라 시간당 요청 한도가 없다.
      */
-    static final String PRESET_GALLERY = "https://raw.githubusercontent.com/" + REPO + "/presets/gallery.json";
-    /** 테마 갤러리: themes 브랜치의 themes.json (승인된 테마 제출 이슈를 .github/workflows/themes.yml이 모아 둔다). */
     static final String THEME_GALLERY = "https://raw.githubusercontent.com/" + REPO + "/themes/themes.json";
     private static final int CONNECT_TIMEOUT_MS = 15_000, READ_TIMEOUT_MS = 30_000;
     /** API 응답(릴리스 목록)의 최대 크기. 설명이 긴 릴리스가 많아도 이만큼이면 충분하다. */

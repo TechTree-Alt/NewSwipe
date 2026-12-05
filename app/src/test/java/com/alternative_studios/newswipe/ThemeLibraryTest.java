@@ -16,13 +16,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 내 테마 보관함: 더하기·고치기·지우기·복제, 적용과 끄기, 저장 형식, 이름, 프리셋으로 주고받기. */
+/** 내 테마 보관함: 더하기·고치기·지우기·복제, 적용과 끄기, 저장 형식(다크 모드 색까지), 이름. */
 public class ThemeLibraryTest {
     private MapPrefs sp;
     private ThemeLibrary lib;
 
     private static final CustomTheme PINK = CustomTheme.DEFAULT.harmonized(0xFFE91E63, false).withBorder(2);
-    private static final CustomTheme NIGHT = CustomTheme.DEFAULT.harmonized(0xFF2F62E8, true).withKeyAlpha(40);
+    private static final CustomTheme NIGHT = CustomTheme.DEFAULT.harmonized(0xFF2F62E8, true).withFilled(false).withBorder(1)
+            .withDarkColor(CustomTheme.SLOT_BACKGROUND, 0xFF000000);
 
     @Before
     public void setUp() {
@@ -45,8 +46,8 @@ public class ThemeLibraryTest {
         assertNull(lib.get("nope"));
         assertNull(lib.get(null));
         assertNull(lib.get(""));
-        // 보관함의 값은 프리셋에 담기지 않는다
-        for (String k : sp.getAll().keySet()) assertNull(k, PresetParts.partOf(k));
+        // 보관함의 값은 쓰고 있는 테마의 값(theme_c_)과 섞이지 않는다
+        for (String k : sp.getAll().keySet()) assertFalse(k, CustomTheme.isKey(k));
     }
 
     @Test
@@ -149,8 +150,9 @@ public class ThemeLibraryTest {
     @Test
     public void adoptActive() {
         assertNull("내 테마를 쓰지 않으면 더하지 않는다", lib.adoptActive("가져온 테마"));
-        // 프리셋·백업으로 테마 값만 들어왔다
-        Map<String, Object> values = ThemeLibrary.presetValues(PINK);
+        // 백업으로 테마 값만 들어왔다
+        Map<String, Object> values = new HashMap<>(PINK.toValues());
+        values.put(Prefs.THEME_CUSTOM, true);
         SharedEditor.putAll(sp, values);
         ThemeLibrary.Entry e = lib.adoptActive("가져온 테마");
         assertNotNull(e);
@@ -181,17 +183,6 @@ public class ThemeLibraryTest {
         assertTrue(lib.copyName(ThemeLibrary.cleanName(longName)).length() <= ThemeLibrary.MAX_NAME);
         assertFalse(ThemeLibrary.cleanName("   ").isEmpty());
         assertEquals("a b", ThemeLibrary.cleanName(" a\n\tb "));
-    }
-
-    @Test
-    public void presetValuesAreThemePart() {
-        Map<String, Object> v = ThemeLibrary.presetValues(NIGHT);
-        for (String k : v.keySet()) assertEquals(k, PresetParts.THEME, PresetParts.partOf(k));
-        assertEquals(NIGHT, ThemeLibrary.themeOf(v));
-        // 내 테마를 켜지 않은 테마 부분은 내 테마가 아니다
-        Map<String, Object> plain = new HashMap<>();
-        plain.put(Prefs.THEME_MODE, Prefs.THEME_DARK);
-        assertNull(ThemeLibrary.themeOf(plain));
     }
 
     /** 값 묶음을 설정에 쓴다 (Integer·Boolean). */

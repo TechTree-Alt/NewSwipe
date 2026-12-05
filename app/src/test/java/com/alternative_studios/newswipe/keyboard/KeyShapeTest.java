@@ -2,18 +2,26 @@ package com.alternative_studios.newswipe.keyboard;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** 키 형태의 셈: 안에 드는지, 다각형 꼭짓점, 모서리 쪽 힌트를 옮길 만큼. */
+/** 키 형태의 셈: 안에 드는지, 모서리 크기, 키캡 윗면, 모서리 쪽 힌트를 옮길 만큼. */
 public class KeyShapeTest {
     private static final float W = 100, H = 140;
 
     @Test
     public void centerIsAlwaysInside() {
         for (int s : KeyShape.ALL) assertTrue("shape " + s, KeyShape.inside(s, W, H, 20, W / 2, H / 2, 2));
+    }
+
+    @Test
+    public void validShapes() {
+        for (int s : KeyShape.ALL) assertTrue(KeyShape.valid(s));
+        // 예전 형태(타원·사다리꼴·육각형)는 더 쓰지 않는다
+        for (int s = 2; s <= 4; s++) assertFalse(KeyShape.valid(s));
+        assertFalse(KeyShape.valid(-1));
+        assertFalse(KeyShape.valid(99));
     }
 
     @Test
@@ -27,33 +35,31 @@ public class KeyShapeTest {
         // 알약: 짧은 변의 반이 곡률 (곡률 값은 무시)
         assertFalse(KeyShape.inside(KeyShape.PILL, W, H, 0, 10, 10, 1));
         assertTrue(KeyShape.inside(KeyShape.PILL, W, H, 0, 2, H / 2, 1));
-        // 타원
-        assertFalse(KeyShape.inside(KeyShape.OVAL, W, H, 0, 12, 12, 1));
-        assertTrue(KeyShape.inside(KeyShape.OVAL, W, H, 0, W / 2, 3, 1));
-        // 사다리꼴: 윗변 양끝이 깎이고 아랫변 양끝은 남는다
-        assertFalse(KeyShape.inside(KeyShape.TRAPEZOID, W, H, 0, 3, 3, 1));
-        assertTrue(KeyShape.inside(KeyShape.TRAPEZOID, W, H, 0, 3, H - 3, 1));
-        assertFalse(KeyShape.inside(KeyShape.TRAPEZOID, W, H, 0, W - 3, 3, 1));
-        // 육각형: 왼쪽·오른쪽 가운데는 꼭짓점, 네 귀퉁이는 밖
-        assertTrue(KeyShape.inside(KeyShape.HEXAGON, W, H, 0, 4, H / 2, 1));
-        assertFalse(KeyShape.inside(KeyShape.HEXAGON, W, H, 0, 3, 3, 1));
-        assertFalse(KeyShape.inside(KeyShape.HEXAGON, W, H, 0, W - 3, H - 3, 1));
+        // 스쿼클: 곡률이 0이어도 모서리가 둥글다
+        assertFalse(KeyShape.inside(KeyShape.SQUIRCLE, W, H, 0, 3, 3, 1));
+        assertTrue(KeyShape.inside(KeyShape.SQUIRCLE, W, H, 0, 3, H / 2, 1));
+        // 잎새: 왼쪽 위·오른쪽 아래는 크게, 오른쪽 위·왼쪽 아래는 작게 둥글다
+        assertFalse(KeyShape.inside(KeyShape.LEAF, W, H, 8, 8, 8, 1));
+        assertFalse(KeyShape.inside(KeyShape.LEAF, W, H, 8, W - 8, H - 8, 1));
+        assertTrue(KeyShape.inside(KeyShape.LEAF, W, H, 8, W - 8, 8, 1));
+        assertTrue(KeyShape.inside(KeyShape.LEAF, W, H, 8, 8, H - 8, 1));
+        assertTrue(KeyShape.leafBig(W, H, 8) > KeyShape.leafSmall(W, H, 8));
+        // 키캡: 글자는 윗면 안에 놓인다 (아래 가장자리는 윗면 밖)
+        assertFalse(KeyShape.inside(KeyShape.KEYCAP, W, H, 6, W / 2, H - 4, 1));
+        assertTrue(KeyShape.inside(KeyShape.ROUNDED, W, H, 6, W / 2, H - 4, 1));
         assertFalse(KeyShape.inside(KeyShape.ROUNDED, 0, H, 0, 0, 0, 0));
     }
 
     @Test
-    public void polygons() {
-        assertNull(KeyShape.polygon(KeyShape.ROUNDED, 0, 0, W, H));
-        assertNull(KeyShape.polygon(KeyShape.PILL, 0, 0, W, H));
-        assertNull(KeyShape.polygon(KeyShape.OVAL, 0, 0, W, H));
-        float[] trap = KeyShape.polygon(KeyShape.TRAPEZOID, 10, 20, 10 + W, 20 + H);
-        assertEquals(8, trap.length);
-        assertTrue("윗변이 아랫변보다 좁다", trap[2] - trap[0] < trap[4] - trap[6]);
-        float[] hex = KeyShape.polygon(KeyShape.HEXAGON, 0, 0, W, H);
-        assertEquals(12, hex.length);
-        // 넓은 키(스페이스바)도 높이에 맞춰 조금만 깎는다
-        float[] wide = KeyShape.polygon(KeyShape.TRAPEZOID, 0, 0, 600, H);
-        assertTrue(wide[0] <= H * 0.2f);
+    public void keycapTop() {
+        float[] in = KeyShape.keycapInsets(W, H);
+        assertEquals(4, in.length);
+        assertEquals(in[0], in[2], 0f);
+        assertTrue("아래 가장자리가 위보다 넓다 (윗면이 올라와 보인다)", in[3] > in[1]);
+        // 넓은 키(스페이스바)도 높이에 맞춰 같은 만큼 남긴다
+        assertEquals(in[1], KeyShape.keycapInsets(600, H)[1] * (Math.min(W, H) / Math.min(600, H)), 0.001f);
+        assertTrue(KeyShape.keycapTopRadius(W, H, 20) < 20);
+        assertTrue(KeyShape.keycapTopRadius(W, H, 0) >= 0);
     }
 
     @Test
@@ -68,24 +74,24 @@ public class KeyShapeTest {
         assertTrue("옮기면 다 들어온다", KeyShape.inside(KeyShape.ROUNDED, W, H, 40, r + dx, t + dy, 1));
         float small = KeyShape.hintShift(KeyShape.ROUNDED, W, H, 20, l, t, r, b, tx, ty, 1, 0.6f);
         assertTrue("곡률이 클수록 더 옮긴다", small < big);
-        assertTrue(KeyShape.hintShift(KeyShape.TRAPEZOID, W, H, 0, l, t, r, b, tx, ty, 1, 0.6f) > 0);
-        assertTrue(KeyShape.hintShift(KeyShape.OVAL, W, H, 0, l, t, r, b, tx, ty, 1, 0.6f) > 0);
-        // 가운데 줄의 힌트(육각형 꼭짓점 쪽)는 그대로 들어간다
-        float ml = W - 30, mr = W - 20, mt = H / 2 - 6, mb = H / 2 + 6;
-        assertEquals(0f, KeyShape.hintShift(KeyShape.HEXAGON, W, H, 0, ml, mt, mr, mb, -20, 0, 1, 0.6f), 0f);
+        assertTrue(KeyShape.hintShift(KeyShape.SQUIRCLE, W, H, 0, l, t, r, b, tx, ty, 1, 0.6f) > 0);
+        assertTrue(KeyShape.hintShift(KeyShape.KEYCAP, W, H, 0, l, t, r, b, tx, ty, 1, 0.6f) > 0);
+        // 잎새의 오른쪽 위는 작은 모서리라 곡률이 작으면 그대로
+        assertEquals(0f, KeyShape.hintShift(KeyShape.LEAF, W, H, 4, l, t, r, b, tx, ty, 1, 0.6f), 0f);
     }
 
     @Test
     public void radiusUse() {
         assertTrue(KeyShape.usesRadius(KeyShape.ROUNDED));
-        assertTrue(KeyShape.usesRadius(KeyShape.TRAPEZOID));
+        assertTrue(KeyShape.usesRadius(KeyShape.SQUIRCLE));
+        assertTrue(KeyShape.usesRadius(KeyShape.LEAF));
+        assertTrue(KeyShape.usesRadius(KeyShape.KEYCAP));
         assertFalse(KeyShape.usesRadius(KeyShape.PILL));
-        assertFalse(KeyShape.usesRadius(KeyShape.OVAL));
+        assertFalse(KeyShape.usesRadius(3));
         assertEquals(50f, KeyShape.cornerRadius(KeyShape.PILL, W, H, 3), 0f);
         assertEquals(50f, KeyShape.cornerRadius(KeyShape.ROUNDED, W, H, 99), 0f);
         assertEquals(7f, KeyShape.cornerRadius(KeyShape.ROUNDED, W, H, 7), 0f);
-        // 다각형은 곡률이 커도 형태가 남게 짧은 변의 15%까지만 둥글린다
-        assertEquals(15f, KeyShape.polygonRadius(W, H, 99), 0.001f);
-        assertEquals(7f, KeyShape.polygonRadius(W, H, 7), 0f);
+        assertTrue(KeyShape.squircleExtent(W, H, 0) > 0);
+        assertTrue(KeyShape.squircleExtent(W, H, 99) <= 50f);
     }
 }

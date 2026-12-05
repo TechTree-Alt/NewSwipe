@@ -71,16 +71,9 @@ public interface Online {
     ImageSearch imageSearch(Context context);
 
     /**
-     * 프리셋 갤러리를 GitHub에서 받아 그 내용(JSON 글, {@link Preset#parseGallery}로 읽는다)을 done에 넘긴다. 받는 동안 진행 창을 보인다.
-     * 갤러리는 저장소의 presets 브랜치에 있는 gallery.json이다 (프리셋 제출 이슈를 관리자가 승인하면 워크플로가 더한다).
-     * done은 UI 스레드에서 불린다. 연결이 실패했거나 사용자가 취소하면 done은 불리지 않고 직접 알린다.
-     */
-    void getPresetGallery(Activity activity, Consumer<String> done);
-
-    /**
-     * 테마 갤러리를 GitHub에서 받아 그 내용(JSON 글, 프리셋 갤러리와 같은 꼴: {@link Preset#parseGallery})을 done에 넘긴다.
+     * 테마 갤러리를 GitHub에서 받아 그 내용(JSON 글, {@link SharedTheme#parseGallery}로 읽는다)을 done에 넘긴다. 받는 동안 진행 창을 보인다.
      * 갤러리는 저장소의 themes 브랜치에 있는 themes.json이다 (테마 제출 이슈를 관리자가 승인하면 워크플로가 더한다).
-     * {@link #getPresetGallery}처럼 진행 창을 보이고, 실패·취소하면 done은 불리지 않는다.
+     * done은 UI 스레드에서 불린다. 연결이 실패했거나 사용자가 취소하면 done은 불리지 않고 직접 알린다.
      */
     void getThemeGallery(Activity activity, Consumer<String> done);
 

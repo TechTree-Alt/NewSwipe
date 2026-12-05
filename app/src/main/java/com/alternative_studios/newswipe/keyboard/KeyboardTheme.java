@@ -84,11 +84,11 @@ public final class KeyboardTheme {
     public final int neuLightAccent, neuDarkAccent;
 
     /**
-     * 내 테마 ({@link CustomTheme})로 그리면 그 테마, 아니면 null. 내 테마는 기본 모드의 평평한 키 위에 키 배경 진하기·테두리·
+     * 내 테마 ({@link CustomTheme})로 그리면 그 테마, 아니면 null. 내 테마는 기본 모드의 평평한 키 위에 키 배경 채우기·형태·테두리·
      * 굵은 글자를 더해 그린다 (Neumorphism·Metro·Nothing은 늘 꺼져 있다).
      */
     public final CustomTheme custom;
-    /** 키 면의 알파 (0~255): 내 테마의 '키 배경 진하기'. 다른 모드는 늘 255. */
+    /** 키 면의 알파: 내 테마에서 키 배경을 칠하지 않으면 0, 그 밖에는 늘 255. */
     public final int faceAlpha;
     /** 키 테두리 두께 (dp, 0이면 없음): 내 테마만. */
     public final float borderDp;
@@ -243,13 +243,13 @@ public final class KeyboardTheme {
         bold = t.bold;
     }
 
-    /** 내 테마 t의 키보드 색 (미리보기·키보드). 캐시하지 않는다. */
+    /** 내 테마 t의 키보드 색 (미리보기·키보드). t는 그릴 모드의 색이어야 한다 ({@link CustomTheme#forMode}). 캐시하지 않는다. */
     public static KeyboardTheme custom(CustomTheme t) {
         return new KeyboardTheme(t);
     }
 
     /**
-     * 이 키보드 색으로 시작하는 내 테마 (새 테마를 '지금 키보드'에서 시작할 때, 내 테마가 아닌 프리셋의 테마를 가져올 때).
+     * 이 키보드 색으로 시작하는 내 테마 (새 테마를 '지금 키보드'에서 시작할 때).
      * 내 테마면 그 테마 그대로. Neumorphism의 그라데이션·Metro의 네모 키처럼 내 테마로 옮길 수 없는 모양은 가장 가까운 평평한 키로.
      *
      * @param radiusDp 키 곡률 (Metro는 0으로 둔다)
@@ -257,11 +257,11 @@ public final class KeyboardTheme {
      */
     public CustomTheme toCustom(int radiusDp, int shadow) {
         if (custom != null) return custom;
-        return new CustomTheme(background, key, functionKey, text, accent, CustomTheme.blend(key, text, 0.35f), 100, 0,
+        return new CustomTheme(background, key, functionKey, text, accent, CustomTheme.blend(key, text, 0.35f), true, 0,
                 metro ? 0 : radiusDp, neu || metro || nothing ? 0 : shadow, false);
     }
 
-    /** 키 면 색 c에 키 배경 진하기를 입힌 색 (기본은 그대로). */
+    /** 키 면 색 c (내 테마에서 키 배경을 칠하지 않으면 투명). */
     public int face(int c) {
         return faceAlpha >= 255 ? c : (c & 0x00FFFFFF) | (faceAlpha << 24);
     }
@@ -297,6 +297,7 @@ public final class KeyboardTheme {
         Prefs prefs = new Prefs(context);
         CustomTheme mine = prefs.customTheme();
         if (mine != null) {
+            mine = mine.forMode(t.dark);   // 내 테마도 라이트/다크 모드를 따른다 (모드마다 색이 따로 있다)
             if (cached == null || !mine.equals(cached.custom)) cached = new KeyboardTheme(mine);
             return cached;
         }

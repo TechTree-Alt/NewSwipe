@@ -16,8 +16,8 @@ body:
     id: code
     attributes:
       label: 테마 코드 (Theme code)
-      description: "`NewSwipe-Preset:`로 시작하는 글 전체 (The whole text starting with `NewSwipe-Preset:`)"
-      placeholder: "NewSwipe-Preset:eJ..."
+      description: "`NewSwipe-Theme:`로 시작하는 글 전체 (The whole text starting with `NewSwipe-Theme:`)"
+      placeholder: "NewSwipe-Theme:eJ..."
       render: text
     validations:
       required: true

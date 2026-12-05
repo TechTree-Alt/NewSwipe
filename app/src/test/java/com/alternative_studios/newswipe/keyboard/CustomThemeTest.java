@@ -13,21 +13,20 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-/** 내 테마의 값: 범위 맞추기, 설정 값으로 오가기, 색 코드, 키 모양 바꾸기, 색 하나로 맞추기, 추천 스타일. */
+/** 내 테마의 값: 범위 맞추기, 설정 값으로 오가기, 색 코드, 키 모양 바꾸기, 색 하나로 맞추기, 추천 스타일, 다크 모드 색. */
 public class CustomThemeTest {
 
     @Test
     public void valuesAreClampedAndColorsOpaque() {
-        CustomTheme t = new CustomTheme(0x00112233, 0x80FFFFFF, 0, 0, 0, 0, 150, 9, -3, 5, false);
+        CustomTheme t = new CustomTheme(0x00112233, 0x80FFFFFF, 0, 0, 0, 0, true, 9, -3, 5, false);
         assertEquals(0xFF112233, t.background);
         assertEquals(0xFFFFFFFF, t.key);
-        assertEquals(100, t.keyAlpha);
+        assertTrue(t.filled);
         assertEquals(CustomTheme.MAX_BORDER_Q, t.borderQ);
         assertEquals(CustomTheme.MAX_BORDER, t.borderDp(), 0f);
         assertEquals(0, t.radiusDp);
         // 그림자는 0(없음)이거나 최소값 이상
         assertTrue(t.shadow == 0 || t.shadow >= CustomTheme.MIN_SHADOW_ON);
-        assertEquals(0, CustomTheme.DEFAULT.withKeyAlpha(-10).keyAlpha);
         assertEquals(CustomTheme.MAX_RADIUS, CustomTheme.DEFAULT.withRadius(99).radiusDp);
         assertEquals(100, CustomTheme.DEFAULT.withShadow(500).shadow);
         assertEquals(0, CustomTheme.DEFAULT.withShadow(0).shadow);
@@ -40,7 +39,8 @@ public class CustomThemeTest {
             for (String k : v.keySet()) assertTrue(k, CustomTheme.isKey(k));
             assertEquals(s.en, s.theme, CustomTheme.fromValues(v));
         }
-        CustomTheme t = CustomTheme.DEFAULT.withColor(CustomTheme.SLOT_TEXT, 0xFF123456).withBold(true).withBorder(2).withKeyAlpha(35);
+        CustomTheme t = CustomTheme.DEFAULT.withColor(CustomTheme.SLOT_TEXT, 0xFF123456).withBold(true).withBorder(2).withFilled(false)
+                .withDarkColor(CustomTheme.SLOT_KEY, 0xFF223344);
         assertEquals(t, CustomTheme.fromValues(t.toValues()));
         assertEquals(t.hashCode(), CustomTheme.fromValues(t.toValues()).hashCode());
     }
@@ -130,27 +130,27 @@ public class CustomThemeTest {
 
         CustomTheme fb = t.withStyle(CustomTheme.STYLE_FILLED_BORDER);
         assertEquals(CustomTheme.STYLE_FILLED_BORDER, fb.style());
-        assertEquals(t.keyAlpha, fb.keyAlpha);
+        assertTrue(fb.filled);
         assertEquals(40, fb.shadow);
         assertTrue("테두리가 키·바탕에 묻히지 않는다", CustomTheme.contrast(fb.borderColor, fb.key) >= 1.3);
 
         CustomTheme outline = fb.withStyle(CustomTheme.STYLE_OUTLINE);
         assertEquals(CustomTheme.STYLE_OUTLINE, outline.style());
-        assertEquals(0, outline.keyAlpha);
+        assertFalse(outline.filled);
         assertEquals(fb.borderQ, outline.borderQ);
         assertEquals("배경이 없으면 그림자도 없다", 0, outline.shadow);
 
         CustomTheme text = outline.withStyle(CustomTheme.STYLE_TEXT_ONLY);
         assertEquals(CustomTheme.STYLE_TEXT_ONLY, text.style());
         assertEquals(0, text.borderQ);
-        assertEquals(0, text.keyAlpha);
+        assertFalse(text.filled);
 
         CustomTheme back = text.withStyle(CustomTheme.STYLE_FILLED);
         assertEquals(CustomTheme.STYLE_FILLED, back.style());
-        assertEquals(100, back.keyAlpha);
+        assertTrue(back.filled);
 
         // 이미 그 모양이면 세부 값을 지킨다
-        CustomTheme soft = t.withKeyAlpha(40).withBorder(3);
+        CustomTheme soft = t.withBorder(3);
         assertEquals(soft, soft.withStyle(CustomTheme.STYLE_FILLED_BORDER));
     }
 
@@ -187,7 +187,7 @@ public class CustomThemeTest {
 
     @Test
     public void derivedColors() {
-        CustomTheme glass = CustomTheme.DEFAULT.withKeyAlpha(0);
+        CustomTheme glass = CustomTheme.DEFAULT.withFilled(false);
         assertEquals(glass.background, glass.keyOnBackground());
         assertEquals(0, glass.faceAlpha());
         assertEquals(255, CustomTheme.DEFAULT.faceAlpha());
@@ -237,5 +237,82 @@ public class CustomThemeTest {
         assertEquals(KeyShape.ROUNDED, CustomTheme.DEFAULT.withShape(99).shape);
         assertEquals(KeyShape.ROUNDED, CustomTheme.DEFAULT.withShape(-1).shape);
         assertNotEquals(CustomTheme.DEFAULT, CustomTheme.DEFAULT.withShape(KeyShape.PILL));
+    }
+
+    @Test
+    public void oldKeyAlphaIsReadAsFill() {
+        // 예전 '키 배경 진하기' 0%는 배경 없는 키, 그 밖에는 칠한 키. 새 값이 있으면 새 값을 쓴다.
+        Map<String, Object> m = new HashMap<>();
+        m.put(CustomTheme.KEY_ALPHA_OLD, 0);
+        assertFalse(CustomTheme.fromValues(m).filled);
+        m.put(CustomTheme.KEY_ALPHA_OLD, 40);
+        assertTrue(CustomTheme.fromValues(m).filled);
+        m.put(CustomTheme.FILL, false);
+        assertFalse(CustomTheme.fromValues(m).filled);
+        assertFalse(CustomTheme.DEFAULT.toValues().containsKey(CustomTheme.KEY_ALPHA_OLD));
+        assertEquals(CustomTheme.DEFAULT.withFilled(false), CustomTheme.fromValues(CustomTheme.DEFAULT.withFilled(false).toValues()));
+    }
+
+    @Test
+    public void defaultDarkIsNewSwipeDark() {
+        CustomTheme d = CustomTheme.DEFAULT.forMode(true);
+        assertTrue(d.dark());
+        assertEquals(0xFF1B1C1F, d.background);
+        assertEquals(0xFF3A3B40, d.key);
+        assertEquals(0xFFECECEF, d.text);
+        assertFalse(CustomTheme.DEFAULT.hasDarkColors());
+        assertEquals(CustomTheme.DEFAULT, CustomTheme.DEFAULT.forMode(false));
+    }
+
+    @Test
+    public void darkColorsAreKeptSeparately() {
+        CustomTheme t = CustomTheme.DEFAULT.withDarkColor(CustomTheme.SLOT_ACCENT, 0xFFFF8800);
+        assertTrue(t.darkCustom(CustomTheme.SLOT_ACCENT));
+        assertFalse(t.darkCustom(CustomTheme.SLOT_KEY));
+        assertTrue(t.hasDarkColors());
+        assertEquals(0xFFFF8800, t.color(CustomTheme.SLOT_ACCENT, true));
+        assertEquals(CustomTheme.DEFAULT.accent, t.accent);   // 라이트 색은 그대로
+        assertEquals(0xFFFF8800, t.forMode(true).accent);
+        // 다크 색은 저장하고 다시 읽는다 (따로 고른 칸만 저장한다)
+        Map<String, Object> v = t.toValues();
+        assertEquals(0xFFFF8800, v.get(CustomTheme.DARK_PREFIX + "accent"));
+        assertEquals(1, v.keySet().stream().filter(k -> k.startsWith(CustomTheme.DARK_PREFIX)).count());
+        assertTrue(CustomTheme.isKey(CustomTheme.DARK_PREFIX + "accent"));
+        CustomTheme back = CustomTheme.fromValues(v);
+        assertEquals(t, back);
+        assertTrue(back.darkCustom(CustomTheme.SLOT_ACCENT));
+        assertNotEquals(CustomTheme.DEFAULT, t);
+        // 자동으로 되돌리기
+        assertEquals(CustomTheme.DEFAULT, t.withDarkAuto());
+        assertFalse(t.withDarkAuto().hasDarkColors());
+        // withColor(slot, c, dark)
+        assertEquals(t, CustomTheme.DEFAULT.withColor(CustomTheme.SLOT_ACCENT, 0xFFFF8800, true));
+        assertEquals(CustomTheme.DEFAULT.withColor(CustomTheme.SLOT_ACCENT, 0xFFFF8800),
+                CustomTheme.DEFAULT.withColor(CustomTheme.SLOT_ACCENT, 0xFFFF8800, false));
+    }
+
+    @Test
+    public void autoDarkFollowsLightUnlessCustom() {
+        CustomTheme t = CustomTheme.DEFAULT.withDarkColor(CustomTheme.SLOT_KEY, 0xFF102030);
+        CustomTheme changed = t.withColor(CustomTheme.SLOT_BACKGROUND, 0xFFFCE4EC).withColor(CustomTheme.SLOT_KEY, 0xFFFFF0F5);
+        assertNotEquals(t.color(CustomTheme.SLOT_BACKGROUND, true), changed.color(CustomTheme.SLOT_BACKGROUND, true));
+        assertEquals("따로 고른 다크 색은 라이트 색을 바꿔도 그대로", 0xFF102030, changed.color(CustomTheme.SLOT_KEY, true));
+        // 모양을 바꿔도 다크 색은 남는다
+        assertEquals(0xFF102030, changed.withRadius(3).withShape(KeyShape.LEAF).withFilled(false).color(CustomTheme.SLOT_KEY, true));
+    }
+
+    @Test
+    public void autoDarkIsDarkAndReadable() {
+        for (CustomTheme.Starter s : CustomTheme.starters()) {
+            CustomTheme d = s.theme.forMode(true);
+            assertTrue(s.en, d.dark());
+            assertTrue(s.en + " " + s.theme.textContrast(true), s.theme.textContrast(true) >= 3.0);
+            if (s.theme.dark()) assertEquals("이미 어두운 테마는 그대로", s.theme.palette(false)[0], d.background);
+        }
+        for (int base : new int[]{0xFFE91E63, 0xFF2F62E8, 0xFF00897B, 0xFFFBC02D, 0xFFFFFFFF}) {
+            CustomTheme light = CustomTheme.DEFAULT.harmonized(base, false);
+            assertTrue(CustomTheme.hex(base), light.forMode(true).dark());
+            assertTrue(CustomTheme.hex(base), light.textContrast(true) >= 4.5);
+        }
     }
 }

@@ -14,7 +14,8 @@ import com.alternative_studios.newswipe.keyboard.KeyShapePath;
 
 /**
  * 내 테마({@link CustomTheme})의 작은 키보드 그림: 바탕 위에 글자 키 세 줄과 맨 아래 줄(기능키·스페이스바·강조색 엔터)을 그 테마의
- * 색·키 배경 진하기·테두리·곡률·그림자·굵은 글자로 줄여 그린다. 보관함 카드, 추천 스타일, 테마 모드 줄, 가져오기 확인 창이 쓴다.
+ * 색·키 배경·형태·테두리·곡률·그림자·굵은 글자로 줄여 그린다. 보관함 카드, 추천 스타일, 테마 모드 줄, 가져오기 확인 창이 쓴다.
+ * 색은 앱의 라이트/다크 모드 쪽이다 (편집 화면은 {@link #setDark}로 편집 중인 모드를 고른다).
  *
  * <p>진짜 키보드 뷰를 여러 장 만들지 않고 캔버스로 바로 그려 목록이 가볍다. 그릴 때 객체를 새로 만들지 않는다.
  */
@@ -23,6 +24,9 @@ public final class ThemeArt extends View {
     private static final float REAL_KEY_DP = 46f;
 
     private CustomTheme theme = CustomTheme.DEFAULT;
+    /** 그릴 모드의 색 (theme.forMode(dark)). */
+    private CustomTheme shown = CustomTheme.DEFAULT;
+    private boolean dark;
     private String letters = "";
     private boolean selected;
     private int ringColor;
@@ -43,6 +47,15 @@ public final class ThemeArt extends View {
         line.setStrokeJoin(Paint.Join.ROUND);
         text.setTextAlign(Paint.Align.CENTER);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);   // 담은 줄·카드가 이름을 읽어 준다
+        dark = com.alternative_studios.newswipe.AppTheme.isDark(c, new com.alternative_studios.newswipe.Prefs(c));
+    }
+
+    /** 라이트·다크 가운데 어느 모드의 색으로 그릴지 (처음에는 앱의 모드). */
+    public void setDark(boolean dark) {
+        if (this.dark == dark) return;
+        this.dark = dark;
+        shown = theme.forMode(dark);
+        invalidate();
     }
 
     /**
@@ -51,6 +64,7 @@ public final class ThemeArt extends View {
      */
     public void set(CustomTheme t, String letters, boolean selected, int ringColor) {
         this.theme = t;
+        this.shown = t.forMode(dark);
         this.letters = letters == null ? "" : letters;
         this.selected = selected;
         this.ringColor = ringColor;
@@ -65,7 +79,7 @@ public final class ThemeArt extends View {
     protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
-        CustomTheme t = theme;
+        CustomTheme t = shown;
         float ring = 3 * dp;   // 고른 테두리 자리 (고르지 않아도 비워 두어 크기가 같다)
         float corner = 12 * dp;
         float l = ring, top = ring, rt = w - ring, b = h - ring;
@@ -119,7 +133,7 @@ public final class ThemeArt extends View {
         float el = areaR + gap - fnW;
         key(c, el, y3, areaR, y3 + keyH, t.accent, alpha, radius, bw, scale, null);
         // 엔터 표시: 꺾인 화살표 (배경이 거의 없으면 강조색으로)
-        enterMark(c, (el + areaR) / 2f, y3 + keyH / 2f, Math.min(keyH, areaR - el) * 0.42f,
+        enterMark(c, (el + areaR) / 2f, y3 + keyH / 2f - keycapLift(t.shape, areaR - el, keyH), Math.min(keyH, areaR - el) * 0.42f,
                 alpha < 0x80 ? t.accent : t.onAccent());
         c.restore();
 
@@ -132,7 +146,7 @@ public final class ThemeArt extends View {
             float br = Math.max(7 * dp, Math.min(w, h) * 0.11f);
             float inset = ring + Math.max(corner * 0.3f, 2 * dp) + br;
             float bx = w - inset, by = inset;
-            fill.setColor(theme.background);   // 배지 둘레를 바탕색으로 띄운다
+            fill.setColor(t.background);   // 배지 둘레를 바탕색으로 띄운다
             c.drawCircle(bx, by, br + 1.5f * dp, fill);
             fill.setColor(ringColor);
             c.drawCircle(bx, by, br, fill);
@@ -146,43 +160,61 @@ public final class ThemeArt extends View {
     private void key(Canvas c, float l, float t, float rt, float b, int color, int alpha, float radius, float bw,
                      float scale, String label) {
         if (rt <= l || b <= t) return;
+        CustomTheme th = shown;
         float rr = Math.min(radius, Math.min(rt - l, b - t) / 2f);
-        int form = theme.shape;
-        if (theme.shadow > 0 && alpha > 0) {
-            int max = theme.dark() ? 190 : 130;
-            fill.setColor(Math.round(max * theme.shadow / 100f * 0.8f) << 24);
+        int form = th.shape;
+        if (th.shadow > 0 && alpha > 0) {
+            int max = th.dark() ? 190 : 130;
+            fill.setColor(Math.round(max * th.shadow / 100f * 0.8f) << 24);
             float dy = Math.max(0.6f * dp, 1.3f * dp * scale * 1.4f);
             face(c, form, l, t + dy, rt, b + dy, rr, fill);
-            if (alpha < 255) {
-                // 반투명한 면 아래로 그림자가 비치지 않게 바탕색을 먼저 깐다
-                fill.setColor(theme.background);
-                face(c, form, l, t, rt, b, rr, fill);
-            }
         }
         if (alpha > 0) {
-            fill.setColor((color & 0x00FFFFFF) | (alpha << 24));
+            int col = (color & 0x00FFFFFF) | (alpha << 24);
+            fill.setColor(form == KeyShape.KEYCAP ? KeyShapePath.keycapRim(col) : col);
             face(c, form, l, t, rt, b, rr, fill);
+            if (form == KeyShape.KEYCAP) {
+                fill.setColor(col);
+                shape.rewind();
+                KeyShapePath.addKeycapTop(shape, l, t, rt, b, rr);
+                c.drawPath(shape, fill);
+            }
         }
         if (bw > 0) {
             float in = bw / 2f;
             line.setStrokeWidth(bw);
-            line.setColor(theme.borderColor);
+            line.setColor(th.borderColor);
             face(c, form, l + in, t + in, rt - in, b - in, Math.max(0, rr - in), line);
+            if (form == KeyShape.KEYCAP && alpha == 0) {
+                // 배경 없는 키캡: 윗면도 선으로
+                line.setStrokeWidth(bw * 0.7f);
+                shape.rewind();
+                KeyShapePath.addKeycapTop(shape, l, t, rt, b, rr);
+                c.drawPath(shape, line);
+            }
         }
         if (label != null && b - t >= 12 * dp) {
             text.getFontMetrics(fm);
-            c.drawText(label, (l + rt) / 2f, (t + b) / 2f - (fm.ascent + fm.descent) / 2f, text);
+            float cy = (t + b) / 2f - keycapLift(form, rt - l, b - t);
+            c.drawText(label, (l + rt) / 2f, cy - (fm.ascent + fm.descent) / 2f, text);
         }
     }
 
     private void face(Canvas c, int form, float l, float t, float rt, float b, float rr, Paint p) {
-        if (form == KeyShape.ROUNDED) {
+        if (form == KeyShape.ROUNDED || form == KeyShape.KEYCAP) {
             c.drawRoundRect(l, t, rt, b, rr, rr, p);
             return;
         }
         shape.rewind();
         KeyShapePath.add(shape, form, l, t, rt, b, rr);
         c.drawPath(shape, p);
+    }
+
+    /** 키캡은 글자를 윗면 가운데로 (조금 위로) 올린다. */
+    static float keycapLift(int form, float w, float h) {
+        if (form != KeyShape.KEYCAP) return 0f;
+        float[] in = KeyShape.keycapInsets(w, h);
+        return (in[3] - in[1]) / 2f;
     }
 
     private void enterMark(Canvas c, float cx, float cy, float s, int color) {

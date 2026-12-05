@@ -42,17 +42,21 @@ import java.util.concurrent.TimeUnit;
 @Config(qualifiers = "ko-rKR-w411dp-h891dp-xxhdpi")
 public class CustomThemeScreenshotTest {
 
-    /** 추천 스타일 몇 개와 반투명 키로 그린 한글 자판을 위아래로 잇는다. */
+    /** 추천 스타일 몇 개와 여러 형태, 다크 모드로 그린 자판을 위아래로 잇는다. */
     @Test
     public void keyboards() throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         prepare();
         List<CustomTheme.Starter> s = CustomTheme.starters();
         CustomTheme[] themes = {s.get(1).theme, s.get(2).theme, s.get(3).theme, s.get(4).theme, s.get(5).theme,
-                s.get(9).theme.withKeyAlpha(40).withBorder(1).withShadow(60), s.get(10).theme, s.get(12).theme.withBold(true),
-                s.get(1).theme.withShape(KeyShape.PILL).withBorderQ(3), s.get(5).theme.withShape(KeyShape.OVAL),
-                s.get(2).theme.withShape(KeyShape.TRAPEZOID).withShadow(50), s.get(7).theme.withShape(KeyShape.HEXAGON).withBorderQ(5),
-                s.get(3).theme.withRadius(CustomTheme.MAX_RADIUS)};
+                s.get(9).theme.withFilled(false).withBorder(1).withShadow(60), s.get(10).theme, s.get(12).theme.withBold(true),
+                s.get(1).theme.withShape(KeyShape.PILL).withBorderQ(3), s.get(5).theme.withShape(KeyShape.SQUIRCLE),
+                s.get(2).theme.withShape(KeyShape.LEAF).withShadow(50), s.get(7).theme.withShape(KeyShape.KEYCAP).withShadow(40),
+                s.get(4).theme.withShape(KeyShape.KEYCAP).withFilled(false).withBorderQ(5),
+                s.get(3).theme.withRadius(CustomTheme.MAX_RADIUS),
+                // 다크 모드 (자동으로 맞춘 색)
+                CustomTheme.DEFAULT.forMode(true), s.get(5).theme.withShape(KeyShape.SQUIRCLE).forMode(true),
+                s.get(1).theme.withShape(KeyShape.KEYCAP).withBorderQ(2).forMode(true)};
         int width = context.getResources().getDisplayMetrics().widthPixels;
         Bitmap[] parts = new Bitmap[themes.length];
         int total = 0;
@@ -91,7 +95,7 @@ public class CustomThemeScreenshotTest {
         List<CustomTheme.Starter> s = CustomTheme.starters();
         lib.add("블랙 라인", s.get(2).theme);
         ThemeLibrary.Entry used = lib.add("내 벚꽃", s.get(5).theme.withBorder(1));
-        lib.add("밤바다 유리", s.get(9).theme.withKeyAlpha(40).withBorder(1));
+        lib.add("밤바다 유리", s.get(9).theme.withFilled(false).withBorder(1));
         lib.apply(used);
         Intent i = new Intent(context, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_SECTION, "theme");
         shoot(Robolectric.buildActivity(SettingsActivity.class, i).setup().get(), "custom_theme_screen", 2.4f);
@@ -106,18 +110,18 @@ public class CustomThemeScreenshotTest {
         List<CustomTheme.Starter> s = CustomTheme.starters();
         lib.add("블랙 라인", s.get(2).theme.withShape(KeyShape.PILL));
         ThemeLibrary.Entry used = lib.add("내 벚꽃", s.get(5).theme.withBorder(1));
-        lib.add("밤바다 유리", s.get(9).theme.withKeyAlpha(40).withBorder(1).withShape(KeyShape.HEXAGON));
+        lib.add("밤바다 유리", s.get(9).theme.withFilled(false).withBorder(1).withShape(KeyShape.KEYCAP));
         lib.apply(used);
         Intent i = new Intent(context, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_SECTION, SettingsActivity.MY_THEMES);
         shoot(Robolectric.buildActivity(SettingsActivity.class, i).setup().get(), "custom_my_themes", 1.6f);
     }
 
-    /** 편집 화면 (새 테마, 반투명 키). */
+    /** 편집 화면 (새 테마). */
     @Test
     public void editor() throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         prepare();
-        CustomTheme start = CustomTheme.starters().get(7).theme.withKeyAlpha(60).withBorder(1);
+        CustomTheme start = CustomTheme.starters().get(7).theme.withShape(KeyShape.SQUIRCLE).withBorder(1);
         Intent i = ThemeEditorActivity.newTheme(context, "내 테마 1", start);
         shoot(Robolectric.buildActivity(ThemeEditorActivity.class, i).setup().get(), "custom_editor", 3.2f);
     }

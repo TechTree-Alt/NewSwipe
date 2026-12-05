@@ -13,13 +13,11 @@ import java.util.Map;
 /**
  * 내 테마 보관함: 사용자가 만들거나 가져온 테마({@link CustomTheme})들과 이름.
  *
- * <p>설정 파일에 테마마다 한 값({@link #ENTRY_PREFIX} + id)과 차례({@link #IDS})로 저장한다. 그래서 설정 백업에 함께 담기고(값마다
- * 길이 한도 안), 프리셋에는 담기지 않는다 (이름이 "theme_"로 시작하지 않아 PresetParts의 어느 부분에도 들지 않는다: 프리셋을
- * 적용해도 보관함은 그대로다). 쓰고 있는 테마는 보관함과 따로 {@link Prefs#THEME_CUSTOM}·{@link CustomTheme#PREFIX} 값에 있어,
+ * <p>설정 파일에 테마마다 한 값({@link #ENTRY_PREFIX} + id)과 차례({@link #IDS})로 저장한다. 그래서 설정 백업에 함께 담긴다
+ * (값마다 길이 한도 안). 쓰고 있는 테마는 보관함과 따로 {@link Prefs#THEME_CUSTOM}·{@link CustomTheme#PREFIX} 값에 있어,
  * 키보드는 보관함을 읽지 않는다.
  *
- * <p>테마를 다른 사람과 주고받을 때는 프리셋 코드({@link PresetCode})를 쓴다: 테마 부분만 담은 프리셋이다 ({@link #exportPreset},
- * {@link #themeOf}).
+ * <p>테마를 다른 사람과 주고받을 때는 테마 코드({@link SharedTheme}, {@link ThemeCode})를 쓴다.
  *
  * <p>설정을 읽고 쓰는 SharedPreferences만 쓰므로 MapPrefs로 순수 JUnit에서 시험한다.
  */
@@ -170,7 +168,7 @@ final class ThemeLibrary {
     }
 
     /**
-     * 내 테마를 쓰고 있는데 보관함에 그 모양이 없으면(프리셋·백업으로 테마 값만 들어왔거나, 이어진 항목을 그 뒤에 고쳐 모양이 다를 때) 그
+     * 내 테마를 쓰고 있는데 보관함에 그 모양이 없으면(백업으로 테마 값만 들어왔거나, 이어진 항목을 그 뒤에 고쳐 모양이 다를 때) 그
      * 테마를 name으로 보관함에 더하고 쓰고 있는 테마로 잇는다. 더했으면 그 항목, 아니면 null.
      */
     Entry adoptActive(String name) {
@@ -279,30 +277,6 @@ final class ThemeLibrary {
             }
         }
         return b.toString();
-    }
-
-    // ---------------------------------------------------------------- 주고받기 (프리셋 코드)
-
-    /** 프리셋에 담을 값: 내 테마를 켜는 값과 테마의 값 (테마 부분만). */
-    static Map<String, Object> presetValues(CustomTheme t) {
-        Map<String, Object> m = new java.util.LinkedHashMap<>();
-        m.put(Prefs.THEME_CUSTOM, true);
-        m.putAll(t.toValues());
-        return m;
-    }
-
-    /** 테마를 내보낼 프리셋 (테마 부분만, 이름은 테마 이름). */
-    static Preset exportPreset(android.content.Context context, Entry e) {
-        return Preset.ofTheme(context, e.name, presetValues(e.theme));
-    }
-
-    /**
-     * 프리셋에 담긴 내 테마 (테마 부분의 값). 내 테마를 담지 않았으면 null: 그런 프리셋의 테마(기본·Metro 등 모드와 강조 색)는
-     * 부르는 쪽이 키보드 색으로 풀어 내 테마로 바꾼다.
-     */
-    static CustomTheme themeOf(Map<String, ?> presetSettings) {
-        if (!Boolean.TRUE.equals(presetSettings.get(Prefs.THEME_CUSTOM))) return null;
-        return CustomTheme.fromValues(presetSettings);
     }
 
     /** 보관함의 테마들의 이름 (가져올 때 이름이 겹치지 않게 하는 데 쓴다). */

@@ -1,12 +1,12 @@
 name: Theme gallery
 
-# 테마 갤러리 (앱의 '테마 › 테마 사용자화 › 테마 갤러리'). 프리셋 갤러리(presets.yml)와 같은 방식이다.
+# 테마 갤러리 (앱의 '테마 › 테마 사용자화 › 테마 갤러리').
 # 이슈 양식은 .github/ISSUE_TEMPLATE/theme.yml ('테마 제출(Theme submission)' 라벨이 붙는다).
 # - '테마 제출(Theme submission)' 라벨이 붙은 이슈가 열리거나 고쳐지면 코드를 검사해 결과를 댓글로 단다.
 # - 관리자가 이슈에 '테마(Themes)' 라벨을 달면 themes 브랜치의 themes.json에 싣고 이슈를 닫는다.
 #   '테마 내림(Theme removed)' 라벨을 달면 갤러리에서 뺀다. 실린 뒤 코드를 고쳤으면 '테마(Themes)'를 뗐다가 다시 달면 반영된다.
 # 라벨은 저장소의 쓰기·분류(triage) 권한이 있는 사람만 달 수 있다. 이슈 본문은 누구나 쓰는 글이므로 실행하지 않고
-# 파일로 넘겨 tools/presets.py가 읽기만 한다. 앱은 themes.json을 raw.githubusercontent.com에서 받는다.
+# 파일로 넘겨 tools/themes.py가 읽기만 한다. 앱은 themes.json을 raw.githubusercontent.com에서 받는다.
 
 on:
   issues:
@@ -25,7 +25,7 @@ jobs:
   check:
     if: >-
       (github.event.action == 'opened' || github.event.action == 'edited')
-      && contains(github.event.issue.body, 'NewSwipe-Preset:')
+      && contains(github.event.issue.body, 'NewSwipe-Theme:')
       && contains(github.event.issue.labels.*.name, '테마 제출(Theme submission)')
     runs-on: ubuntu-latest
     permissions:
@@ -40,7 +40,7 @@ jobs:
           BODY: ${{ github.event.issue.body }}
         run: |
           printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
-          python3 tools/presets.py check --kind theme "$RUNNER_TEMP/body.md" > "$RUNNER_TEMP/comment.md" || true
+          python3 tools/themes.py check "$RUNNER_TEMP/body.md" > "$RUNNER_TEMP/comment.md" || true
       - name: Comment
         env:
           GH_TOKEN: ${{ github.token }}
@@ -80,13 +80,13 @@ jobs:
           if [ "$LABEL" = "$APPROVED" ]; then
             printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
             # 코드가 없거나 잘못됐으면 싣지 않고 댓글로 알린다 (워크플로는 실패로 두지 않는다).
-            if ! python3 tools/presets.py publish --kind theme gallery "$RUNNER_TEMP/body.md" --issue "$NUMBER" --login "$LOGIN" --url "$URL" --created "$CREATED" 2> "$RUNNER_TEMP/error.txt"; then
+            if ! python3 tools/themes.py publish gallery "$RUNNER_TEMP/body.md" --issue "$NUMBER" --login "$LOGIN" --url "$URL" --created "$CREATED" 2> "$RUNNER_TEMP/error.txt"; then
               echo "PUBLISHED=invalid" >> "$GITHUB_ENV"
               exit 0
             fi
             echo "PUBLISHED=yes" >> "$GITHUB_ENV"
           else
-            python3 tools/presets.py remove --kind theme gallery --issue "$NUMBER"
+            python3 tools/themes.py remove gallery --issue "$NUMBER"
           fi
           cd gallery
           git add -A

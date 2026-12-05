@@ -1068,23 +1068,11 @@ public final class Prefs {
     }
 
     /** 키보드 사용자화가 다루는 값인지: 키보드 사용자화의 '되돌리기'가 이 값들의 변경을 기억한다. */
-    /** 키보드 사용자화의 '키마다 정한 설정' 범위 id ({@link #editorScopeOf}가 돌려준다). */
+    /** 키보드 사용자화의 '키마다 정한 설정' 범위 id. */
     public static final String SCOPE_KEYS = "keys";
 
     /**
-     * 키보드 사용자화가 다루는 값이면 그 범위 id (AREA_SCOPES, SCOPE_*, "large", "landscape" 등), 아니면 null.
-     * 여러 범위의 앞말에 걸리면 목록에서 먼저 나오는 범위다 ({@link #isEditorKey}와 같은 차례). 프리셋(PresetParts)이 값을 나눌 때 쓴다.
-     */
-    public static String editorScopeOf(String key) {
-        for (EditorScope sc : editorScopes()) {
-            for (String k : sc.keys) if (k.equals(key)) return sc.id;
-            for (String p : sc.prefixes) if (key.startsWith(p)) return sc.id;
-        }
-        return null;
-    }
-
-    /**
-     * 저장된 설정 대신 values만 읽는 보기 (프리셋 미리보기처럼 아직 적용하지 않은 설정을 그려 볼 때). 쓰면 이 보기 안에만 남는다.
+     * 저장된 설정 대신 values만 읽는 보기 (테마 편집 화면의 미리보기처럼 아직 적용하지 않은 설정을 그려 볼 때). 쓰면 이 보기 안에만 남는다.
      * 예전 설정을 옮기는 일(마이그레이션)은 하지 않는다.
      */
     static Prefs detached(java.util.Map<String, ?> values) {

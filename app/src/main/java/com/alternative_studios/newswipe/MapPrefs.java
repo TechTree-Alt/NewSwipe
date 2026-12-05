@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 파일에 저장하지 않고 메모리의 값만 읽고 쓰는 설정 ({@link Prefs#detached}: 프리셋 미리보기처럼 아직 적용하지 않은 설정을 그려 볼 때).
+ * 파일에 저장하지 않고 메모리의 값만 읽고 쓰는 설정 ({@link Prefs#detached}: 테마 편집 화면의 미리보기처럼 아직 적용하지 않은 설정을 그려 볼 때).
  * 타입이 다른 값을 읽으면 SharedPreferences처럼 ClassCastException을 던진다 (바깥의 SafePrefs가 기본값으로 바꾼다).
  * 바뀜 알림(리스너)은 없다.
  */

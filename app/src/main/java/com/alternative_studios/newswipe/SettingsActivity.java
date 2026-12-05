@@ -95,7 +95,7 @@ public final class SettingsActivity extends Activity {
      */
     private static int importGeneration;
 
-    /** 다른 화면(프리셋)이 설정을 한꺼번에 바꿨다: 뒤에 쌓인 설정 화면도 돌아오면 바뀐 값으로 다시 그린다. */
+    /** 다른 화면(테마 편집 등)이 설정을 한꺼번에 바꿨다: 뒤에 쌓인 설정 화면도 돌아오면 바뀐 값으로 다시 그린다. */
     static void settingsReplaced() {
         importGeneration++;
     }
@@ -301,14 +301,6 @@ public final class SettingsActivity extends Activity {
      * 이 화면의 피벗 한 칸으로 연다 (내용은 둘 다 LanguageOrderEditor가 만든다).
      */
     static final String LANGUAGES = "languages";
-    /** 프리셋 화면. 메뉴와 검색에서 설정 화면 대신 PresetActivity를 연다. */
-    static final String PRESETS = "presets";
-    /**
-     * 프리셋 메뉴를 보일지. 지금은 숨긴다 (설정 메뉴·타일·검색 어디에도 나오지 않는다). 프리셋 코드(Preset·PresetCode·PresetParts·
-     * PresetActivity)는 나중에 사용자 테마를 저장하고 나누는 데 다시 쓰려고 그대로 둔다. 다시 보이려면 true로 하고, 개인정보 처리방침·
-     * README의 프리셋 안내와 GitHub 이슈 양식(tools/presets/preset.yml → .github/ISSUE_TEMPLATE)을 되살린다.
-     */
-    static final boolean PRESETS_SHOWN = false;
 
     /** 하위 메뉴 정의: {id, 제목, 설명}. */
     /**
@@ -326,7 +318,6 @@ public final class SettingsActivity extends Activity {
         java.util.List<String[]> out = new java.util.ArrayList<>();
         for (String[] s : sectionsAll()) {
             if (SECTION_TRANSLATE.equals(s[0]) && !translateMenu) continue;
-            if (PRESETS.equals(s[0]) && !PRESETS_SHOWN) continue;
             out.add(s);
         }
         return out.toArray(new String[0][]);
@@ -337,7 +328,6 @@ public final class SettingsActivity extends Activity {
             {LANGUAGES, L.t("언어", "Languages"), L.t("입력 언어, 앱 언어", "Input languages, app language")},
             {KEYBOARD, L.t("키보드 사용자화", "Customize keyboard"), L.t("자판 배열, 모양, 입력, 길게 누르기, 밀기", "Layout, look, input, long press, swipe")},
             {"theme", L.t("테마", "Theme"), L.t("모드, 라이트/다크 모드, 강조 색", "Mode, light/dark mode, accent color")},
-            {PRESETS, L.t("프리셋", "Presets"), L.t("다른 사람이 만든 자판·테마 받기, 내 설정 나누기", "Get layouts and themes others made, share your setup")},
             {"feedback", L.t("소리 및 진동", "Sound & vibration"), L.t("키를 누를 때의 진동과 소리", "Vibration and sound when you press keys")},
             {"words", L.t("추천, 학습 및 완성", "Suggestions, learning & autofill"), L.t("단어 추천, 학습, 단축어, 자동 완성", "Word suggestions, learning, text shortcuts, autofill")},
             {"clipemoji", L.t("클립보드 및 이모지", "Clipboard & emoji"), L.t("클립보드 기록, 편집 버튼, 이모지 크기·추천", "Clipboard history, edit buttons, emoji size and suggestions")},
@@ -627,7 +617,6 @@ public final class SettingsActivity extends Activity {
             case LANGUAGES: return L.t("언어", "languages");
             case KEYBOARD: return L.t("사용자화", "customize");
             case "theme": return L.t("테마", "theme");
-            case PRESETS: return L.t("프리셋", "presets");
             case "feedback": return L.t("소리 & 진동", "sound");
             case "words": return L.t("추천", "suggestions");
             case "clipemoji": return L.t("클립보드", "clipboard");
@@ -868,10 +857,6 @@ public final class SettingsActivity extends Activity {
     private void openSection(String id) {
         if (LANGUAGES.equals(id)) {
             startActivity(LanguageOrderEditorActivity.intent(this));
-            return;
-        }
-        if (PRESETS.equals(id)) {
-            startActivity(new Intent(this, PresetActivity.class));
             return;
         }
         startActivity(new Intent(this, SettingsActivity.class).putExtra(EXTRA_SECTION, id));
@@ -1762,7 +1747,7 @@ public final class SettingsActivity extends Activity {
     }
 
     private void openSection(String id, String highlight) {
-        if (LANGUAGES.equals(id) || PRESETS.equals(id)) {
+        if (LANGUAGES.equals(id)) {
             openSection(id);
             return;
         }
@@ -4029,7 +4014,7 @@ public final class SettingsActivity extends Activity {
             settingsReplaced();   // 뒤에 쌓인 설정 화면(키보드 미리보기)도 돌아오면 새 테마로 다시 그린다
             recreateQuietly(false);
         });
-        themes.adoptActive();   // 프리셋·백업으로 들어온 테마를 보관함에 (모드 줄이 그 테마를 보이게 먼저)
+        themes.adoptActive();   // 백업으로 들어온 테마를 보관함에 (모드 줄이 그 테마를 보이게 먼저)
         buildDesignMode(themes);   // 화면 전체의 모양을 정하므로 맨 위에
         boolean custom = prefs.customThemeOn();
 
@@ -6156,7 +6141,6 @@ public final class SettingsActivity extends Activity {
             case LANGUAGES: return Icons.GLOBE;
             case "onehand": return Icons.ONE_HAND;
             case "theme": return Icons.MENU_THEME;
-            case PRESETS: return Icons.MENU_PRESET;
             case "words": return Icons.MENU_WORDS;
             case "clipemoji": return Icons.CLIPBOARD;
             case SECTION_TRANSLATE: return Icons.TRANSLATE;

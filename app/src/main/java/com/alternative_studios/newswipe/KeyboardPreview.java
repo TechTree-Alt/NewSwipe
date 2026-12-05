@@ -711,8 +711,8 @@ final class KeyboardPreview extends FrameLayout {
     }
 
     /**
-     * 보기 전용 미리보기 (프리셋 갤러리): 영역 윤곽선·이름표·손잡이·꺼 둔 영역의 빈 칸 없이 실제 키보드 모양만 그리고, 누를 수 없다
-     * (누르면 둘러싼 뷰가 받는다). 색은 지금 앱의 테마 대신 theme으로 그린다 ({@link AppTheme#keyboardThemeFor}).
+     * 보기 전용 미리보기 (테마 편집 화면): 영역 윤곽선·이름표·손잡이·꺼 둔 영역의 빈 칸 없이 실제 키보드 모양만 그리고, 누를 수 없다
+     * (누르면 둘러싼 뷰가 받는다). 색은 지금 앱의 테마 대신 theme으로 그린다.
      */
     static KeyboardPreview display(Context context, Prefs prefs, KeyboardTheme theme) {
         return new KeyboardPreview(context, prefs, null, theme);
@@ -1023,7 +1023,8 @@ final class KeyboardPreview extends FrameLayout {
         StringBuilder sig = new StringBuilder().append(height).append(',').append(width).append(',')
                 .append(barPadLeft()).append(',').append(barPadRight()).append(',')
                 .append(theme.background).append(',').append(theme.functionKey).append(',').append(theme.text).append(',')
-                .append(theme.keyPressed).append(',').append(theme.faceAlpha).append('|');
+                .append(theme.keyPressed).append(',').append(theme.faceAlpha).append(',')
+                .append(theme.custom == null ? 0 : theme.custom.hashCode()).append('|');   // 내 테마의 형태·테두리·곡률·그림자
         boolean buttons = prefs.toolbar();   // 꺼 두면 버튼 없이 추천 단어 자리만 남는다
         sig.append(buttons).append('|');
         for (String[] side : order) {

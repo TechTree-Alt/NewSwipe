@@ -1397,14 +1397,32 @@ public final class KeyboardView extends View {
             c.drawPath(notch.border, p);
             return;
         }
-        if (theme.shape == KeyShape.ROUNDED) {
+        if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP) {
             float rr = Math.max(0, Math.min(radius, Math.min(r.width(), r.height()) / 2f) - in);
             c.drawRoundRect(r.left + in, r.top + in, r.right - in, r.bottom - in, rr, rr, p);
+            if (theme.shape == KeyShape.KEYCAP && theme.faceAlpha == 0) {
+                // 배경 없는 키캡: 윗면도 조금 가는 선으로
+                p.setStrokeWidth(bw * 0.7f);
+                shapePath.rewind();
+                KeyShapePath.addKeycapTop(shapePath, r.left, r.top, r.right, r.bottom, keyRadius(r));
+                c.drawPath(shapePath, p);
+            }
         } else {
             shapePath.rewind();
             addFace(shapePath, r.left + in, r.top + in, r.right - in, r.bottom - in, in);
             c.drawPath(shapePath, p);
         }
+    }
+
+    /** 키 r의 실제 곡률 (짧은 변의 반까지). */
+    private float keyRadius(RectF r) {
+        return Math.min(radius, Math.min(r.width(), r.height()) / 2f);
+    }
+
+    /** 키캡은 글자·아이콘을 윗면 가운데로 (조금 위로) 올린다. */
+    private static float keycapLift(RectF r) {
+        float[] in = KeyShape.keycapInsets(r.width(), r.height());
+        return (in[3] - in[1]) / 2f;
     }
 
     /** 형태를 그릴 때 쓰는 모양 (그릴 때마다 만들지 않게). */
@@ -1519,16 +1537,26 @@ public final class KeyboardView extends View {
             } else {
                 fill.setColor(theme.face(bg));
             }
-            if ((fill.getColor() >>> 24) > 0) {
-                if (theme.shape == KeyShape.ROUNDED) {
+            int face = fill.getColor();
+            boolean keycap = theme.shape == KeyShape.KEYCAP && notch == null;
+            if ((face >>> 24) > 0) {
+                if (keycap) fill.setColor(KeyShapePath.keycapRim(face));   // 키캡: 가장자리는 조금 짙게, 윗면은 면 색
+                if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP) {
                     c.drawRoundRect(r, radius, radius, fill);
                 } else {
                     shapePath.rewind();
                     addFace(shapePath, r.left, r.top, r.right, r.bottom, 0);
                     c.drawPath(shapePath, fill);
                 }
+                if (keycap) {
+                    fill.setColor(face);
+                    shapePath.rewind();
+                    KeyShapePath.addKeycapTop(shapePath, r.left, r.top, r.right, r.bottom, keyRadius(r));
+                    c.drawPath(shapePath, fill);
+                }
             }
             drawBorder(c, r, notch);
+            if (keycap) cy -= keycapLift(r);
         } else {
             if (pressed) bg = k.type == Key.ENTER ? blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
             if (keyShadow && !pressed && (notches.isEmpty() || !notches.containsKey(k))) drawShadow(c, r);   // 파인 키는 onDraw가 파인 모양으로
@@ -1800,15 +1828,38 @@ public final class KeyboardView extends View {
         } else {
             fill.setColor(theme.divider);
             tmp.offset(0, dp(1));
-            c.drawRoundRect(tmp, radius, radius, fill);
+            previewFace(c, tmp, fill, 0);
             tmp.offset(0, -dp(1));
             fill.setColor(theme.popup);
-            c.drawRoundRect(tmp, radius, radius, fill);
+            previewFace(c, tmp, fill, 0);
+            if (theme.custom != null && theme.borderDp > 0) {
+                // 내 테마의 키 테두리를 말풍선에도 (키와 같은 두께·색, 면 안쪽에)
+                float bw = Math.min(borderWidth(), Math.min(tmp.width(), tmp.height()) / 4f);
+                Paint p = stroke();
+                p.setStrokeWidth(bw);
+                p.setColor(theme.border);
+                float in = bw / 2f;
+                tmp.inset(in, in);
+                previewFace(c, tmp, p, in);
+                tmp.inset(-in, -in);
+            }
         }
         text.setColor(theme.text);
         text.setTypeface(charFace());
         text.setTextSize(spPreview);
         drawCentered(c, label, tmp.centerX(), tmp.centerY());
+    }
+
+    /** 누름 말풍선의 면: 내 테마는 키 형태 (키캡은 윗면 없이 둥근 사각형), 다른 모드는 둥근 사각형. */
+    private void previewFace(Canvas c, RectF r, Paint p, float shrink) {
+        if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP) {
+            float rr = Math.max(0, Math.min(radius, Math.min(r.width(), r.height()) / 2f + shrink) - shrink);
+            c.drawRoundRect(r, rr, rr, p);
+        } else {
+            shapePath.rewind();
+            addFace(shapePath, r.left, r.top, r.right, r.bottom, shrink);
+            c.drawPath(shapePath, p);
+        }
     }
 
     private void drawPopup(Canvas c) {

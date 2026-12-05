@@ -43,7 +43,7 @@ public final class IconButton extends View {
 
     /**
      * metro·nothing: 칩을 그릴 디자인 모드. 보통은 앱의 모드(Metro.on·Nothing.on)이고, 도구 막대 버튼은 키보드 테마의 모드를 따른다
-     * (프리셋 미리보기처럼 앱과 다른 모드의 키보드를 그릴 때도 키와 같은 모양이 되게).
+     * (테마 편집 화면의 미리보기처럼 앱과 다른 모드의 키보드를 그릴 때도 키와 같은 모양이 되게).
      */
     private void setChip(int fill, int pressed, int insetH, int insetV, float radius, boolean metro, boolean nothing) {
         // 도구 버튼 아이콘은 자판 기능키 아이콘보다 조금 크게 그려서, 같은 굵기(1.9)로는 더 굵어 보인다.
@@ -101,8 +101,19 @@ public final class IconButton extends View {
             setChip(fill == theme.functionKey ? 0 : fill, Ui.tint(iconColor), Ui.dp(c, 2), insetV, radius, false, true);
             return;
         }
-        // 내 테마: 기능키 색 칩은 키처럼 '키 배경 진하기'를 따른다 (배경 없는 키면 칩도 아이콘만).
-        if (theme.custom != null && fill == theme.functionKey) fill = theme.face(fill);
+        if (theme.custom != null) {
+            // 내 테마: 버튼도 키와 같은 형태·채우기·테두리·곡률·그림자 (배경 없는 키면 버튼도 테두리·아이콘만).
+            // 따로 칠한 버튼(고정한 핀 등)은 배경 없는 테마에서도 면을 칠한다.
+            stroke = CHIP_STROKE;
+            invalidate();
+            float d = c.getResources().getDisplayMetrics().density;
+            boolean own = fill != theme.functionKey;
+            int insetH = Ui.dp(c, 2);
+            InsetDrawable content = new InsetDrawable(new KeyFaceDrawable(theme, fill, own, false, d), insetH, insetV, insetH, insetV);
+            InsetDrawable mask = new InsetDrawable(new KeyFaceDrawable(theme, fill, true, true, d), insetH, insetV, insetH, insetV);
+            setBackground(new RippleDrawable(ColorStateList.valueOf(Ui.tint(iconColor)), content, mask));
+            return;
+        }
         setChip(fill, Ui.tint(iconColor), Ui.dp(c, 2), insetV, radius, false, false);
         Neu.apply(this, theme, fill, radius, Ui.dp(c, 2), insetV);
     }
