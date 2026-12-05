@@ -107,7 +107,10 @@ final class KeyFaceDrawable extends Drawable {
         };
         KeyFaceDrawable f = of(v);
         if (f != null) f.onPressChange = fit;
-        v.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> fit.run());
+        // 레이아웃 중에 여백을 바꾸면 그 레이아웃 요청이 버려진다 (View.layout이 끝에서 지운다): 레이아웃이 끝난 뒤에 맞춘다.
+        v.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) view.post(fit);
+        });
         fit.run();
     }
 

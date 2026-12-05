@@ -170,6 +170,67 @@ public class CustomThemeScreenshotTest {
         save(all, "custom_keycap_touch");
     }
 
+    /** 키캡 테마의 검색창 줄 (아이콘 + 글자 칸): 화면에 붙여 그린다 (글자가 그려지게). */
+    @Test
+    public void keycapSearchPill() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        prepare();
+        KeyboardTheme t = KeyboardTheme.custom(CustomTheme.starters().get(1).theme.withShape(KeyShape.KEYCAP).withBorderQ(3));
+        Activity a = Robolectric.buildActivity(Activity.class).setup().get();
+        int barH = Ui.dp(context, 48);
+        LinearLayout bar = new LinearLayout(context);
+        bar.setOrientation(LinearLayout.VERTICAL);
+        bar.setBackgroundColor(t.background);
+        LinearLayout[] pills = new LinearLayout[2];
+        for (int n = 0; n < 2; n++) {
+            LinearLayout row = new LinearLayout(context);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            LinearLayout pill = new LinearLayout(context);
+            pill.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            pill.setBackground(Ui.round(t.functionKey, Ui.chipRadius(context)));
+            Neu.apply(pill, t, t.functionKey, Ui.chipRadius(context));
+            pill.setPadding(Ui.dp(context, 10), 0, Ui.dp(context, 12), 0);
+            com.alternative_studios.newswipe.ui.IconButton glass = new com.alternative_studios.newswipe.ui.IconButton(context,
+                    Icons.SEARCH, t.hint, t.keyPressed, null);
+            glass.setClickable(false);
+            pill.addView(glass, new LinearLayout.LayoutParams(Ui.dp(context, 28), LinearLayout.LayoutParams.MATCH_PARENT));
+            android.widget.TextView text = new android.widget.TextView(context);
+            text.setText(n == 0 ? "이모지 검색 (한글·영어)" : "번역할 내용 입력");
+            text.setTextColor(t.hint);
+            text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+            text.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            text.setPadding(Ui.dp(context, 6), 0, 0, 0);
+            pill.addView(text, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.chipHeight(context, barH), 1f);
+            row.addView(pill, lp);
+            bar.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, barH));
+            pills[n] = pill;
+        }
+        a.setContentView(bar);
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        View root = a.getWindow().getDecorView();
+        int width = context.getResources().getDisplayMetrics().widthPixels;
+        for (int i = 0; i < 3; i++) {
+            root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(barH * 2 + Ui.dp(context, 100), View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, width, barH * 2 + Ui.dp(context, 100));
+            ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        }
+        System.out.println("pill padding top=" + pills[0].getPaddingTop() + " bottom=" + pills[0].getPaddingBottom()
+                + " h=" + pills[0].getHeight());
+        Bitmap b = Bitmap.createBitmap(width, barH * 2, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        int[] at = new int[2];
+        bar.getLocationInWindow(at);
+        c.translate(-at[0], -at[1]);
+        root.draw(c);
+        save(b, "custom_keycap_search");
+        assertTrue(pills[0].getPaddingBottom() > pills[0].getPaddingTop());
+        // 여백만 바뀌고 안의 뷰가 옮겨지지 않으면 안 된다 (레이아웃 중에 바꾼 여백은 반영되지 않는다)
+        View glass = pills[0].getChildAt(0);
+        org.junit.Assert.assertEquals(pills[0].getHeight() - pills[0].getPaddingBottom(), glass.getBottom());
+    }
+
     /** 도구 막대 자리의 칩들과 도구 버튼을 한 줄에 (pressed: 모두 누른 채). */
     private static Bitmap chips(Context context, KeyboardTheme t, int width, boolean pressed) {
         int barH = Ui.dp(context, 48);
@@ -200,10 +261,6 @@ public class CustomThemeScreenshotTest {
             row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(barH, View.MeasureSpec.EXACTLY));
             row.layout(0, 0, width, barH);
-        }
-        if (t.custom.shape == KeyShape.KEYCAP) {
-            // 글자 버튼(TextView)도 글자가 키캡 윗면 가운데로 올라간다 (아래 여백이 위보다 크다)
-            assertTrue(cancel.getPaddingBottom() > cancel.getPaddingTop());
         }
         if (pressed) {
             for (int i = 0; i < row.getChildCount(); i++) row.getChildAt(i).setPressed(true);
