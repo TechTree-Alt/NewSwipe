@@ -51,12 +51,12 @@ public final class KeyShape {
 
     /**
      * 밑줄 막대: 키 왼쪽 위 기준 {왼쪽, 위, 오른쪽, 아래}. 가로 가운데에 키 너비의 56%, 두께는 짧은 변의 6% (1.5px 이상),
-     * 아랫변에서 키 높이의 13% 위. 막대 끝은 두께의 반으로 둥글린다.
+     * 글자·아이콘에서 넉넉히 떨어지게 아랫변 가까이 (키 높이의 4% 위). 막대 끝은 두께의 반으로 둥글린다.
      */
     public static float[] underlineBar(float w, float h) {
         float th = Math.max(1.5f, Math.min(w, h) * 0.06f);
         float half = w * 0.28f;
-        float bottom = h * 0.87f;
+        float bottom = h * 0.96f;
         return new float[]{w / 2f - half, bottom - th, w / 2f + half, bottom};
     }
 

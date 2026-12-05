@@ -146,7 +146,7 @@ final class KeyFaceDrawable extends Drawable {
     public void draw(Canvas c) {
         Rect b = getBounds();
         if (b.width() <= 0 || b.height() <= 0) return;
-        if (alpha < 255) c.saveLayerAlpha(b.left, b.top, b.right, b.bottom, alpha);
+        if (alpha < 255) c.saveLayerAlpha(b.left, b.top, b.right, b.bottom + insetV, alpha);   // 밑줄은 아래 여백까지 그린다
         float l = b.left, top = b.top, r = b.right, bt = b.bottom;
         float radius = Math.min(t.radiusDp * density, Math.min(r - l, bt - top) / 2f);
         int shape = t.shape;
@@ -160,6 +160,8 @@ final class KeyFaceDrawable extends Drawable {
         } else if (pressed && shape == KeyShape.KEYCAP) {
             drawSunk(c, l, top, r, bt, radius, face, bw);
         } else {
+            // 밑줄: 도구 막대 버튼·칩은 높이에 비해 아이콘·글자가 커서 막대가 붙어 보인다. 아래 여백(insetV)으로 조금 내려 그린다.
+            if (shape == KeyShape.UNDERLINE) bt += insetV * 0.8f;
             if (face && t.shadow > 0) {
                 int max = t.dark() ? 190 : 130;
                 paint.setColor(Math.round(max * t.shadow / 100f * 0.7f) << 24);
