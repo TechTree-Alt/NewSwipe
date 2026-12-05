@@ -58,6 +58,12 @@ public class KeyShapeTest {
         assertTrue("아래 가장자리가 위보다 넓다 (윗면이 올라와 보인다)", in[3] > in[1]);
         // 넓은 키(스페이스바)도 높이에 맞춰 같은 만큼 남긴다
         assertEquals(in[1], KeyShape.keycapInsets(600, H)[1] * (Math.min(W, H) / Math.min(600, H)), 0.001f);
+        // 눌리면 윗면이 가운데로 내려앉는다: 위아래 여백이 같고, 좌우와 위아래 여백의 합은 그대로
+        float[] sunk = KeyShape.keycapPressedInsets(W, H);
+        assertEquals(sunk[1], sunk[3], 0f);
+        assertEquals(in[1] + in[3], sunk[1] + sunk[3], 0.001f);
+        assertEquals(in[0], sunk[0], 0f);
+        assertTrue("눌린 윗면은 평소보다 아래에 있다", sunk[1] > in[1]);
         assertTrue(KeyShape.keycapTopRadius(W, H, 20) < 20);
         assertTrue(KeyShape.keycapTopRadius(W, H, 0) >= 0);
     }

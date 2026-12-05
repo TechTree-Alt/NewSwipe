@@ -41,6 +41,18 @@ public final class KeyShapePath {
         path.addRoundRect(l + in[0], t + in[1], r - in[2], b - in[3], rr, rr, Path.Direction.CW);
     }
 
+    /**
+     * 눌린 키캡의 윗면: 위로 올라와 있던 윗면이 가운데로 내려앉아 (위아래 여백이 같아져) 가장자리 안에 묻힌다.
+     * 그 안쪽 위 가장자리에 그림자를 넣어 오목하게 보이게 한다 (KeyboardView).
+     */
+    public static void addKeycapPressedTop(Path path, float l, float t, float r, float b, float radius) {
+        float w = r - l, h = b - t;
+        if (w <= 0 || h <= 0) return;
+        float[] in = KeyShape.keycapPressedInsets(w, h);
+        float rr = KeyShape.keycapTopRadius(w, h, radius);
+        path.addRoundRect(l + in[0], t + in[1], r - in[2], b - in[3], rr, rr, Path.Direction.CW);
+    }
+
     /** 키캡 가장자리 색: 면 색을 조금 짙게 (알파는 그대로). */
     public static int keycapRim(int face) {
         return (face & 0xFF000000) | (CustomTheme.blend(face, 0xFF000000, 0.13f) & 0x00FFFFFF);

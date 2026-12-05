@@ -67,6 +67,13 @@ public final class KeyShape {
         return new float[]{side, side * 0.55f, side, side * 1.9f};
     }
 
+    /** 눌린 키캡의 윗면 여백: 위아래가 같다 (올라와 있던 윗면이 내려앉는다). 글자는 키 가운데에 놓인다. */
+    public static float[] keycapPressedInsets(float w, float h) {
+        float[] in = keycapInsets(w, h);
+        float v = (in[1] + in[3]) / 2f;
+        return new float[]{in[0], v, in[2], v};
+    }
+
     /** 키캡 윗면의 모서리 반지름: 바깥 곡률에서 여백만큼 줄이되 윗면이 너무 각지지 않게. */
     public static float keycapTopRadius(float w, float h, float radius) {
         float side = Math.min(w, h) * 0.075f;

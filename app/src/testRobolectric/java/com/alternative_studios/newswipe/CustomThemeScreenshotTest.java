@@ -98,7 +98,8 @@ public class CustomThemeScreenshotTest {
     }
 
     /**
-     * 키캡 테마로 그린 자판 (커서 이동 조이스틱을 켜고): 그대로, 키를 누른 채 (누름 말풍선), 길게 누른 채 (길게 누름 말풍선).
+     * 키캡 테마로 그린 자판 (커서 이동 조이스틱을 켜고): 그대로, 키를 누른 채 (누름 말풍선), 길게 누른 채 (길게 누름 말풍선),
+     * 조이스틱에 파인 엔터 키를 누른 채, 조이스틱을 누른 채.
      * 아래에는 도구 막대 자리의 칩들 (복사한 내용, 선택 편집, 글자 버튼).
      */
     @Test
@@ -112,7 +113,7 @@ public class CustomThemeScreenshotTest {
         int width = context.getResources().getDisplayMetrics().widthPixels;
         List<Bitmap> parts = new java.util.ArrayList<>();
         for (CustomTheme t : themes) {
-            for (int state = 0; state < 3; state++) {
+            for (int state = 0; state < 5; state++) {
                 Map<String, Object> values = new HashMap<>(new Prefs(context).raw().getAll());
                 values.put(Prefs.THEME_CUSTOM, true);
                 values.put(Prefs.BOTTOM_CURSOR_KEY, true);
@@ -134,6 +135,12 @@ public class CustomThemeScreenshotTest {
                         if (k.type == Key.CHAR && k.popup != null && k.popup.length > 1) {
                             target = k;
                             break;
+                        }
+                    }
+                    // 3: 조이스틱에 파인 엔터 키, 4: 조이스틱
+                    for (KeyboardLayout.Row row : kv.getLayout().rows) {
+                        for (Key k : row.keys) {
+                            if ((state == 3 && k.type == Key.ENTER) || (state == 4 && k.isJoystick())) target = k;
                         }
                     }
                     assertNotNull(target);

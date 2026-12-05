@@ -1156,10 +1156,31 @@ public final class KeyboardView extends View {
         } else if (theme.custom != null) {
             // 내 테마: 다른 키처럼 키 배경 진하기와 테두리를 따른다.
             if (keyShadow && !pressed && theme.faceAlpha > 0) drawCircleShadow(c, cx, cy, r);
+            boolean keycap = theme.shape == KeyShape.KEYCAP;
+            if (keycap && pressed) {
+                // 키캡: 다른 키처럼 색을 바꾸지 않고 윗면이 가운데로 내려앉는다 (음각)
+                int sunkFace = theme.faceAlpha > 0 ? theme.face(theme.functionKey) : (theme.keyPressed & 0x00FFFFFF) | 0x66000000;
+                fill.setColor(KeyShapePath.keycapRim(KeyShapePath.keycapRim(sunkFace)));
+                c.drawCircle(cx, cy, r, fill);
+                float tr = joyCapRadius(r);
+                fill.setColor(sunkFace);
+                c.drawCircle(cx, cy, tr, fill);
+                drawSunkCircle(c, cx, cy, tr);
+                if (theme.borderDp > 0) {
+                    float bw = borderWidth();
+                    stroke().setStrokeWidth(bw);
+                    stroke.setColor(theme.border);
+                    c.drawCircle(cx, cy, Math.max(0, r - bw / 2), stroke);
+                    if (theme.faceAlpha == 0) {
+                        stroke.setStrokeWidth(bw * 0.7f);
+                        c.drawCircle(cx, cy, tr, stroke);
+                    }
+                }
+                keycap = false;   // 점은 가운데 그대로
+            } else {
             fill.setColor(pressed ? (theme.keyPressed & 0x00FFFFFF) | (Math.max(theme.faceAlpha, 0x66) << 24)
                     : theme.face(theme.functionKey));
             int capFace = fill.getColor();
-            boolean keycap = theme.shape == KeyShape.KEYCAP;
             if ((capFace >>> 24) > 0) {
                 if (keycap) fill.setColor(KeyShapePath.keycapRim(capFace));
                 c.drawCircle(cx, cy, r, fill);
@@ -1178,6 +1199,7 @@ public final class KeyboardView extends View {
                     stroke.setStrokeWidth(bw * 0.7f);
                     c.drawCircle(cx, cy - joyCapLift(r), joyCapRadius(r), stroke);
                 }
+            }
             }
             if (keycap) cy -= joyCapLift(r);   // 점도 윗면 가운데에
         } else {
@@ -1410,6 +1432,11 @@ public final class KeyboardView extends View {
 
     /** 내 테마의 키 테두리: 면 안쪽에 그린다 (키 사이 간격을 침범하지 않게). 조이스틱에 파인 키는 파인 모양 그대로. */
     private void drawBorder(Canvas c, RectF r, Notch notch) {
+        drawBorder(c, r, notch, false);
+    }
+
+    /** sunk: 눌려 들어간 키캡 (배경 없는 키캡의 윗면 선도 내려앉은 자리에). */
+    private void drawBorder(Canvas c, RectF r, Notch notch, boolean sunk) {
         if (theme.borderDp <= 0) return;
         float bw = Math.min(borderWidth(), Math.min(r.width(), r.height()) / 4f);
         if (bw <= 0) return;
@@ -1425,7 +1452,7 @@ public final class KeyboardView extends View {
             c.drawPath(notch.border, p);
             if (theme.shape == KeyShape.KEYCAP && theme.faceAlpha == 0) {
                 p.setStrokeWidth(bw * 0.7f);
-                c.drawPath(keycapTop(r, notch), p);
+                c.drawPath(sunk ? keycapSunkTop(r, notch) : keycapTop(r, notch), p);
             }
             return;
         }
@@ -1435,7 +1462,7 @@ public final class KeyboardView extends View {
             if (theme.shape == KeyShape.KEYCAP && theme.faceAlpha == 0) {
                 // 배경 없는 키캡: 윗면도 조금 가는 선으로
                 p.setStrokeWidth(bw * 0.7f);
-                c.drawPath(keycapTop(r, null), p);
+                c.drawPath(sunk ? keycapSunkTop(r, null) : keycapTop(r, null), p);
             }
         } else {
             shapePath.rewind();
@@ -1465,6 +1492,79 @@ public final class KeyboardView extends View {
             notch.keycapTop = top;
         }
         return top;
+    }
+
+    /** 눌린 키캡의 내려앉은 윗면 모양 (조이스틱에 파인 키는 파낸 자리 둘레를 남기고). 누를 때만 쓰므로 그때그때 만든다. */
+    private Path keycapSunkTop(RectF r, Notch notch) {
+        Path top = shapePath;
+        top.rewind();
+        KeyShapePath.addKeycapPressedTop(top, r.left, r.top, r.right, r.bottom, keyRadius(r));
+        if (notch != null) {
+            float lip = KeyShape.keycapInsets(r.width(), r.height())[0];
+            Path hole = new Path();
+            for (int i = 0; i < notch.holes.size(); i++) {
+                Key j = notch.holes.get(i);
+                hole.rewind();
+                hole.addCircle(j.rect.centerX(), j.rect.centerY(), joystickHoleRadius(j) + lip, Path.Direction.CW);
+                top.op(hole, Path.Op.DIFFERENCE);
+            }
+        }
+        return top;
+    }
+
+    /** 오목한 면 안쪽 그림자를 그리는 흐린 선. */
+    private Paint sunkPaint;
+
+    /**
+     * 눌린 키캡 (음각): 가장자리(짙은 색) 안으로 윗면이 내려앉고, 내려앉은 윗면 안쪽 위 가장자리에 그림자, 아래 가장자리에 옅은 빛이
+     * 든다 (Neumorphism의 눌린 키처럼). 면 색은 바꾸지 않는다.
+     */
+    private void drawKeycapPressed(Canvas c, RectF r, Notch notch, int face) {
+        fill.setColor(KeyShapePath.keycapRim(KeyShapePath.keycapRim(face)));   // 우물 벽: 평소 가장자리보다 조금 더 짙게
+        c.drawRoundRect(r, radius, radius, fill);
+        Path top = keycapSunkTop(r, notch);
+        fill.setColor(face);
+        c.drawPath(top, fill);
+        float off = Math.max(dp(1), Math.min(dp(2f), Math.min(r.width(), r.height()) * 0.03f));
+        float blur = off * 1.4f;
+        ensureSunkPaint(blur);
+        float[] in = KeyShape.keycapPressedInsets(r.width(), r.height());
+        float tl = r.left + in[0], tt = r.top + in[1], tr = r.right - in[2], tb = r.bottom - in[3];
+        float rr = KeyShape.keycapTopRadius(r.width(), r.height(), radius);
+        c.save();
+        c.clipPath(top);
+        // 윗면 바깥을 감싸는 굵은 흐린 선을 아래로 비켜 그리면 위 가장자리 안쪽에만 그림자가 든다.
+        sunkPaint.setColor(((theme.dark ? 210 : 100) << 24));
+        c.drawRoundRect(tl - blur, tt + off - blur, tr + blur, tb + off + blur, rr + blur, rr + blur, sunkPaint);
+        sunkPaint.setColor(((theme.dark ? 22 : 120) << 24) | 0xFFFFFF);
+        c.drawRoundRect(tl - blur, tt - off - blur, tr + blur, tb - off + blur, rr + blur, rr + blur, sunkPaint);
+        c.restore();
+    }
+
+    /** 오목하게 내려앉은 둥근 면(눌린 키캡 조이스틱)의 안쪽 그림자. */
+    private void drawSunkCircle(Canvas c, float cx, float cy, float r) {
+        float off = Math.max(dp(1), Math.min(dp(2f), r * 0.06f)), blur = off * 1.4f;
+        ensureSunkPaint(blur);
+        c.save();
+        Path clip = new Path();
+        clip.addCircle(cx, cy, r, Path.Direction.CW);
+        c.clipPath(clip);
+        sunkPaint.setColor(((theme.dark ? 210 : 100) << 24));
+        c.drawCircle(cx, cy + off, r + blur, sunkPaint);
+        sunkPaint.setColor(((theme.dark ? 22 : 120) << 24) | 0xFFFFFF);
+        c.drawCircle(cx, cy - off, r + blur, sunkPaint);
+        c.restore();
+    }
+
+    private void ensureSunkPaint(float blur) {
+        if (sunkPaint == null) {
+            sunkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            sunkPaint.setStyle(Paint.Style.STROKE);
+        }
+        if (sunkPaint.getStrokeWidth() != blur * 2) {
+            sunkPaint.setStrokeWidth(blur * 2);
+            sunkPaint.setMaskFilter(new android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        }
     }
 
     /** 키 r의 실제 곡률 (짧은 변의 반까지). */
@@ -1584,30 +1684,38 @@ public final class KeyboardView extends View {
             if (accentFace && theme.faceAlpha < 0x80) fg = theme.accent;   // 배경이 거의 없으면 강조색 키는 강조색 글자로
             Notch notch = notches.isEmpty() ? null : notches.get(k);
             if (keyShadow && !pressed && notch == null && theme.faceAlpha > 0) drawShadow(c, r);   // 파인 키는 onDraw가 파인 모양으로
-            if (pressed) {
-                int pc = k.type == Key.ENTER ? blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
-                fill.setColor((pc & 0x00FFFFFF) | (Math.max(theme.faceAlpha, 0x66) << 24));
-            } else {
-                fill.setColor(theme.face(bg));
-            }
-            int face = fill.getColor();
             boolean keycap = theme.shape == KeyShape.KEYCAP;
-            if ((face >>> 24) > 0) {
-                if (keycap) fill.setColor(KeyShapePath.keycapRim(face));   // 키캡: 가장자리는 조금 짙게, 윗면은 면 색
-                if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP) {
-                    c.drawRoundRect(r, radius, radius, fill);
+            if (pressed && keycap) {
+                // 키캡: 색을 바꾸지 않고 윗면이 가장자리 안으로 눌려 들어간다 (음각). 배경 없는 키캡만 눌린 자리를 옅게 칠한다.
+                drawKeycapPressed(c, r, notch, theme.faceAlpha > 0 ? theme.face(bg)
+                        : (theme.keyPressed & 0x00FFFFFF) | 0x66000000);
+                drawBorder(c, r, notch, true);
+                cy += dp(0.5f);   // 글자도 함께 내려앉는다 (윗면 가운데)
+            } else {
+                if (pressed) {
+                    int pc = k.type == Key.ENTER ? blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
+                    fill.setColor((pc & 0x00FFFFFF) | (Math.max(theme.faceAlpha, 0x66) << 24));
                 } else {
-                    shapePath.rewind();
-                    addFace(shapePath, r.left, r.top, r.right, r.bottom, 0);
-                    c.drawPath(shapePath, fill);
+                    fill.setColor(theme.face(bg));
                 }
-                if (keycap) {
-                    fill.setColor(face);
-                    c.drawPath(keycapTop(r, notch), fill);
+                int face = fill.getColor();
+                if ((face >>> 24) > 0) {
+                    if (keycap) fill.setColor(KeyShapePath.keycapRim(face));   // 키캡: 가장자리는 조금 짙게, 윗면은 면 색
+                    if (theme.shape == KeyShape.ROUNDED || theme.shape == KeyShape.KEYCAP) {
+                        c.drawRoundRect(r, radius, radius, fill);
+                    } else {
+                        shapePath.rewind();
+                        addFace(shapePath, r.left, r.top, r.right, r.bottom, 0);
+                        c.drawPath(shapePath, fill);
+                    }
+                    if (keycap) {
+                        fill.setColor(face);
+                        c.drawPath(keycapTop(r, notch), fill);
+                    }
                 }
+                drawBorder(c, r, notch);
+                if (keycap) cy -= keycapLift(r);
             }
-            drawBorder(c, r, notch);
-            if (keycap) cy -= keycapLift(r);
         } else {
             if (pressed) bg = k.type == Key.ENTER ? blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
             if (keyShadow && !pressed && (notches.isEmpty() || !notches.containsKey(k))) drawShadow(c, r);   // 파인 키는 onDraw가 파인 모양으로
