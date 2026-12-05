@@ -94,10 +94,12 @@ final class MyThemesSection {
             // 홀수면 빈 칸으로 너비만 채운다 (높이를 정하지 않은 빈 View는 남은 높이를 모두 차지하므로 1px로)
             if (all.size() % 2 == 1) row.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1f));
         }
-        LinearLayout.LayoutParams gap = SettingsWidgets.matchWrap();
         View create = iconButton(L.t("새 테마 만들기", "Create a theme"), Icons.MENU_THEME, v -> create());
-        gap.topMargin = Ui.dp(a, 10);
-        box.addView(create, gap);
+        // 버튼의 위아래 여백(버튼 사이 간격)은 그대로 두고 카드 목록과의 사이만 조금 더 띄운다
+        if (!all.isEmpty() && create.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+            ((LinearLayout.LayoutParams) create.getLayoutParams()).topMargin = Ui.dp(a, 10);
+        }
+        box.addView(create);
         box.addView(iconButton(L.t("테마 가져오기", "Import a theme"), Icons.IMPORT, v -> importCode()));
     }
 
