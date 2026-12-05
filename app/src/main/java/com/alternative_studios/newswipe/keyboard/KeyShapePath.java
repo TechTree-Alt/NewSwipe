@@ -53,10 +53,14 @@ public final class KeyShapePath {
         path.addRoundRect(l + in[0], t + in[1], r - in[2], b - in[3], rr, rr, Path.Direction.CW);
     }
 
-    /** 키캡 가장자리 색: 면 색을 조금 짙게 (알파는 그대로). */
+    /**
+     * 키캡 가장자리 색: 면 색을 짙게 (알파는 그대로). 어두운 면은 같은 비율로 짙게 해도 차이가 거의 보이지 않아, 면이 어두울수록
+     * 더 짙게 한다 ({@link KeyShape#keycapRimAmount}).
+     */
     public static int keycapRim(int face) {
-        return (face & 0xFF000000) | (CustomTheme.blend(face, 0xFF000000, 0.13f) & 0x00FFFFFF);
+        return (face & 0xFF000000) | (CustomTheme.blend(face, 0xFF000000, KeyShape.keycapRimAmount(face)) & 0x00FFFFFF);
     }
+
 
     /** 모서리마다 길이 e의 부드러운 곡선(삼차 베지어, 조절점이 꼭짓점 가까이)으로 이은 사각형. */
     private static void squircle(Path p, float l, float t, float r, float b, float e) {

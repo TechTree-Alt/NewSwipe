@@ -74,6 +74,16 @@ public final class KeyShape {
         return new float[]{in[0], v, in[2], v};
     }
 
+    /**
+     * 키캡 가장자리 색이 면 색을 검정 쪽으로 섞는 비율: 밝은 면은 13%, 면이 어두울수록 더 짙게 (아주 어두운 면 36%).
+     * 다크 모드의 어두운 키는 조금만 짙게 하면 윗면과 가장자리가 구분되지 않는다.
+     */
+    public static float keycapRimAmount(int face) {
+        double l = CustomTheme.luminance(face | 0xFF000000);
+        if (l >= 0.4) return 0.13f;
+        return (float) (0.13 + (0.4 - l) / 0.4 * 0.23);
+    }
+
     /** 키캡 윗면의 모서리 반지름: 바깥 곡률에서 여백만큼 줄이되 윗면이 너무 각지지 않게. */
     public static float keycapTopRadius(float w, float h, float radius) {
         float side = Math.min(w, h) * 0.075f;

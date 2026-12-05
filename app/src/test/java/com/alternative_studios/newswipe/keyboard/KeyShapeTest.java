@@ -100,4 +100,15 @@ public class KeyShapeTest {
         assertTrue(KeyShape.squircleExtent(W, H, 0) > 0);
         assertTrue(KeyShape.squircleExtent(W, H, 99) <= 50f);
     }
+
+    @Test
+    public void keycapRimIsDarkerOnDarkFaces() {
+        // 밝은 면은 조금만, 어두운 면(다크 모드)은 더 짙게 해야 윗면과 가장자리가 구분된다
+        assertEquals(0.13f, KeyShape.keycapRimAmount(0xFFFFFFFF), 0f);
+        assertEquals(0.13f, KeyShape.keycapRimAmount(0xFFCDD1D8), 0f);
+        float dark = KeyShape.keycapRimAmount(0xFF3A3B40);
+        assertTrue(dark > 0.3f && dark <= 0.36f);
+        assertTrue(KeyShape.keycapRimAmount(0xFF000000) <= 0.36f + 1e-6f);
+        assertTrue(KeyShape.keycapRimAmount(0xFF2A2B2F) >= dark);
+    }
 }
