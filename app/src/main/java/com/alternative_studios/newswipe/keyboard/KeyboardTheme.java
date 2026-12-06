@@ -140,13 +140,13 @@ public final class KeyboardTheme {
             divider = 0xFF484848;
             lift = 0xFFFFFFFF;
         } else if (this.nothing) {
-            // Nothing (라이트, 인쇄된 설명서): 회색 종이 바탕, 흰 글자 키, 그 사이 단계의 기능키, 검은 잉크 글자.
+            // Nothing (라이트, 인쇄된 설명서): 회색 종이 바탕, 흰 글자 키, 바탕보다 한 단계 짙은 기능키, 검은 잉크 글자.
             // 바탕은 지침의 종이색 #F5F5F5 대신 같은 회색 단계의 #E0E0E0 (칸 막대의 빈 칸 색): #F5F5F5는 흰 키와의 대비가
-            // 1.09 : 1뿐이라 키가 바탕에 묻혔다 (#E0E0E0은 1.33 : 1). 기능키는 다크처럼 바탕과 글자 키 사이(#F0F0F0, raised).
+            // 1.09 : 1뿐이라 키가 바탕에 묻혔다 (#E0E0E0은 1.33 : 1). 기능키는 보이는 테두리 색 #CCCCCC, 누르면 그보다 짙게.
             background = 0xFFE0E0E0;
             key = 0xFFFFFFFF;
-            keyPressed = 0xFFCCCCCC;
-            functionKey = 0xFFF0F0F0;
+            keyPressed = 0xFFB8B8B8;
+            functionKey = 0xFFCCCCCC;
             text = 0xFF1A1A1A;
             hint = 0xFF666666;
             popup = 0xFFFFFFFF;
