@@ -476,12 +476,12 @@ public final class ThemeEditorActivity extends Activity {
                 Icons.UNDO, v -> change(theme.withDarkAuto()));
         matchToggleGap(darkAutoButton, 0);
         colorBox.addView(darkAutoButton);
-        View harmony = widgets.iconButton(L.t("강조색 하나로 모든 색상 자동 생성", "Generate all colors from one accent color"),
+        View harmony = widgets.iconButton(L.t("색상 자동 생성", "Generate colors automatically"),
                 Icons.MENU_THEME, v -> askHarmony());
         matchToggleGap(harmony, 6);
         colorBox.addView(harmony);
-        colorBox.addView(widgets.note(L.t("고른 색에 어울리게 바탕·키·글자 색을 한 번에 정합니다 (지금 고치는 모드의 색만).",
-                "Sets the background, key and label colors to go with the color you pick (for the mode you're editing).")));
+        colorBox.addView(widgets.note(L.t("강조색 하나를 고르면 그에 어울리게 바탕·키·글자 색을 자동으로 맞춥니다.",
+                "Pick one accent color and the background, key and label colors are set to match it.")));
 
         // 키 모양: 형태(사각형·스쿼클·알약·밑줄·키캡)와 채우기(채움·테두리·글자만). 도구 막대 버튼도 같은 모양이다.
         LinearLayout shape = widgets.section(list, L.t("키 모양", "Key shape"));
