@@ -1,0 +1,46 @@
+name: 기능 추가/개선 건의 (Feature request)
+description: NewSwipe에 새 기능을 더하거나 기존 기능을 고치자고 제안합니다. Suggest a new feature or an improvement to NewSwipe.
+title: "[건의] "
+labels: ["건의(Request)"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        건의해 주셔서 고맙습니다. 원하는 기능과 그것이 필요한 이유를 자세히 적어 주세요.
+
+        Thanks for your suggestion. Please describe the feature you want and why you need it.
+  - type: input
+    id: device
+    attributes:
+      label: 스마트폰 기종 (Phone model)
+      placeholder: "예: 갤럭시 S24 (SM-S921N)"
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: 안드로이드 버전 (Android version)
+      placeholder: "예: Android 15 (One UI 7)"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: NewSwipe 버전 (NewSwipe version)
+      placeholder: "예: 3.0.0"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 건의 내용 (Description)
+      description: 어떤 기능을 더하거나 바꾸면 좋을지, 왜 필요한지 자세히 적어 주세요. (What should be added or changed, and why?)
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: 참고 이미지 또는 영상 (Reference images or videos, optional)
+      description: 다른 키보드의 비슷한 기능, 그림으로 그린 안 등을 끌어다 놓거나 붙여 넣으면 첨부됩니다. (Drag and drop or paste images/videos, e.g. a similar feature in another keyboard or a sketch.)
+    validations:
+      required: false
