@@ -77,6 +77,13 @@ public interface Online {
      */
     void getThemeGallery(Activity activity, Consumer<String> done);
 
+    /**
+     * 설정 화면이 보일 때마다 부른다. 온라인 판: '하루에 한 번 업데이트 확인하기'를 켰으면 ({@link Prefs#DAILY_UPDATE_CHECK}) 그날
+     * 처음 열었을 때 조용히 업데이트를 확인하고, 새 버전이 있을 때만 업데이트 창을 띄운다. 다른 판은 아무것도 하지 않는다.
+     */
+    default void dailyUpdateCheck(Activity activity, Prefs prefs) {
+    }
+
     /** 설정 화면이 다시 보일 때 (예: 시스템 설정에서 앱 설치를 허용하고 돌아왔을 때 받아 둔 업데이트를 이어서 설치한다). */
     default void onResume(Activity activity) {
     }

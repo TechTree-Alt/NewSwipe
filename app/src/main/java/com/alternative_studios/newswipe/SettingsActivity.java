@@ -247,6 +247,7 @@ public final class SettingsActivity extends Activity {
         refreshEditorPanel();   // 언어 순서·기능키 순서 화면 등에서 돌아왔을 때
         Online online = Edition.online(prefs);
         if (online != null) online.onResume(this);   // 온라인 판: 앱 설치를 허용하고 돌아왔으면 받아 둔 업데이트를 설치한다
+        if (online != null) online.dailyUpdateCheck(this, prefs);   // 온라인 판: 하루에 한 번, 그날 처음 열 때 업데이트 확인
     }
 
     /**
