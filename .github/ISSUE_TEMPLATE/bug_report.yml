@@ -1,0 +1,79 @@
+name: 버그 제보 (Bug report)
+description: NewSwipe가 잘못 동작하거나 멈추는 문제를 알립니다. Report something in NewSwipe that doesn't work as expected.
+title: "[버그] "
+labels: ["버그 제보(bug)"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        버그를 알려 주셔서 고맙습니다. 문제를 다시 일으킬 수 있도록 최대한 자세히 적어 주세요.
+
+        Thanks for reporting a bug. Please describe it in as much detail as you can so we can reproduce it.
+  - type: input
+    id: device
+    attributes:
+      label: 스마트폰 기종 (Phone model)
+      placeholder: "예: 갤럭시 S24 (SM-S921N)"
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: 안드로이드 버전 (Android version)
+      description: "설정 → 휴대전화 정보 → 소프트웨어 정보 (Settings → About phone → Software information)"
+      placeholder: "예: Android 15 (One UI 7)"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: NewSwipe 버전 (NewSwipe version)
+      placeholder: "예: 3.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: 설치한 판 (Edition)
+      options:
+        - NewSwipe (GitHub)
+        - NewSwipe (오프라인 / Offline)
+        - Google Play
+        - 잘 모름 (Not sure)
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 어떤 문제인가요? (What happened?)
+      description: 어떤 상황에서 어떤 일이 일어나는지, 원래는 어떻게 되어야 하는지 적어 주세요. (What happens, and what did you expect instead?)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 재현 방법 (Steps to reproduce)
+      description: 문제를 다시 일으키는 순서를 적어 주세요. (How can we make it happen again?)
+      placeholder: |
+        1. 메신저 앱에서 입력창을 누른다
+        2. 한글 자판에서 ... 를 입력한다
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: reproducible
+    attributes:
+      label: 재현 가능 여부 (Can you reproduce it?)
+      options:
+        - 매번 일어남 (Every time)
+        - 가끔 일어남 (Sometimes)
+        - 한 번만 일어남 (Only once)
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: 스크린샷 또는 화면 녹화 (Screenshots or screen recording, optional)
+      description: 이미지나 영상 파일을 여기에 끌어다 놓거나 붙여 넣으면 첨부됩니다. (Drag and drop or paste image/video files here.)
+    validations:
+      required: false
