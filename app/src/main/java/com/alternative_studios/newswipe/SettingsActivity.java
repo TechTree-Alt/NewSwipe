@@ -4136,8 +4136,8 @@ public final class SettingsActivity extends Activity {
         ThemeArt mine = new ThemeArt(this);
         mine.set(themes.modeArt(), "", current == MODE_CUSTOM, accentColor);
         modeRow(box, current == MODE_CUSTOM, L.t("내 테마", "My theme"),
-                L.t("키 색·모양·테두리·키 배경을 마음대로 꾸민 나만의 키보드입니다. 설정 화면은 NewSwipe 모드로 보입니다.",
-                        "Your own keyboard, with key colors, shapes, borders and backgrounds just the way you like. The settings use the NewSwipe mode."),
+                L.t("키 색·모양·테두리·키 배경을 마음대로 꾸민 나만의 키보드입니다.",
+                        "Your own keyboard, with key colors, shapes, borders and backgrounds just the way you like."),
                 mine, themes::switchOn);
         if (current == MODE_CUSTOM) {
             // 내 테마: 보관함(만들기·편집·가져오기)과 테마 갤러리는 '테마 사용자화' 화면에

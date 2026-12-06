@@ -19,6 +19,14 @@ public final class KeyboardTheme {
     public final int popup;
     public final int popupSelected;
     public final int divider;
+    /** 숫자 줄 키 면과 그 글자 색: 내 테마에서 따로 고를 수 있고, 그 밖에는 글자 키 색·키 글자 색. */
+    public final int numberKey, numberText;
+    /** 도구 막대 버튼 면과 아이콘 색: 내 테마에서 따로 고를 수 있고, 그 밖에는 기능키 색·키 글자 색. */
+    public final int toolbar, toolbarIcon;
+    /** 기능키 글자·아이콘: 내 테마에서 따로 고를 수 있고, 그 밖에는 키 글자 색. */
+    public final int functionText;
+    /** 강조색 키(엔터·Shift 고정)의 글자·아이콘: 내 테마에서 따로 고를 수 있고, 그 밖에는 onAccent. */
+    public final int accentText;
     /**
      * 면을 '밝게' 할 때 섞는 색. 라이트 모드는 키 면보다 밝은 바탕색, 다크 모드는 바탕색이 키 면보다 어두워서
      * 그쪽으로 섞으면 오히려 어두워지므로 흰색이다.
@@ -92,8 +100,10 @@ public final class KeyboardTheme {
     public final int faceAlpha;
     /** 키 테두리 두께 (dp, 0이면 없음): 내 테마만. */
     public final float borderDp;
-    /** 키 테두리 색: 내 테마만. */
+    /** 키 테두리 색 (글자 키): 내 테마만. */
     public final int border;
+    /** 기능키(강조색 키 포함)·숫자 줄 키·도구 막대 버튼의 테두리 색: 내 테마만 (아니면 {@link #border}). */
+    public final int functionBorder, numberBorder, toolbarBorder;
     /** 키 형태 ({@link KeyShape}): 내 테마만 고르고, 다른 모드는 늘 둥근 사각형. */
     public final int shape;
     /** 키 글자를 굵게: 내 테마만. */
@@ -109,6 +119,7 @@ public final class KeyboardTheme {
         faceAlpha = 255;
         borderDp = 0;
         border = 0;
+        functionBorder = numberBorder = toolbarBorder = 0;
         shape = KeyShape.ROUNDED;
         bold = false;
         display = dark ? 0xFFFFFFFF : 0xFF000000;
@@ -197,6 +208,12 @@ public final class KeyboardTheme {
         }
         accent = accentColor;
         onAccent = onAccentColor;
+        numberKey = key;
+        numberText = text;
+        toolbar = functionKey;
+        toolbarIcon = text;
+        functionText = text;
+        accentText = onAccentColor;
         popupSelected = this.nothing ? display : accentColor;   // Nothing: 고른 칸은 빨강이 아니라 뒤집힌 제목색
         active = this.nothing ? display : accentColor;
         onActive = this.nothing ? onDisplay : onAccentColor;
@@ -241,8 +258,17 @@ public final class KeyboardTheme {
         faceAlpha = t.faceAlpha();
         borderDp = t.borderDp();
         border = t.borderColor;
+        functionBorder = t.fnBorder;
+        numberBorder = t.numberBorder;
+        toolbarBorder = t.toolbarBorder;
         shape = t.shape;
         bold = t.bold;
+        numberKey = t.number;
+        numberText = t.numberText;
+        toolbar = t.toolbar;
+        toolbarIcon = t.toolbarText;
+        functionText = t.fnText;
+        accentText = t.accentText;
     }
 
     /** 내 테마 t의 키보드 색 (미리보기·키보드). t는 그릴 모드의 색이어야 한다 ({@link CustomTheme#forMode}). 캐시하지 않는다. */
@@ -266,6 +292,14 @@ public final class KeyboardTheme {
     /** 키 면 색 c (내 테마에서 키 배경을 칠하지 않으면 투명). */
     public int face(int c) {
         return faceAlpha >= 255 ? c : (c & 0x00FFFFFF) | (faceAlpha << 24);
+    }
+
+    /**
+     * 도구 막대 자리의 강조색 칩(지우기·확인 버튼, 켠 버튼) 위의 글자·아이콘 색. 내 테마의 밑줄 형태는 칩 면 대신 강조색 막대만
+     * 그리므로 글자는 바탕 위에 놓인다: 바탕에 맞춘 흰색·짙은 회색. 아니면 on (강조색 위의 색) 그대로.
+     */
+    public int onAccentChip(int on) {
+        return custom != null && shape == KeyShape.UNDERLINE ? CustomTheme.onColor(background) : on;
     }
 
     /** popupSelected 위의 글자색. */

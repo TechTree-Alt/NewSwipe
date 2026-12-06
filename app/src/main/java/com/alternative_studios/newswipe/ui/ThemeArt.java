@@ -103,36 +103,39 @@ public final class ThemeArt extends View {
         text.setColor(t.text);
         text.setTypeface(t.bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
 
-        // 줄 0: 글자 키 7개
+        // 줄 0: 글자 키 7개 (숫자 줄 색을 따로 골랐으면 숫자 줄로 보고 그 색으로)
+        boolean numbers = t.ownColor(CustomTheme.SLOT_NUMBER) || t.ownColor(CustomTheme.SLOT_NUMBER_TEXT)
+                || t.ownColor(CustomTheme.SLOT_NUMBER_BORDER);
         for (int i = 0; i < 7; i++) {
             float x = areaL + i * unit;
-            key(c, x, areaT, x + unit - gap, areaT + keyH, t.key, alpha, radius, bw, scale,
-                    i < letters.length() ? String.valueOf(letters.charAt(i)) : null);
+            key(c, x, areaT, x + unit - gap, areaT + keyH, numbers ? t.number : t.key, numbers ? t.numberText : t.text,
+                    numbers ? t.numberBorder : t.borderColor,
+                    alpha, radius, bw, scale, i < letters.length() ? String.valueOf(letters.charAt(i)) : null);
         }
         // 줄 1: 글자 키 6개 (반 칸 들여)
         float y1 = areaT + keyH + gap;
         for (int i = 0; i < 6; i++) {
             float x = areaL + unit / 2f + i * unit;
-            key(c, x, y1, x + unit - gap, y1 + keyH, t.key, alpha, radius, bw, scale, null);
+            key(c, x, y1, x + unit - gap, y1 + keyH, t.key, t.text, t.borderColor, alpha, radius, bw, scale, null);
         }
         // 줄 2: 기능키 + 글자 키 4개 + 기능키
         float y2 = y1 + keyH + gap;
         float fnW = unit * 1.5f;
-        key(c, areaL, y2, areaL + fnW - gap, y2 + keyH, t.function, alpha, radius, bw, scale, null);
+        key(c, areaL, y2, areaL + fnW - gap, y2 + keyH, t.function, t.fnText, t.fnBorder, alpha, radius, bw, scale, null);
         for (int i = 0; i < 4; i++) {
             float x = areaL + fnW + i * unit;
-            key(c, x, y2, x + unit - gap, y2 + keyH, t.key, alpha, radius, bw, scale, null);
+            key(c, x, y2, x + unit - gap, y2 + keyH, t.key, t.text, t.borderColor, alpha, radius, bw, scale, null);
         }
-        key(c, areaR + gap - fnW, y2, areaR, y2 + keyH, t.function, alpha, radius, bw, scale, null);
+        key(c, areaR + gap - fnW, y2, areaR, y2 + keyH, t.function, t.fnText, t.fnBorder, alpha, radius, bw, scale, null);
         // 줄 3: 기능키 + 스페이스바 + 엔터 (강조색)
         float y3 = y2 + keyH + gap;
-        key(c, areaL, y3, areaL + fnW - gap, y3 + keyH, t.function, alpha, radius, bw, scale, null);
-        key(c, areaL + fnW, y3, areaR + gap - fnW - gap, y3 + keyH, t.key, alpha, radius, bw, scale, null);
+        key(c, areaL, y3, areaL + fnW - gap, y3 + keyH, t.function, t.fnText, t.fnBorder, alpha, radius, bw, scale, null);
+        key(c, areaL + fnW, y3, areaR + gap - fnW - gap, y3 + keyH, t.key, t.text, t.borderColor, alpha, radius, bw, scale, null);
         float el = areaR + gap - fnW;
-        key(c, el, y3, areaR, y3 + keyH, t.accent, alpha, radius, bw, scale, null);
-        // 엔터 표시: 꺾인 화살표 (배경이 거의 없거나 밑줄 형태면 강조색으로)
+        key(c, el, y3, areaR, y3 + keyH, t.accent, t.accentText, t.fnBorder, alpha, radius, bw, scale, null);
+        // 엔터 표시: 꺾인 화살표 (강조 키 글자 색)
         enterMark(c, (el + areaR) / 2f, y3 + keyH / 2f - keycapLift(t.shape, areaR - el, keyH), Math.min(keyH, areaR - el) * 0.42f,
-                alpha < 0x80 || t.shape == KeyShape.UNDERLINE ? t.accent : t.onAccent());
+                t.accentText);
         c.restore();
 
         if (selected) {
@@ -155,7 +158,8 @@ public final class ThemeArt extends View {
         }
     }
 
-    private void key(Canvas c, float l, float t, float rt, float b, int color, int alpha, float radius, float bw,
+    /** @param color 면 색 (밑줄 형태는 막대 색), ink 글자 색, edge 테두리 색 */
+    private void key(Canvas c, float l, float t, float rt, float b, int color, int ink, int edge, int alpha, float radius, float bw,
                      float scale, String label) {
         if (rt <= l || b <= t) return;
         CustomTheme th = shown;
@@ -171,10 +175,11 @@ public final class ThemeArt extends View {
             c.drawPath(shape, fill);
         }
         KeyShapePath.drawKey(c, shape, fill, line, form, l, t, rt, b, rr, (color & 0x00FFFFFF) | (alpha << 24), bw,
-                th.borderColor, th.lineDp() * dp * scale, th.lineFraction(), th.lineRound);
+                edge, th.lineDp() * dp * scale, th.lineFraction(), th.lineRound);
         if (label != null && b - t >= 12 * dp) {
             text.getFontMetrics(fm);
             float cy = (t + b) / 2f - keycapLift(form, rt - l, b - t);
+            text.setColor(ink);
             c.drawText(label, (l + rt) / 2f, cy - (fm.ascent + fm.descent) / 2f, text);
         }
     }

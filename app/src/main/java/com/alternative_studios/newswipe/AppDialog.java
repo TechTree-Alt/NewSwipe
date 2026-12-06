@@ -128,10 +128,19 @@ public final class AppDialog extends Dialog {
             addMessage(root, m);
         }
         addMiddle(root, b);
+        if (b.neutral2 != null) {
+            // 왼쪽 아래 버튼이 둘이면 취소·확인 위에 따로 한 줄로 (좁은 화면·긴 이름에서도 잘리지 않게)
+            LinearLayout lead = new LinearLayout(ui);
+            lead.setGravity(Gravity.CENTER_VERTICAL);
+            lead.setPadding(Ui.dp(ui, 12), Ui.dp(ui, 8), Ui.dp(ui, 12), 0);
+            neutral = button(b.neutral, BUTTON_NEUTRAL, b.neutralListener, lead);
+            button(b.neutral2, BUTTON_NEUTRAL, b.neutral2Listener, lead);
+            root.addView(lead, SettingsWidgets.matchWrap());
+        }
         LinearLayout bar = new LinearLayout(ui);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(Ui.dp(ui, 12), Ui.dp(ui, 8), Ui.dp(ui, 12), 0);
-        neutral = button(b.neutral, BUTTON_NEUTRAL, b.neutralListener, bar);
+        bar.setPadding(Ui.dp(ui, 12), Ui.dp(ui, b.neutral2 != null ? 0 : 8), Ui.dp(ui, 12), 0);
+        if (b.neutral2 == null) neutral = button(b.neutral, BUTTON_NEUTRAL, b.neutralListener, bar);
         View gap = new View(ui);
         bar.addView(gap, new LinearLayout.LayoutParams(0, 1, 1f));
         negative = button(b.negative, BUTTON_NEGATIVE, b.negativeListener, bar);
@@ -178,8 +187,16 @@ public final class AppDialog extends Dialog {
         // 버튼: 같은 폭으로 나란히 (Windows Phone은 확인이 왼쪽, 취소가 오른쪽), 사이 24px.
         LinearLayout bar = new LinearLayout(ui);
         bar.setPadding(side - Metro.px(ui, 12), Metro.px(ui, 12), side - Metro.px(ui, 12), 0);   // 버튼 템플릿의 바깥 여백 12px
+        if (b.neutral2 != null) {
+            // 버튼이 넷이면 같은 폭 넷은 너무 좁다: 왼쪽 아래 버튼 둘은 따로 한 줄로
+            LinearLayout lead = new LinearLayout(ui);
+            lead.setPadding(side - Metro.px(ui, 12), Metro.px(ui, 12), side - Metro.px(ui, 12), 0);
+            neutral = button(b.neutral, BUTTON_NEUTRAL, b.neutralListener, lead);
+            button(b.neutral2, BUTTON_NEUTRAL, b.neutral2Listener, lead);
+            root.addView(lead, SettingsWidgets.matchWrap());
+        }
         positive = button(b.positive, BUTTON_POSITIVE, b.positiveListener, bar);
-        neutral = button(b.neutral, BUTTON_NEUTRAL, b.neutralListener, bar);
+        if (b.neutral2 == null) neutral = button(b.neutral, BUTTON_NEUTRAL, b.neutralListener, bar);
         negative = button(b.negative, BUTTON_NEGATIVE, b.negativeListener, bar);
         if (bar.getChildCount() > 0) root.addView(bar, SettingsWidgets.matchWrap());
         box = root;
@@ -604,8 +621,8 @@ public final class AppDialog extends Dialog {
     public static final class Builder {
         final Context context;
         final AppTheme colors;
-        CharSequence title, message, positive, negative, neutral;
-        DialogInterface.OnClickListener positiveListener, negativeListener, neutralListener;
+        CharSequence title, message, positive, negative, neutral, neutral2;
+        DialogInterface.OnClickListener positiveListener, negativeListener, neutralListener, neutral2Listener;
         DialogInterface.OnMultiChoiceClickListener multiListener;
         DialogInterface.OnDismissListener onDismiss;
         View view;
@@ -655,6 +672,13 @@ public final class AppDialog extends Dialog {
         public Builder setNeutralButton(CharSequence label, DialogInterface.OnClickListener l) {
             neutral = label;
             neutralListener = l;
+            return this;
+        }
+
+        /** 왼쪽 아래의 두 번째 버튼 ({@link #setNeutralButton} 옆, 둘이면 취소·확인 위의 한 줄에 놓인다). */
+        public Builder setSecondNeutralButton(CharSequence label, DialogInterface.OnClickListener l) {
+            neutral2 = label;
+            neutral2Listener = l;
             return this;
         }
 

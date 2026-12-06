@@ -37,6 +37,8 @@ final class KeyFaceDrawable extends Drawable {
     private int insetH, insetV;
     /** 밑줄 형태에서 막대를 그리지 않는다 (도구 막대 버튼: 아이콘만, 누르면 물결). */
     private boolean noLine;
+    /** 테두리 색 (영역마다 다르다: 도구 막대 버튼은 도구 막대 버튼 테두리). */
+    private int borderColor;
     /** 눌린 동안 (키캡은 윗면이 눌려 들어간다). */
     private boolean pressed;
     /** 눌림이 바뀔 때 (글자를 스스로 그리지 않는 칩이 글자 자리를 다시 맞춘다). */
@@ -58,6 +60,7 @@ final class KeyFaceDrawable extends Drawable {
         this.forceFill = forceFill;
         this.mask = mask;
         this.density = density;
+        this.borderColor = t.borderColor;
     }
 
     /**
@@ -72,10 +75,17 @@ final class KeyFaceDrawable extends Drawable {
     /** noLine: 밑줄 형태에서 막대 없이 (도구 막대 버튼). */
     static Drawable background(KeyboardTheme theme, int fill, boolean forceFill, int pressColor, int insetH, int insetV,
                                float density, boolean noLine) {
+        return background(theme, fill, forceFill, pressColor, insetH, insetV, density, noLine, theme.border);
+    }
+
+    /** borderColor: 테두리 색 (그 버튼이 속한 영역의 테두리). */
+    static Drawable background(KeyboardTheme theme, int fill, boolean forceFill, int pressColor, int insetH, int insetV,
+                               float density, boolean noLine, int borderColor) {
         KeyFaceDrawable face = new KeyFaceDrawable(theme, fill, forceFill, false, density);
         face.insetH = insetH;
         face.insetV = insetV;
         face.noLine = noLine;
+        face.borderColor = borderColor;
         InsetDrawable content = new InsetDrawable(face, insetH, insetV, insetH, insetV);
         if (theme.custom.shape == KeyShape.KEYCAP) return content;
         InsetDrawable mask = new InsetDrawable(new KeyFaceDrawable(theme, fill, true, true, density),
@@ -178,7 +188,7 @@ final class KeyFaceDrawable extends Drawable {
                 float dy = 1.3f * density;
                 outline(c, shape, l + 0.8f * density, top + dy, r - 0.8f * density, bt + dy, radius);
             }
-            KeyShapePath.drawKey(c, path, paint, paint, shape, l, top, r, bt, radius, face ? color : 0, bw, t.borderColor,
+            KeyShapePath.drawKey(c, path, paint, paint, shape, l, top, r, bt, radius, face ? color : 0, bw, borderColor,
                     t.lineDp() * density, t.lineFraction(), t.lineRound);
         }
         if (alpha < 255) c.restore();
@@ -204,7 +214,7 @@ final class KeyFaceDrawable extends Drawable {
             float half = bw / 2f;
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(bw);
-            paint.setColor(t.borderColor);
+            paint.setColor(borderColor);
             if (!face) {
                 paint.setStrokeWidth(bw * 0.7f);
                 c.drawPath(path, paint);   // 배경 없는 키캡: 내려앉은 윗면도 선으로
