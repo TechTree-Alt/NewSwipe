@@ -811,18 +811,12 @@ public final class CustomTheme {
                 .withDarkColor(SLOT_BACKGROUND, 0xFF000000).withDarkColor(SLOT_KEY, 0xFF2C2C2C)
                 .withDarkColor(SLOT_FUNCTION, 0xFF1C1C1C).withDarkColor(SLOT_TEXT, 0xFFE8E8E8)
                 .withDarkColor(SLOT_ACCENT, 0xFFD71921).withDarkColor(SLOT_BORDER, 0xFF484848)));
-        s.add(new Starter("블랙 라인", "Black outline", new CustomTheme(0xFF000000, 0xFF000000, 0xFF000000, 0xFFF2F2F2,
-                0xFFFFFFFF, 0xFF5C5C5C, false, 1, 10, 0, false)
-                .withColor(SLOT_FN_BORDER, 0xFF3A3A3A)));   // 기능키는 한 단계 옅은 테두리
         s.add(new Starter("화이트 라인", "White outline", new CustomTheme(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF202124,
                 0xFF202124, 0xFFBDC1C6, false, 1, 10, 0, false)
                 .withColor(SLOT_FN_BORDER, 0xFFDADCE0)));   // 기능키는 한 단계 옅은 테두리
-        // 고대비 (접근성): 검정 바탕에 굵은 흰 글자와 두꺼운 흰 테두리, 노란 엔터에 검정 글자. 기능키·도구 막대는 노란 아이콘으로
-        // 글자 키와 구분하고, 다크 모드도 같다 (바탕이 이미 어둡다).
-        s.add(new Starter("고대비", "High contrast", new CustomTheme(0xFF000000, 0xFF000000, 0xFF000000, 0xFFFFFFFF,
-                0xFFFFE000, 0xFFFFFFFF, true, 2, 6, 0, true)
-                .withColor(SLOT_FN_TEXT, 0xFFFFE000).withColor(SLOT_TOOLBAR_TEXT, 0xFFFFE000)
-                .withColor(SLOT_ACCENT_TEXT, 0xFF000000)));
+        s.add(new Starter("블랙 라인", "Black outline", new CustomTheme(0xFF000000, 0xFF000000, 0xFF000000, 0xFFF2F2F2,
+                0xFFFFFFFF, 0xFF5C5C5C, false, 1, 10, 0, false)
+                .withColor(SLOT_FN_BORDER, 0xFF3A3A3A)));   // 기능키는 한 단계 옅은 테두리
         s.add(new Starter("글자만", "Text only", new CustomTheme(0xFFF6F4EF, 0xFFF6F4EF, 0xFFF6F4EF, 0xFF2B2A28,
                 0xFFE0663D, 0xFFCFCAC0, false, 0, 8, 0, true)
                 // 숫자는 한 단계 옅은 갈색, 도구 막대는 강조색 아이콘
@@ -872,6 +866,12 @@ public final class CustomTheme {
                 // 기능키는 차분한 회색, 숫자 줄(글자와 밑줄)·도구 막대는 민트
                 .withColor(SLOT_FN_TEXT, 0xFF8E96A1).withColor(SLOT_NUMBER, 0xFF5BE3C4).withColor(SLOT_NUMBER_TEXT, 0xFF5BE3C4)
                 .withColor(SLOT_TOOLBAR_TEXT, 0xFF5BE3C4)));
+        // 고대비 (접근성): 검정 바탕에 굵은 흰 글자와 두꺼운 흰 테두리, 노란 엔터에 검정 글자. 기능키·도구 막대는 노란 아이콘으로
+        // 글자 키와 구분하고, 다크 모드도 같다 (바탕이 이미 어둡다).
+        s.add(new Starter("고대비", "High contrast", new CustomTheme(0xFF000000, 0xFF000000, 0xFF000000, 0xFFFFFFFF,
+                0xFFFFE000, 0xFFFFFFFF, true, 2, 6, 0, true)
+                .withColor(SLOT_FN_TEXT, 0xFFFFE000).withColor(SLOT_TOOLBAR_TEXT, 0xFFFFE000)
+                .withColor(SLOT_ACCENT_TEXT, 0xFF000000)));
         STARTERS = Collections.unmodifiableList(s);
     }
 
