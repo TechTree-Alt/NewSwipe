@@ -795,12 +795,34 @@ public final class CustomTheme {
         s.add(new Starter("라이트", "Light", DEFAULT));
         s.add(new Starter("다크", "Dark", new CustomTheme(0xFF1B1C1F, 0xFF3A3B40, 0xFF2A2B2F, 0xFFECECEF, 0xFF7FA6FF,
                 0xFF55575D, true, 0, 7, 0, false)));
+        // Metro 모드의 키보드 (Windows Phone): 모서리 없는 네모 키, 그림자 없음, 엔터는 다른 기능키와 같은 회색,
+        // 도구 막대 버튼은 바탕 없는 아이콘 (바탕과 같은 색). 다크 모드도 Metro 다크 그대로.
+        s.add(new Starter("Metro", "Metro", new CustomTheme(0xFFD9D9D9, 0xFFFFFFFF, 0xFFB8B8B8, 0xFF000000, 0xFFB8B8B8,
+                0xFFB8B8B8, true, 0, 0, 0, false)
+                .withColor(SLOT_TOOLBAR, 0xFFD9D9D9)
+                .withDarkColor(SLOT_BACKGROUND, 0xFF1F1F1F).withDarkColor(SLOT_KEY, 0xFF333333)
+                .withDarkColor(SLOT_FUNCTION, 0xFF525252).withDarkColor(SLOT_TEXT, 0xFFFFFFFF)
+                .withDarkColor(SLOT_ACCENT, 0xFF525252).withDarkColor(SLOT_BORDER, 0xFF525252)));
+        // Nothing 모드의 키보드: 옅은 회색 종이 바탕에 흰 글자 키(다크는 OLED 검정에 짙은 회색), 빨간 엔터, 그림자 없음,
+        // 도구 막대 버튼은 바탕 없는 아이콘.
+        s.add(new Starter("Nothing", "Nothing", new CustomTheme(0xFFEEEEEE, 0xFFFFFFFF, 0xFFE0E0E0, 0xFF1A1A1A, 0xFFD71921,
+                0xFFCCCCCC, true, 0, 7, 0, false)
+                .withColor(SLOT_TOOLBAR, 0xFFEEEEEE)
+                .withDarkColor(SLOT_BACKGROUND, 0xFF000000).withDarkColor(SLOT_KEY, 0xFF2C2C2C)
+                .withDarkColor(SLOT_FUNCTION, 0xFF1C1C1C).withDarkColor(SLOT_TEXT, 0xFFE8E8E8)
+                .withDarkColor(SLOT_ACCENT, 0xFFD71921).withDarkColor(SLOT_BORDER, 0xFF484848)));
         s.add(new Starter("블랙 라인", "Black outline", new CustomTheme(0xFF000000, 0xFF000000, 0xFF000000, 0xFFF2F2F2,
                 0xFFFFFFFF, 0xFF5C5C5C, false, 1, 10, 0, false)
                 .withColor(SLOT_FN_BORDER, 0xFF3A3A3A)));   // 기능키는 한 단계 옅은 테두리
         s.add(new Starter("화이트 라인", "White outline", new CustomTheme(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF202124,
                 0xFF202124, 0xFFBDC1C6, false, 1, 10, 0, false)
                 .withColor(SLOT_FN_BORDER, 0xFFDADCE0)));   // 기능키는 한 단계 옅은 테두리
+        // 고대비 (접근성): 검정 바탕에 굵은 흰 글자와 두꺼운 흰 테두리, 노란 엔터에 검정 글자. 기능키·도구 막대는 노란 아이콘으로
+        // 글자 키와 구분하고, 다크 모드도 같다 (바탕이 이미 어둡다).
+        s.add(new Starter("고대비", "High contrast", new CustomTheme(0xFF000000, 0xFF000000, 0xFF000000, 0xFFFFFFFF,
+                0xFFFFE000, 0xFFFFFFFF, true, 2, 6, 0, true)
+                .withColor(SLOT_FN_TEXT, 0xFFFFE000).withColor(SLOT_TOOLBAR_TEXT, 0xFFFFE000)
+                .withColor(SLOT_ACCENT_TEXT, 0xFF000000)));
         s.add(new Starter("글자만", "Text only", new CustomTheme(0xFFF6F4EF, 0xFFF6F4EF, 0xFFF6F4EF, 0xFF2B2A28,
                 0xFFE0663D, 0xFFCFCAC0, false, 0, 8, 0, true)
                 // 숫자는 한 단계 옅은 갈색, 도구 막대는 강조색 아이콘
@@ -834,8 +856,6 @@ public final class CustomTheme {
                 .withColor(SLOT_TOOLBAR_TEXT, 0xFFF7F0E1).withColor(SLOT_TOOLBAR_BORDER, 0xFF9C4127)));
         s.add(new Starter("코랄", "Coral", new CustomTheme(0xFFFFE9E3, 0xFFFFFFFF, 0xFFFFCCBC, 0xFF4A2219, 0xFFFF6F4F,
                 0xFFFFAB91, true, 0, 24, 20, false)));
-        s.add(new Starter("모노", "Mono", new CustomTheme(0xFF2B2B2B, 0xFF2B2B2B, 0xFF2B2B2B, 0xFFFFFFFF, 0xFFFFFFFF,
-                0xFFFFFFFF, false, 1, 0, 0, false)));
         s.add(new Starter("캔디", "Candy", new CustomTheme(0xFFFFF3B0, 0xFFFFFFFF, 0xFFFFD6E8, 0xFF3D2C5C, 0xFF9B5DE5,
                 0xFF3D2C5C, true, 2, 16, 0, true)
                 .withColor(SLOT_NUMBER, 0xFFC8F4E1).withColor(SLOT_TOOLBAR, 0xFFE3D4FA)

@@ -59,14 +59,14 @@ public class CustomThemeScreenshotTest {
         Context context = RuntimeEnvironment.getApplication();
         prepare();
         List<CustomTheme.Starter> s = CustomTheme.starters();
-        CustomTheme[] themes = {s.get(1).theme, s.get(2).theme, s.get(3).theme, s.get(4).theme, s.get(5).theme,
-                s.get(9).theme.withFilled(false).withBorder(1).withShadow(60), s.get(10).theme, s.get(12).theme.withBold(true),
-                s.get(1).theme.withShape(KeyShape.PILL).withBorderQ(3), s.get(5).theme.withShape(KeyShape.SQUIRCLE),
-                s.get(1).theme.withShape(KeyShape.UNDERLINE).withStyle(CustomTheme.STYLE_FILLED).withLineQ(12).withLineLen(90).withLineRound(false), s.get(7).theme.withShape(KeyShape.KEYCAP).withShadow(40),
-                s.get(4).theme.withShape(KeyShape.KEYCAP).withFilled(false).withBorderQ(5),
-                s.get(3).theme.withRadius(CustomTheme.MAX_RADIUS),
+        CustomTheme[] themes = {s.get(1).theme, s.get(4).theme, s.get(5).theme, s.get(7).theme, s.get(8).theme,
+                s.get(12).theme.withFilled(false).withBorder(1).withShadow(60), s.get(13).theme, s.get(15).theme.withBold(true),
+                s.get(1).theme.withShape(KeyShape.PILL).withBorderQ(3), s.get(8).theme.withShape(KeyShape.SQUIRCLE),
+                s.get(1).theme.withShape(KeyShape.UNDERLINE).withStyle(CustomTheme.STYLE_FILLED).withLineQ(12).withLineLen(90).withLineRound(false), s.get(10).theme.withShape(KeyShape.KEYCAP).withShadow(40),
+                s.get(7).theme.withShape(KeyShape.KEYCAP).withFilled(false).withBorderQ(5),
+                s.get(5).theme.withRadius(CustomTheme.MAX_RADIUS),
                 // 다크 모드 (자동으로 맞춘 색)
-                CustomTheme.DEFAULT.forMode(true), s.get(5).theme.withShape(KeyShape.SQUIRCLE).forMode(true),
+                CustomTheme.DEFAULT.forMode(true), s.get(8).theme.withShape(KeyShape.SQUIRCLE).forMode(true),
                 s.get(1).theme.withShape(KeyShape.KEYCAP).withBorderQ(2).forMode(true),
                 // 밑줄 추천 스타일 (노트는 라이트·다크)
                 s.get(s.size() - 2).theme, s.get(s.size() - 1).theme, s.get(s.size() - 2).theme.forMode(true)};
@@ -156,8 +156,8 @@ public class CustomThemeScreenshotTest {
         prepare();
         List<CustomTheme.Starter> s = CustomTheme.starters();
         CustomTheme[] themes = {s.get(1).theme.withShape(KeyShape.KEYCAP).withBorderQ(3),
-                s.get(4).theme.withShape(KeyShape.KEYCAP).withFilled(false).withBorderQ(5),
-                s.get(5).theme.withShape(KeyShape.SQUIRCLE).withBorderQ(4).forMode(true)};
+                s.get(7).theme.withShape(KeyShape.KEYCAP).withFilled(false).withBorderQ(5),
+                s.get(8).theme.withShape(KeyShape.SQUIRCLE).withBorderQ(4).forMode(true)};
         int width = context.getResources().getDisplayMetrics().widthPixels;
         List<Bitmap> parts = new java.util.ArrayList<>();
         for (CustomTheme t : themes) {
@@ -332,9 +332,9 @@ public class CustomThemeScreenshotTest {
         prepare();
         ThemeLibrary lib = new ThemeLibrary(new Prefs(context).raw());
         List<CustomTheme.Starter> s = CustomTheme.starters();
-        lib.add("블랙 라인", s.get(2).theme);
-        ThemeLibrary.Entry used = lib.add("내 벚꽃", s.get(5).theme.withBorder(1));
-        lib.add("밤바다 유리", s.get(9).theme.withFilled(false).withBorder(1));
+        lib.add("블랙 라인", s.get(4).theme);
+        ThemeLibrary.Entry used = lib.add("내 벚꽃", s.get(8).theme.withBorder(1));
+        lib.add("밤바다 유리", s.get(12).theme.withFilled(false).withBorder(1));
         lib.apply(used);
         Intent i = new Intent(context, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_SECTION, "theme");
         shoot(Robolectric.buildActivity(SettingsActivity.class, i).setup().get(), "custom_theme_screen", 2.4f);
@@ -347,9 +347,9 @@ public class CustomThemeScreenshotTest {
         prepare();
         ThemeLibrary lib = new ThemeLibrary(new Prefs(context).raw());
         List<CustomTheme.Starter> s = CustomTheme.starters();
-        lib.add("블랙 라인", s.get(2).theme.withShape(KeyShape.PILL));
-        ThemeLibrary.Entry used = lib.add("내 벚꽃", s.get(5).theme.withBorder(1));
-        lib.add("밤바다 유리", s.get(9).theme.withFilled(false).withBorder(1).withShape(KeyShape.KEYCAP));
+        lib.add("블랙 라인", s.get(4).theme.withShape(KeyShape.PILL));
+        ThemeLibrary.Entry used = lib.add("내 벚꽃", s.get(8).theme.withBorder(1));
+        lib.add("밤바다 유리", s.get(12).theme.withFilled(false).withBorder(1).withShape(KeyShape.KEYCAP));
         lib.apply(used);
         Intent i = new Intent(context, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_SECTION, SettingsActivity.MY_THEMES);
         shoot(Robolectric.buildActivity(SettingsActivity.class, i).setup().get(), "custom_my_themes", 1.6f);
@@ -360,7 +360,7 @@ public class CustomThemeScreenshotTest {
     public void editor() throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         prepare();
-        CustomTheme start = CustomTheme.starters().get(7).theme.withShape(KeyShape.SQUIRCLE).withBorder(1);
+        CustomTheme start = CustomTheme.starters().get(10).theme.withShape(KeyShape.SQUIRCLE).withBorder(1);
         Intent i = ThemeEditorActivity.newTheme(context, "내 테마 1", start);
         shoot(Robolectric.buildActivity(ThemeEditorActivity.class, i).setup().get(), "custom_editor", 3.2f);
         // 채우기 없는 테마: 쓰이지 않는 키 면 색 칸이 흐려진다
@@ -399,12 +399,12 @@ public class CustomThemeScreenshotTest {
     public void themePreview() throws Exception {
         prepare();
         Context context = RuntimeEnvironment.getApplication();
-        CustomTheme t = CustomTheme.starters().get(5).theme.withShape(KeyShape.SQUIRCLE).withBorderQ(3);
+        CustomTheme t = CustomTheme.starters().get(8).theme.withShape(KeyShape.SQUIRCLE).withBorderQ(3);
         SharedTheme gallery = new SharedTheme("42", "gildong", "벚꽃 라떼", "홍길동", "분홍빛이 살짝 도는 부드러운 파스텔 테마입니다.\n"
                 + "둥근 키와 얇은 테두리로 단정하게 꾸몄어요.", "2026-12-05", "3.0.0", t);
         shoot(Robolectric.buildActivity(ThemePreviewActivity.class, ThemePreviewActivity.intent(context, gallery)).setup().get(),
                 "custom_theme_preview", 1f);
-        CustomTheme other = CustomTheme.starters().get(2).theme;
+        CustomTheme other = CustomTheme.starters().get(4).theme;
         new ThemeLibrary(new Prefs(context).raw()).add("미드나이트", other);
         SharedTheme code = new SharedTheme("", "", "미드나이트", "", "", "", "", other);
         Activity a = Robolectric.buildActivity(ThemePreviewActivity.class, ThemePreviewActivity.intent(context, code)).setup().get();
