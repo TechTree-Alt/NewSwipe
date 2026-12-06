@@ -140,16 +140,18 @@ public final class KeyboardTheme {
             divider = 0xFF484848;
             lift = 0xFFFFFFFF;
         } else if (this.nothing) {
-            // Nothing (라이트, 인쇄된 설명서): 회백색 종이 바탕, 흰 글자 키, 옅은 회색 기능키, 검은 잉크 글자.
-            background = 0xFFF5F5F5;
+            // Nothing (라이트, 인쇄된 설명서): 회색 종이 바탕, 흰 글자 키, 그 사이 단계의 기능키, 검은 잉크 글자.
+            // 바탕은 지침의 종이색 #F5F5F5 대신 같은 회색 단계의 #E0E0E0 (칸 막대의 빈 칸 색): #F5F5F5는 흰 키와의 대비가
+            // 1.09 : 1뿐이라 키가 바탕에 묻혔다 (#E0E0E0은 1.33 : 1). 기능키는 다크처럼 바탕과 글자 키 사이(#F0F0F0, raised).
+            background = 0xFFE0E0E0;
             key = 0xFFFFFFFF;
             keyPressed = 0xFFCCCCCC;
-            functionKey = 0xFFE8E8E8;
+            functionKey = 0xFFF0F0F0;
             text = 0xFF1A1A1A;
             hint = 0xFF666666;
             popup = 0xFFFFFFFF;
             divider = 0xFFCCCCCC;
-            lift = 0xFFF5F5F5;
+            lift = 0xFFE0E0E0;
         } else if (metro && dark) {
             // Windows Phone 키보드 (다크): 크롬 색 바탕, 짙은 회색 글자 키, 밝은 회색 기능키(Shift·⌫·&123·엔터).
             background = 0xFF1F1F1F;
