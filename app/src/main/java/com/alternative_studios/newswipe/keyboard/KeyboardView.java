@@ -1717,11 +1717,8 @@ public final class KeyboardView extends View {
                 hintDy = dp(0.5f) + keycapLift(r);
                 cy += dp(0.5f);
             } else {
-                if (theme.shape == KeyShape.UNDERLINE) {
-                    // 밑줄: 막대는 그 키의 글자 색이다. 누르면 바탕 쪽으로 옅어진다.
-                    int bar = pressed ? blend(fg, theme.background, 0.45f) : fg;
-                    fill.setColor((bar & 0x00FFFFFF) | (theme.faceAlpha << 24));
-                } else if (pressed) {
+                // 밑줄 형태의 막대도 다른 형태의 면처럼 그 키의 면 색이다 (사용자가 영역마다 고른다)
+                if (pressed) {
                     int pc = k.type == Key.ENTER ? blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
                     fill.setColor((pc & 0x00FFFFFF) | (Math.max(theme.faceAlpha, 0x66) << 24));
                 } else {

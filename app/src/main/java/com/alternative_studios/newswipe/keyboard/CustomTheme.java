@@ -838,17 +838,17 @@ public final class CustomTheme {
                 0xFF3D2C5C, true, 2, 16, 0, true)
                 .withColor(SLOT_NUMBER, 0xFFC8F4E1).withColor(SLOT_TOOLBAR, 0xFFE3D4FA)
                 .withColor(SLOT_NUMBER_TEXT, 0xFF1E5E48)));
-        // 밑줄 형태: 막대는 그 키의 글자 색이다
+        // 밑줄 형태: 막대는 영역마다 고른 키 색이다
         s.add(new Starter("노트", "Notebook", new CustomTheme(0xFFF7F3EA, 0xFFCFC4B0, 0xFFB3A68E, 0xFF2B2A28, 0xFFD2603A,
                 0xFF8C7351, true, 0, 7, 0, false).withShape(KeyShape.UNDERLINE).withLineQ(3)
-                // 기능키·도구 막대는 갈색, 숫자 줄은 공책 여백선 같은 붉은 주황
-                .withColor(SLOT_FN_TEXT, 0xFF8C7351).withColor(SLOT_NUMBER_TEXT, 0xFFC4553A)
+                // 기능키·도구 막대는 갈색, 숫자 줄은 공책 여백선 같은 붉은 주황 (글자와 밑줄 모두)
+                .withColor(SLOT_FN_TEXT, 0xFF8C7351).withColor(SLOT_NUMBER, 0xFFC4553A).withColor(SLOT_NUMBER_TEXT, 0xFFC4553A)
                 .withColor(SLOT_TOOLBAR_TEXT, 0xFF8C7351)));
         s.add(new Starter("그래파이트", "Graphite", new CustomTheme(0xFF121417, 0xFF454B54, 0xFF30353C, 0xFFEDEFF2, 0xFF5BE3C4,
                 0xFF6B727C, true, 0, 7, 0, true).withShape(KeyShape.UNDERLINE).withLineQ(6).withLineLen(70)
                 .withLineRound(false)
-                // 기능키는 차분한 회색, 숫자 줄·도구 막대는 민트
-                .withColor(SLOT_FN_TEXT, 0xFF8E96A1).withColor(SLOT_NUMBER_TEXT, 0xFF5BE3C4)
+                // 기능키는 차분한 회색, 숫자 줄(글자와 밑줄)·도구 막대는 민트
+                .withColor(SLOT_FN_TEXT, 0xFF8E96A1).withColor(SLOT_NUMBER, 0xFF5BE3C4).withColor(SLOT_NUMBER_TEXT, 0xFF5BE3C4)
                 .withColor(SLOT_TOOLBAR_TEXT, 0xFF5BE3C4)));
         STARTERS = Collections.unmodifiableList(s);
     }

@@ -158,17 +158,17 @@ public final class ThemeEditorActivity extends Activity {
         preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
 
         String title = id == null ? L.t("새 테마 만들기", "New theme") : L.t("테마 편집", "Edit theme");
-        // 머리글: 저장하고 적용, 되돌리기, 미리보기 내리기·올리기 (키보드 사용자화와 같은 버튼). 아래 미리보기가 키보드를 보여 주므로
+        // 머리글: 미리보기 내리기·올리기, 되돌리기, 저장하고 적용 (키보드 사용자화와 같은 버튼). 아래 미리보기가 키보드를 보여 주므로
         // 키보드 열기 버튼은 두지 않는다.
         frame = new SettingsFrame(this, title, getString(R.string.app_name))
-                .withAction(Icons.DONE, L.t("저장하고 적용", "Save and apply"), L.t("저장", "save"), v -> save())
-                .withAction(Icons.UNDO, L.t("마지막 변경 되돌리기", "Undo last change"), L.t("되돌리기", "undo"), v -> undoLast())
                 .withToggleAction(Icons.KEYBOARD_HIDE, L.t("미리보기 내리기", "Hide preview"), L.t("내리기", "hide"),
                         v -> setPreviewHidden(!previewHidden))
+                .withAction(Icons.UNDO, L.t("마지막 변경 되돌리기", "Undo last change"), L.t("되돌리기", "undo"), v -> undoLast())
+                .withAction(Icons.DONE, L.t("저장하고 적용", "Save and apply"), L.t("저장", "save"), v -> save())
                 .withoutTestKeyboard();
         setContentView(frame.wrap(scroll, preview));
+        previewHideButton = frame.actionButton(0);
         undoButton = frame.actionButton(1);
-        previewHideButton = frame.actionButton(2);
         updateUndoButton();
         render();
     }

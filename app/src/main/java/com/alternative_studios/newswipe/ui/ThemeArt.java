@@ -158,7 +158,7 @@ public final class ThemeArt extends View {
         }
     }
 
-    /** @param ink 글자 색 (밑줄 형태는 막대도 이 색), edge 테두리 색 */
+    /** @param color 면 색 (밑줄 형태는 막대 색), ink 글자 색, edge 테두리 색 */
     private void key(Canvas c, float l, float t, float rt, float b, int color, int ink, int edge, int alpha, float radius, float bw,
                      float scale, String label) {
         if (rt <= l || b <= t) return;
@@ -174,8 +174,7 @@ public final class ThemeArt extends View {
             KeyShapePath.add(shape, form, l, t + dy, rt, b + dy, rr, th.lineDp() * dp * scale, th.lineFraction(), th.lineRound);
             c.drawPath(shape, fill);
         }
-        int face = form == KeyShape.UNDERLINE ? ink : color;   // 밑줄: 막대는 글자 색
-        KeyShapePath.drawKey(c, shape, fill, line, form, l, t, rt, b, rr, (face & 0x00FFFFFF) | (alpha << 24), bw,
+        KeyShapePath.drawKey(c, shape, fill, line, form, l, t, rt, b, rr, (color & 0x00FFFFFF) | (alpha << 24), bw,
                 edge, th.lineDp() * dp * scale, th.lineFraction(), th.lineRound);
         if (label != null && b - t >= 12 * dp) {
             text.getFontMetrics(fm);

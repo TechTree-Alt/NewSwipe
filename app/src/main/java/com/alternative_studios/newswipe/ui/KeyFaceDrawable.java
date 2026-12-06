@@ -37,8 +37,6 @@ final class KeyFaceDrawable extends Drawable {
     private int insetH, insetV;
     /** 밑줄 형태에서 막대를 그리지 않는다 (도구 막대 버튼: 아이콘만, 누르면 물결). */
     private boolean noLine;
-    /** 밑줄 형태의 막대 색 (0이면 면 색): 키보드의 밑줄처럼 칩의 글자 색을 따른다. */
-    private int lineColor;
     /** 테두리 색 (영역마다 다르다: 도구 막대 버튼은 도구 막대 버튼 테두리). */
     private int borderColor;
     /** 눌린 동안 (키캡은 윗면이 눌려 들어간다). */
@@ -77,23 +75,16 @@ final class KeyFaceDrawable extends Drawable {
     /** noLine: 밑줄 형태에서 막대 없이 (도구 막대 버튼). */
     static Drawable background(KeyboardTheme theme, int fill, boolean forceFill, int pressColor, int insetH, int insetV,
                                float density, boolean noLine) {
-        return background(theme, fill, forceFill, pressColor, insetH, insetV, density, noLine, 0);
-    }
-
-    /** lineColor: 밑줄 형태의 막대 색 (0이면 면 색). */
-    static Drawable background(KeyboardTheme theme, int fill, boolean forceFill, int pressColor, int insetH, int insetV,
-                               float density, boolean noLine, int lineColor) {
-        return background(theme, fill, forceFill, pressColor, insetH, insetV, density, noLine, lineColor, theme.border);
+        return background(theme, fill, forceFill, pressColor, insetH, insetV, density, noLine, theme.border);
     }
 
     /** borderColor: 테두리 색 (그 버튼이 속한 영역의 테두리). */
     static Drawable background(KeyboardTheme theme, int fill, boolean forceFill, int pressColor, int insetH, int insetV,
-                               float density, boolean noLine, int lineColor, int borderColor) {
+                               float density, boolean noLine, int borderColor) {
         KeyFaceDrawable face = new KeyFaceDrawable(theme, fill, forceFill, false, density);
         face.insetH = insetH;
         face.insetV = insetV;
         face.noLine = noLine;
-        face.lineColor = lineColor;
         face.borderColor = borderColor;
         InsetDrawable content = new InsetDrawable(face, insetH, insetV, insetH, insetV);
         if (theme.custom.shape == KeyShape.KEYCAP) return content;
@@ -197,8 +188,7 @@ final class KeyFaceDrawable extends Drawable {
                 float dy = 1.3f * density;
                 outline(c, shape, l + 0.8f * density, top + dy, r - 0.8f * density, bt + dy, radius);
             }
-            int fillColor = shape == KeyShape.UNDERLINE && lineColor != 0 ? lineColor : color;
-            KeyShapePath.drawKey(c, path, paint, paint, shape, l, top, r, bt, radius, face ? fillColor : 0, bw, borderColor,
+            KeyShapePath.drawKey(c, path, paint, paint, shape, l, top, r, bt, radius, face ? color : 0, bw, borderColor,
                     t.lineDp() * density, t.lineFraction(), t.lineRound);
         }
         if (alpha < 255) c.restore();
