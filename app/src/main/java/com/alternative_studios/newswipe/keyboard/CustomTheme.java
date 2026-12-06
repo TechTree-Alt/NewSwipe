@@ -33,7 +33,7 @@ public final class CustomTheme {
             TEXT = PREFIX + "text", ACCENT = PREFIX + "accent", BORDER_COLOR = PREFIX + "border_color",
             FILL = PREFIX + "fill", BORDER = PREFIX + "border_q", RADIUS = PREFIX + "radius",
             SHADOW = PREFIX + "shadow", BOLD = PREFIX + "bold", SHAPE = PREFIX + "shape",
-            LINE = PREFIX + "line", LINE_LEN = PREFIX + "line_len", LINE_ROUND = PREFIX + "line_round",
+            LINE = PREFIX + "line_q", LINE_LEN = PREFIX + "line_len", LINE_ROUND = PREFIX + "line_round",
             NUMBER = PREFIX + "num", TOOLBAR = PREFIX + "toolbar", FN_TEXT = PREFIX + "fn_text",
             ACCENT_TEXT = PREFIX + "accent_text", NUMBER_TEXT = PREFIX + "num_text", TOOLBAR_TEXT = PREFIX + "toolbar_text",
             FN_BORDER = PREFIX + "fn_border", NUMBER_BORDER = PREFIX + "num_border", TOOLBAR_BORDER = PREFIX + "toolbar_border";
@@ -43,6 +43,8 @@ public final class CustomTheme {
     public static final String MODE_SUFFIX = "_mode";
     /** 예전 테두리 두께 (dp 단위). 읽을 때만 쓴다: {@link #BORDER}(0.25dp 단위)가 없으면 이 값의 네 배. */
     static final String BORDER_DP_OLD = PREFIX + "border";
+    /** 예전 밑줄 두께 (0.5dp 단위). 읽을 때만 쓴다: {@link #LINE}(0.25dp 단위)가 없으면 이 값의 두 배. */
+    static final String LINE_HALF_OLD = PREFIX + "line";
     /** 예전 키 배경 진하기 (%). 읽을 때만 쓴다: {@link #FILL}이 없고 이 값이 0이면 배경 없는 키. */
     static final String KEY_ALPHA_OLD = PREFIX + "key_alpha";
 
@@ -72,8 +74,8 @@ public final class CustomTheme {
     public static final int MAX_BORDER = 4, MAX_RADIUS = 24, MIN_SHADOW_ON = 10;
     /** 테두리 두께의 단위 수: 0.25dp씩, 최대 {@link #MAX_BORDER}dp. */
     public static final int BORDER_STEPS_PER_DP = 4, MAX_BORDER_Q = MAX_BORDER * BORDER_STEPS_PER_DP;
-    /** 밑줄 형태의 막대 두께: 0.5dp 단위로 1dp~6dp, 기본 2dp. */
-    public static final int LINE_STEPS_PER_DP = 2, MIN_LINE_Q = 2, MAX_LINE_Q = 12, DEFAULT_LINE_Q = 4;
+    /** 밑줄 형태의 막대 두께: 0.25dp 단위로 1dp~6dp, 기본 2dp. */
+    public static final int LINE_STEPS_PER_DP = 4, MIN_LINE_Q = 4, MAX_LINE_Q = 24, DEFAULT_LINE_Q = 8;
     /** 밑줄 형태의 막대 길이: 키 너비의 %, 5%씩 20%~100%, 기본 55%. */
     public static final int MIN_LINE_LEN = 20, MAX_LINE_LEN = 100, DEFAULT_LINE_LEN = 55;
 
@@ -115,7 +117,7 @@ public final class CustomTheme {
     public final boolean bold;
     /** 키 형태 ({@link KeyShape#ROUNDED} 등). */
     public final int shape;
-    /** 밑줄 형태의 막대 두께, 0.5dp 단위 ({@link #lineDp()}). 다른 형태는 쓰지 않는다. */
+    /** 밑줄 형태의 막대 두께, 0.25dp 단위 ({@link #lineDp()}). 다른 형태는 쓰지 않는다. */
     public final int lineQ;
     /** 밑줄 형태의 막대 길이, 키 너비의 % ({@link #lineFraction()}). */
     public final int lineLen;
@@ -616,7 +618,7 @@ public final class CustomTheme {
         return look(filled, borderQ, radiusDp, shadow, bold, s);
     }
 
-    /** 밑줄 막대 두께 (0.5dp 단위). */
+    /** 밑줄 막대 두께 (0.25dp 단위). */
     public CustomTheme withLineQ(int q) {
         return new CustomTheme(lightMode, lightRaw, darkMode, darkRaw, filled, borderQ, radiusDp, shadow, bold, shape, q, lineLen, lineRound);
     }
@@ -642,9 +644,9 @@ public final class CustomTheme {
         return lineQ / (float) LINE_STEPS_PER_DP;
     }
 
-    /** 0.5dp 단위 두께를 "2dp"·"2.5dp"처럼. */
+    /** 0.25dp 단위 두께를 "2dp"·"2.25dp"·"2.5dp"처럼 (테두리 두께와 같은 단위). */
     public static String lineText(int q) {
-        return q % LINE_STEPS_PER_DP == 0 ? q / LINE_STEPS_PER_DP + "dp" : (q / (float) LINE_STEPS_PER_DP) + "dp";
+        return borderText(q);
     }
 
     /** 키 모양 (편집 화면의 네 가지 고르기): 꽉 찬 면, 면 + 테두리, 테두리만, 글자만. */
@@ -840,12 +842,12 @@ public final class CustomTheme {
                 .withColor(SLOT_NUMBER_TEXT, 0xFF1E5E48)));
         // 밑줄 형태: 막대는 영역마다 고른 키 색이다
         s.add(new Starter("노트", "Notebook", new CustomTheme(0xFFF7F3EA, 0xFFCFC4B0, 0xFFB3A68E, 0xFF2B2A28, 0xFFD2603A,
-                0xFF8C7351, true, 0, 7, 0, false).withShape(KeyShape.UNDERLINE).withLineQ(3)
+                0xFF8C7351, true, 0, 7, 0, false).withShape(KeyShape.UNDERLINE).withLineQ(6)
                 // 기능키·도구 막대는 갈색, 숫자 줄은 공책 여백선 같은 붉은 주황 (글자와 밑줄 모두)
                 .withColor(SLOT_FN_TEXT, 0xFF8C7351).withColor(SLOT_NUMBER, 0xFFC4553A).withColor(SLOT_NUMBER_TEXT, 0xFFC4553A)
                 .withColor(SLOT_TOOLBAR_TEXT, 0xFF8C7351)));
         s.add(new Starter("그래파이트", "Graphite", new CustomTheme(0xFF121417, 0xFF454B54, 0xFF30353C, 0xFFEDEFF2, 0xFF5BE3C4,
-                0xFF6B727C, true, 0, 7, 0, true).withShape(KeyShape.UNDERLINE).withLineQ(6).withLineLen(70)
+                0xFF6B727C, true, 0, 7, 0, true).withShape(KeyShape.UNDERLINE).withLineQ(12).withLineLen(70)
                 .withLineRound(false)
                 // 기능키는 차분한 회색, 숫자 줄(글자와 밑줄)·도구 막대는 민트
                 .withColor(SLOT_FN_TEXT, 0xFF8E96A1).withColor(SLOT_NUMBER, 0xFF5BE3C4).withColor(SLOT_NUMBER_TEXT, 0xFF5BE3C4)
@@ -951,8 +953,13 @@ public final class CustomTheme {
                 dm[i] = MODE_UNSET;
             }
         }
+        Integer lq = src.intValue(LINE);
+        if (lq == null) {
+            Integer old = src.intValue(LINE_HALF_OLD);
+            lq = old != null ? old * 2 : d.lineQ;
+        }
         return new CustomTheme(lm, lr, dm, dr, fill, bq, intOf(src, RADIUS, d.radiusDp), intOf(src, SHADOW, d.shadow),
-                boolOf(src, BOLD, d.bold), intOf(src, SHAPE, d.shape), intOf(src, LINE, d.lineQ),
+                boolOf(src, BOLD, d.bold), intOf(src, SHAPE, d.shape), lq,
                 intOf(src, LINE_LEN, d.lineLen), boolOf(src, LINE_ROUND, d.lineRound));
     }
 

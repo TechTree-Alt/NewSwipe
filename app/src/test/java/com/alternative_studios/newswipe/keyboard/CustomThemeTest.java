@@ -44,7 +44,7 @@ public class CustomThemeTest {
         assertEquals(t, CustomTheme.fromValues(t.toValues()));
         assertEquals(t.hashCode(), CustomTheme.fromValues(t.toValues()).hashCode());
         // 밑줄 두께·둥근 끝도 저장되고, 두께는 범위 안으로
-        CustomTheme u = CustomTheme.DEFAULT.withShape(KeyShape.UNDERLINE).withLineQ(7).withLineLen(80).withLineRound(false);
+        CustomTheme u = CustomTheme.DEFAULT.withShape(KeyShape.UNDERLINE).withLineQ(13).withLineLen(80).withLineRound(false);
         assertEquals(u, CustomTheme.fromValues(u.toValues()));
         assertNotEquals(u, u.withLineRound(true));
         assertNotEquals(u, u.withLineLen(60));
@@ -53,9 +53,15 @@ public class CustomThemeTest {
         assertEquals(CustomTheme.MIN_LINE_LEN, u.withLineLen(0).lineLen);
         assertEquals(CustomTheme.MAX_LINE_Q, u.withLineQ(99).lineQ);
         assertEquals(CustomTheme.MIN_LINE_Q, u.withLineQ(0).lineQ);
-        assertEquals(3.5f, u.lineDp(), 0f);
-        assertEquals("3.5dp", CustomTheme.lineText(7));
-        assertEquals("2dp", CustomTheme.lineText(4));
+        assertEquals(3.25f, u.lineDp(), 0f);
+        assertEquals("3.25dp", CustomTheme.lineText(13));
+        assertEquals("2.5dp", CustomTheme.lineText(10));
+        assertEquals("2dp", CustomTheme.lineText(8));
+        // 예전 0.5dp 단위 값은 두께 그대로 읽는다 (3 → 1.5dp)
+        java.util.Map<String, Object> half = u.toValues();
+        half.remove(CustomTheme.LINE);
+        half.put("theme_c_line", 3);
+        assertEquals(1.5f, CustomTheme.fromValues(half).lineDp(), 0f);
         // 예전 값(밑줄 값 없음)은 기본 두께·둥근 끝
         java.util.Map<String, Object> old = CustomTheme.DEFAULT.toValues();
         old.remove(CustomTheme.LINE);
