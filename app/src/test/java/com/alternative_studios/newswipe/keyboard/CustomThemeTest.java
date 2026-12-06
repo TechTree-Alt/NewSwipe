@@ -469,6 +469,12 @@ public class CustomThemeTest {
         assertEquals(t.borderColor, t.numberBorder);
         assertEquals(t.borderColor, t.toolbarBorder);
         assertEquals(CustomTheme.MODE_LINK, t.mode(CustomTheme.SLOT_TOOLBAR_BORDER));
+        // 강조 키 테두리는 기능키 테두리를 따른다 (그것이 글자 키 테두리를 따르면 그것까지)
+        assertEquals(t.borderColor, t.accentBorder);
+        CustomTheme fn = t.withColor(CustomTheme.SLOT_FN_BORDER, 0xFF445566);
+        assertEquals(0xFF445566, fn.accentBorder);
+        assertEquals(0xFFFF2E9A, fn.withColor(CustomTheme.SLOT_ACCENT_BORDER, 0xFFFF2E9A).accentBorder);
+        assertEquals(0xFF445566, fn.withColor(CustomTheme.SLOT_ACCENT_BORDER, 0xFFFF2E9A).fnBorder);
         // 글자 키 테두리를 바꾸면 따르는 테두리도 함께, 따로 고른 테두리는 그대로
         CustomTheme n = t.withColor(CustomTheme.SLOT_TOOLBAR_BORDER, 0xFFFF2E9A).withColor(CustomTheme.SLOT_BORDER, 0xFF336699);
         assertEquals(0xFF336699, n.fnBorder);

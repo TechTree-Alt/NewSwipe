@@ -552,7 +552,8 @@ public final class ThemeEditorActivity extends Activity {
                 L.t("도구 막대 버튼", "Toolbar buttons"), L.t("기능키 글자", "Function key labels"),
                 L.t("강조 키 글자", "Accent key labels"), L.t("숫자 줄 글자", "Number row labels"),
                 L.t("도구 막대 아이콘", "Toolbar icons"), L.t("기능키 테두리", "Function key border"),
-                L.t("숫자 줄 테두리", "Number row border"), L.t("도구 막대 버튼 테두리", "Toolbar button border")};
+                L.t("숫자 줄 테두리", "Number row border"), L.t("도구 막대 버튼 테두리", "Toolbar button border"),
+                L.t("강조 키 테두리", "Accent key border")};
     }
 
     /** 테두리가 없어 쓰이지 않는 테두리 색 칸인지. */
@@ -560,9 +561,10 @@ public final class ThemeEditorActivity extends Activity {
         return CustomTheme.anyBorder(slot) && theme.borderQ == 0;
     }
 
-    /** '같게'의 이름: 숫자 줄 → 글자 키, 도구 막대 버튼 → 기능키, 글자·아이콘 → 글자 키 (글자), 테두리 → 글자 키 (테두리). */
+    /** '같게'의 이름: 숫자 줄 → 글자 키, 도구 막대 버튼 → 기능키, 글자·아이콘 → 글자 키 (글자), 테두리 → 글자 키 테두리 (강조 키 테두리 → 기능키 테두리). */
     private static String linkLabel(int slot, boolean done) {
-        if (CustomTheme.linkOf(slot) == CustomTheme.SLOT_FUNCTION) {
+        int to = CustomTheme.linkOf(slot);
+        if (to == CustomTheme.SLOT_FUNCTION || to == CustomTheme.SLOT_FN_BORDER) {
             return done ? L.t("기능키와 같음", "same as function keys") : L.t("기능키와 같게", "Same as function keys");
         }
         return done ? L.t("글자 키와 같음", "same as letter keys") : L.t("글자 키와 같게", "Same as letter keys");

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 사용자가 직접 꾸미는 키보드 테마 (내 테마). 색 열다섯 가지(바탕, 강조색 키와 그 글자, 그리고 글자 키·기능키·숫자 줄·도구 막대
+ * 사용자가 직접 꾸미는 키보드 테마 (내 테마). 색 열여섯 가지(바탕, 강조색 키와 그 글자·테두리, 그리고 글자 키·기능키·숫자 줄·도구 막대
  * 버튼마다 면, 그 위의 글자·아이콘, 테두리)를 라이트·다크 모드마다 하나씩, 키 모양(형태 {@link KeyShape}, 키 배경 채우기, 테두리 두께, 모서리 곡률, 그림자,
  * 굵은 글자)을 하나 담는다. 눌린 키·힌트·말풍선 색처럼 고르지 않는 색은 고른 색에서 알아서 만든다 ({@link KeyboardTheme}가 쓴다).
  *
@@ -36,7 +36,8 @@ public final class CustomTheme {
             LINE = PREFIX + "line_q", LINE_LEN = PREFIX + "line_len", LINE_ROUND = PREFIX + "line_round",
             NUMBER = PREFIX + "num", TOOLBAR = PREFIX + "toolbar", FN_TEXT = PREFIX + "fn_text",
             ACCENT_TEXT = PREFIX + "accent_text", NUMBER_TEXT = PREFIX + "num_text", TOOLBAR_TEXT = PREFIX + "toolbar_text",
-            FN_BORDER = PREFIX + "fn_border", NUMBER_BORDER = PREFIX + "num_border", TOOLBAR_BORDER = PREFIX + "toolbar_border";
+            FN_BORDER = PREFIX + "fn_border", NUMBER_BORDER = PREFIX + "num_border", TOOLBAR_BORDER = PREFIX + "toolbar_border",
+            ACCENT_BORDER = PREFIX + "accent_border";
     /** 다크 모드 색 이름의 앞말 (따로 고른 색만 저장한다): 예 "theme_c_dark_bg". */
     public static final String DARK_PREFIX = PREFIX + "dark_";
     /** 칸을 정하는 방법을 저장하는 이름의 끝말: 예 "theme_c_num_mode". */
@@ -52,10 +53,10 @@ public final class CustomTheme {
     public static final int SLOT_BACKGROUND = 0, SLOT_KEY = 1, SLOT_FUNCTION = 2, SLOT_TEXT = 3, SLOT_ACCENT = 4,
             SLOT_BORDER = 5, SLOT_NUMBER = 6, SLOT_TOOLBAR = 7, SLOT_FN_TEXT = 8, SLOT_ACCENT_TEXT = 9,
             SLOT_NUMBER_TEXT = 10, SLOT_TOOLBAR_TEXT = 11, SLOT_FN_BORDER = 12, SLOT_NUMBER_BORDER = 13,
-            SLOT_TOOLBAR_BORDER = 14;
-    public static final int SLOTS = 15;
-    /** 편집 화면에서 어느 영역에도 들지 않고 따로 보이는 색: 바탕, 강조색 키와 그 글자. */
-    public static final int[] EDITOR_SHARED = {SLOT_BACKGROUND, SLOT_ACCENT, SLOT_ACCENT_TEXT};
+            SLOT_TOOLBAR_BORDER = 14, SLOT_ACCENT_BORDER = 15;
+    public static final int SLOTS = 16;
+    /** 편집 화면에서 어느 영역에도 들지 않고 따로 보이는 색: 바탕, 강조색 키와 그 글자·테두리. */
+    public static final int[] EDITOR_SHARED = {SLOT_BACKGROUND, SLOT_ACCENT, SLOT_ACCENT_TEXT, SLOT_ACCENT_BORDER};
     /** 편집 화면의 영역(글자 키·기능키·숫자 줄·도구 막대)마다 {면, 글자·아이콘, 테두리}. */
     public static final int[][] EDITOR_AREAS = {
             {SLOT_KEY, SLOT_TEXT, SLOT_BORDER},
@@ -63,7 +64,7 @@ public final class CustomTheme {
             {SLOT_NUMBER, SLOT_NUMBER_TEXT, SLOT_NUMBER_BORDER},
             {SLOT_TOOLBAR, SLOT_TOOLBAR_TEXT, SLOT_TOOLBAR_BORDER}};
     private static final String[] SLOT_KEYS = {BACKGROUND, KEY, FUNCTION, TEXT, ACCENT, BORDER_COLOR, NUMBER, TOOLBAR,
-            FN_TEXT, ACCENT_TEXT, NUMBER_TEXT, TOOLBAR_TEXT, FN_BORDER, NUMBER_BORDER, TOOLBAR_BORDER};
+            FN_TEXT, ACCENT_TEXT, NUMBER_TEXT, TOOLBAR_TEXT, FN_BORDER, NUMBER_BORDER, TOOLBAR_BORDER, ACCENT_BORDER};
 
     /** 칸을 정하는 방법: 직접 고른 색, 다른 칸과 같게 ({@link #linkOf}), 키 색에 알맞게 (글자·아이콘 칸만). */
     public static final int MODE_OWN = 0, MODE_LINK = 1, MODE_AUTO = 2;
@@ -91,8 +92,8 @@ public final class CustomTheme {
     public final int accent;
     /** 글자 키 테두리 (두께가 0이면 쓰지 않는다). 다른 영역의 테두리가 '글자 키와 같게'면 따르는 색. */
     public final int borderColor;
-    /** 기능키(강조색 키 포함)·숫자 줄 키·도구 막대 버튼 테두리. */
-    public final int fnBorder, numberBorder, toolbarBorder;
+    /** 기능키·숫자 줄 키·도구 막대 버튼·강조색 키 테두리. */
+    public final int fnBorder, numberBorder, toolbarBorder, accentBorder;
     /** 숫자 줄 키 면. */
     public final int number;
     /** 도구 막대 버튼 면. */
@@ -208,12 +209,13 @@ public final class CustomTheme {
         fnBorder = lightRes[SLOT_FN_BORDER];
         numberBorder = lightRes[SLOT_NUMBER_BORDER];
         toolbarBorder = lightRes[SLOT_TOOLBAR_BORDER];
+        accentBorder = lightRes[SLOT_ACCENT_BORDER];
     }
 
     /** 칸을 고르는 차례: 면 → 따르는 면 → 글자 키 글자 → 다른 글자·아이콘 → 다른 테두리 (뒤의 칸이 앞의 칸을 읽는다). */
     private static final int[] RESOLVE_ORDER = {SLOT_BACKGROUND, SLOT_KEY, SLOT_FUNCTION, SLOT_ACCENT, SLOT_BORDER,
             SLOT_NUMBER, SLOT_TOOLBAR, SLOT_TEXT, SLOT_FN_TEXT, SLOT_ACCENT_TEXT, SLOT_NUMBER_TEXT, SLOT_TOOLBAR_TEXT,
-            SLOT_FN_BORDER, SLOT_NUMBER_BORDER, SLOT_TOOLBAR_BORDER};
+            SLOT_FN_BORDER, SLOT_NUMBER_BORDER, SLOT_TOOLBAR_BORDER, SLOT_ACCENT_BORDER};
 
     private void resolveLight() {
         for (int i : RESOLVE_ORDER) {
@@ -329,7 +331,8 @@ public final class CustomTheme {
 
     /** 글자 키가 아닌 영역의 테두리 칸인지. */
     public static boolean border(int slot) {
-        return slot == SLOT_FN_BORDER || slot == SLOT_NUMBER_BORDER || slot == SLOT_TOOLBAR_BORDER;
+        return slot == SLOT_FN_BORDER || slot == SLOT_NUMBER_BORDER || slot == SLOT_TOOLBAR_BORDER
+                || slot == SLOT_ACCENT_BORDER;
     }
 
     /** 테두리 칸인지 (글자 키 테두리 포함). */
@@ -354,6 +357,7 @@ public final class CustomTheme {
             case SLOT_TOOLBAR: return SLOT_FUNCTION;
             case SLOT_FN_TEXT: case SLOT_ACCENT_TEXT: case SLOT_NUMBER_TEXT: case SLOT_TOOLBAR_TEXT: return SLOT_TEXT;
             case SLOT_FN_BORDER: case SLOT_NUMBER_BORDER: case SLOT_TOOLBAR_BORDER: return SLOT_BORDER;
+            case SLOT_ACCENT_BORDER: return SLOT_FN_BORDER;   // 강조색 키는 예전처럼 기능키 테두리
             default: return slot;
         }
     }
@@ -795,14 +799,14 @@ public final class CustomTheme {
         s.add(new Starter("라이트", "Light", DEFAULT));
         s.add(new Starter("다크", "Dark", new CustomTheme(0xFF1B1C1F, 0xFF3A3B40, 0xFF2A2B2F, 0xFFECECEF, 0xFF7FA6FF,
                 0xFF55575D, true, 0, 7, 0, false)));
-        // Metro 모드의 키보드 (Windows Phone): 모서리 없는 네모 키, 그림자 없음, 엔터는 다른 기능키와 같은 회색,
+        // Metro 모드의 키보드 (Windows Phone): 모서리 없는 네모 키, 그림자 없음, 강조색은 Metro 파랑(코발트),
         // 도구 막대 버튼은 바탕 없는 아이콘 (바탕과 같은 색). 다크 모드도 Metro 다크 그대로.
-        s.add(new Starter("Metro", "Metro", new CustomTheme(0xFFD9D9D9, 0xFFFFFFFF, 0xFFB8B8B8, 0xFF000000, 0xFFB8B8B8,
+        s.add(new Starter("Metro", "Metro", new CustomTheme(0xFFD9D9D9, 0xFFFFFFFF, 0xFFB8B8B8, 0xFF000000, 0xFF1BA1E2,
                 0xFFB8B8B8, true, 0, 0, 0, false)
                 .withColor(SLOT_TOOLBAR, 0xFFD9D9D9)
                 .withDarkColor(SLOT_BACKGROUND, 0xFF1F1F1F).withDarkColor(SLOT_KEY, 0xFF333333)
                 .withDarkColor(SLOT_FUNCTION, 0xFF525252).withDarkColor(SLOT_TEXT, 0xFFFFFFFF)
-                .withDarkColor(SLOT_ACCENT, 0xFF525252).withDarkColor(SLOT_BORDER, 0xFF525252)));
+                .withDarkColor(SLOT_ACCENT, 0xFF1BA1E2).withDarkColor(SLOT_BORDER, 0xFF525252)));
         // Nothing 모드의 키보드: 옅은 회색 종이 바탕에 흰 글자 키(다크는 OLED 검정에 짙은 회색), 빨간 엔터, 그림자 없음,
         // 도구 막대 버튼은 바탕 없는 아이콘.
         s.add(new Starter("Nothing", "Nothing", new CustomTheme(0xFFEEEEEE, 0xFFFFFFFF, 0xFFE0E0E0, 0xFF1A1A1A, 0xFFD71921,
@@ -847,9 +851,10 @@ public final class CustomTheme {
                 .withColor(SLOT_TOOLBAR_TEXT, 0xFFF7F0E1).withColor(SLOT_TOOLBAR_BORDER, 0xFF9C4127)));
         s.add(new Starter("네온", "Neon", new CustomTheme(0xFF0A0A0F, 0xFF0A0A0F, 0xFF0A0A0F, 0xFF39FF88, 0xFFFF2E9A,
                 0xFF39FF88, false, 1, 6, 0, true)
-                // 숫자는 청록 네온, 도구 막대는 분홍 네온 (글자와 테두리를 같은 빛으로)
+                // 숫자는 청록 네온, 도구 막대·엔터는 분홍 네온 (글자와 테두리를 같은 빛으로)
                 .withColor(SLOT_NUMBER_TEXT, 0xFF2EE6FF).withColor(SLOT_NUMBER_BORDER, 0xFF2EE6FF)
-                .withColor(SLOT_TOOLBAR_TEXT, 0xFFFF2E9A).withColor(SLOT_TOOLBAR_BORDER, 0xFFFF2E9A)));
+                .withColor(SLOT_TOOLBAR_TEXT, 0xFFFF2E9A).withColor(SLOT_TOOLBAR_BORDER, 0xFFFF2E9A)
+                .withColor(SLOT_ACCENT_BORDER, 0xFFFF2E9A)));
         s.add(new Starter("캔디", "Candy", new CustomTheme(0xFFFFF3B0, 0xFFFFFFFF, 0xFFFFD6E8, 0xFF3D2C5C, 0xFF9B5DE5,
                 0xFF3D2C5C, true, 2, 16, 0, true)
                 .withColor(SLOT_NUMBER, 0xFFC8F4E1).withColor(SLOT_TOOLBAR, 0xFFE3D4FA)

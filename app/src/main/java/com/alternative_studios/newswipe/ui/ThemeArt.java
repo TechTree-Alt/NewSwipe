@@ -132,7 +132,7 @@ public final class ThemeArt extends View {
         key(c, areaL, y3, areaL + fnW - gap, y3 + keyH, t.function, t.fnText, t.fnBorder, alpha, radius, bw, scale, null);
         key(c, areaL + fnW, y3, areaR + gap - fnW - gap, y3 + keyH, t.key, t.text, t.borderColor, alpha, radius, bw, scale, null);
         float el = areaR + gap - fnW;
-        key(c, el, y3, areaR, y3 + keyH, t.accent, t.accentText, t.fnBorder, alpha, radius, bw, scale, null);
+        key(c, el, y3, areaR, y3 + keyH, t.accent, t.accentText, t.accentBorder, alpha, radius, bw, scale, null);
         // 엔터 표시: 꺾인 화살표 (강조 키 글자 색)
         enterMark(c, (el + areaR) / 2f, y3 + keyH / 2f - keycapLift(t.shape, areaR - el, keyH), Math.min(keyH, areaR - el) * 0.42f,
                 t.accentText);
