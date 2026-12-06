@@ -2,11 +2,18 @@ package com.alternative_studios.newswipe.online;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.util.TypedValue;
+import android.widget.CheckBox;
+import android.widget.FrameLayout;
 
 import com.alternative_studios.newswipe.AppDialog;
 import com.alternative_studios.newswipe.AppTheme;
+import com.alternative_studios.newswipe.DailyUpdateCheck;
 import com.alternative_studios.newswipe.L;
+import com.alternative_studios.newswipe.Prefs;
+import com.alternative_studios.newswipe.ui.Ui;
 
 import java.io.File;
 import java.io.IOException;
@@ -49,16 +56,67 @@ public final class GitHubOnline extends NetOnline {
         });
     }
 
-    /** 이미 최신 버전일 때: 확인 버튼과, 최신 릴리스의 변경 사항을 보여 주는 '변경사항' 버튼. */
+    /**
+     * 이미 최신 버전일 때: 확인 버튼과, 최신 릴리스의 변경 사항을 보여 주는 '변경사항' 버튼, '하루에 한 번 업데이트 확인하기' 체크 상자.
+     * 체크 상자는 지금 설정 값으로 시작하고, 확인을 누를 때만 그 값을 저장한다.
+     */
     private void showUpToDate(Activity activity, Releases.Release r, String current) {
         String app = activity.getString(com.alternative_studios.newswipe.R.string.app_name);
-        AppTheme.dialogBuilder(activity)
+        SharedPreferences sp = new Prefs(activity).raw();
+        Context dc = AppTheme.dialogContext(activity);
+        CheckBox daily = new CheckBox(dc);
+        daily.setText(L.t("하루에 한 번 업데이트 확인하기", "Check for updates once a day"));
+        daily.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        daily.setChecked(sp.getBoolean(Prefs.DAILY_UPDATE_CHECK, false));
+        FrameLayout box = new FrameLayout(dc);
+        int pad = Ui.dp(activity, 20);
+        box.setPadding(pad, Ui.dp(activity, 4), pad, 0);
+        box.addView(daily);
+        AppTheme.accentBuilder(dc)
                 .setTitle(L.t("이미 최신 버전입니다.", "You're up to date."))
                 .setMessage(L.t("이미 최신 버전의 " + app + "를 사용 중입니다. (" + current + ")",
                         "You're already using the latest version of " + app + ". (" + current + ")"))
-                .setPositiveButton(L.t("확인", "OK"), null)
+                .setView(box)
+                .setPositiveButton(L.t("확인", "OK"), (d, w) -> {
+                    SharedPreferences.Editor e = sp.edit().putBoolean(Prefs.DAILY_UPDATE_CHECK, daily.isChecked());
+                    if (daily.isChecked()) e.putLong(Prefs.LAST_UPDATE_CHECK_DAY, DailyUpdateCheck.today());   // 오늘은 방금 확인했다
+                    e.apply();
+                })
                 .setNeutralButton(L.t("변경사항", "What's new"), (d, w) -> showNotes(activity, r))
                 .show();
+    }
+
+    /** 하루 한 번 확인이 진행 중인지 (화면이 다시 보일 때 겹쳐 확인하지 않게). UI 스레드에서만 읽고 쓴다. */
+    private boolean dailyRunning;
+
+    /**
+     * 하루 한 번 확인: 진행 창 없이 조용히 확인하고 새 버전이 있을 때만 업데이트 창을 띄운다. 연결이 실패했거나 결과가 왔을 때 화면이 이미
+     * 닫혔으면 확인한 날을 적지 않아, 다음에 화면이 보일 때 다시 확인한다.
+     */
+    @Override
+    public void dailyUpdateCheck(Activity activity, Prefs prefs) {
+        SharedPreferences sp = prefs.raw();
+        long today = DailyUpdateCheck.today();
+        if (dailyRunning || !DailyUpdateCheck.due(sp.getBoolean(Prefs.DAILY_UPDATE_CHECK, false),
+                sp.getLong(Prefs.LAST_UPDATE_CHECK_DAY, DailyUpdateCheck.NEVER), today)) return;
+        dailyRunning = true;
+        String current = versionName(activity);
+        Context app = activity.getApplicationContext();
+        background(() -> {
+            Releases.Release r;
+            try {
+                r = latestApp(app);   // HTTPS는 인터넷 프로세스에서
+            } catch (IOException e) {
+                r = null;   // 조용히 넘긴다
+            }
+            Releases.Release found = r;
+            activity.runOnUiThread(() -> {
+                dailyRunning = false;
+                if (found == null || activity.isFinishing() || activity.isDestroyed()) return;
+                sp.edit().putLong(Prefs.LAST_UPDATE_CHECK_DAY, today).apply();
+                if (Releases.isNewer(found.tag, current)) showUpdate(activity, found, current);
+            });
+        });
     }
 
     /** 새 버전 안내: 버전, 크기, 변경 사항과 다운로드 버튼. */
