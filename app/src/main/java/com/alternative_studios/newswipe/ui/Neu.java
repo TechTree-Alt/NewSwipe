@@ -432,8 +432,9 @@ public final class Neu {
         if (t.custom != null) {
             // 내 테마: 칩도 키와 같은 형태·채우기·테두리·곡률·그림자 (그림자가 잘리지 않게 부모의 자르기를 끈다)
             boolean own = fill == t.accent;   // 강조색 칩(확인 버튼 등)은 배경 없는 테마에서도 면을 칠한다
+            // 밑줄 형태: 키보드처럼 막대는 칩 글자 색 (강조색 칩은 강조색 막대)
             v.setBackground(KeyFaceDrawable.background(t, fill, own, Ui.tint(t.text), insetH, insetV,
-                    v.getResources().getDisplayMetrics().density));
+                    v.getResources().getDisplayMetrics().density, false, own ? 0 : fill == t.functionKey ? t.functionText : t.text));
             if (t.custom.shape == com.alternative_studios.newswipe.keyboard.KeyShape.KEYCAP) KeyFaceDrawable.liftContent(v);
             unclipParents(v);
             return;

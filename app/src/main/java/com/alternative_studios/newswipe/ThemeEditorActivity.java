@@ -72,7 +72,7 @@ public final class ThemeEditorActivity extends Activity {
     // 고친 뒤 맞추는 조각들
     private final View[] colorSwatches = new View[CustomTheme.SLOTS];
     private final TextView[] colorValues = new TextView[CustomTheme.SLOTS];
-    private View borderColorRow;
+    private final View[] colorRows = new View[CustomTheme.SLOTS];
     private final List<StyleTile> styleTiles = new ArrayList<>();
     private final List<ThemeArt> starterArts = new ArrayList<>();
     private final List<CustomTheme> starterThemes = new ArrayList<>();
@@ -223,7 +223,9 @@ public final class ThemeEditorActivity extends Activity {
         Map<String, Object> m = new HashMap<>(baseValues);
         m.putAll(theme.toValues());
         // 숫자 줄 색을 따로 골랐으면 숫자 줄을 꺼 두었어도 미리보기에는 보인다 (고른 색이 바로 보이게)
-        if (theme.ownColor(CustomTheme.SLOT_NUMBER, editDark)) m.put(Prefs.NUMBER_ROW, true);
+        if (theme.ownColor(CustomTheme.SLOT_NUMBER, editDark) || theme.ownColor(CustomTheme.SLOT_NUMBER_TEXT, editDark)) {
+            m.put(Prefs.NUMBER_ROW, true);
+        }
         return Prefs.detached(m);
     }
 
@@ -295,14 +297,9 @@ public final class ThemeEditorActivity extends Activity {
                 "Colors used when the device is in dark mode. Colors you don't set follow the light mode colors automatically."));
         colorBox.addView(darkNote);
         String[] names = slotNames();
-        for (int i = 0; i < CustomTheme.SLOTS; i++) colorBox.addView(colorRow(i, names[i]));
-        colorBox.addView(widgets.note(L.t("숫자 줄·도구 막대 버튼 색은 따로 고르지 않으면 글자 키·기능키 색을 따릅니다. "
-                        + "키 배경이 없거나 밑줄 형태면 버튼에 면이 없어 도구 막대 색이 아이콘 색이 되고, 키 배경이 없으면 숫자 줄 색이 숫자 색이 됩니다.",
-                "Number row and toolbar button colors follow the letter and function key colors unless you set them. "
-                        + "Without key backgrounds or with the underline shape, buttons have no face, so the toolbar color becomes the icon color; "
-                        + "without key backgrounds, the number row color becomes the digit color.")));
-        contrastNote = widgets.note(L.t("⚠ 키 글자가 키 색과 비슷해 잘 보이지 않을 수 있습니다. 키 글자나 키 색을 바꿔 보세요.",
-                "⚠ Key labels may be hard to read on this key color. Try a different label or key color."));
+        for (int i : CustomTheme.EDITOR_ORDER) colorBox.addView(colorRow(i, names[i]));
+        contrastNote = widgets.note(L.t("⚠ 글자·아이콘이 키 색과 비슷해 잘 보이지 않을 수 있습니다. 글자 색이나 키 색을 바꿔 보세요.",
+                "⚠ Some labels or icons may be hard to read on their key color. Try a different label or key color."));
         contrastNote.setTextColor(Ui.danger(colors.dark));
         colorBox.addView(contrastNote);
         darkAutoButton = widgets.button(L.t("다크 모드 색을 자동으로 되돌리기", "Reset dark mode colors to automatic"),
@@ -379,10 +376,35 @@ public final class ThemeEditorActivity extends Activity {
         return q <= 0 ? L.t("없음", "None") : CustomTheme.borderText(q);
     }
 
+    /** 칸 차례의 색 이름. */
     private static String[] slotNames() {
         return new String[]{L.t("바탕", "Background"), L.t("글자 키", "Letter keys"), L.t("기능키", "Function keys"),
-                L.t("키 글자", "Key labels"), L.t("강조 (엔터 키)", "Accent (enter key)"), L.t("테두리", "Border"),
-                L.t("숫자 줄", "Number row"), L.t("도구 막대 버튼", "Toolbar buttons")};
+                L.t("글자 키 글자", "Letter key labels"), L.t("강조 (엔터 키)", "Accent (enter key)"), L.t("테두리", "Border"),
+                L.t("숫자 줄", "Number row"), L.t("도구 막대 버튼", "Toolbar buttons"), L.t("기능키 글자", "Function key labels"),
+                L.t("강조 키 글자", "Accent key labels"), L.t("숫자 줄 글자", "Number row labels"),
+                L.t("도구 막대 아이콘", "Toolbar icons")};
+    }
+
+    /** '같게'의 이름: 숫자 줄 → 글자 키, 도구 막대 버튼 → 기능키, 글자·아이콘 → 글자 키 (글자). */
+    private static String linkLabel(int slot, boolean done) {
+        if (CustomTheme.linkOf(slot) == CustomTheme.SLOT_FUNCTION) {
+            return done ? L.t("기능키와 같음", "same as function keys") : L.t("기능키와 같게", "Same as function keys");
+        }
+        return done ? L.t("글자 키와 같음", "same as letter keys") : L.t("글자 키와 같게", "Same as letter keys");
+    }
+
+    /** 키 배경을 칠하지 않아 쓰이지 않는 면 색 칸인지 (강조 키는 그 글자가 '키 색에 알맞게'면 강조색 글자로 쓰인다). */
+    private boolean unusedFace(int slot) {
+        if (theme.faceDrawn()) return false;
+        switch (slot) {
+            case CustomTheme.SLOT_KEY: case CustomTheme.SLOT_FUNCTION: case CustomTheme.SLOT_NUMBER:
+            case CustomTheme.SLOT_TOOLBAR:
+                return true;
+            case CustomTheme.SLOT_ACCENT:
+                return theme.mode(CustomTheme.SLOT_ACCENT_TEXT, editDark) != CustomTheme.MODE_AUTO;
+            default:
+                return false;
+        }
     }
 
     /** 색 한 줄: 동그란 색, 이름과 색 코드, 화살표. 누르면 색 고르기 창. */
@@ -424,17 +446,29 @@ public final class ThemeEditorActivity extends Activity {
         row.setClickable(true);
         row.setFocusable(true);
         row.setOnClickListener(x -> {
-            // 숫자 줄·도구 막대: 따로 고른 색이면 '자동'(글자 키·기능키 색을 따르기)으로 되돌리는 버튼을 더한다
-            boolean undo = CustomTheme.linked(slot) && (editDark ? theme.darkCustom(slot) : theme.ownColor(slot));
+            // 왼쪽 아래: 글자·아이콘은 '키 색에 알맞게'(·'글자 키와 같게'), 숫자 줄·도구 막대 면은 '글자 키와 같게'·'기능키와 같게'
+            List<ColorPickerDialog.Extra> extras = new ArrayList<>();
+            if (CustomTheme.canAuto(slot)) {
+                extras.add(new ColorPickerDialog.Extra(L.t("키 색에 알맞게", "Match key color"),
+                        () -> change(theme.withMode(slot, CustomTheme.MODE_AUTO, editDark))));
+            }
+            if (CustomTheme.canLink(slot)) {
+                extras.add(new ColorPickerDialog.Extra(linkLabel(slot, false),
+                        () -> change(theme.withMode(slot, CustomTheme.MODE_LINK, editDark))));
+            }
             ColorPickerDialog.show(this, label, theme.color(slot, editDark), otherColors(slot), c -> {
                 CustomTheme next = theme.withColor(slot, c, editDark);
                 // 테두리가 없을 때 테두리 색을 고르면 테두리를 켠다 (고른 색이 바로 보이게)
                 if (slot == CustomTheme.SLOT_BORDER && next.borderQ == 0) next = next.withBorder(1);
+                // 채우기가 없을 때 키 면 색을 고르면 채우기를 켠다 (테두리는 그대로)
+                if (unusedFace(slot)) {
+                    next = next.withStyle(next.borderQ > 0 ? CustomTheme.STYLE_FILLED_BORDER : CustomTheme.STYLE_FILLED);
+                }
                 change(next);
-            }, undo ? L.t("자동", "Automatic") : null, () -> change(theme.withLinked(slot, editDark)));
+            }, extras.toArray(new ColorPickerDialog.Extra[0]));
         });
         Metro.tilt(row);
-        if (slot == CustomTheme.SLOT_BORDER) borderColorRow = row;
+        colorRows[slot] = row;
         return row;
     }
 
@@ -484,19 +518,22 @@ public final class ThemeEditorActivity extends Activity {
             if (colorSwatches[i] != null) colorSwatches[i].invalidate();
             if (colorValues[i] != null) {
                 String v = CustomTheme.hex(theme.color(i, editDark));
-                if (CustomTheme.linked(i) && !theme.ownColor(i, editDark)) {
-                    v += i == CustomTheme.SLOT_NUMBER ? L.t(" · 글자 키와 같음", " · same as letter keys")
-                            : L.t(" · 기능키와 같음", " · same as function keys");
-                } else if (editDark && !theme.darkCustom(i)) {
-                    v += L.t(" · 자동", " · auto");
-                }
+                int mode = theme.mode(i, editDark);
+                if (mode == CustomTheme.MODE_LINK) v += " · " + linkLabel(i, true);
+                else if (mode == CustomTheme.MODE_AUTO) v += L.t(" · 키 색에 알맞음", " · matches key color");
+                else if (editDark && !theme.darkCustom(i)) v += L.t(" · 자동", " · auto");
                 if (i == CustomTheme.SLOT_BORDER && theme.borderQ == 0) v += L.t(" · 테두리 없음", " · no border");
+                if (unusedFace(i)) v += L.t(" · 채우기 없음", " · no fill");
                 colorValues[i].setText(v);
             }
         }
         darkNote.setVisibility(editDark ? View.VISIBLE : View.GONE);
         darkAutoButton.setVisibility(editDark && theme.hasDarkColors() ? View.VISIBLE : View.GONE);
-        if (borderColorRow != null) borderColorRow.setAlpha(theme.borderQ == 0 ? 0.6f : 1f);
+        for (int i = 0; i < CustomTheme.SLOTS; i++) {
+            if (colorRows[i] == null) continue;
+            boolean off = (i == CustomTheme.SLOT_BORDER && theme.borderQ == 0) || unusedFace(i);
+            colorRows[i].setAlpha(off ? 0.6f : 1f);
+        }
         contrastNote.setVisibility(theme.textContrast(editDark) < CustomTheme.LOW_CONTRAST ? View.VISIBLE : View.GONE);
         for (StyleTile tile : styleTiles) tile.update();
         for (int i = 0; i < starterArts.size(); i++) {

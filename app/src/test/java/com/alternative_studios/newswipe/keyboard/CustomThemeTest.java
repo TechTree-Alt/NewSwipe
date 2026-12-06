@@ -101,11 +101,20 @@ public class CustomThemeTest {
             assertEquals(c, n.color(i));
             for (int j = 0; j < CustomTheme.SLOTS; j++) {
                 // 숫자 줄·도구 막대는 따로 고르지 않으면 글자 키·기능키를 따른다
-                if (j != i && !(CustomTheme.linked(j) && CustomTheme.linkOf(j) == i)) assertEquals(t.color(j), n.color(j));
+                if (j == i || dependsOn(j, i)) continue;
+                assertEquals(i + "→" + j, t.color(j), n.color(j));
             }
             seen.add(CustomTheme.hex(n.color(i)));
         }
         assertEquals(CustomTheme.SLOTS, seen.size());
+    }
+
+    /** 칸 j가 기본 방법에서 칸 i를 따르거나 i의 색에 맞춰지는지 (같게: 숫자 줄 → 글자 키 등, 알맞게: 강조 키 글자 → 강조). */
+    private static boolean dependsOn(int j, int i) {
+        int m = CustomTheme.defaultMode(j);
+        if (m == CustomTheme.MODE_LINK) return CustomTheme.linkOf(j) == i || dependsOn(CustomTheme.linkOf(j), i);
+        if (m == CustomTheme.MODE_AUTO) return CustomTheme.faceOf(j) == i;
+        return false;
     }
 
     @Test
@@ -341,86 +350,110 @@ public class CustomThemeTest {
     }
 
     @Test
-    public void numberAndToolbarFollowKeysUnlessSet() {
+    public void linkedSlotsFollowUnlessSet() {
         CustomTheme t = CustomTheme.DEFAULT;
-        assertFalse(t.ownColor(CustomTheme.SLOT_NUMBER));
-        assertFalse(t.ownColor(CustomTheme.SLOT_TOOLBAR));
-        assertEquals(t.key, t.number);
-        assertEquals(t.function, t.toolbar);
-        // 따로 고르지 않은 칸은 저장하지 않는다 (예전 테마와 같은 값)
-        assertFalse(t.toValues().containsKey(CustomTheme.NUMBER));
-        assertFalse(t.toValues().containsKey(CustomTheme.TOOLBAR));
-        // 글자 키·기능키를 바꾸면 따라 바뀐다 (다크 모드도)
-        CustomTheme k = t.withColor(CustomTheme.SLOT_KEY, 0xFFFFF0F5).withColor(CustomTheme.SLOT_FUNCTION, 0xFFF8BBD0);
+        for (int i : new int[]{CustomTheme.SLOT_NUMBER, CustomTheme.SLOT_TOOLBAR, CustomTheme.SLOT_FN_TEXT,
+                CustomTheme.SLOT_NUMBER_TEXT, CustomTheme.SLOT_TOOLBAR_TEXT}) {
+            assertEquals(CustomTheme.MODE_LINK, t.mode(i));
+            assertEquals(t.color(CustomTheme.linkOf(i)), t.color(i));
+        }
+        // 기본 강조 키 글자는 예전 onAccent와 같다
+        assertEquals(CustomTheme.MODE_AUTO, t.mode(CustomTheme.SLOT_ACCENT_TEXT));
+        assertEquals(t.onAccent(), t.accentText);
+        // 기본 방법인 칸은 저장하지 않는다 (예전 테마와 같은 값)
+        for (String k : t.toValues().keySet()) {
+            assertFalse(k, k.endsWith(CustomTheme.MODE_SUFFIX));
+            assertFalse(k, k.equals(CustomTheme.NUMBER) || k.equals(CustomTheme.FN_TEXT) || k.equals(CustomTheme.ACCENT_TEXT));
+        }
+        // 따르는 칸은 바꾼 색을 따라간다 (다크 모드도)
+        CustomTheme k = t.withColor(CustomTheme.SLOT_KEY, 0xFFFFF0F5).withColor(CustomTheme.SLOT_TEXT, 0xFF223344);
         assertEquals(0xFFFFF0F5, k.number);
-        assertEquals(0xFFF8BBD0, k.toolbar);
+        assertEquals(0xFF223344, k.fnText);
+        assertEquals(0xFF223344, k.numberText);
+        assertEquals(k.color(CustomTheme.SLOT_TEXT, true), k.color(CustomTheme.SLOT_FN_TEXT, true));
         assertEquals(k.color(CustomTheme.SLOT_KEY, true), k.color(CustomTheme.SLOT_NUMBER, true));
-        assertEquals(k.color(CustomTheme.SLOT_FUNCTION, true), k.color(CustomTheme.SLOT_TOOLBAR, true));
         CustomTheme dk = t.withDarkColor(CustomTheme.SLOT_KEY, 0xFF223344);
         assertEquals(0xFF223344, dk.color(CustomTheme.SLOT_NUMBER, true));
         assertEquals(0xFF223344, dk.forMode(true).number);
-
-        // 따로 고르면 그 색 그대로, 글자 키를 바꿔도 그대로이고 저장·읽기로 오간다
-        CustomTheme own = t.withColor(CustomTheme.SLOT_NUMBER, 0xFFC8F4E1).withColor(CustomTheme.SLOT_TOOLBAR, 0xFFE3D4FA);
-        assertTrue(own.ownColor(CustomTheme.SLOT_NUMBER));
-        assertEquals(0xFFC8F4E1, own.withColor(CustomTheme.SLOT_KEY, 0xFF000000).number);
-        assertEquals(own, CustomTheme.fromValues(own.toValues()));
-        assertEquals(own.hashCode(), CustomTheme.fromValues(own.toValues()).hashCode());
-        assertNotEquals(t, own);
-        // 다크 모드: 어두운 색으로 옮긴다
-        assertTrue(CustomTheme.luminance(own.color(CustomTheme.SLOT_NUMBER, true)) < 0.2);
-        assertTrue(own.forMode(true).ownColor(CustomTheme.SLOT_NUMBER));
-        // 자동으로 되돌리면 다시 따른다
-        CustomTheme back = own.withLinked(CustomTheme.SLOT_NUMBER, false).withLinked(CustomTheme.SLOT_TOOLBAR, false);
-        assertEquals(t, back);
-        CustomTheme dOwn = t.withDarkColor(CustomTheme.SLOT_TOOLBAR, 0xFF102030);
-        assertEquals(0xFF102030, dOwn.color(CustomTheme.SLOT_TOOLBAR, true));
-        assertTrue(dOwn.ownColor(CustomTheme.SLOT_TOOLBAR, true));
-        assertFalse(dOwn.ownColor(CustomTheme.SLOT_TOOLBAR, false));
-        assertEquals(t, dOwn.withLinked(CustomTheme.SLOT_TOOLBAR, true));
-        assertEquals(dOwn, CustomTheme.fromValues(dOwn.toValues()));
     }
 
     @Test
-    public void numberAndToolbarDrawColors() {
-        CustomTheme filled = CustomTheme.DEFAULT.withColor(CustomTheme.SLOT_TOOLBAR, 0xFF1A1A1A);
-        assertTrue(filled.toolbarFace());
-        // 어두운 버튼 면에서는 짙은 키 글자 대신 잘 보이는 색
-        assertEquals(CustomTheme.onColor(0xFF1A1A1A), filled.toolbarIcon());
-        assertEquals(filled.text, CustomTheme.DEFAULT.toolbarIcon());
-        assertEquals(CustomTheme.DEFAULT.text, CustomTheme.DEFAULT.numberText());
-        // 배경 없는 키: 따로 고른 색이 숫자 글자·도구 막대 아이콘 색
-        CustomTheme outline = CustomTheme.DEFAULT.withFilled(false).withColor(CustomTheme.SLOT_NUMBER, 0xFF2EE6FF)
-                .withColor(CustomTheme.SLOT_TOOLBAR, 0xFFFF2E9A);
-        assertFalse(outline.toolbarFace());
-        assertEquals(0xFF2EE6FF, outline.numberText());
-        assertEquals(0xFFFF2E9A, outline.toolbarIcon());
-        // 따로 고르지 않았으면 키 글자 색 그대로
-        assertEquals(outline.text, CustomTheme.DEFAULT.withFilled(false).numberText());
-        assertEquals(outline.text, CustomTheme.DEFAULT.withFilled(false).toolbarIcon());
-        // 숫자 줄 면이 키 글자와 비슷하면 알린다
-        assertTrue(CustomTheme.DEFAULT.withColor(CustomTheme.SLOT_NUMBER, CustomTheme.DEFAULT.text).textContrast()
+    public void ownAndAutoModesRoundTrip() {
+        CustomTheme t = CustomTheme.DEFAULT;
+        CustomTheme own = t.withColor(CustomTheme.SLOT_NUMBER, 0xFFC8F4E1).withColor(CustomTheme.SLOT_FN_TEXT, 0xFF8C7351)
+                .withMode(CustomTheme.SLOT_TOOLBAR_TEXT, CustomTheme.MODE_AUTO, false)
+                .withMode(CustomTheme.SLOT_ACCENT_TEXT, CustomTheme.MODE_LINK, false)
+                .withMode(CustomTheme.SLOT_TEXT, CustomTheme.MODE_AUTO, false)
+                .withMode(CustomTheme.SLOT_NUMBER_TEXT, CustomTheme.MODE_AUTO, true)
+                .withDarkColor(CustomTheme.SLOT_TOOLBAR, 0xFF102030);
+        assertTrue(own.ownColor(CustomTheme.SLOT_NUMBER));
+        assertEquals(0xFFC8F4E1, own.withColor(CustomTheme.SLOT_KEY, 0xFF000000).number);   // 고른 색은 그대로
+        assertEquals(CustomTheme.onColor(own.toolbar), own.toolbarText);
+        assertEquals(own.text, own.accentText);
+        assertEquals(CustomTheme.onColor(own.key), own.text);
+        assertEquals(CustomTheme.onColor(own.color(CustomTheme.SLOT_NUMBER, true)), own.color(CustomTheme.SLOT_NUMBER_TEXT, true));
+        assertEquals(0xFF102030, own.color(CustomTheme.SLOT_TOOLBAR, true));
+        CustomTheme back = CustomTheme.fromValues(own.toValues());
+        assertEquals(own, back);
+        assertEquals(own.hashCode(), back.hashCode());
+        // 다크 모드: 라이트에서 고른 면은 어둡게, 고른 글자는 어두운 면에서 잘 보이게
+        assertTrue(CustomTheme.luminance(own.color(CustomTheme.SLOT_NUMBER, true)) < 0.2);
+        assertTrue(CustomTheme.contrast(own.color(CustomTheme.SLOT_FN_TEXT, true), own.color(CustomTheme.SLOT_FUNCTION, true)) >= 3.4);
+        assertTrue(own.forMode(true).ownColor(CustomTheme.SLOT_NUMBER));
+        assertEquals(CustomTheme.MODE_AUTO, own.forMode(true).mode(CustomTheme.SLOT_NUMBER_TEXT));
+        // 다크에서만 같게로 정할 수 있다
+        CustomTheme dl = own.withMode(CustomTheme.SLOT_NUMBER, CustomTheme.MODE_LINK, true);
+        assertEquals(dl.color(CustomTheme.SLOT_KEY, true), dl.color(CustomTheme.SLOT_NUMBER, true));
+        assertEquals(0xFFC8F4E1, dl.number);
+        assertEquals(dl, CustomTheme.fromValues(dl.toValues()));
+        // 같게로 되돌리면 기본과 같다
+        CustomTheme reset = t.withColor(CustomTheme.SLOT_NUMBER, 0xFFC8F4E1).withMode(CustomTheme.SLOT_NUMBER, CustomTheme.MODE_LINK, false);
+        assertEquals(t, reset);
+        assertEquals(t, own.withDarkAuto().withPalette(new int[]{t.background, t.key, t.function, t.text, t.accent, t.borderColor}, false));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void letterLabelsCannotLink() {
+        CustomTheme.DEFAULT.withMode(CustomTheme.SLOT_TEXT, CustomTheme.MODE_LINK, false);
+    }
+
+    @Test
+    public void autoLabelsWithoutFace() {
+        // 면이 없으면 '알맞게'는 바탕 위의 색, 강조 키는 예전처럼 강조색 글자
+        CustomTheme outline = CustomTheme.DEFAULT.withFilled(false).withMode(CustomTheme.SLOT_FN_TEXT, CustomTheme.MODE_AUTO, false);
+        assertFalse(outline.faceShown());
+        assertEquals(outline.accent, outline.accentText);
+        assertEquals(CustomTheme.onColor(outline.background), outline.fnText);
+        CustomTheme underline = CustomTheme.DEFAULT.withShape(KeyShape.UNDERLINE);
+        assertTrue(underline.faceDrawn());
+        assertFalse(underline.toolbarFace());
+        assertEquals(underline.accent, underline.accentText);
+        // 글자가 놓이는 면과 비슷하면 알린다
+        assertTrue(CustomTheme.DEFAULT.withColor(CustomTheme.SLOT_NUMBER_TEXT, CustomTheme.DEFAULT.key).textContrast()
+                < CustomTheme.LOW_CONTRAST);
+        assertTrue(CustomTheme.DEFAULT.withColor(CustomTheme.SLOT_TOOLBAR, CustomTheme.DEFAULT.text).textContrast()
                 < CustomTheme.LOW_CONTRAST);
     }
 
     @Test
-    public void startersStayReadableWithOwnColors() {
+    public void startersStayReadable() {
         for (CustomTheme.Starter s : CustomTheme.starters()) {
             for (boolean dark : new boolean[]{false, true}) {
-                CustomTheme m = s.theme.forMode(dark);
-                assertTrue(s.en + (dark ? " dark" : ""), m.textContrast() >= CustomTheme.LOW_CONTRAST);
-                int iconOn = m.toolbarFace() ? m.toolbar : m.background;
-                assertTrue(s.en + " toolbar" + (dark ? " dark" : ""), CustomTheme.contrast(m.toolbarIcon(), iconOn) >= 2.5);
+                assertTrue(s.en + (dark ? " dark " : " ") + s.theme.textContrast(dark), s.theme.textContrast(dark) >= 3.0);
             }
         }
     }
 
     @Test
     public void paletteResetsLinkedSlots() {
-        CustomTheme own = CustomTheme.DEFAULT.withColor(CustomTheme.SLOT_NUMBER, 0xFFC8F4E1);
+        CustomTheme own = CustomTheme.DEFAULT.withColor(CustomTheme.SLOT_NUMBER, 0xFFC8F4E1).withColor(CustomTheme.SLOT_FN_TEXT, 0xFF8C7351);
         CustomTheme h = own.withPalette(CustomTheme.harmonizedColors(0xFF13A08A, false), false);
         assertFalse(h.ownColor(CustomTheme.SLOT_NUMBER));
         assertEquals(h.key, h.number);
+        assertEquals(h.text, h.fnText);
+        CustomTheme d = own.withPalette(CustomTheme.harmonizedColors(0xFF13A08A, true), true);
+        assertEquals(d.color(CustomTheme.SLOT_TEXT, true), d.color(CustomTheme.SLOT_FN_TEXT, true));
+        assertEquals(0xFF8C7351, d.fnText);   // 라이트는 그대로
     }
 
     /** 편집 화면의 '색 하나로 전체 맞추기'처럼 라이트 모드 색을 색 하나로 맞춘 테마. */

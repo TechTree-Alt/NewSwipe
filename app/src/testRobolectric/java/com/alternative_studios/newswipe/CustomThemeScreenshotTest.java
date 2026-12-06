@@ -106,7 +106,11 @@ public class CustomThemeScreenshotTest {
         prepare();
         List<CustomTheme> themes = new java.util.ArrayList<>();
         for (CustomTheme.Starter st : CustomTheme.starters()) {
-            if (!st.theme.ownColor(CustomTheme.SLOT_NUMBER) && !st.theme.ownColor(CustomTheme.SLOT_TOOLBAR)) continue;
+            boolean own = false;
+            for (int i = CustomTheme.SLOT_NUMBER; i < CustomTheme.SLOTS; i++) {
+                own |= st.theme.mode(i) != CustomTheme.defaultMode(i);
+            }
+            if (!own) continue;
             themes.add(st.theme);
             themes.add(st.theme.forMode(true));
         }
@@ -359,6 +363,11 @@ public class CustomThemeScreenshotTest {
         CustomTheme start = CustomTheme.starters().get(7).theme.withShape(KeyShape.SQUIRCLE).withBorder(1);
         Intent i = ThemeEditorActivity.newTheme(context, "내 테마 1", start);
         shoot(Robolectric.buildActivity(ThemeEditorActivity.class, i).setup().get(), "custom_editor", 3.2f);
+        // 채우기 없는 테마: 쓰이지 않는 키 면 색 칸이 흐려진다
+        CustomTheme textOnly = null;
+        for (CustomTheme.Starter st : CustomTheme.starters()) if (st.en.equals("Text only")) textOnly = st.theme;
+        Intent outline = ThemeEditorActivity.newTheme(RuntimeEnvironment.getApplication(), "내 테마 2", textOnly);
+        shoot(Robolectric.buildActivity(ThemeEditorActivity.class, outline).setup().get(), "custom_editor_outline", 3.2f);
     }
 
     /** 받은 테마 미리보기 화면: 갤러리 테마 (제작자·제작일·설명이 있는 것)와 이미 내 테마에 있는 코드 테마 (정보 없음). */
@@ -385,7 +394,9 @@ public class CustomThemeScreenshotTest {
         Context context = RuntimeEnvironment.getApplication();
         Activity a = Robolectric.buildActivity(ThemeEditorActivity.class,
                 ThemeEditorActivity.newTheme(context, "내 테마 1", CustomTheme.DEFAULT)).setup().get();
-        ColorPickerDialog.show(a, "글자 키", 0xFFE57399, new int[]{0xFFE6E8EC, 0xFF1D1E21, 0xFF2F62E8}, c -> { });
+        // 글자·아이콘 칸: 왼쪽 아래에 '키 색에 알맞게'·'글자 키와 같게'
+        ColorPickerDialog.show(a, "숫자 줄 글자", 0xFFE57399, new int[]{0xFFE6E8EC, 0xFF1D1E21, 0xFF2F62E8}, c -> { },
+                new ColorPickerDialog.Extra("키 색에 알맞게", () -> { }), new ColorPickerDialog.Extra("글자 키와 같게", () -> { }));
         ShadowLooper.idleMainLooper(3, TimeUnit.SECONDS);
         Dialog d = ShadowDialog.getLatestDialog();
         assertNotNull(d);

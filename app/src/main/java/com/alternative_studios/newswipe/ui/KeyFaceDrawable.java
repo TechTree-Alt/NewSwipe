@@ -37,6 +37,8 @@ final class KeyFaceDrawable extends Drawable {
     private int insetH, insetV;
     /** 밑줄 형태에서 막대를 그리지 않는다 (도구 막대 버튼: 아이콘만, 누르면 물결). */
     private boolean noLine;
+    /** 밑줄 형태의 막대 색 (0이면 면 색): 키보드의 밑줄처럼 칩의 글자 색을 따른다. */
+    private int lineColor;
     /** 눌린 동안 (키캡은 윗면이 눌려 들어간다). */
     private boolean pressed;
     /** 눌림이 바뀔 때 (글자를 스스로 그리지 않는 칩이 글자 자리를 다시 맞춘다). */
@@ -72,10 +74,17 @@ final class KeyFaceDrawable extends Drawable {
     /** noLine: 밑줄 형태에서 막대 없이 (도구 막대 버튼). */
     static Drawable background(KeyboardTheme theme, int fill, boolean forceFill, int pressColor, int insetH, int insetV,
                                float density, boolean noLine) {
+        return background(theme, fill, forceFill, pressColor, insetH, insetV, density, noLine, 0);
+    }
+
+    /** lineColor: 밑줄 형태의 막대 색 (0이면 면 색). */
+    static Drawable background(KeyboardTheme theme, int fill, boolean forceFill, int pressColor, int insetH, int insetV,
+                               float density, boolean noLine, int lineColor) {
         KeyFaceDrawable face = new KeyFaceDrawable(theme, fill, forceFill, false, density);
         face.insetH = insetH;
         face.insetV = insetV;
         face.noLine = noLine;
+        face.lineColor = lineColor;
         InsetDrawable content = new InsetDrawable(face, insetH, insetV, insetH, insetV);
         if (theme.custom.shape == KeyShape.KEYCAP) return content;
         InsetDrawable mask = new InsetDrawable(new KeyFaceDrawable(theme, fill, true, true, density),
@@ -178,7 +187,8 @@ final class KeyFaceDrawable extends Drawable {
                 float dy = 1.3f * density;
                 outline(c, shape, l + 0.8f * density, top + dy, r - 0.8f * density, bt + dy, radius);
             }
-            KeyShapePath.drawKey(c, path, paint, paint, shape, l, top, r, bt, radius, face ? color : 0, bw, t.borderColor,
+            int fillColor = shape == KeyShape.UNDERLINE && lineColor != 0 ? lineColor : color;
+            KeyShapePath.drawKey(c, path, paint, paint, shape, l, top, r, bt, radius, face ? fillColor : 0, bw, t.borderColor,
                     t.lineDp() * density, t.lineFraction(), t.lineRound);
         }
         if (alpha < 255) c.restore();

@@ -268,7 +268,7 @@ public final class TextEditPanel extends LinearLayout {
         int fill = on ? theme.active : k.function ? theme.functionKey : theme.key;
         k.setBackground(Ui.keyPress(on ? Ui.tint(theme.onActive) : theme.keyPressed, Ui.round(fill, radius), radius));
         Neu.apply(k, theme, fill, radius);
-        k.setColor(on ? theme.onActive : theme.text);
+        k.setColor(on ? theme.onActive : k.function ? theme.functionText : theme.text);
     }
 
     // ---------------------------------------------------------------- 격자

@@ -61,20 +61,26 @@ final class ColorPickerDialog {
      * @param onPick      확인을 누르면 고른 색 (불투명)으로
      */
     static void show(Activity a, String title, int initial, int[] themeColors, IntConsumer onPick) {
-        show(a, title, initial, themeColors, onPick, null, null);
+        show(a, title, initial, themeColors, onPick, new Extra[0]);
+    }
+
+    /** 창 왼쪽 아래에 더하는 버튼: 이름과 누르면 할 일. */
+    static final class Extra {
+        final String label;
+        final Runnable action;
+
+        Extra(String label, Runnable action) {
+            this.label = label;
+            this.action = action;
+        }
     }
 
     /**
-     * {@link #show}와 같되 창 아래에 버튼 하나를 더한다 (예: 숫자 줄 색을 '자동'으로 되돌리기).
-     *
-     * @param extraLabel 더할 버튼의 이름 (null이면 더하지 않는다)
-     * @param onExtra    그 버튼을 누르면
+     * {@link #show}와 같되 창 왼쪽 아래에 버튼을 (둘까지) 더한다 (예: 글자 색을 '키 색에 알맞게', '글자 키와 같게').
      */
-    static void show(Activity a, String title, int initial, int[] themeColors, IntConsumer onPick, String extraLabel,
-                     Runnable onExtra) {
+    static void show(Activity a, String title, int initial, int[] themeColors, IntConsumer onPick, Extra... extras) {
         Picker p = new Picker(a, title, initial | 0xFF000000, themeColors, onPick);
-        p.extraLabel = extraLabel;
-        p.onExtra = onExtra;
+        p.extras = extras;
         p.open();
     }
 
@@ -86,8 +92,7 @@ final class ColorPickerDialog {
         final int initial;
         final int[] themeColors;
         final IntConsumer onPick;
-        String extraLabel;
-        Runnable onExtra;
+        Extra[] extras = new Extra[0];
         float hue, sat, val;
         int color;
         SvPanel sv;
@@ -199,7 +204,8 @@ final class ColorPickerDialog {
                         onPick.accept(color);
                     })
                     .setNegativeButton(L.t("취소", "Cancel"), null);
-            if (extraLabel != null && onExtra != null) b.setNeutralButton(extraLabel, (d, w) -> onExtra.run());
+            if (extras.length > 0) b.setNeutralButton(extras[0].label, (d, w) -> extras[0].action.run());
+            if (extras.length > 1) b.setSecondNeutralButton(extras[1].label, (d, w) -> extras[1].action.run());
             b.show();
         }
 

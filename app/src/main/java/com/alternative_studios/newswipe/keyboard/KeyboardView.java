@@ -1592,30 +1592,55 @@ public final class KeyboardView extends View {
         return drawingNumberRow && !k.isFunctional();
     }
 
-    /** 키 면의 색 (눌리지 않았을 때). 강조색이면 글자는 onAccent, 아니면 글자 색이다. */
-    private int faceColor(Key k) {
+    /** 키 면의 종류: 글자 키, 기능키, 강조색, 숫자 줄, Nothing의 제목색 (면 색과 그 위의 글자 색을 정한다). */
+    private static final int FACE_KEY = 0, FACE_FN = 1, FACE_ACCENT = 2, FACE_NUMBER = 3, FACE_DISPLAY = 4;
+
+    /** 키 면의 종류 (눌리지 않았을 때). */
+    private int faceKind(Key k) {
         if (k.type == Key.ENTER) {
-            return theme.metro ? theme.functionKey : theme.accent;   // Windows Phone의 엔터 키는 다른 기능키와 같은 회색
+            return theme.metro ? FACE_FN : FACE_ACCENT;   // Windows Phone의 엔터 키는 다른 기능키와 같은 회색
         } else if (gridColors && k.gridLetterColor) {
-            return theme.key;   // 일본어 12키: ま·ら 아래 칸은 가나 키와 같은 글자 키 색
+            return FACE_KEY;   // 일본어 12키: ま·ら 아래 칸은 가나 키와 같은 글자 키 색
         } else if (gridColors && layout.kind != KeyboardLayout.NUMBER && (k.type == Key.SHIFT || k.type == Key.FUNCTION
                 || (k.type == Key.DELETE && !layout.flickSpace()) || k.type == Key.SYMBOL_PAGE)) {
             // 색 정렬: 글자 사이의 Shift·⌫·기호 쪽 넘김 키는 글자 키 색 (Shift 고정도 강조색 없이).
             // 숫자 자판과 일본어 12키 자판의 ⌫는 오른쪽 줄(▶·스페이스바 등)과 같은 기능키 색으로 둔다.
-            return theme.key;
+            return FACE_KEY;
         } else if (gridColors && layout.kind == KeyboardLayout.NUMBER && k.type == Key.CHAR
                 && ("*".equals(k.label) || "#".equals(k.label))) {
             // 숫자 패드: 숫자 사이의 *·#는 숫자 키 색. 왼쪽 줄(가·?!@·쉼표·온점)은 오른쪽 줄(-·스페이스바·⌫)과
             // 같은 기능키 색으로 둔다 (아래의 기본 색).
-            return theme.key;
+            return FACE_KEY;
         } else if (gridColors && k.type == Key.SPACE) {
-            return theme.functionKey;   // 스페이스바는 맨 아래 줄의 다른 기능키 색
+            return FACE_FN;   // 스페이스바는 맨 아래 줄의 다른 기능키 색
         } else if (k.type == Key.SHIFT && shiftState == 2) {
-            return theme.nothing ? theme.display : theme.accent;   // Nothing: Shift 고정은 빨강 대신 뒤집힌 제목색
+            return theme.nothing ? FACE_DISPLAY : FACE_ACCENT;   // Nothing: Shift 고정은 빨강 대신 뒤집힌 제목색
         } else if (numberRowKey(k)) {
-            return theme.numberKey;
+            return FACE_NUMBER;
         } else {
-            return k.isFunctional() ? theme.functionKey : theme.key;
+            return k.isFunctional() ? FACE_FN : FACE_KEY;
+        }
+    }
+
+    /** 키 면의 색 (눌리지 않았을 때). */
+    private int faceColor(Key k) {
+        switch (faceKind(k)) {
+            case FACE_FN: return theme.functionKey;
+            case FACE_ACCENT: return theme.accent;
+            case FACE_NUMBER: return theme.numberKey;
+            case FACE_DISPLAY: return theme.display;
+            default: return theme.key;
+        }
+    }
+
+    /** 면 종류 kind 위의 글자·아이콘 색 (내 테마는 영역마다 따로 고른다). */
+    private int labelColor(int kind) {
+        switch (kind) {
+            case FACE_FN: return theme.functionText;
+            case FACE_ACCENT: return theme.accentText;
+            case FACE_NUMBER: return theme.numberText;
+            case FACE_DISPLAY: return theme.onDisplay;
+            default: return theme.text;
         }
     }
 
@@ -1623,12 +1648,11 @@ public final class KeyboardView extends View {
         RectF r = tmp;
         r.set(k.rect.left + gapX / 2, k.rect.top + gapY / 2, k.rect.right - gapX / 2, k.rect.bottom - gapY / 2);
         boolean pressed = isPressed(k);
+        int kind = faceKind(k);
         int bg = faceColor(k);
-        int fg = bg == theme.accent && (k.type == Key.ENTER || k.type == Key.SHIFT) ? theme.onAccent
-                : numberRowKey(k) ? theme.numberText : theme.text;
+        int fg = labelColor(kind);
         // Nothing: Shift 고정은 제목색 면에 뒤집힌 글자색. '색 정렬'이면 면이 글자 키 색 그대로이므로 글자색도 그대로 둔다.
-        boolean displayFace = theme.nothing && k.type == Key.SHIFT && shiftState == 2 && bg == theme.display;
-        if (displayFace) fg = theme.onDisplay;
+        boolean displayFace = kind == FACE_DISPLAY;
         float cx = r.centerX(), cy = r.centerY();
         float hintDy = 0f;   // 눌린 키캡: 힌트는 누르기 전 자리에서 이만큼만 내린다
         if (theme.neu) {
@@ -1666,9 +1690,7 @@ public final class KeyboardView extends View {
             c.drawRect(r, fill);
         } else if (theme.custom != null) {
             // 내 테마: 키 배경 진하기(알파)를 입힌 면, 테두리, 그림자. 배경이 옅은 키는 눌러도 보이게 면을 조금 진하게 덮는다.
-            boolean accentFace = bg == theme.accent && (k.type == Key.ENTER || k.type == Key.SHIFT);
-            // 배경이 거의 없거나 밑줄 형태(글자가 면 위가 아니라 바탕 위에 놓인다)면 강조색 키는 강조색 글자로
-            if (accentFace && (theme.faceAlpha < 0x80 || theme.shape == KeyShape.UNDERLINE)) fg = theme.accent;
+            // 강조색 키의 글자: 면이 없거나 밑줄 형태면 '키 색에 알맞게'가 강조색 글자다 (CustomTheme.accentText)
             Notch notch = notches.isEmpty() ? null : notches.get(k);
             if (keyShadow && !pressed && notch == null && theme.faceAlpha > 0) drawShadow(c, r);   // 파인 키는 onDraw가 파인 모양으로
             boolean keycap = theme.shape == KeyShape.KEYCAP;
@@ -1682,7 +1704,11 @@ public final class KeyboardView extends View {
                 hintDy = dp(0.5f) + keycapLift(r);
                 cy += dp(0.5f);
             } else {
-                if (pressed) {
+                if (theme.shape == KeyShape.UNDERLINE) {
+                    // 밑줄: 막대는 그 키의 글자 색이다. 누르면 바탕 쪽으로 옅어진다.
+                    int bar = pressed ? blend(fg, theme.background, 0.45f) : fg;
+                    fill.setColor((bar & 0x00FFFFFF) | (theme.faceAlpha << 24));
+                } else if (pressed) {
                     int pc = k.type == Key.ENTER ? blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
                     fill.setColor((pc & 0x00FFFFFF) | (Math.max(theme.faceAlpha, 0x66) << 24));
                 } else {

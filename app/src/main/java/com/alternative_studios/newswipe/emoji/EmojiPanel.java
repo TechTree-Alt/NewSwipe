@@ -205,7 +205,7 @@ public final class EmojiPanel extends LinearLayout {
         bar.setPadding(Ui.dp(context, 4), 0, Ui.dp(context, 4), 0);
         back = new TextView(context);
         back.setGravity(Gravity.CENTER);
-        back.setTextColor(theme.text);
+        back.setTextColor(theme.functionText);   // 기능키 색 버튼 위의 글자
         back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         back.setBackground(Ui.keyPress(theme.keyPressed, Ui.round(theme.functionKey, Ui.dp(context, 7)),
                 Ui.dp(context, 7)));
@@ -244,7 +244,7 @@ public final class EmojiPanel extends LinearLayout {
         tabsLp.leftMargin = Ui.dp(context, 6);
         tabsLp.rightMargin = Ui.dp(context, 6);
         bar.addView(tabRow, tabsLp);
-        IconButton del = new IconButton(context, Icons.DELETE, theme.text, theme.keyPressed, L.t("지우기", "Delete"));
+        IconButton del = new IconButton(context, Icons.DELETE, theme.functionText, theme.keyPressed, L.t("지우기", "Delete"));
         del.setBackground(Ui.keyPress(theme.keyPressed, Ui.round(theme.functionKey, Ui.dp(context, 7)),
                 Ui.dp(context, 7)));
         Neu.apply(del, theme, theme.functionKey, Ui.dp(context, 7));
