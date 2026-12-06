@@ -60,7 +60,7 @@ public class CustomThemeScreenshotTest {
         prepare();
         List<CustomTheme.Starter> s = CustomTheme.starters();
         CustomTheme[] themes = {s.get(1).theme, s.get(5).theme, s.get(4).theme, s.get(6).theme, s.get(7).theme,
-                s.get(11).theme.withFilled(false).withBorder(1).withShadow(60), s.get(12).theme, s.get(14).theme.withBold(true),
+                s.get(12).theme.withFilled(false).withBorder(1).withShadow(60), s.get(15).theme, s.get(14).theme.withBold(true),
                 s.get(1).theme.withShape(KeyShape.PILL).withBorderQ(3), s.get(7).theme.withShape(KeyShape.SQUIRCLE),
                 s.get(1).theme.withShape(KeyShape.UNDERLINE).withStyle(CustomTheme.STYLE_FILLED).withLineQ(12).withLineLen(90).withLineRound(false), s.get(9).theme.withShape(KeyShape.KEYCAP).withShadow(40),
                 s.get(6).theme.withShape(KeyShape.KEYCAP).withFilled(false).withBorderQ(5),
@@ -334,7 +334,7 @@ public class CustomThemeScreenshotTest {
         List<CustomTheme.Starter> s = CustomTheme.starters();
         lib.add("블랙 라인", s.get(5).theme);
         ThemeLibrary.Entry used = lib.add("내 벚꽃", s.get(7).theme.withBorder(1));
-        lib.add("밤바다 유리", s.get(11).theme.withFilled(false).withBorder(1));
+        lib.add("밤바다 유리", s.get(12).theme.withFilled(false).withBorder(1));
         lib.apply(used);
         Intent i = new Intent(context, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_SECTION, "theme");
         shoot(Robolectric.buildActivity(SettingsActivity.class, i).setup().get(), "custom_theme_screen", 2.4f);
@@ -349,7 +349,7 @@ public class CustomThemeScreenshotTest {
         List<CustomTheme.Starter> s = CustomTheme.starters();
         lib.add("블랙 라인", s.get(5).theme.withShape(KeyShape.PILL));
         ThemeLibrary.Entry used = lib.add("내 벚꽃", s.get(7).theme.withBorder(1));
-        lib.add("밤바다 유리", s.get(11).theme.withFilled(false).withBorder(1).withShape(KeyShape.KEYCAP));
+        lib.add("밤바다 유리", s.get(12).theme.withFilled(false).withBorder(1).withShape(KeyShape.KEYCAP));
         lib.apply(used);
         Intent i = new Intent(context, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_SECTION, SettingsActivity.MY_THEMES);
         shoot(Robolectric.buildActivity(SettingsActivity.class, i).setup().get(), "custom_my_themes", 1.6f);

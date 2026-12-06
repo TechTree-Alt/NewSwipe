@@ -829,16 +829,13 @@ public final class CustomTheme {
                 0xFF8DB4E2, true, 0, 18, 0, false)));
         s.add(new Starter("라벤더", "Lavender", new CustomTheme(0xFFEDE7F6, 0xFFFBF9FF, 0xFFD1C4E9, 0xFF35294F, 0xFF7E57C2,
                 0xFFB39DDB, true, 1, 12, 0, false)));
+        s.add(new Starter("코랄", "Coral", new CustomTheme(0xFFFFE9E3, 0xFFFFFFFF, 0xFFFFCCBC, 0xFF4A2219, 0xFFFF6F4F,
+                0xFFFFAB91, true, 0, 24, 20, false)));
         s.add(new Starter("밤바다", "Midnight", new CustomTheme(0xFF0E1A2B, 0xFF1C2E47, 0xFF15243A, 0xFFE3ECF7, 0xFF4FC3F7,
                 0xFF2E4A6E, true, 0, 10, 40, false)
                 // 숫자 줄은 한 단계 깊게, 도구 막대는 바다빛 칩에 하늘색 아이콘
                 .withColor(SLOT_NUMBER, 0xFF15243A).withColor(SLOT_TOOLBAR, 0xFF183A5A)
                 .withColor(SLOT_TOOLBAR_TEXT, 0xFF9ADCF9)));
-        s.add(new Starter("네온", "Neon", new CustomTheme(0xFF0A0A0F, 0xFF0A0A0F, 0xFF0A0A0F, 0xFF39FF88, 0xFFFF2E9A,
-                0xFF39FF88, false, 1, 6, 0, true)
-                // 숫자는 청록 네온, 도구 막대는 분홍 네온 (글자와 테두리를 같은 빛으로)
-                .withColor(SLOT_NUMBER_TEXT, 0xFF2EE6FF).withColor(SLOT_NUMBER_BORDER, 0xFF2EE6FF)
-                .withColor(SLOT_TOOLBAR_TEXT, 0xFFFF2E9A).withColor(SLOT_TOOLBAR_BORDER, 0xFFFF2E9A)));
         s.add(new Starter("숲", "Forest", new CustomTheme(0xFF1E2A22, 0xFF2E3F33, 0xFF25332A, 0xFFE6EFE4, 0xFF8BC34A,
                 0xFF44594A, true, 0, 8, 30, false)
                 .withColor(SLOT_NUMBER, 0xFF25332A).withColor(SLOT_TOOLBAR, 0xFF3E5A36)
@@ -848,8 +845,11 @@ public final class CustomTheme {
                 // 도구 막대는 짙은 주황 테두리의 주황 칩에 크림색 아이콘
                 .withColor(SLOT_NUMBER, 0xFFD3C2A1).withColor(SLOT_TOOLBAR, 0xFFD2603A)
                 .withColor(SLOT_TOOLBAR_TEXT, 0xFFF7F0E1).withColor(SLOT_TOOLBAR_BORDER, 0xFF9C4127)));
-        s.add(new Starter("코랄", "Coral", new CustomTheme(0xFFFFE9E3, 0xFFFFFFFF, 0xFFFFCCBC, 0xFF4A2219, 0xFFFF6F4F,
-                0xFFFFAB91, true, 0, 24, 20, false)));
+        s.add(new Starter("네온", "Neon", new CustomTheme(0xFF0A0A0F, 0xFF0A0A0F, 0xFF0A0A0F, 0xFF39FF88, 0xFFFF2E9A,
+                0xFF39FF88, false, 1, 6, 0, true)
+                // 숫자는 청록 네온, 도구 막대는 분홍 네온 (글자와 테두리를 같은 빛으로)
+                .withColor(SLOT_NUMBER_TEXT, 0xFF2EE6FF).withColor(SLOT_NUMBER_BORDER, 0xFF2EE6FF)
+                .withColor(SLOT_TOOLBAR_TEXT, 0xFFFF2E9A).withColor(SLOT_TOOLBAR_BORDER, 0xFFFF2E9A)));
         s.add(new Starter("캔디", "Candy", new CustomTheme(0xFFFFF3B0, 0xFFFFFFFF, 0xFFFFD6E8, 0xFF3D2C5C, 0xFF9B5DE5,
                 0xFF3D2C5C, true, 2, 16, 0, true)
                 .withColor(SLOT_NUMBER, 0xFFC8F4E1).withColor(SLOT_TOOLBAR, 0xFFE3D4FA)
