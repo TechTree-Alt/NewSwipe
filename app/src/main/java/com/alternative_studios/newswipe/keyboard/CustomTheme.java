@@ -841,7 +841,7 @@ public final class CustomTheme {
                 .withColor(SLOT_NUMBER, 0xFF25332A).withColor(SLOT_TOOLBAR, 0xFF3E5A36)
                 .withColor(SLOT_TOOLBAR_TEXT, 0xFFC5E1A5)));
         s.add(new Starter("레트로", "Retro", new CustomTheme(0xFFE8DCC4, 0xFFF7F0E1, 0xFFD3C2A1, 0xFF3E2F1C, 0xFFD2603A,
-                0xFF8C7351, true, 2, 4, 0, true)
+                0xFF8C7351, true, 2, 4, 0, true).withBorderQ(6)   // 테두리 1.5dp
                 // 도구 막대는 짙은 주황 테두리의 주황 칩에 크림색 아이콘
                 .withColor(SLOT_NUMBER, 0xFFD3C2A1).withColor(SLOT_TOOLBAR, 0xFFD2603A)
                 .withColor(SLOT_TOOLBAR_TEXT, 0xFFF7F0E1).withColor(SLOT_TOOLBAR_BORDER, 0xFF9C4127)));
