@@ -5589,7 +5589,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             forgetText.setSingleLine(true);
             forgetBar.addView(forgetText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             forgetBar.addView(forgetButton(L.t("취소", "Cancel"), theme.text, theme.functionKey, v -> dismissForgetDialog()));
-            forgetOk = forgetButton("", theme.onAccent, theme.accent, v -> {
+            forgetOk = forgetButton("", theme.onAccentChip(theme.onAccent), theme.accent, v -> {
                 Runnable a = forgetAction;
                 dismissForgetDialog();
                 if (a != null) a.run();

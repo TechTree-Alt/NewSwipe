@@ -294,6 +294,14 @@ public final class KeyboardTheme {
         return faceAlpha >= 255 ? c : (c & 0x00FFFFFF) | (faceAlpha << 24);
     }
 
+    /**
+     * 도구 막대 자리의 강조색 칩(지우기·확인 버튼, 켠 버튼) 위의 글자·아이콘 색. 내 테마의 밑줄 형태는 칩 면 대신 강조색 막대만
+     * 그리므로 글자는 바탕 위에 놓인다: 바탕에 맞춘 흰색·짙은 회색. 아니면 on (강조색 위의 색) 그대로.
+     */
+    public int onAccentChip(int on) {
+        return custom != null && shape == KeyShape.UNDERLINE ? CustomTheme.onColor(background) : on;
+    }
+
     /** popupSelected 위의 글자색. */
     public int onPopupSelected() {
         return nothing ? onDisplay : onAccent;

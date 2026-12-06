@@ -149,7 +149,8 @@ public final class ClipboardPanel extends LinearLayout {
             dismissDialog();
         });
         confirmRow.addView(cancel);
-        TextView ok = Ui.chipButton(context, L.t("지우기", "Delete"), theme.onAccent, theme.accent, topBarHeight);
+        TextView ok = Ui.chipButton(context, L.t("지우기", "Delete"), theme.onAccentChip(theme.onAccent), theme.accent,
+                topBarHeight);
         Neu.apply(ok, theme, theme.accent, Ui.chipRadius(context));
         ok.setOnClickListener(v -> {
             listener.onClipChipPress();
@@ -229,7 +230,7 @@ public final class ClipboardPanel extends LinearLayout {
     }
 
     private void styleTab(IconButton t, boolean on) {
-        if (on) t.setToolbarStyle(theme, barHeight, theme.active, theme.onActive);
+        if (on) t.setToolbarStyle(theme, barHeight, theme.active, theme.onAccentChip(theme.onActive));
         else t.setToolbarStyle(theme, barHeight);
     }
 
