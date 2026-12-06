@@ -38,7 +38,7 @@ import java.util.Map;
  *   <li>이름</li>
  *   <li>추천 스타일: 눌러서 통째로 시작한다 (지금 키보드와 추천 스타일들). 이름은 그대로 남는다.</li>
  *   <li>색: 라이트·다크 모드를 따로, 영역(글자 키·기능키·숫자 줄·도구 막대)마다 바탕·키·글자·테두리·강조(엔터) 색.
- *       누르면 색 고르기 창. 색 하나로 전체를 맞추기도 한다. 글자가 키에서 잘 안 보이면 알린다.</li>
+ *       누르면 색 고르기 창. 강조색 하나로 모든 색을 자동으로 만들기도 한다. 글자가 키에서 잘 안 보이면 알린다.</li>
  *   <li>키 모양: 형태(사각형·스쿼클·알약·밑줄·키캡), 채우기(채움·채움+테두리·테두리만·글자만), 테두리 두께, 모서리 곡률,
  *       밑줄 두께·길이·둥근 끝, 그림자, 굵은 글자.</li>
  * </ol>
@@ -471,12 +471,17 @@ public final class ThemeEditorActivity extends Activity {
                 "⚠ Some labels or icons may be hard to read on their key color. Try a different label or key color."));
         contrastNote.setTextColor(Ui.danger(colors.dark));
         colorBox.addView(contrastNote);
-        darkAutoButton = widgets.button(L.t("다크 모드 색을 자동으로 되돌리기", "Reset dark mode colors to automatic"),
-                v -> change(theme.withDarkAuto()));
+        // 위 영역 묶음 버튼들과 같은 간격(위 8dp, 아래 0)으로 잇는다: 기본 버튼 여백(위아래 6dp)을 그대로 두면 이 둘만 간격이 어긋난다
+        darkAutoButton = widgets.iconButton(L.t("다크 모드 색을 자동으로 되돌리기", "Reset dark mode colors to automatic"),
+                Icons.UNDO, v -> change(theme.withDarkAuto()));
+        matchToggleGap(darkAutoButton, 0);
         colorBox.addView(darkAutoButton);
-        colorBox.addView(widgets.button(L.t("색 하나로 전체 맞추기", "Match all colors to one color"), v -> askHarmony()));
-        colorBox.addView(widgets.note(L.t("고른 색에 어울리게 바탕·키·글자 색을 한 번에 정합니다 (지금 고치는 모드의 색만).",
-                "Sets the background, key and label colors to go with the color you pick (for the mode you're editing).")));
+        View harmony = widgets.iconButton(L.t("색상 자동 생성", "Generate colors automatically"),
+                Icons.MENU_THEME, v -> askHarmony());
+        matchToggleGap(harmony, 6);
+        colorBox.addView(harmony);
+        colorBox.addView(widgets.note(L.t("강조색 하나를 고르면 그에 어울리게 바탕·키·글자 색을 자동으로 맞춥니다.",
+                "Pick one accent color and the background, key and label colors are set to match it.")));
 
         // 키 모양: 형태(사각형·스쿼클·알약·밑줄·키캡)와 채우기(채움·테두리·글자만). 도구 막대 버튼도 같은 모양이다.
         LinearLayout shape = widgets.section(list, L.t("키 모양", "Key shape"));
@@ -752,6 +757,14 @@ public final class ThemeEditorActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- 창
+
+    /** 색 영역 묶음 버튼(위 8dp)과 같은 간격으로 맞춘다. Metro·Neumorphism은 그 모양만의 여백을 그대로 둔다. */
+    private void matchToggleGap(View button, int bottomDp) {
+        if (Metro.on || com.alternative_studios.newswipe.ui.NeuUi.on) return;
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) button.getLayoutParams();
+        lp.topMargin = Ui.dp(this, 8);
+        lp.bottomMargin = Ui.dp(this, bottomDp);
+    }
 
     private void askHarmony() {
         // 라이트 모드는 지금 바탕의 밝기대로(어두운 테마는 어둡게), 다크 모드는 어둡게 맞춘다.
