@@ -188,8 +188,11 @@ def summary(t):
 
 
 def md(s):
-    """표·인용 안에서 마크다운이 깨지거나 사람을 부르지 않게 한다."""
-    return s.replace("|", "\\|").replace("@", "@​").replace("<", "&lt;")
+    """표·인용 안에서 마크다운이 깨지거나, 사람을 부르거나, 링크·이미지(숨은 주소, 추적 이미지)가 되지 않게 한다."""
+    s = s.replace("\\", "\\\\")   # 먼저: 뒤에 붙인 \ 가 아래 이스케이프를 풀지 못하게
+    for c in "|[]`":
+        s = s.replace(c, "\\" + c)
+    return s.replace("@", "@​").replace("<", "&lt;")
 
 
 def load_gallery(path):

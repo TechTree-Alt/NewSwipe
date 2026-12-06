@@ -60,25 +60,14 @@ final class KeyFaceDrawable extends Drawable {
         this.forceFill = forceFill;
         this.mask = mask;
         this.density = density;
-        this.borderColor = t.borderColor;
     }
 
     /**
      * 키 면 바탕. 누르면 pressColor 물결이 같은 모양 안에서 퍼지고, 키캡은 물결 대신 키처럼 윗면이 눌려 들어간다 (음각).
-     * @param forceFill 키 배경을 칠하지 않는 테마여도 면을 칠할지 (따로 칠한 버튼)
+     * @param forceFill   키 배경을 칠하지 않는 테마여도 면을 칠할지 (따로 칠한 버튼)
+     * @param noLine      밑줄 형태에서 막대 없이 (도구 막대 버튼)
+     * @param borderColor 테두리 색 (그 버튼이 속한 영역의 테두리)
      */
-    static Drawable background(KeyboardTheme theme, int fill, boolean forceFill, int pressColor, int insetH, int insetV,
-                               float density) {
-        return background(theme, fill, forceFill, pressColor, insetH, insetV, density, false);
-    }
-
-    /** noLine: 밑줄 형태에서 막대 없이 (도구 막대 버튼). */
-    static Drawable background(KeyboardTheme theme, int fill, boolean forceFill, int pressColor, int insetH, int insetV,
-                               float density, boolean noLine) {
-        return background(theme, fill, forceFill, pressColor, insetH, insetV, density, noLine, theme.border);
-    }
-
-    /** borderColor: 테두리 색 (그 버튼이 속한 영역의 테두리). */
     static Drawable background(KeyboardTheme theme, int fill, boolean forceFill, int pressColor, int insetH, int insetV,
                                float density, boolean noLine, int borderColor) {
         KeyFaceDrawable face = new KeyFaceDrawable(theme, fill, forceFill, false, density);

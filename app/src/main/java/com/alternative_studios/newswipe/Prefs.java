@@ -2231,18 +2231,25 @@ public final class Prefs {
 
     /** 키 그림자. 내 테마를 쓰면 그 테마의 그림자 (키보드 사용자화의 값은 그대로 남는다). */
     public boolean keyShadow() {
-        CustomTheme t = customTheme();
-        return t != null ? t.shadow > 0 : sp.getBoolean(KEY_SHADOW, false);
+        return customThemeOn() ? customShadow() > 0 : sp.getBoolean(KEY_SHADOW, false);
     }
     /** 키 모서리 곡률 dp. 내 테마를 쓰면 그 테마의 곡률. */
     public int keyRadiusDp() {
-        CustomTheme t = customTheme();
-        return t != null ? t.radiusDp : clamp(sp.getInt(KEY_RADIUS, 7), 0, 24);
+        if (customThemeOn()) {
+            Integer r = themeInt(CustomTheme.RADIUS);
+            return CustomTheme.cleanRadius(r != null ? r : CustomTheme.DEFAULT.radiusDp);
+        }
+        return clamp(sp.getInt(KEY_RADIUS, 7), 0, 24);
     }
     /** 키 그림자 세기 %. 내 테마를 쓰면 그 테마의 세기. */
     public int keyShadowStrength() {
-        CustomTheme t = customTheme();
-        return t != null && t.shadow > 0 ? t.shadow : sp.getInt(KEY_SHADOW_STRENGTH, 50);
+        int s = customThemeOn() ? customShadow() : 0;
+        return s > 0 ? s : sp.getInt(KEY_SHADOW_STRENGTH, 50);
+    }
+    /** 쓰고 있는 내 테마의 그림자 세기 ({@link CustomTheme#shadow}와 같은 값): 곡률·그림자만 볼 때 테마 전체를 풀지 않는다. */
+    private int customShadow() {
+        Integer s = themeInt(CustomTheme.SHADOW);
+        return CustomTheme.cleanShadow(s != null ? s : CustomTheme.DEFAULT.shadow);
     }
     /**
      * 내 테마({@link CustomTheme})를 쓰는지. 쓰면 디자인 모드는 기본(NewSwipe)으로 보고 Neumorphism·Metro·Nothing은 꺼진 것으로 읽는다
@@ -2258,10 +2265,7 @@ public final class Prefs {
         return CustomTheme.from(new CustomTheme.Source() {
             @Override
             public Integer intValue(String k) {
-                if (!sp.contains(k)) return null;
-                // SafePrefs는 타입이 다르면 기본값을 돌려준다: 저장되지 않는 값(색은 늘 불투명)을 기본값으로 주어 가려낸다.
-                int v = sp.getInt(k, Integer.MIN_VALUE);
-                return v == Integer.MIN_VALUE ? null : v;
+                return themeInt(k);
             }
 
             @Override
@@ -2271,6 +2275,13 @@ public final class Prefs {
                 return a == b ? a : null;   // 기본값에 따라 달라지면 Boolean이 아니다
             }
         });
+    }
+    /** 내 테마의 정수 값 하나. 없거나 타입이 다르면 null. */
+    private Integer themeInt(String k) {
+        if (!sp.contains(k)) return null;
+        // SafePrefs는 타입이 다르면 기본값을 돌려준다: 저장되지 않는 값(색은 늘 불투명)을 기본값으로 주어 가려낸다.
+        int v = sp.getInt(k, Integer.MIN_VALUE);
+        return v == Integer.MIN_VALUE ? null : v;
     }
     /** Neumorphism 모드. Nothing 모드나 내 테마가 켜져 있으면 쓰이지 않는다 (Metro가 켜져 있을 때는 부르는 쪽이 따로 거른다). */
     public boolean neumorphism() { return sp.getBoolean(NEUMORPHISM, false) && !nothing() && !customThemeOn(); }

@@ -172,9 +172,8 @@ public final class CustomTheme {
                         int shadow, boolean bold, int shape, int lineQ, int lineLen, boolean lineRound) {
         this.filled = filled;
         this.borderQ = clamp(borderQ, 0, MAX_BORDER_Q);
-        this.radiusDp = clamp(radiusDp, 0, MAX_RADIUS);
-        int s = clamp(shadow, 0, 100);
-        this.shadow = s == 0 ? 0 : Math.max(MIN_SHADOW_ON, s);
+        this.radiusDp = cleanRadius(radiusDp);
+        this.shadow = cleanShadow(shadow);
         this.bold = bold;
         this.shape = KeyShape.valid(shape) ? shape : KeyShape.ROUNDED;
         this.lineQ = clamp(lineQ, MIN_LINE_Q, MAX_LINE_Q);
@@ -384,19 +383,9 @@ public final class CustomTheme {
         return mode == MODE_OWN || (mode == MODE_LINK && canLink(slot)) || (mode == MODE_AUTO && canAuto(slot));
     }
 
-    /** 키 면(글자 키·기능키·강조·숫자 줄·도구 막대)을 칠하는지: 키 배경을 칠할 때. 밑줄 형태는 면 대신 막대를 칠한다. */
-    public boolean faceDrawn() {
-        return filled;
-    }
-
-    /** 글자·아이콘이 면 위에 놓이는지: 키 배경을 칠하고 밑줄 형태가 아닐 때 (아니면 바탕 위). */
+    /** 글자·아이콘이 면 위에 놓이는지: 키 배경을 칠하고 밑줄 형태가 아닐 때 (아니면 바탕 위). 밑줄 형태는 면 대신 막대를 칠한다. */
     public boolean faceShown() {
         return filled && shape != KeyShape.UNDERLINE;
-    }
-
-    /** 도구 막대 버튼에 면을 칠하는지 ({@link #faceShown}과 같다: 밑줄 형태의 버튼은 막대 없이 아이콘만). */
-    public boolean toolbarFace() {
-        return faceShown();
     }
 
     /** 0.25dp 단위 두께를 "1.25dp"처럼 (끝의 0은 뺀다). */
@@ -646,11 +635,6 @@ public final class CustomTheme {
     /** 밑줄 막대 두께 (dp). */
     public float lineDp() {
         return lineQ / (float) LINE_STEPS_PER_DP;
-    }
-
-    /** 0.25dp 단위 두께를 "2dp"·"2.25dp"·"2.5dp"처럼 (테두리 두께와 같은 단위). */
-    public static String lineText(int q) {
-        return borderText(q);
     }
 
     /** 키 모양 (편집 화면의 네 가지 고르기): 꽉 찬 면, 면 + 테두리, 테두리만, 글자만. */
@@ -1034,6 +1018,17 @@ public final class CustomTheme {
 
     private static int clamp(int v, int min, int max) {
         return Math.max(min, Math.min(max, v));
+    }
+
+    /** 저장된 모서리 곡률을 쓸 수 있는 값으로 (0~{@link #MAX_RADIUS}dp). */
+    public static int cleanRadius(int dp) {
+        return clamp(dp, 0, MAX_RADIUS);
+    }
+
+    /** 저장된 그림자 세기를 쓸 수 있는 값으로 (0 = 없음, 아니면 {@link #MIN_SHADOW_ON}~100). */
+    public static int cleanShadow(int v) {
+        int s = clamp(v, 0, 100);
+        return s == 0 ? 0 : Math.max(MIN_SHADOW_ON, s);
     }
 
     public static int opaque(int c) {
