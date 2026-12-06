@@ -76,7 +76,7 @@ public final class ThemeEditorActivity extends Activity {
     private final List<StyleTile> styleTiles = new ArrayList<>();
     private final List<ThemeArt> starterArts = new ArrayList<>();
     private final List<CustomTheme> starterThemes = new ArrayList<>();
-    private SettingsWidgets.Slider borderSlider, radiusSlider, lineSlider, shadowSlider;
+    private SettingsWidgets.Slider borderSlider, radiusSlider, lineSlider, lineLenSlider, shadowSlider;
     private TextView contrastNote, shadowNote, radiusNote, darkNote;
     private View darkAutoButton;
     /** 색을 고치는 모드: 다크 모드 색이면 true (처음에는 라이트). 미리보기와 작은 그림도 이 모드의 색으로 그린다. */
@@ -329,6 +329,9 @@ public final class ThemeEditorActivity extends Activity {
         lineSlider = widgets.slider(L.t("밑줄 두께", "Underline thickness"), theme.lineQ, CustomTheme.MIN_LINE_Q,
                 CustomTheme.MAX_LINE_Q, 1, CustomTheme::lineText, v -> change(theme.withLineQ(v)));
         shape.addView(lineSlider.view);
+        lineLenSlider = widgets.slider(L.t("밑줄 길이", "Underline length"), theme.lineLen, CustomTheme.MIN_LINE_LEN,
+                CustomTheme.MAX_LINE_LEN, 5, "%", v -> change(theme.withLineLen(v)));
+        shape.addView(lineLenSlider.view);
         radiusNote = widgets.note(L.t("알약은 형태가 모서리를 정합니다.", "The pill shape sets its own corners."));
         shape.addView(radiusNote);
         shadowSlider = widgets.slider(L.t("그림자", "Shadow"), theme.shadow, 0, 100, 10, "%",
@@ -486,6 +489,7 @@ public final class ThemeEditorActivity extends Activity {
         borderSlider.set(theme.borderQ);
         radiusSlider.set(theme.radiusDp);
         lineSlider.set(theme.lineQ);
+        lineLenSlider.set(theme.lineLen);
         shadowSlider.set(theme.shadow);
         boolean noFace = !theme.filled;
         shadowSlider.view.setAlpha(noFace ? 0.45f : 1f);
@@ -498,6 +502,7 @@ public final class ThemeEditorActivity extends Activity {
         setEnabledDeep(radiusSlider.view, radiusOn);
         radiusNote.setVisibility(radiusOn || underline ? View.GONE : View.VISIBLE);
         lineSlider.view.setVisibility(underline ? View.VISIBLE : View.GONE);
+        lineLenSlider.view.setVisibility(underline ? View.VISIBLE : View.GONE);
         lineRoundToggle.setVisibility(underline ? View.VISIBLE : View.GONE);
         ExpressiveSwitch roundSw = SettingsWidgets.switchOf(lineRoundToggle);
         if (roundSw != null && roundSw.isChecked() != theme.lineRound) roundSw.setCheckedSilently(theme.lineRound);
@@ -565,7 +570,7 @@ public final class ThemeEditorActivity extends Activity {
                     float rr = Math.min(kh / 2f, t.radiusDp * dp * 0.9f);
                     float bw = t.borderQ > 0 ? Math.max(dp, t.borderDp() * dp * 0.8f) : 0;
                     KeyShapePath.drawKey(cv, path, p, p, t.shape, l, top, l + kw, top + kh, rr, t.filled ? t.key : 0, bw,
-                            t.borderColor, t.lineDp() * dp * 0.9f, t.lineRound);
+                            t.borderColor, t.lineDp() * dp * 0.9f, t.lineFraction(), t.lineRound);
                     p.setStyle(Paint.Style.FILL);
                     p.setColor(t.text);
                     p.setTextAlign(Paint.Align.CENTER);

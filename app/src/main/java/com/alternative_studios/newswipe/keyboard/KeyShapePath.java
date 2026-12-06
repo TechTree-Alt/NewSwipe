@@ -16,9 +16,9 @@ public final class KeyShapePath {
     /**
      * path에 형태의 바깥 모양을 더한다 (rewind는 부르는 쪽이). radius는 모서리 곡률 (px): 알약은 쓰지 않는다.
      * 키캡은 바깥 모양만이고, 윗면은 {@link #addKeycapTop}으로 따로 그린다. 밑줄은 막대만이고, 막대 두께는 line (px),
-     * lineRound면 막대 끝을 둥글린다 (다른 형태는 둘을 쓰지 않는다).
+     * 길이는 lineLen (키 너비에 대한 비율), lineRound면 막대 끝을 둥글린다 (다른 형태는 셋을 쓰지 않는다).
      */
-    public static void add(Path path, int shape, float l, float t, float r, float b, float radius, float line,
+    public static void add(Path path, int shape, float l, float t, float r, float b, float radius, float line, float lineLen,
                            boolean lineRound) {
         float w = r - l, h = b - t;
         if (w <= 0 || h <= 0) return;
@@ -27,7 +27,7 @@ public final class KeyShapePath {
                 squircle(path, l, t, r, b, KeyShape.squircleExtent(w, h, radius));
                 return;
             case KeyShape.UNDERLINE: {
-                float[] bar = KeyShape.underlineBar(w, h, line);
+                float[] bar = KeyShape.underlineBar(w, h, line, lineLen);
                 float end = lineRound ? (bar[3] - bar[1]) / 2f : 0f;
                 path.addRoundRect(l + bar[0], t + bar[1], l + bar[2], t + bar[3], end, end, Path.Direction.CW);
                 return;
@@ -71,17 +71,17 @@ public final class KeyShapePath {
     /**
      * 키 하나의 면과 테두리 (그림자는 부르는 쪽이): 면 색 face(알파가 0이면 면 없이), 키캡은 짙은 가장자리 위에 윗면, 테두리는 면 안쪽에
      * 두께 bw(0이면 없음)로. 면 없는 키캡은 윗면도 조금 가는 선으로 그린다. path는 그릴 때 쓰는 빈 Path (부르는 쪽이 들고 있다).
-     * bar·barRound는 밑줄 막대의 두께(px)와 끝 모양 ({@link #add}).
+     * bar·barLen·barRound는 밑줄 막대의 두께(px)·길이(키 너비에 대한 비율)·끝 모양 ({@link #add}).
      */
     public static void drawKey(Canvas c, Path path, Paint fill, Paint line, int shape, float l, float t, float r, float b,
-                               float radius, int face, float bw, int borderColor, float bar, boolean barRound) {
+                               float radius, int face, float bw, int borderColor, float bar, float barLen, boolean barRound) {
         boolean filled = (face >>> 24) != 0;
         boolean keycap = shape == KeyShape.KEYCAP;
         if (filled) {
             fill.setStyle(Paint.Style.FILL);
             fill.setColor(keycap ? keycapRim(face) : face);
             path.rewind();
-            add(path, shape, l, t, r, b, radius, bar, barRound);
+            add(path, shape, l, t, r, b, radius, bar, barLen, barRound);
             c.drawPath(path, fill);
             if (keycap) {
                 fill.setColor(face);
@@ -96,7 +96,7 @@ public final class KeyShapePath {
             line.setStrokeWidth(bw);
             line.setColor(borderColor);
             path.rewind();
-            add(path, shape, l + in, t + in, r - in, b - in, Math.max(0, radius - in), bar, barRound);
+            add(path, shape, l + in, t + in, r - in, b - in, Math.max(0, radius - in), bar, barLen, barRound);
             c.drawPath(path, line);
             if (keycap && !filled) {
                 line.setStrokeWidth(bw * 0.7f);

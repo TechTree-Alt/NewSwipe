@@ -42,11 +42,16 @@ public class KeyShapeTest {
         // (밑줄은 radius 자리에 막대 두께를 준다)
         assertTrue(KeyShape.inside(KeyShape.UNDERLINE, W, H, 6, 3, 3, 1));
         assertTrue(KeyShape.inside(KeyShape.UNDERLINE, W, H, 6, 3, H - 3, 1));
-        float[] bar = KeyShape.underlineBar(W, H, 6);
+        float[] bar = KeyShape.underlineBar(W, H, 6, 0.5f);
         assertEquals(6f, bar[3] - bar[1], 0.001f);
+        assertEquals("길이는 키 너비의 비율, 가운데에", W * 0.5f, bar[2] - bar[0], 0.001f);
+        assertEquals(W - bar[2], bar[0], 0.001f);
+        // 막대가 키 너비 전체면 아래 왼쪽 모서리도 막대 자리라 밖, 짧으면 안
+        assertFalse(KeyShape.inside(KeyShape.UNDERLINE, W, H, 6, 1f, 3, (bar[1] + bar[3]) / 2, 1));
+        assertTrue(KeyShape.inside(KeyShape.UNDERLINE, W, H, 6, 0.3f, 3, (bar[1] + bar[3]) / 2, 1));
         assertFalse("막대 위는 밖", KeyShape.inside(KeyShape.UNDERLINE, W, H, 6, W / 2, (bar[1] + bar[3]) / 2, 1));
         assertTrue("막대 위쪽은 안", KeyShape.inside(KeyShape.UNDERLINE, W, H, 6, W / 2, bar[1] - 4, 1));
-        assertEquals("아주 두꺼워도 키 높이의 30%까지", H * 0.3f, KeyShape.underlineBar(W, H, 500)[3] - KeyShape.underlineBar(W, H, 500)[1], 0.001f);
+        assertEquals("아주 두꺼워도 키 높이의 30%까지", H * 0.3f, KeyShape.underlineBar(W, H, 500, 0.5f)[3] - KeyShape.underlineBar(W, H, 500, 0.5f)[1], 0.001f);
         // 키캡: 글자는 윗면 안에 놓인다 (아래 가장자리는 윗면 밖)
         assertFalse(KeyShape.inside(KeyShape.KEYCAP, W, H, 6, W / 2, H - 4, 1));
         assertTrue(KeyShape.inside(KeyShape.ROUNDED, W, H, 6, W / 2, H - 4, 1));

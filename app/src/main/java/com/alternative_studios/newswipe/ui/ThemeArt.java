@@ -167,11 +167,11 @@ public final class ThemeArt extends View {
             fill.setColor(Math.round(max * th.shadow / 100f * 0.8f) << 24);
             float dy = Math.max(0.6f * dp, 1.3f * dp * scale * 1.4f);
             shape.rewind();
-            KeyShapePath.add(shape, form, l, t + dy, rt, b + dy, rr, th.lineDp() * dp * scale, th.lineRound);
+            KeyShapePath.add(shape, form, l, t + dy, rt, b + dy, rr, th.lineDp() * dp * scale, th.lineFraction(), th.lineRound);
             c.drawPath(shape, fill);
         }
         KeyShapePath.drawKey(c, shape, fill, line, form, l, t, rt, b, rr, (color & 0x00FFFFFF) | (alpha << 24), bw,
-                th.borderColor, th.lineDp() * dp * scale, th.lineRound);
+                th.borderColor, th.lineDp() * dp * scale, th.lineFraction(), th.lineRound);
         if (label != null && b - t >= 12 * dp) {
             text.getFontMetrics(fm);
             float cy = (t + b) / 2f - keycapLift(form, rt - l, b - t);

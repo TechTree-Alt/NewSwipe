@@ -179,7 +179,7 @@ final class KeyFaceDrawable extends Drawable {
                 outline(c, shape, l + 0.8f * density, top + dy, r - 0.8f * density, bt + dy, radius);
             }
             KeyShapePath.drawKey(c, path, paint, paint, shape, l, top, r, bt, radius, face ? color : 0, bw, t.borderColor,
-                    t.lineDp() * density, t.lineRound);
+                    t.lineDp() * density, t.lineFraction(), t.lineRound);
         }
         if (alpha < 255) c.restore();
     }
@@ -217,7 +217,8 @@ final class KeyFaceDrawable extends Drawable {
 
     private void outline(Canvas c, int shape, float l, float t, float r, float b, float radius) {
         path.rewind();
-        KeyShapePath.add(path, shape, l, t, r, b, radius, this.t.lineDp() * density, this.t.lineRound);
+        KeyShapePath.add(path, shape, l, t, r, b, radius, this.t.lineDp() * density, this.t.lineFraction(),
+                this.t.lineRound);
         c.drawPath(path, paint);
     }
 
