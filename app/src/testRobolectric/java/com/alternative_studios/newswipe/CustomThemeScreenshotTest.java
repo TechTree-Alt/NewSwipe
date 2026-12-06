@@ -368,6 +368,30 @@ public class CustomThemeScreenshotTest {
         for (CustomTheme.Starter st : CustomTheme.starters()) if (st.en.equals("Text only")) textOnly = st.theme;
         Intent outline = ThemeEditorActivity.newTheme(RuntimeEnvironment.getApplication(), "내 테마 2", textOnly);
         shoot(Robolectric.buildActivity(ThemeEditorActivity.class, outline).setup().get(), "custom_editor_outline", 3.2f);
+        // 영역 묶음을 펼친 모습: 네온 (숫자 줄·도구 막대의 글자·테두리를 따로 골랐다)
+        CustomTheme neon = null;
+        for (CustomTheme.Starter st : CustomTheme.starters()) if (st.en.equals("Neon")) neon = st.theme;
+        Activity a = Robolectric.buildActivity(ThemeEditorActivity.class,
+                ThemeEditorActivity.newTheme(RuntimeEnvironment.getApplication(), "내 테마 3", neon)).setup().get();
+        View root = a.getWindow().getDecorView();
+        assertTrue(clickText(root, "숫자 줄"));
+        assertTrue(clickText(root, "도구 막대"));
+        shoot(a, "custom_editor_areas", 3.2f);
+    }
+
+    /** text를 글자 그대로 보이는 뷰를 찾아 그 뷰나 눌리는 부모를 누른다. */
+    private static boolean clickText(View v, String text) {
+        if (v instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) v).getText())) {
+            for (View p = v; p != null; p = p.getParent() instanceof View ? (View) p.getParent() : null) {
+                if (p.isClickable()) return p.performClick();
+            }
+            return false;
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) if (clickText(g.getChildAt(i), text)) return true;
+        }
+        return false;
     }
 
     /** 받은 테마 미리보기 화면: 갤러리 테마 (제작자·제작일·설명이 있는 것)와 이미 내 테마에 있는 코드 테마 (정보 없음). */

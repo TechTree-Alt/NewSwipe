@@ -192,6 +192,14 @@ final class SettingsFrame {
         return this;
     }
 
+    /** 머리글 오른쪽 끝의 '키보드 열기' 버튼을 두지 않는다 (테마 편집처럼 아래 미리보기로 충분한 화면). */
+    private boolean noTestKeyboard;
+
+    SettingsFrame withoutTestKeyboard() {
+        noTestKeyboard = true;
+        return this;
+    }
+
     SettingsFrame withSearch(java.util.function.Consumer<String> onQuery) {
         this.onSearch = onQuery;
         return this;
@@ -593,13 +601,18 @@ final class SettingsFrame {
             header.addView(searchButton, new LinearLayout.LayoutParams(size, size));
             return header;
         }
-        for (Action a : actions) {
+        for (int i = 0; i < actions.size(); i++) {
+            Action a = actions.get(i);
             a.button = circleButton(c, a.icon, a.description, a.listener);
             if (a.toggle) a.button.setInvertedLook(true);   // 키보드 열기와 같이: 평소 옅은 네모, 켠 동안 강조색 동그라미
             else a.button.setActive(true);   // 옅은 바탕: 키보드 열기와 구분되는 보조 버튼
             LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(size, size);
-            alp.rightMargin = Ui.dp(c, 8);
+            if (!noTestKeyboard || i < actions.size() - 1) alp.rightMargin = Ui.dp(c, 8);
             header.addView(a.button, alp);
+        }
+        if (noTestKeyboard) {
+            testButton = null;
+            return header;
         }
         // 강조색 동그라미 안에 키보드 아이콘. 입력 시험 창이 열려 있으면 색을 뒤집어 알린다.
         testButton = circleButton(c, Icons.MENU_KEYBOARD, L.t("키보드 열기", "Open keyboard"), v -> toggleTestKeyboard());
@@ -737,12 +750,12 @@ final class SettingsFrame {
                 });
                 bar.addButton(a.button, a.hint != null ? a.hint : a.description);
             }
-            testButton = circleButton(c, Icons.MENU_KEYBOARD, L.t("키보드 열기", "Open keyboard"), v -> {
+            if (!noTestKeyboard) testButton = circleButton(c, Icons.MENU_KEYBOARD, L.t("키보드 열기", "Open keyboard"), v -> {
                 bar.setOpen(false);
                 if (keyboardOverride != null && keyboardOverride.getAsBoolean()) return;
                 toggleTestKeyboard();
             });
-            bar.addButton(testButton, L.t("키보드", "keyboard"));
+            if (testButton != null) bar.addButton(testButton, L.t("키보드", "keyboard"));
         }
         for (Object[] item : menuItems) bar.addMenuItem((String) item[0], (Runnable) item[1]);
         bar.setOnOpenChanged(() -> {

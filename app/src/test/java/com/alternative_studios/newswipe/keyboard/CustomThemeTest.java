@@ -456,6 +456,47 @@ public class CustomThemeTest {
         assertEquals(0xFF8C7351, d.fnText);   // 라이트는 그대로
     }
 
+    @Test
+    public void areaBordersFollowLetterBorderUnlessSet() {
+        CustomTheme t = CustomTheme.DEFAULT.withBorder(1);
+        assertEquals(t.borderColor, t.fnBorder);
+        assertEquals(t.borderColor, t.numberBorder);
+        assertEquals(t.borderColor, t.toolbarBorder);
+        assertEquals(CustomTheme.MODE_LINK, t.mode(CustomTheme.SLOT_TOOLBAR_BORDER));
+        // 글자 키 테두리를 바꾸면 따르는 테두리도 함께, 따로 고른 테두리는 그대로
+        CustomTheme n = t.withColor(CustomTheme.SLOT_TOOLBAR_BORDER, 0xFFFF2E9A).withColor(CustomTheme.SLOT_BORDER, 0xFF336699);
+        assertEquals(0xFF336699, n.fnBorder);
+        assertEquals(0xFF336699, n.numberBorder);
+        assertEquals(0xFFFF2E9A, n.toolbarBorder);
+        // 저장했다 읽어도 같다 (따로 고르지 않은 테두리는 값을 남기지 않는다)
+        Map<String, Object> v = n.toValues();
+        assertEquals(0xFFFF2E9A, v.get(CustomTheme.TOOLBAR_BORDER));
+        assertFalse(v.containsKey(CustomTheme.FN_BORDER));
+        assertEquals(n, CustomTheme.fromValues(v));
+        // '글자 키와 같게'로 되돌릴 수 있다
+        assertEquals(0xFF336699, n.withMode(CustomTheme.SLOT_TOOLBAR_BORDER, CustomTheme.MODE_LINK, false).toolbarBorder);
+        // 다크 모드: 따르는 테두리는 다크 글자 키 테두리를, 라이트에서 고른 또렷한 색은 어두운 바탕에서 보이게
+        CustomTheme d = n.forMode(true);
+        assertEquals(d.borderColor, d.fnBorder);
+        assertTrue(contrastOf(d.toolbarBorder, d.background) >= 3.0);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void bordersCannotMatchKeyColor() {
+        CustomTheme.DEFAULT.withMode(CustomTheme.SLOT_FN_BORDER, CustomTheme.MODE_AUTO, false);
+    }
+
+    private static double contrastOf(int a, int b) {
+        double la = lum(a), lb = lum(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+
+    private static double lum(int c) {
+        double[] ch = {(c >> 16 & 0xFF) / 255.0, (c >> 8 & 0xFF) / 255.0, (c & 0xFF) / 255.0};
+        for (int i = 0; i < 3; i++) ch[i] = ch[i] <= 0.03928 ? ch[i] / 12.92 : Math.pow((ch[i] + 0.055) / 1.055, 2.4);
+        return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    }
+
     /** 편집 화면의 '색 하나로 전체 맞추기'처럼 라이트 모드 색을 색 하나로 맞춘 테마. */
     private static CustomTheme harmonized(CustomTheme t, int base, boolean dark) {
         return t.withPalette(CustomTheme.harmonizedColors(base, dark), false);

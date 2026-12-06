@@ -83,6 +83,22 @@ public final class ThemeEditorActivity extends Activity {
     private boolean editDark;
     private View boldToggle, lineRoundToggle;
     private SettingsWidgets.ValueRow nameRow;
+    /** 색 영역(글자 키·기능키·숫자 줄·도구 막대)마다 펼쳐 두었는지 (목록을 다시 만들어도 그대로). */
+    private final boolean[] areaOpen = new boolean[CustomTheme.EDITOR_AREAS.length];
+
+    /** 되돌리기: 바뀌기 전의 테마와 이름. */
+    private static final class Step {
+        final CustomTheme theme;
+        final String name;
+
+        Step(CustomTheme theme, String name) {
+            this.theme = theme;
+            this.name = name;
+        }
+    }
+
+    private final UndoHistory<Step> undo = new UndoHistory<>(50);
+    private SettingsFrame frame;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -142,10 +158,31 @@ public final class ThemeEditorActivity extends Activity {
         preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
 
         String title = id == null ? L.t("새 테마 만들기", "New theme") : L.t("테마 편집", "Edit theme");
-        SettingsFrame frame = new SettingsFrame(this, title, getString(R.string.app_name))
-                .withAction(Icons.DONE, L.t("저장하고 적용", "Save and apply"), L.t("저장", "save"), v -> save());
+        // 머리글: 저장하고 적용, 되돌리기, 미리보기 내리기·올리기 (키보드 사용자화와 같은 버튼). 아래 미리보기가 키보드를 보여 주므로
+        // 키보드 열기 버튼은 두지 않는다.
+        frame = new SettingsFrame(this, title, getString(R.string.app_name))
+                .withAction(Icons.DONE, L.t("저장하고 적용", "Save and apply"), L.t("저장", "save"), v -> save())
+                .withAction(Icons.UNDO, L.t("마지막 변경 되돌리기", "Undo last change"), L.t("되돌리기", "undo"), v -> undoLast())
+                .withToggleAction(Icons.KEYBOARD_HIDE, L.t("미리보기 내리기", "Hide preview"), L.t("내리기", "hide"),
+                        v -> setPreviewHidden(!previewHidden))
+                .withoutTestKeyboard();
         setContentView(frame.wrap(scroll, preview));
+        undoButton = frame.actionButton(1);
+        previewHideButton = frame.actionButton(2);
+        updateUndoButton();
         render();
+    }
+
+    /** 되돌리기 단계: 화면을 한 번 눌렀다 뗄 때까지(슬라이더 끌기) 바뀐 것을 한 단계로 묶는다. */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) undo.touchDown();
+        try {
+            return super.dispatchTouchEvent(e);
+        } finally {
+            int action = e.getActionMasked();
+            if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) undo.touchUp();
+        }
     }
 
     @Override
@@ -245,9 +282,113 @@ public final class ThemeEditorActivity extends Activity {
     /** 테마를 바꾼다. 목록은 다시 만들지 않고 바뀐 표시만 맞춘다 (보던 자리·추천 스타일 줄의 스크롤이 그대로). */
     private void change(CustomTheme t) {
         if (t.equals(theme)) return;
+        undo.record(new Step(theme, name));
         theme = t;
         refreshPreview();
         sync();
+        updateUndoButton();
+    }
+
+    // ---------------------------------------------------------------- 되돌리기
+
+    private View undoButton;
+
+    /** 머리글의 되돌리기: 마지막 변경 전의 테마와 이름으로. */
+    private void undoLast() {
+        Step s = undo.undo();
+        if (s == null) return;
+        if (android.os.Build.VERSION.SDK_INT >= 30 && undoButton != null) {
+            undoButton.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
+        }
+        theme = s.theme;
+        name = s.name;
+        refreshPreview();
+        sync();
+        updateUndoButton();
+    }
+
+    private void updateUndoButton() {
+        if (undoButton == null) return;
+        boolean any = undo.canUndo();
+        undoButton.setEnabled(any);
+        undoButton.setAlpha(any ? 1f : 0.38f);
+    }
+
+    // ---------------------------------------------------------------- 미리보기 내리기·올리기
+
+    /** 머리글의 '미리보기 내리기'. */
+    private View previewHideButton;
+    private boolean previewHidden;
+    private android.animation.ValueAnimator previewHideAnim;
+
+    /** 미리보기를 화면 아래로 내려 목록을 그 자리까지 늘리거나, 되돌린다 (키보드 사용자화의 '키보드 숨기기'와 같다). */
+    private void setPreviewHidden(boolean hide) {
+        if (previewHidden == hide) return;
+        previewHidden = hide;
+        if (previewHideButton instanceof com.alternative_studios.newswipe.ui.ExpressiveIconButton) {
+            com.alternative_studios.newswipe.ui.ExpressiveIconButton b = (com.alternative_studios.newswipe.ui.ExpressiveIconButton) previewHideButton;
+            b.setIcon(hide ? Icons.KEYBOARD_SHOW : Icons.KEYBOARD_HIDE);
+            b.setActive(hide);   // 내린 동안은 켜진 모양
+        }
+        if (previewHideButton != null) {
+            previewHideButton.setContentDescription(hide ? L.t("미리보기 올리기", "Show preview") : L.t("미리보기 내리기", "Hide preview"));
+        }
+        slidePreview(hide);
+    }
+
+    /**
+     * 미리보기를 화면 아래로 밀어 내며(hide) 아래 여백을 음수로 키워 목록이 함께 자라게 하고, 다 내리면 없앤다. 올릴 때는 없앴던
+     * 미리보기를 화면 아래에 숨긴 채 되살려 위로 올린다.
+     */
+    private void slidePreview(boolean hide) {
+        View p = preview;
+        if (previewHideAnim != null) previewHideAnim.cancel();
+        previewHideAnim = null;
+        if (!(p.getLayoutParams() instanceof LinearLayout.LayoutParams)) {
+            p.setVisibility(hide ? View.GONE : View.VISIBLE);
+            return;
+        }
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) p.getLayoutParams();
+        if (!hide && p.getVisibility() != View.VISIBLE) {
+            p.setAlpha(0f);
+            p.setVisibility(View.VISIBLE);
+            p.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, ((View) p.getParent()).getWidth()), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            lp.bottomMargin = -p.getMeasuredHeight();
+            p.setLayoutParams(lp);
+        }
+        int h = p.getVisibility() == View.VISIBLE && p.getHeight() > 0 ? p.getHeight() : p.getMeasuredHeight();
+        float from = h > 0 ? Math.min(1f, -lp.bottomMargin / (float) h) : (hide ? 0f : 1f);
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(from, hide ? 1f : 0f);
+        a.setDuration(hide ? 300 : 250);
+        a.setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f));
+        a.addUpdateListener(an -> {
+            float t = (float) an.getAnimatedValue();
+            int height = p.getHeight() > 0 ? p.getHeight() : p.getMeasuredHeight();
+            lp.bottomMargin = -Math.round(height * t);
+            p.setLayoutParams(lp);
+            p.setAlpha(1f - t);
+        });
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean cancelled;
+
+            @Override
+            public void onAnimationCancel(android.animation.Animator animation) {
+                cancelled = true;
+            }
+
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                if (cancelled) return;
+                previewHideAnim = null;
+                if (hide) p.setVisibility(View.GONE);   // 목록이 화면 맨 아래까지 온전히 쓴다
+                lp.bottomMargin = 0;
+                p.setLayoutParams(lp);
+                p.setAlpha(1f);
+            }
+        });
+        previewHideAnim = a;
+        a.start();
     }
 
     // ---------------------------------------------------------------- 목록
@@ -262,8 +403,11 @@ public final class ThemeEditorActivity extends Activity {
         LinearLayout top = widgets.card(list);
         ((LinearLayout.LayoutParams) top.getLayoutParams()).topMargin = Ui.dp(this, Metro.on ? 0 : 12);
         nameRow = widgets.valueRow(L.t("이름", "Name"), name, v -> MyThemesSection.askName(this, name, n -> {
+            if (n.equals(name)) return;
+            undo.record(new Step(theme, name));
             name = n;
             sync();
+            updateUndoButton();
         }));
         top.addView(nameRow.view);
 
@@ -296,8 +440,32 @@ public final class ThemeEditorActivity extends Activity {
         darkNote = widgets.note(L.t("기기가 다크 모드일 때 쓰는 색입니다. 따로 고르지 않은 색은 라이트 모드 색에 맞춰 자동으로 정해집니다.",
                 "Colors used when the device is in dark mode. Colors you don't set follow the light mode colors automatically."));
         colorBox.addView(darkNote);
+        // 바탕과 강조색(엔터 키)은 어느 영역에도 들지 않고 따로, 나머지는 영역마다 누르면 펼쳐지는 묶음 (면·글자·테두리)
         String[] names = slotNames();
-        for (int i : CustomTheme.EDITOR_ORDER) colorBox.addView(colorRow(i, names[i]));
+        for (int i : CustomTheme.EDITOR_SHARED) colorBox.addView(colorRow(i, names[i]));
+        String[] areaNames = {L.t("글자 키", "Letter keys"), L.t("기능키", "Function keys"), L.t("숫자 줄", "Number row"),
+                L.t("도구 막대", "Toolbar")};
+        for (int a = 0; a < CustomTheme.EDITOR_AREAS.length; a++) {
+            int area = a;
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            for (int i : CustomTheme.EDITOR_AREAS[a]) box.addView(colorRow(i, names[i]));
+            View sub = widgets.subGroup(box);
+            sub.setVisibility(areaOpen[a] ? View.VISIBLE : View.GONE);
+            // 누르면 그 자리에 펼치고 접는다 (화살표가 아래를 가리키면 펼친 상태): 클립보드 고급 설정과 같다
+            Chevron arrow = new Chevron(this, colors.accent);
+            arrow.setRotation(areaOpen[a] ? 90f : 0f);
+            View toggle = widgets.button(areaNames[a], arrow, v -> {
+                boolean open = sub.getVisibility() != View.VISIBLE;
+                areaOpen[area] = open;
+                Ui.setVisibleAnimated(sub, open);
+                arrow.animate().rotation(open ? 90f : 0f).setDuration(200).start();
+            });
+            LinearLayout.LayoutParams tlp = SettingsWidgets.matchWrap();
+            tlp.topMargin = Ui.dp(this, 8);
+            colorBox.addView(toggle, tlp);
+            colorBox.addView(sub);
+        }
         contrastNote = widgets.note(L.t("⚠ 글자·아이콘이 키 색과 비슷해 잘 보이지 않을 수 있습니다. 글자 색이나 키 색을 바꿔 보세요.",
                 "⚠ Some labels or icons may be hard to read on their key color. Try a different label or key color."));
         contrastNote.setTextColor(Ui.danger(colors.dark));
@@ -379,13 +547,20 @@ public final class ThemeEditorActivity extends Activity {
     /** 칸 차례의 색 이름. */
     private static String[] slotNames() {
         return new String[]{L.t("바탕", "Background"), L.t("글자 키", "Letter keys"), L.t("기능키", "Function keys"),
-                L.t("글자 키 글자", "Letter key labels"), L.t("강조 (엔터 키)", "Accent (enter key)"), L.t("테두리", "Border"),
-                L.t("숫자 줄", "Number row"), L.t("도구 막대 버튼", "Toolbar buttons"), L.t("기능키 글자", "Function key labels"),
+                L.t("글자 키 글자", "Letter key labels"), L.t("강조 (엔터 키)", "Accent (enter key)"),
+                L.t("글자 키 테두리", "Letter key border"), L.t("숫자 줄 키", "Number row keys"),
+                L.t("도구 막대 버튼", "Toolbar buttons"), L.t("기능키 글자", "Function key labels"),
                 L.t("강조 키 글자", "Accent key labels"), L.t("숫자 줄 글자", "Number row labels"),
-                L.t("도구 막대 아이콘", "Toolbar icons")};
+                L.t("도구 막대 아이콘", "Toolbar icons"), L.t("기능키 테두리", "Function key border"),
+                L.t("숫자 줄 테두리", "Number row border"), L.t("도구 막대 버튼 테두리", "Toolbar button border")};
     }
 
-    /** '같게'의 이름: 숫자 줄 → 글자 키, 도구 막대 버튼 → 기능키, 글자·아이콘 → 글자 키 (글자). */
+    /** 테두리가 없어 쓰이지 않는 테두리 색 칸인지. */
+    private boolean unusedBorder(int slot) {
+        return CustomTheme.anyBorder(slot) && theme.borderQ == 0;
+    }
+
+    /** '같게'의 이름: 숫자 줄 → 글자 키, 도구 막대 버튼 → 기능키, 글자·아이콘 → 글자 키 (글자), 테두리 → 글자 키 (테두리). */
     private static String linkLabel(int slot, boolean done) {
         if (CustomTheme.linkOf(slot) == CustomTheme.SLOT_FUNCTION) {
             return done ? L.t("기능키와 같음", "same as function keys") : L.t("기능키와 같게", "Same as function keys");
@@ -446,7 +621,7 @@ public final class ThemeEditorActivity extends Activity {
         row.setClickable(true);
         row.setFocusable(true);
         row.setOnClickListener(x -> {
-            // 왼쪽 아래: 글자·아이콘은 '키 색에 알맞게'(·'글자 키와 같게'), 숫자 줄·도구 막대 면은 '글자 키와 같게'·'기능키와 같게'
+            // 왼쪽 아래: 글자·아이콘은 '키 색에 알맞게'(·'글자 키와 같게'), 숫자 줄·도구 막대 면과 테두리는 '글자 키와 같게'·'기능키와 같게'
             List<ColorPickerDialog.Extra> extras = new ArrayList<>();
             if (CustomTheme.canAuto(slot)) {
                 extras.add(new ColorPickerDialog.Extra(L.t("키 색에 알맞게", "Match key color"),
@@ -459,7 +634,7 @@ public final class ThemeEditorActivity extends Activity {
             ColorPickerDialog.show(this, label, theme.color(slot, editDark), otherColors(slot), c -> {
                 CustomTheme next = theme.withColor(slot, c, editDark);
                 // 테두리가 없을 때 테두리 색을 고르면 테두리를 켠다 (고른 색이 바로 보이게)
-                if (slot == CustomTheme.SLOT_BORDER && next.borderQ == 0) next = next.withBorder(1);
+                if (CustomTheme.anyBorder(slot) && next.borderQ == 0) next = next.withBorder(1);
                 // 채우기가 없을 때 키 면 색을 고르면 채우기를 켠다 (테두리는 그대로)
                 if (unusedFace(slot)) {
                     next = next.withStyle(next.borderQ > 0 ? CustomTheme.STYLE_FILLED_BORDER : CustomTheme.STYLE_FILLED);
@@ -522,7 +697,7 @@ public final class ThemeEditorActivity extends Activity {
                 if (mode == CustomTheme.MODE_LINK) v += " · " + linkLabel(i, true);
                 else if (mode == CustomTheme.MODE_AUTO) v += L.t(" · 키 색에 알맞음", " · matches key color");
                 else if (editDark && !theme.darkCustom(i)) v += L.t(" · 자동", " · auto");
-                if (i == CustomTheme.SLOT_BORDER && theme.borderQ == 0) v += L.t(" · 테두리 없음", " · no border");
+                if (unusedBorder(i)) v += L.t(" · 테두리 없음", " · no border");
                 if (unusedFace(i)) v += L.t(" · 채우기 없음", " · no fill");
                 colorValues[i].setText(v);
             }
@@ -531,7 +706,7 @@ public final class ThemeEditorActivity extends Activity {
         darkAutoButton.setVisibility(editDark && theme.hasDarkColors() ? View.VISIBLE : View.GONE);
         for (int i = 0; i < CustomTheme.SLOTS; i++) {
             if (colorRows[i] == null) continue;
-            boolean off = (i == CustomTheme.SLOT_BORDER && theme.borderQ == 0) || unusedFace(i);
+            boolean off = unusedBorder(i) || unusedFace(i);
             colorRows[i].setAlpha(off ? 0.6f : 1f);
         }
         contrastNote.setVisibility(theme.textContrast(editDark) < CustomTheme.LOW_CONTRAST ? View.VISIBLE : View.GONE);

@@ -8,12 +8,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 사용자가 직접 꾸미는 키보드 테마 (내 테마). 색 열두 가지(바탕, 테두리, 그리고 글자 키·기능키·강조 키·숫자 줄·도구 막대 버튼의 면과
- * 그 위의 글자·아이콘)를 라이트·다크 모드마다 하나씩, 키 모양(형태 {@link KeyShape}, 키 배경 채우기, 테두리 두께, 모서리 곡률, 그림자,
+ * 사용자가 직접 꾸미는 키보드 테마 (내 테마). 색 열다섯 가지(바탕, 강조색 키와 그 글자, 그리고 글자 키·기능키·숫자 줄·도구 막대
+ * 버튼마다 면, 그 위의 글자·아이콘, 테두리)를 라이트·다크 모드마다 하나씩, 키 모양(형태 {@link KeyShape}, 키 배경 채우기, 테두리 두께, 모서리 곡률, 그림자,
  * 굵은 글자)을 하나 담는다. 눌린 키·힌트·말풍선 색처럼 고르지 않는 색은 고른 색에서 알아서 만든다 ({@link KeyboardTheme}가 쓴다).
  *
  * <p>색 칸마다 정하는 방법({@link #MODE_OWN} 등)이 있다: 직접 고른 색, 다른 칸과 같게({@link #MODE_LINK}: 숫자 줄 면 → 글자 키 면,
- * 도구 막대 버튼 면 → 기능키 면, 글자·아이콘 → 글자 키 글자), 키 색에 알맞게({@link #MODE_AUTO}, 글자·아이콘 칸만: 그 면 위에서 잘
+ * 도구 막대 버튼 면 → 기능키 면, 글자·아이콘 → 글자 키 글자, 테두리 → 글자 키 테두리), 키 색에 알맞게({@link #MODE_AUTO}, 글자·아이콘 칸만: 그 면 위에서 잘
  * 보이는 흰색·짙은 회색). 따로 정하지 않은 칸은 {@link #defaultMode}이고, 예전 테마는 전과 똑같이 그려진다.
  *
  * <p>라이트 모드 색이 기본이다. 다크 모드는 칸마다 따로 정하지 않으면({@link #MODE_UNSET}) 라이트 모드를 따른다: 라이트에서 고른 색은
@@ -35,7 +35,8 @@ public final class CustomTheme {
             SHADOW = PREFIX + "shadow", BOLD = PREFIX + "bold", SHAPE = PREFIX + "shape",
             LINE = PREFIX + "line", LINE_LEN = PREFIX + "line_len", LINE_ROUND = PREFIX + "line_round",
             NUMBER = PREFIX + "num", TOOLBAR = PREFIX + "toolbar", FN_TEXT = PREFIX + "fn_text",
-            ACCENT_TEXT = PREFIX + "accent_text", NUMBER_TEXT = PREFIX + "num_text", TOOLBAR_TEXT = PREFIX + "toolbar_text";
+            ACCENT_TEXT = PREFIX + "accent_text", NUMBER_TEXT = PREFIX + "num_text", TOOLBAR_TEXT = PREFIX + "toolbar_text",
+            FN_BORDER = PREFIX + "fn_border", NUMBER_BORDER = PREFIX + "num_border", TOOLBAR_BORDER = PREFIX + "toolbar_border";
     /** 다크 모드 색 이름의 앞말 (따로 고른 색만 저장한다): 예 "theme_c_dark_bg". */
     public static final String DARK_PREFIX = PREFIX + "dark_";
     /** 칸을 정하는 방법을 저장하는 이름의 끝말: 예 "theme_c_num_mode". */
@@ -48,13 +49,19 @@ public final class CustomTheme {
     /** 색 칸. 편집 화면의 차례는 {@link #EDITOR_ORDER}. */
     public static final int SLOT_BACKGROUND = 0, SLOT_KEY = 1, SLOT_FUNCTION = 2, SLOT_TEXT = 3, SLOT_ACCENT = 4,
             SLOT_BORDER = 5, SLOT_NUMBER = 6, SLOT_TOOLBAR = 7, SLOT_FN_TEXT = 8, SLOT_ACCENT_TEXT = 9,
-            SLOT_NUMBER_TEXT = 10, SLOT_TOOLBAR_TEXT = 11;
-    public static final int SLOTS = 12;
-    /** 편집 화면의 색 차례: 영역마다 면과 그 위의 글자를 붙여 둔다. */
-    public static final int[] EDITOR_ORDER = {SLOT_BACKGROUND, SLOT_KEY, SLOT_TEXT, SLOT_FUNCTION, SLOT_FN_TEXT, SLOT_ACCENT,
-            SLOT_ACCENT_TEXT, SLOT_NUMBER, SLOT_NUMBER_TEXT, SLOT_TOOLBAR, SLOT_TOOLBAR_TEXT, SLOT_BORDER};
+            SLOT_NUMBER_TEXT = 10, SLOT_TOOLBAR_TEXT = 11, SLOT_FN_BORDER = 12, SLOT_NUMBER_BORDER = 13,
+            SLOT_TOOLBAR_BORDER = 14;
+    public static final int SLOTS = 15;
+    /** 편집 화면에서 어느 영역에도 들지 않고 따로 보이는 색: 바탕, 강조색 키와 그 글자. */
+    public static final int[] EDITOR_SHARED = {SLOT_BACKGROUND, SLOT_ACCENT, SLOT_ACCENT_TEXT};
+    /** 편집 화면의 영역(글자 키·기능키·숫자 줄·도구 막대)마다 {면, 글자·아이콘, 테두리}. */
+    public static final int[][] EDITOR_AREAS = {
+            {SLOT_KEY, SLOT_TEXT, SLOT_BORDER},
+            {SLOT_FUNCTION, SLOT_FN_TEXT, SLOT_FN_BORDER},
+            {SLOT_NUMBER, SLOT_NUMBER_TEXT, SLOT_NUMBER_BORDER},
+            {SLOT_TOOLBAR, SLOT_TOOLBAR_TEXT, SLOT_TOOLBAR_BORDER}};
     private static final String[] SLOT_KEYS = {BACKGROUND, KEY, FUNCTION, TEXT, ACCENT, BORDER_COLOR, NUMBER, TOOLBAR,
-            FN_TEXT, ACCENT_TEXT, NUMBER_TEXT, TOOLBAR_TEXT};
+            FN_TEXT, ACCENT_TEXT, NUMBER_TEXT, TOOLBAR_TEXT, FN_BORDER, NUMBER_BORDER, TOOLBAR_BORDER};
 
     /** 칸을 정하는 방법: 직접 고른 색, 다른 칸과 같게 ({@link #linkOf}), 키 색에 알맞게 (글자·아이콘 칸만). */
     public static final int MODE_OWN = 0, MODE_LINK = 1, MODE_AUTO = 2;
@@ -80,8 +87,10 @@ public final class CustomTheme {
     public final int text;
     /** 강조색 키 (엔터, Shift 고정). */
     public final int accent;
-    /** 키 테두리 (두께가 0이면 쓰지 않는다). */
+    /** 글자 키 테두리 (두께가 0이면 쓰지 않는다). 다른 영역의 테두리가 '글자 키와 같게'면 따르는 색. */
     public final int borderColor;
+    /** 기능키(강조색 키 포함)·숫자 줄 키·도구 막대 버튼 테두리. */
+    public final int fnBorder, numberBorder, toolbarBorder;
     /** 숫자 줄 키 면. */
     public final int number;
     /** 도구 막대 버튼 면. */
@@ -194,11 +203,15 @@ public final class CustomTheme {
         accentText = lightRes[SLOT_ACCENT_TEXT];
         numberText = lightRes[SLOT_NUMBER_TEXT];
         toolbarText = lightRes[SLOT_TOOLBAR_TEXT];
+        fnBorder = lightRes[SLOT_FN_BORDER];
+        numberBorder = lightRes[SLOT_NUMBER_BORDER];
+        toolbarBorder = lightRes[SLOT_TOOLBAR_BORDER];
     }
 
-    /** 칸을 고르는 차례: 면 → 따르는 면 → 글자 키 글자 → 다른 글자·아이콘 (뒤의 칸이 앞의 칸을 읽는다). */
+    /** 칸을 고르는 차례: 면 → 따르는 면 → 글자 키 글자 → 다른 글자·아이콘 → 다른 테두리 (뒤의 칸이 앞의 칸을 읽는다). */
     private static final int[] RESOLVE_ORDER = {SLOT_BACKGROUND, SLOT_KEY, SLOT_FUNCTION, SLOT_ACCENT, SLOT_BORDER,
-            SLOT_NUMBER, SLOT_TOOLBAR, SLOT_TEXT, SLOT_FN_TEXT, SLOT_ACCENT_TEXT, SLOT_NUMBER_TEXT, SLOT_TOOLBAR_TEXT};
+            SLOT_NUMBER, SLOT_TOOLBAR, SLOT_TEXT, SLOT_FN_TEXT, SLOT_ACCENT_TEXT, SLOT_NUMBER_TEXT, SLOT_TOOLBAR_TEXT,
+            SLOT_FN_BORDER, SLOT_NUMBER_BORDER, SLOT_TOOLBAR_BORDER};
 
     private void resolveLight() {
         for (int i : RESOLVE_ORDER) {
@@ -220,7 +233,7 @@ public final class CustomTheme {
                 if (lightMode[i] != MODE_OWN) {
                     m = lightMode[i];
                 } else {
-                    darkRes[i] = i < SLOT_NUMBER ? auto[i] : text(i) ? darkText(i) : darkFace(i);
+                    darkRes[i] = i < SLOT_NUMBER ? auto[i] : text(i) ? darkText(i) : border(i) ? darkBorder(i) : darkFace(i);
                     continue;
                 }
             }
@@ -248,6 +261,22 @@ public final class CustomTheme {
         float t = Math.abs(lk - lf) < 0.01 ? (i == SLOT_NUMBER ? 0f : 1f)
                 : (float) Math.max(-0.5, Math.min(1.5, (lk - lc) / (lk - lf)));
         return darkSurface(c, 0.25f + (0.184f - 0.25f) * t);
+    }
+
+    /**
+     * 라이트에서 고른 기능키·숫자 줄·도구 막대 테두리의 다크 색: 다른 칸과 똑같은 색이던 칸은 그 칸의 다크 색, 또렷한 색은 살려 두고,
+     * 나머지는 글자 키 테두리처럼 어둡게 옮긴다. 바탕이 이미 어두우면 그대로.
+     */
+    private int darkBorder(int i) {
+        int c = lightRes[i];
+        if (luminance(lightRes[SLOT_BACKGROUND]) < 0.2) return c;
+        for (int j : new int[]{SLOT_TEXT, SLOT_BACKGROUND, SLOT_KEY, SLOT_FUNCTION, SLOT_ACCENT, SLOT_BORDER, SLOT_NUMBER,
+                SLOT_TOOLBAR, SLOT_FN_TEXT, SLOT_NUMBER_TEXT, SLOT_TOOLBAR_TEXT}) {
+            if (c == lightRes[j]) return darkRes[j];
+        }
+        float[] hsv = toHsv(c);
+        if (hsv[1] > 0.35f && hsv[2] > 0.45f) return darkAccent(c, darkRes[SLOT_BACKGROUND]);
+        return darkSurface(c, 0.36f);
     }
 
     private int key() {
@@ -296,7 +325,17 @@ public final class CustomTheme {
                 || slot == SLOT_TOOLBAR_TEXT;
     }
 
-    /** '다른 칸과 같게'를 고를 수 있는 칸 (숫자 줄·도구 막대 면, 글자 키 글자가 아닌 글자·아이콘). */
+    /** 글자 키가 아닌 영역의 테두리 칸인지. */
+    public static boolean border(int slot) {
+        return slot == SLOT_FN_BORDER || slot == SLOT_NUMBER_BORDER || slot == SLOT_TOOLBAR_BORDER;
+    }
+
+    /** 테두리 칸인지 (글자 키 테두리 포함). */
+    public static boolean anyBorder(int slot) {
+        return slot == SLOT_BORDER || border(slot);
+    }
+
+    /** '다른 칸과 같게'를 고를 수 있는 칸 (숫자 줄·도구 막대 면, 글자 키 글자가 아닌 글자·아이콘, 글자 키가 아닌 테두리). */
     public static boolean canLink(int slot) {
         return slot >= SLOT_NUMBER && slot < SLOTS;
     }
@@ -306,12 +345,13 @@ public final class CustomTheme {
         return text(slot);
     }
 
-    /** 따르는 칸: 숫자 줄 → 글자 키, 도구 막대 버튼 → 기능키, 글자·아이콘 → 글자 키 글자. 따르지 않는 칸은 그대로. */
+    /** 따르는 칸: 숫자 줄 → 글자 키, 도구 막대 버튼 → 기능키, 글자·아이콘 → 글자 키 글자, 테두리 → 글자 키 테두리. 따르지 않는 칸은 그대로. */
     public static int linkOf(int slot) {
         switch (slot) {
             case SLOT_NUMBER: return SLOT_KEY;
             case SLOT_TOOLBAR: return SLOT_FUNCTION;
             case SLOT_FN_TEXT: case SLOT_ACCENT_TEXT: case SLOT_NUMBER_TEXT: case SLOT_TOOLBAR_TEXT: return SLOT_TEXT;
+            case SLOT_FN_BORDER: case SLOT_NUMBER_BORDER: case SLOT_TOOLBAR_BORDER: return SLOT_BORDER;
             default: return slot;
         }
     }
@@ -328,7 +368,7 @@ public final class CustomTheme {
         }
     }
 
-    /** 따로 정하지 않은 칸의 방법: 숫자 줄·도구 막대 면과 글자·아이콘은 같게, 강조 키 글자는 알맞게, 나머지는 고른 색. */
+    /** 따로 정하지 않은 칸의 방법: 숫자 줄·도구 막대 면, 글자·아이콘, 다른 영역 테두리는 같게, 강조 키 글자는 알맞게, 나머지는 고른 색. */
     public static int defaultMode(int slot) {
         if (slot == SLOT_ACCENT_TEXT) return MODE_AUTO;
         return canLink(slot) ? MODE_LINK : MODE_OWN;
@@ -754,9 +794,11 @@ public final class CustomTheme {
         s.add(new Starter("다크", "Dark", new CustomTheme(0xFF1B1C1F, 0xFF3A3B40, 0xFF2A2B2F, 0xFFECECEF, 0xFF7FA6FF,
                 0xFF55575D, true, 0, 7, 0, false)));
         s.add(new Starter("블랙 라인", "Black outline", new CustomTheme(0xFF000000, 0xFF000000, 0xFF000000, 0xFFF2F2F2,
-                0xFFFFFFFF, 0xFF5C5C5C, false, 1, 10, 0, false)));
+                0xFFFFFFFF, 0xFF5C5C5C, false, 1, 10, 0, false)
+                .withColor(SLOT_FN_BORDER, 0xFF3A3A3A)));   // 기능키는 한 단계 옅은 테두리
         s.add(new Starter("화이트 라인", "White outline", new CustomTheme(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF202124,
-                0xFF202124, 0xFFBDC1C6, false, 1, 10, 0, false)));
+                0xFF202124, 0xFFBDC1C6, false, 1, 10, 0, false)
+                .withColor(SLOT_FN_BORDER, 0xFFDADCE0)));   // 기능키는 한 단계 옅은 테두리
         s.add(new Starter("글자만", "Text only", new CustomTheme(0xFFF6F4EF, 0xFFF6F4EF, 0xFFF6F4EF, 0xFF2B2A28,
                 0xFFE0663D, 0xFFCFCAC0, false, 0, 8, 0, true)
                 // 숫자는 한 단계 옅은 갈색, 도구 막대는 강조색 아이콘
@@ -776,17 +818,18 @@ public final class CustomTheme {
                 .withColor(SLOT_TOOLBAR_TEXT, 0xFF9ADCF9)));
         s.add(new Starter("네온", "Neon", new CustomTheme(0xFF0A0A0F, 0xFF0A0A0F, 0xFF0A0A0F, 0xFF39FF88, 0xFFFF2E9A,
                 0xFF39FF88, false, 1, 6, 0, true)
-                // 숫자는 청록 네온, 도구 막대는 분홍 네온 아이콘
-                .withColor(SLOT_NUMBER_TEXT, 0xFF2EE6FF).withColor(SLOT_TOOLBAR_TEXT, 0xFFFF2E9A)));
+                // 숫자는 청록 네온, 도구 막대는 분홍 네온 (글자와 테두리를 같은 빛으로)
+                .withColor(SLOT_NUMBER_TEXT, 0xFF2EE6FF).withColor(SLOT_NUMBER_BORDER, 0xFF2EE6FF)
+                .withColor(SLOT_TOOLBAR_TEXT, 0xFFFF2E9A).withColor(SLOT_TOOLBAR_BORDER, 0xFFFF2E9A)));
         s.add(new Starter("숲", "Forest", new CustomTheme(0xFF1E2A22, 0xFF2E3F33, 0xFF25332A, 0xFFE6EFE4, 0xFF8BC34A,
                 0xFF44594A, true, 0, 8, 30, false)
                 .withColor(SLOT_NUMBER, 0xFF25332A).withColor(SLOT_TOOLBAR, 0xFF3E5A36)
                 .withColor(SLOT_TOOLBAR_TEXT, 0xFFC5E1A5)));
         s.add(new Starter("레트로", "Retro", new CustomTheme(0xFFE8DCC4, 0xFFF7F0E1, 0xFFD3C2A1, 0xFF3E2F1C, 0xFFD2603A,
                 0xFF8C7351, true, 2, 4, 0, true)
-                // 도구 막대는 주황 칩에 크림색 아이콘
+                // 도구 막대는 짙은 주황 테두리의 주황 칩에 크림색 아이콘
                 .withColor(SLOT_NUMBER, 0xFFD3C2A1).withColor(SLOT_TOOLBAR, 0xFFD2603A)
-                .withColor(SLOT_TOOLBAR_TEXT, 0xFFF7F0E1)));
+                .withColor(SLOT_TOOLBAR_TEXT, 0xFFF7F0E1).withColor(SLOT_TOOLBAR_BORDER, 0xFF9C4127)));
         s.add(new Starter("코랄", "Coral", new CustomTheme(0xFFFFE9E3, 0xFFFFFFFF, 0xFFFFCCBC, 0xFF4A2219, 0xFFFF6F4F,
                 0xFFFFAB91, true, 0, 24, 20, false)));
         s.add(new Starter("모노", "Mono", new CustomTheme(0xFF2B2B2B, 0xFF2B2B2B, 0xFF2B2B2B, 0xFFFFFFFF, 0xFFFFFFFF,

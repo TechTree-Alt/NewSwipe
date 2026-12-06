@@ -1171,7 +1171,7 @@ public final class KeyboardView extends View {
                 if (theme.borderDp > 0) {
                     float bw = borderWidth();
                     stroke().setStrokeWidth(bw);
-                    stroke.setColor(theme.border);
+                    stroke.setColor(theme.functionBorder);   // 조이스틱은 기능키
                     c.drawCircle(cx, cy, Math.max(0, r - bw / 2), stroke);
                     if (theme.faceAlpha == 0) {
                         stroke.setStrokeWidth(bw * 0.7f);
@@ -1195,7 +1195,7 @@ public final class KeyboardView extends View {
             if (theme.borderDp > 0) {
                 float bw = borderWidth();
                 stroke().setStrokeWidth(bw);
-                stroke.setColor(theme.border);
+                stroke.setColor(theme.functionBorder);   // 조이스틱은 기능키
                 c.drawCircle(cx, cy, Math.max(0, r - bw / 2), stroke);
                 if (keycap && theme.faceAlpha == 0) {
                     stroke.setStrokeWidth(bw * 0.7f);
@@ -1444,6 +1444,9 @@ public final class KeyboardView extends View {
         drawBorder(c, r, notch, false);
     }
 
+    /** 지금 그리는 키의 테두리 색 (drawKey가 키의 영역에 맞춰 정한다). */
+    private int keyBorder;
+
     /** sunk: 눌려 들어간 키캡 (배경 없는 키캡의 윗면 선도 내려앉은 자리에). */
     private void drawBorder(Canvas c, RectF r, Notch notch, boolean sunk) {
         if (theme.borderDp <= 0) return;
@@ -1451,7 +1454,7 @@ public final class KeyboardView extends View {
         if (bw <= 0) return;
         Paint p = stroke();
         p.setStrokeWidth(bw);
-        p.setColor(theme.border);
+        p.setColor(keyBorder);
         float in = bw / 2f;
         if (notch != null) {
             if (notch.border == null || notch.borderWidth != bw) {
@@ -1633,6 +1636,15 @@ public final class KeyboardView extends View {
         }
     }
 
+    /** 면 종류 kind의 테두리 색 (내 테마는 영역마다 따로 고른다: 강조색 키는 기능키 테두리). */
+    private int borderColor(int kind) {
+        switch (kind) {
+            case FACE_FN: case FACE_ACCENT: return theme.functionBorder;
+            case FACE_NUMBER: return theme.numberBorder;
+            default: return theme.border;
+        }
+    }
+
     /** 면 종류 kind 위의 글자·아이콘 색 (내 테마는 영역마다 따로 고른다). */
     private int labelColor(int kind) {
         switch (kind) {
@@ -1651,6 +1663,7 @@ public final class KeyboardView extends View {
         int kind = faceKind(k);
         int bg = faceColor(k);
         int fg = labelColor(kind);
+        keyBorder = borderColor(kind);
         // Nothing: Shift 고정은 제목색 면에 뒤집힌 글자색. '색 정렬'이면 면이 글자 키 색 그대로이므로 글자색도 그대로 둔다.
         boolean displayFace = kind == FACE_DISPLAY;
         float cx = r.centerX(), cy = r.centerY();

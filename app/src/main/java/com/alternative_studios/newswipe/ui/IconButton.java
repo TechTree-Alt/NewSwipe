@@ -109,7 +109,8 @@ public final class IconButton extends View {
             float d = c.getResources().getDisplayMetrics().density;
             boolean own = fill != theme.toolbar;
             // 밑줄 형태는 버튼에 막대를 그리지 않는다 (아이콘만, 누르면 물결)
-            setBackground(KeyFaceDrawable.background(theme, fill, own, Ui.tint(iconColor), Ui.dp(c, 2), insetV, d, true));
+            setBackground(KeyFaceDrawable.background(theme, fill, own, Ui.tint(iconColor), Ui.dp(c, 2), insetV, d, true, 0,
+                    theme.toolbarBorder));
             return;
         }
         setChip(fill, Ui.tint(iconColor), Ui.dp(c, 2), insetV, radius, false, false);
