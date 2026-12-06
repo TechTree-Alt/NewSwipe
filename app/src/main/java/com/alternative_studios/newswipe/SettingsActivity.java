@@ -661,6 +661,12 @@ public final class SettingsActivity extends Activity {
         java.util.List<String> titles = new java.util.ArrayList<>();
         java.util.List<java.util.List<Object[]>> groups = new java.util.ArrayList<>();
         java.util.Set<Object[]> used = new java.util.HashSet<>();
+        // 첫 소제목 앞의 내용(lead)에 제 페이지를 줄 메뉴: 그 이름으로 맨 앞 페이지를 따로 만든다 (아니면 lead는 첫 섹션 페이지 위에 붙는다).
+        String leadTitle = pivotLeadTitle(id);
+        if (leadTitle != null && !lead.isEmpty()) {
+            titles.add(Metro.lower(leadTitle));
+            groups.add(new java.util.ArrayList<>());
+        }
         String[][] plan = pivotPlan(id);
         if (plan != null) {
             for (String[] row : plan) {
@@ -809,6 +815,10 @@ public final class SettingsActivity extends Activity {
                         {L.t("단축어", "Text shortcuts"), L.t("단축어", "Text shortcuts")},
                         {L.t("자동 완성", "Autofill"), L.t("자동 완성", "Autofill")},
                 };
+            case "app":
+                return new String[][]{
+                        {L.t("인터넷", "Internet"), L.t("인터넷 연결 권한", "Internet access")},
+                };
             case "lab":
                 return new String[][]{
                         {L.t("밀기 방향 판정", "Swipe direction"), L.t("밀기 방향 판정", "Swipe direction")},
@@ -819,6 +829,12 @@ public final class SettingsActivity extends Activity {
             default:
                 return null;
         }
+    }
+
+    /** Metro 피벗에서 첫 소제목 앞의 내용에 따로 줄 맨 앞 페이지의 이름 (없으면 null: 첫 섹션 페이지에 붙인다). */
+    private static String pivotLeadTitle(String id) {
+        if ("app".equals(id)) return L.t("NewSwipe 정보", "About NewSwipe");   // 앱 이름·버전과 업데이트 확인 등의 버튼
+        return null;
     }
 
     /** Metro 피벗에서 뺄 섹션 (안내문뿐인 섹션). */
