@@ -102,8 +102,8 @@ public final class KeyboardTheme {
     public final float borderDp;
     /** 키 테두리 색 (글자 키): 내 테마만. */
     public final int border;
-    /** 기능키(강조색 키 포함)·숫자 줄 키·도구 막대 버튼의 테두리 색: 내 테마만 (아니면 {@link #border}). */
-    public final int functionBorder, numberBorder, toolbarBorder;
+    /** 기능키·숫자 줄 키·도구 막대 버튼·강조색 키의 테두리 색: 내 테마만. */
+    public final int functionBorder, numberBorder, toolbarBorder, accentBorder;
     /** 키 형태 ({@link KeyShape}): 내 테마만 고르고, 다른 모드는 늘 둥근 사각형. */
     public final int shape;
     /** 키 글자를 굵게: 내 테마만. */
@@ -119,7 +119,7 @@ public final class KeyboardTheme {
         faceAlpha = 255;
         borderDp = 0;
         border = 0;
-        functionBorder = numberBorder = toolbarBorder = 0;
+        functionBorder = numberBorder = toolbarBorder = accentBorder = 0;
         shape = KeyShape.ROUNDED;
         bold = false;
         display = dark ? 0xFFFFFFFF : 0xFF000000;
@@ -261,6 +261,7 @@ public final class KeyboardTheme {
         functionBorder = t.fnBorder;
         numberBorder = t.numberBorder;
         toolbarBorder = t.toolbarBorder;
+        accentBorder = t.accentBorder;
         shape = t.shape;
         bold = t.bold;
         numberKey = t.number;

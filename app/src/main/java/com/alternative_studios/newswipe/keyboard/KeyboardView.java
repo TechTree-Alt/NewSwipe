@@ -1636,10 +1636,11 @@ public final class KeyboardView extends View {
         }
     }
 
-    /** 면 종류 kind의 테두리 색 (내 테마는 영역마다 따로 고른다: 강조색 키는 기능키 테두리). */
+    /** 면 종류 kind의 테두리 색 (내 테마는 영역마다 따로 고른다). */
     private int borderColor(int kind) {
         switch (kind) {
-            case FACE_FN: case FACE_ACCENT: return theme.functionBorder;
+            case FACE_FN: return theme.functionBorder;
+            case FACE_ACCENT: return theme.accentBorder;
             case FACE_NUMBER: return theme.numberBorder;
             default: return theme.border;
         }
