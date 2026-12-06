@@ -33,6 +33,8 @@ final class SharedTheme {
     static final String HEADER = "newswipe-shared-theme 1";
     static final String GALLERY_APP = "newswipe-theme-gallery";
     static final int MAX_NAME = ThemeLibrary.MAX_NAME, MAX_AUTHOR = 40, MAX_DESCRIPTION = 1000;
+    /** 갤러리에서 읽는 테마의 최대 수 (갤러리 파일이 아무리 커도 읽는 시간과 메모리가 이 안에 든다). */
+    static final int MAX_GALLERY_THEMES = 1000;
 
     /** 갤러리의 id (코드로 받은 테마는 ""). */
     final String id;
@@ -165,14 +167,14 @@ final class SharedTheme {
 
     /**
      * 갤러리 파일(themes.json)을 읽는다: {"app": "newswipe-theme-gallery", "updated": "…", "themes": [{"id", "github", "code"}, …]}.
-     * 읽지 못하는 테마는 건너뛴다.
+     * 읽지 못하는 테마는 건너뛰고, {@link #MAX_GALLERY_THEMES}개까지만 읽는다. 테마마다 코드를 풀므로 백그라운드에서 부른다.
      */
     static Gallery parseGallery(String json) throws org.json.JSONException {
         org.json.JSONObject root = new org.json.JSONObject(json);
         if (!GALLERY_APP.equals(root.optString("app"))) throw new org.json.JSONException("not a theme gallery");
         org.json.JSONArray a = root.optJSONArray("themes");
         List<SharedTheme> out = new ArrayList<>();
-        for (int i = 0; a != null && i < a.length(); i++) {
+        for (int i = 0; a != null && i < a.length() && out.size() < MAX_GALLERY_THEMES; i++) {
             org.json.JSONObject o = a.optJSONObject(i);
             if (o == null) continue;
             try {

@@ -54,9 +54,9 @@ public class CustomThemeTest {
         assertEquals(CustomTheme.MAX_LINE_Q, u.withLineQ(99).lineQ);
         assertEquals(CustomTheme.MIN_LINE_Q, u.withLineQ(0).lineQ);
         assertEquals(3.25f, u.lineDp(), 0f);
-        assertEquals("3.25dp", CustomTheme.lineText(13));
-        assertEquals("2.5dp", CustomTheme.lineText(10));
-        assertEquals("2dp", CustomTheme.lineText(8));
+        assertEquals("3.25dp", CustomTheme.borderText(13));
+        assertEquals("2.5dp", CustomTheme.borderText(10));
+        assertEquals("2dp", CustomTheme.borderText(8));
         // 예전 0.5dp 단위 값은 두께 그대로 읽는다 (3 → 1.5dp)
         java.util.Map<String, Object> half = u.toValues();
         half.remove(CustomTheme.LINE);
@@ -431,8 +431,8 @@ public class CustomThemeTest {
         assertEquals(outline.accent, outline.accentText);
         assertEquals(CustomTheme.onColor(outline.background), outline.fnText);
         CustomTheme underline = CustomTheme.DEFAULT.withShape(KeyShape.UNDERLINE);
-        assertTrue(underline.faceDrawn());
-        assertFalse(underline.toolbarFace());
+        assertTrue(underline.filled);
+        assertFalse(underline.faceShown());
         assertEquals(underline.accent, underline.accentText);
         // 글자가 놓이는 면과 비슷하면 알린다
         assertTrue(CustomTheme.DEFAULT.withColor(CustomTheme.SLOT_NUMBER_TEXT, CustomTheme.DEFAULT.key).textContrast()

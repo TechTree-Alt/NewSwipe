@@ -36,10 +36,11 @@ import java.util.Map;
  * 내 테마 만들기·고치기. 화면 아래에 실제 키보드와 같은 미리보기가 붙어 있고, 위에서 고르는 대로 바로 바뀐다.
  * <ol>
  *   <li>이름</li>
- *   <li>추천 스타일: 눌러서 통째로 시작한다 (지금 키보드, 라이트, 다크, 라인, 파스텔 …). 이름은 그대로 남는다.</li>
- *   <li>색: 바탕·글자 키·기능키·키 글자·강조(엔터)·테두리. 누르면 색 고르기 창. 색 하나로 전체를 맞추기도 한다.
- *       키 글자가 키에서 잘 안 보이면 알린다.</li>
- *   <li>키 모양: 채움·채움+테두리·테두리만·글자만 고르기, 키 배경 진하기, 테두리 두께, 모서리 곡률, 그림자, 굵은 글자.</li>
+ *   <li>추천 스타일: 눌러서 통째로 시작한다 (지금 키보드와 추천 스타일들). 이름은 그대로 남는다.</li>
+ *   <li>색: 라이트·다크 모드를 따로, 영역(글자 키·기능키·숫자 줄·도구 막대)마다 바탕·키·글자·테두리·강조(엔터) 색.
+ *       누르면 색 고르기 창. 색 하나로 전체를 맞추기도 한다. 글자가 키에서 잘 안 보이면 알린다.</li>
+ *   <li>키 모양: 형태(사각형·스쿼클·알약·밑줄·키캡), 채우기(채움·채움+테두리·테두리만·글자만), 테두리 두께, 모서리 곡률,
+ *       밑줄 두께·길이·둥근 끝, 그림자, 굵은 글자.</li>
  * </ol>
  * 저장하면 보관함({@link ThemeLibrary})에 남고 키보드에 바로 적용된다. 저장하지 않고 나가려 하면 묻는다.
  * 미리보기는 저장된 설정을 바꾸지 않는다 (지금 설정에 고치는 테마만 얹은 보기: Prefs.detached).
@@ -499,7 +500,7 @@ public final class ThemeEditorActivity extends Activity {
         shape.addView(radiusSlider.view);
         // 밑줄 형태: 곡률 자리에 막대 두께
         lineSlider = widgets.slider(L.t("밑줄 두께", "Underline thickness"), theme.lineQ, CustomTheme.MIN_LINE_Q,
-                CustomTheme.MAX_LINE_Q, 1, CustomTheme::lineText, v -> change(theme.withLineQ(v)));
+                CustomTheme.MAX_LINE_Q, 1, CustomTheme::borderText, v -> change(theme.withLineQ(v)));
         shape.addView(lineSlider.view);
         lineLenSlider = widgets.slider(L.t("밑줄 길이", "Underline length"), theme.lineLen, CustomTheme.MIN_LINE_LEN,
                 CustomTheme.MAX_LINE_LEN, 5, "%", v -> change(theme.withLineLen(v)));
@@ -572,7 +573,7 @@ public final class ThemeEditorActivity extends Activity {
 
     /** 키 배경을 칠하지 않아 쓰이지 않는 면 색 칸인지 (강조 키는 그 글자가 '키 색에 알맞게'면 강조색 글자로 쓰인다). */
     private boolean unusedFace(int slot) {
-        if (theme.faceDrawn()) return false;
+        if (theme.filled) return false;
         switch (slot) {
             case CustomTheme.SLOT_KEY: case CustomTheme.SLOT_FUNCTION: case CustomTheme.SLOT_NUMBER:
             case CustomTheme.SLOT_TOOLBAR:

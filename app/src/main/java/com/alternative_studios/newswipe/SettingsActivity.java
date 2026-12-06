@@ -268,6 +268,8 @@ public final class SettingsActivity extends Activity {
         }
         if (editorPrefListener != null) prefs.raw().unregisterOnSharedPreferenceChangeListener(editorPrefListener);
         if (vibePreview != null) vibePreview.release();   // 키 소리 미리 듣기에 읽어 둔 소리를 놓는다
+        // 테마 사용자화를 떠난다: 받아 둔 테마 갤러리를 놓는다 (설정 화면은 키보드와 같은 프로세스라 계속 남지 않게)
+        if (isFinishing() && MY_THEMES.equals(getIntent().getStringExtra(EXTRA_SECTION))) MyThemesSection.releaseGallery();
         super.onDestroy();
     }
 
@@ -4031,7 +4033,8 @@ public final class SettingsActivity extends Activity {
             settingsReplaced();   // 뒤에 쌓인 설정 화면(키보드 미리보기)도 돌아오면 새 테마로 다시 그린다
             recreateQuietly(false);
         });
-        themes.adoptActive();   // 백업으로 들어온 테마를 보관함에 (모드 줄이 그 테마를 보이게 먼저)
+        // 백업으로 들어온 테마를 보관함에 (모드 줄이 그 테마를 보이게 먼저). 검색 목록을 모으려고 잠깐 만드는 화면에서는 설정을 바꾸지 않는다.
+        if (!harvesting) themes.adoptActive();
         buildDesignMode(themes);   // 화면 전체의 모양을 정하므로 맨 위에
         boolean custom = prefs.customThemeOn();
 
@@ -4042,9 +4045,10 @@ public final class SettingsActivity extends Activity {
             prefs.raw().edit().putString(Prefs.THEME_MODE, modeValues[i]).apply();
             recreateQuietly(false);
         }));
+        // 내 테마도 이 모드를 따라 테마의 라이트 모드 색이나 다크 모드 색을 쓴다 (KeyboardTheme.of: CustomTheme.forMode)
         mode.addView(note(custom
-                ? L.t("시스템을 고르면 기기의 라이트/다크 설정을 따릅니다. 내 테마를 쓰는 동안 키보드는 테마의 색을 쓰고, 여기서 고른 모드는 설정 화면에만 쓰입니다.",
-                "System follows your device's light/dark setting. While you use one of your themes, the keyboard uses the theme's colors and this applies only to the settings.")
+                ? L.t("시스템을 고르면 기기의 라이트/다크 설정을 따릅니다. 설정 화면과 키보드에 모두 적용되며, 내 테마는 고른 모드에 맞는 테마의 라이트/다크 모드 색을 씁니다.",
+                "System follows your device's light/dark setting. Applies to both the settings and the keyboard; your theme uses its light or dark mode colors to match.")
                 : L.t("시스템을 고르면 기기의 라이트/다크 설정을 따릅니다. 설정 화면과 키보드에 모두 적용됩니다.", "System follows your device's light/dark setting. Applies to both the settings and the keyboard.")));
 
         LinearLayout accent = section(L.t("강조 색", "Accent color"));
@@ -4074,7 +4078,7 @@ public final class SettingsActivity extends Activity {
             settingsReplaced();   // 뒤에 쌓인 테마 화면·첫 화면(키보드 미리보기)도 돌아오면 새 테마로 다시 그린다
             recreateQuietly(false);
         });
-        themes.adoptActive();
+        if (!harvesting) themes.adoptActive();   // 검색 목록을 모으려고 잠깐 만드는 화면에서는 설정을 바꾸지 않는다
         themes.build(section(L.t("내 테마", "My themes")));
         themes.buildGallery(section(L.t("테마 갤러리", "Theme gallery")), Edition.online(prefs));
     }

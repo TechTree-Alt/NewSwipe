@@ -413,10 +413,19 @@ final class MyThemesSection {
     /** 한 번에 보이는 갤러리 테마 수 (더 보기를 누르면 이만큼 더). */
     private static final int PAGE = 12;
 
-    /** 받은 갤러리 (앱이 떠 있는 동안 둔다: 화면을 다시 만들어도 다시 받지 않게). */
+    /**
+     * 받은 갤러리 (테마 사용자화 화면을 떠날 때까지 둔다: 화면을 다시 만들어도 다시 받지 않게). 설정 화면은 키보드와 같은 프로세스라
+     * 화면을 떠나면 놓는다 ({@link #releaseGallery}). UI 스레드에서만 읽고 쓴다.
+     */
     private static SharedTheme.Gallery gallery;
     /** 지금 보이는 갤러리 테마 수. */
     private static int shown = PAGE;
+
+    /** 받아 둔 갤러리를 놓는다 (테마 사용자화 화면을 떠날 때). */
+    static void releaseGallery() {
+        gallery = null;
+        shown = PAGE;
+    }
 
     /**
      * 테마 갤러리: 다른 사람들이 올린 테마를 카드로 보여 주고 눌러 더한다. 인터넷 연결을 쓰지 않는 판(online이 null)은 웹 브라우저로
@@ -463,17 +472,27 @@ final class MyThemesSection {
         return "https://github.com/TechTree-Alt/NewSwipe/issues?q=" + android.net.Uri.encode("is:issue label:\"" + APPROVED_LABEL + "\"");
     }
 
+    /** 갤러리를 받아 읽는다. 테마마다 코드를 풀어야 해 오래 걸릴 수 있으므로 읽기는 백그라운드에서 한다. */
     private void loadGallery(Online online) {
-        online.getThemeGallery(a, json -> {
+        online.getThemeGallery(a, json -> new Thread(() -> {
+            SharedTheme.Gallery g;
             try {
-                gallery = SharedTheme.parseGallery(json);
-                shown = PAGE;
-            } catch (org.json.JSONException e) {
-                Toast.makeText(a, L.t("갤러리를 읽지 못했습니다", "Couldn't read the gallery"), Toast.LENGTH_LONG).show();
-                return;
+                g = SharedTheme.parseGallery(json);
+            } catch (org.json.JSONException | RuntimeException e) {
+                g = null;
             }
-            changed.run();
-        });
+            SharedTheme.Gallery got = g;
+            a.runOnUiThread(() -> {
+                if (a.isFinishing() || a.isDestroyed()) return;
+                if (got == null) {
+                    Toast.makeText(a, L.t("갤러리를 읽지 못했습니다", "Couldn't read the gallery"), Toast.LENGTH_LONG).show();
+                    return;
+                }
+                gallery = got;
+                shown = PAGE;
+                changed.run();
+            });
+        }, "NewSwipe-gallery").start());
     }
 
     /** 갤러리 카드: 작은 키보드 그림, 이름, 만든 사람. 누르면 자세히 보고 더한다. */

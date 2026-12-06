@@ -470,6 +470,8 @@ public final class KeyboardView extends View {
     }
 
     public void setTheme(KeyboardTheme t) {
+        // 조이스틱에 파인 키의 모양(그림자·테두리·키캡 윗면)은 테마의 키 형태를 따라 만들어 둔 것이다: 테마가 바뀌면 다시 만든다.
+        if (t != theme) joyGeomDirty = true;
         theme = t;
         invalidate();
     }
@@ -1156,7 +1158,7 @@ public final class KeyboardView extends View {
             fill.setColor(pressed ? theme.accent : theme.functionKey);
             c.drawCircle(cx, cy, r, fill);
         } else if (theme.custom != null) {
-            // 내 테마: 다른 키처럼 키 배경 진하기와 테두리를 따른다.
+            // 내 테마: 다른 키처럼 키 배경 채우기와 테두리를 따른다.
             if (keyShadow && !pressed && theme.faceAlpha > 0) drawCircleShadow(c, cx, cy, r);
             boolean keycap = theme.shape == KeyShape.KEYCAP;
             if (keycap && pressed) {
@@ -1180,28 +1182,28 @@ public final class KeyboardView extends View {
                 }
                 keycap = false;   // 점은 가운데 그대로
             } else {
-            fill.setColor(pressed ? (theme.keyPressed & 0x00FFFFFF) | (Math.max(theme.faceAlpha, 0x66) << 24)
-                    : theme.face(theme.functionKey));
-            int capFace = fill.getColor();
-            if ((capFace >>> 24) > 0) {
-                if (keycap) fill.setColor(KeyShapePath.keycapRim(capFace));
-                c.drawCircle(cx, cy, r, fill);
-                if (keycap) {
-                    // 키캡: 다른 키처럼 조금 위로 올라온 둥근 윗면
-                    fill.setColor(capFace);
-                    c.drawCircle(cx, cy - joyCapLift(r), joyCapRadius(r), fill);
+                fill.setColor(pressed ? (theme.keyPressed & 0x00FFFFFF) | (Math.max(theme.faceAlpha, 0x66) << 24)
+                        : theme.face(theme.functionKey));
+                int capFace = fill.getColor();
+                if ((capFace >>> 24) > 0) {
+                    if (keycap) fill.setColor(KeyShapePath.keycapRim(capFace));
+                    c.drawCircle(cx, cy, r, fill);
+                    if (keycap) {
+                        // 키캡: 다른 키처럼 조금 위로 올라온 둥근 윗면
+                        fill.setColor(capFace);
+                        c.drawCircle(cx, cy - joyCapLift(r), joyCapRadius(r), fill);
+                    }
                 }
-            }
-            if (theme.borderDp > 0) {
-                float bw = borderWidth();
-                stroke().setStrokeWidth(bw);
-                stroke.setColor(theme.functionBorder);   // 조이스틱은 기능키
-                c.drawCircle(cx, cy, Math.max(0, r - bw / 2), stroke);
-                if (keycap && theme.faceAlpha == 0) {
-                    stroke.setStrokeWidth(bw * 0.7f);
-                    c.drawCircle(cx, cy - joyCapLift(r), joyCapRadius(r), stroke);
+                if (theme.borderDp > 0) {
+                    float bw = borderWidth();
+                    stroke().setStrokeWidth(bw);
+                    stroke.setColor(theme.functionBorder);   // 조이스틱은 기능키
+                    c.drawCircle(cx, cy, Math.max(0, r - bw / 2), stroke);
+                    if (keycap && theme.faceAlpha == 0) {
+                        stroke.setStrokeWidth(bw * 0.7f);
+                        c.drawCircle(cx, cy - joyCapLift(r), joyCapRadius(r), stroke);
+                    }
                 }
-            }
             }
             if (keycap) cy -= joyCapLift(r);   // 점도 윗면 가운데에
         } else {
@@ -1257,12 +1259,6 @@ public final class KeyboardView extends View {
         float blur = dp(3);
         c.save();
         c.clipRect(r.left - blur, r.centerY(), r.right + blur, r.bottom + dy + blur);
-        if (theme.faceAlpha < 255) {
-            // 내 테마의 반투명한 키: 면 아래로 그림자가 비쳐 보이지 않게 면 자리를 오려 낸다.
-            facePath.rewind();
-            addFace(facePath, r.left, r.top, r.right, r.bottom, 0);
-            c.clipOutPath(facePath);
-        }
         // 옆으로 번진 부분이 키 가장자리 밖으로 보이지 않도록 좌우를 살짝 줄여 그린다.
         if (theme.shape == KeyShape.ROUNDED) {
             c.drawRoundRect(r.left + dp(0.8f), r.top + dy, r.right - dp(0.8f), r.bottom + dy, radius, radius, shadowPaint);
@@ -1286,8 +1282,6 @@ public final class KeyboardView extends View {
         final java.util.ArrayList<Key> holes = new java.util.ArrayList<>(1);
         /** 기본 모드 그림자 모양: 뷰 좌표, 좌우를 조금 줄이고 그림자 거리만큼 내린 (네모 - 원). */
         Path flatShadow;
-        /** 면 모양 그대로 (네모 - 원): 내 테마의 반투명한 면 아래 그림자를 오려 낼 때. */
-        Path shape;
         /** 내 테마의 테두리 모양과 그때의 두께 (px). */
         Path border;
         /** 내 테마 키캡의 윗면 (파낸 자리 둘레에 가장자리를 남긴 모양). */
@@ -1393,10 +1387,6 @@ public final class KeyboardView extends View {
         RectF r = n.face;
         c.save();
         c.clipRect(r.left - blur, r.centerY(), r.right + blur, r.bottom + dy + blur);
-        if (theme.faceAlpha < 255) {
-            if (n.shape == null) n.shape = notchShape(n, 0, 0, 0f);
-            c.clipOutPath(n.shape);   // 반투명한 면 아래로 비쳐 보이지 않게
-        }
         c.drawPath(n.flatShadow, shadowPaint);
         c.restore();
     }
@@ -1412,16 +1402,11 @@ public final class KeyboardView extends View {
         float dy = dp(1.3f), blur = dp(3);
         c.save();
         c.clipRect(cx - r - blur, cy, cx + r + blur, cy + r + dy + blur);   // 아래쪽 절반만 (위·옆으로 번지지 않게)
-        if (theme.faceAlpha < 255) {
-            facePath.rewind();
-            facePath.addCircle(cx, cy, r, Path.Direction.CW);
-            c.clipOutPath(facePath);   // 반투명한 면 아래로 비쳐 보이지 않게
-        }
         c.drawCircle(cx, cy + dy, r - dp(0.4f), shadowPaint);
         c.restore();
     }
 
-    /** 그림자를 오려 낼 때 쓰는 면 모양 (그릴 때마다 만들지 않게). */
+    /** 눌린 키캡 조이스틱의 둥근 윗면 (그릴 때마다 만들지 않게). */
     private final Path facePath = new Path();
     /** 내 테마의 테두리 붓 (쓸 때 만든다). */
     private Paint stroke;
@@ -1439,15 +1424,13 @@ public final class KeyboardView extends View {
         return dp(theme.borderDp);
     }
 
-    /** 내 테마의 키 테두리: 면 안쪽에 그린다 (키 사이 간격을 침범하지 않게). 조이스틱에 파인 키는 파인 모양 그대로. */
-    private void drawBorder(Canvas c, RectF r, Notch notch) {
-        drawBorder(c, r, notch, false);
-    }
-
     /** 지금 그리는 키의 테두리 색 (drawKey가 키의 영역에 맞춰 정한다). */
     private int keyBorder;
 
-    /** sunk: 눌려 들어간 키캡 (배경 없는 키캡의 윗면 선도 내려앉은 자리에). */
+    /**
+     * 내 테마의 키 테두리: 면 안쪽에 그린다 (키 사이 간격을 침범하지 않게). 조이스틱에 파인 키는 파인 모양 그대로.
+     * sunk: 눌려 들어간 키캡 (배경 없는 키캡의 윗면 선도 내려앉은 자리에).
+     */
     private void drawBorder(Canvas c, RectF r, Notch notch, boolean sunk) {
         if (theme.borderDp <= 0) return;
         float bw = Math.min(borderWidth(), Math.min(r.width(), r.height()) / 4f);
@@ -1703,7 +1686,7 @@ public final class KeyboardView extends View {
             fill.setColor(bg);
             c.drawRect(r, fill);
         } else if (theme.custom != null) {
-            // 내 테마: 키 배경 진하기(알파)를 입힌 면, 테두리, 그림자. 배경이 옅은 키는 눌러도 보이게 면을 조금 진하게 덮는다.
+            // 내 테마: 면(키 배경을 칠하지 않으면 투명), 테두리, 그림자. 배경 없는 키는 눌러도 보이게 면을 옅게 덮는다.
             // 강조색 키의 글자: 면이 없거나 밑줄 형태면 '키 색에 알맞게'가 강조색 글자다 (CustomTheme.accentText)
             Notch notch = notches.isEmpty() ? null : notches.get(k);
             if (keyShadow && !pressed && notch == null && theme.faceAlpha > 0) drawShadow(c, r);   // 파인 키는 onDraw가 파인 모양으로
@@ -1740,7 +1723,7 @@ public final class KeyboardView extends View {
                         c.drawPath(keycapTop(r, notch), fill);
                     }
                 }
-                drawBorder(c, r, notch);
+                drawBorder(c, r, notch, false);
                 if (keycap) cy -= keycapLift(r);
             }
         } else {
@@ -1855,12 +1838,10 @@ public final class KeyboardView extends View {
         }
     }
 
-    /** 키 안의 여덟 자리(Prefs.HINT_POS_*) 가운데 한 곳에 작은 글자를 그린다. 글자 크기·색은 미리 정해 둔다. */
-    private void drawHintAt(Canvas c, String s, int pos, RectF r, float cx, float cy) {
-        drawHintAt(c, s, pos, r, cx, cy, 0f);
-    }
-
-    /** dy: 자리를 다 정한 뒤 위아래로만 더 옮길 만큼 (눌린 키캡의 글자와 함께 내려앉는다). */
+    /**
+     * 키 안의 여덟 자리(Prefs.HINT_POS_*) 가운데 한 곳에 작은 글자를 그린다. 글자 크기·색은 미리 정해 둔다.
+     * dy: 자리를 다 정한 뒤 위아래로만 더 옮길 만큼 (눌린 키캡의 글자와 함께 내려앉는다).
+     */
     private void drawHintAt(Canvas c, String s, int pos, RectF r, float cx, float cy, float dy) {
         text.getFontMetrics(fm);
         // 열은 왼쪽(0·6·7)·가운데(1·5)·오른쪽(2·3·4), 줄은 위(0·1·2)·가운데(3·7)·아래(4·5·6).

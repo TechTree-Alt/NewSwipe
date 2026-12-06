@@ -100,7 +100,6 @@ public final class ThemeArt extends View {
         float bw = t.borderQ > 0 ? Math.max(0.5f * dp, t.borderDp() * dp * scale * 1.3f) : 0;
         int alpha = t.faceAlpha();
         text.setTextSize(keyH * 0.5f);
-        text.setColor(t.text);
         text.setTypeface(t.bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
 
         // 줄 0: 글자 키 7개 (숫자 줄 색을 따로 골랐으면 숫자 줄로 보고 그 색으로)
