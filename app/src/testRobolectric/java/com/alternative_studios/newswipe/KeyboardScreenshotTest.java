@@ -41,6 +41,25 @@ public class KeyboardScreenshotTest {
     @Test
     public void symbols() throws Exception { shoot(KeyboardPreview.TAB_SYMBOLS, "keyboard_symbols"); }
 
+    /** Nothing 모드 (라이트·다크) 한글 자판: 바탕과 키의 대비를 눈으로 확인한다. */
+    @Test
+    public void nothingLight() throws Exception { shootNothing(Prefs.THEME_LIGHT, "keyboard_nothing_light"); }
+
+    @Test
+    public void nothingDark() throws Exception { shootNothing(Prefs.THEME_DARK, "keyboard_nothing_dark"); }
+
+    private static void shootNothing(String themeMode, String name) throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putBoolean(Prefs.NOTHING, true).putString(Prefs.THEME_MODE, themeMode).commit();
+        try {
+            AppTheme.of(context);   // Nothing 상태(글꼴·토큰)를 맞춘다
+            shoot(KeyboardPreview.TAB_KOREAN, name);
+        } finally {
+            new Prefs(context).raw().edit().remove(Prefs.NOTHING).remove(Prefs.THEME_MODE).commit();
+            AppTheme.of(context);
+        }
+    }
+
     private static void shoot(int tab, String name) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         KeyboardPreview preview = new KeyboardPreview(context, new Prefs(context), NO_OP);
