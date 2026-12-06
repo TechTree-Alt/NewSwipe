@@ -117,7 +117,7 @@ public final class ClipboardPanel extends LinearLayout {
         header.addView(title, titleLp);
         // 모두 지우기: 휴지통 아이콘 칩 (뒤로 가기 칩과 같은 크기)
         clear = new IconButton(context, Icons.TRASH, Ui.danger(theme.dark), theme.keyPressed, L.t("모두 지우기", "Delete all"));
-        clear.setToolbarStyle(theme, topBarHeight, theme.functionKey, Ui.danger(theme.dark));
+        clear.setToolbarStyle(theme, topBarHeight, theme.toolbar, Ui.danger(theme.dark));
         clear.setOnClickListener(v -> {
             listener.onClipChipPress();
             confirmClear();

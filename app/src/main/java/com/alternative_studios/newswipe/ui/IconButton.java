@@ -75,11 +75,11 @@ public final class IconButton extends View {
     }
 
     /**
-     * 도구 막대 버튼의 모양: 기능키 색 칩 바탕에 글자 색 아이콘. 키보드의 도구 막대와 설정 화면의 미리보기가 같이 쓴다.
+     * 도구 막대 버튼의 모양: 도구 막대 버튼 색({@link KeyboardTheme#toolbar}, 내 테마가 아니면 기능키 색) 칩 바탕에 그 아이콘 색. 키보드의 도구 막대와 설정 화면의 미리보기가 같이 쓴다.
      * @param barHeight 버튼이 놓이는 도구 막대 높이 (px). 칩은 여기서 위아래를 조금 뺀 높이다.
      */
     public void setToolbarStyle(KeyboardTheme theme, int barHeight) {
-        setToolbarStyle(theme, barHeight, theme.functionKey, theme.text);
+        setToolbarStyle(theme, barHeight, theme.toolbar, theme.toolbarIcon);
     }
 
     /** 바탕색과 아이콘 색을 정해서 (예: 고정한 핀은 강조 색 바탕에 강조 색 아이콘). */
@@ -92,13 +92,13 @@ public final class IconButton extends View {
         if (theme.metro) {
             // Windows Phone 키보드의 위쪽 줄처럼 바탕 없는 아이콘 (고정 핀처럼 따로 칠한 칩만 바탕을 남긴다).
             // 누르는 동안은 키처럼 강조색으로 빛난다.
-            setChip(fill == theme.functionKey ? 0 : fill, theme.keyPressed, Ui.dp(c, 2), insetV, 0, true, false);
+            setChip(fill == theme.toolbar ? 0 : fill, theme.keyPressed, Ui.dp(c, 2), insetV, 0, true, false);
             return;
         }
         if (theme.nothing) {
             // Nothing: 덜어 낸다. 도구 막대 버튼은 바탕 없는 가는 아이콘이고 (고정 핀처럼 따로 칠한 칩만 바탕을 남긴다),
             // 누르는 동안 알약 모양으로 옅게 덮는다.
-            setChip(fill == theme.functionKey ? 0 : fill, Ui.tint(iconColor), Ui.dp(c, 2), insetV, radius, false, true);
+            setChip(fill == theme.toolbar ? 0 : fill, Ui.tint(iconColor), Ui.dp(c, 2), insetV, radius, false, true);
             return;
         }
         if (theme.custom != null) {
@@ -107,7 +107,7 @@ public final class IconButton extends View {
             stroke = CHIP_STROKE;
             invalidate();
             float d = c.getResources().getDisplayMetrics().density;
-            boolean own = fill != theme.functionKey;
+            boolean own = fill != theme.toolbar;
             // 밑줄 형태는 버튼에 막대를 그리지 않는다 (아이콘만, 누르면 물결)
             setBackground(KeyFaceDrawable.background(theme, fill, own, Ui.tint(iconColor), Ui.dp(c, 2), insetV, d, true));
             return;

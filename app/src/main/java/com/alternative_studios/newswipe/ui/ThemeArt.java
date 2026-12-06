@@ -103,12 +103,15 @@ public final class ThemeArt extends View {
         text.setColor(t.text);
         text.setTypeface(t.bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
 
-        // 줄 0: 글자 키 7개
+        // 줄 0: 글자 키 7개 (숫자 줄 색을 따로 골랐으면 숫자 줄로 보고 그 색으로)
+        boolean numbers = t.ownColor(CustomTheme.SLOT_NUMBER);
+        text.setColor(numbers ? t.numberText() : t.text);
         for (int i = 0; i < 7; i++) {
             float x = areaL + i * unit;
-            key(c, x, areaT, x + unit - gap, areaT + keyH, t.key, alpha, radius, bw, scale,
+            key(c, x, areaT, x + unit - gap, areaT + keyH, numbers ? t.number : t.key, alpha, radius, bw, scale,
                     i < letters.length() ? String.valueOf(letters.charAt(i)) : null);
         }
+        text.setColor(t.text);
         // 줄 1: 글자 키 6개 (반 칸 들여)
         float y1 = areaT + keyH + gap;
         for (int i = 0; i < 6; i++) {

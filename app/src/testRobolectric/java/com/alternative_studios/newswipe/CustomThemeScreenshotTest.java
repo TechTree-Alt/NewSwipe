@@ -99,6 +99,48 @@ public class CustomThemeScreenshotTest {
         save(all, "custom_keyboards");
     }
 
+    /** 숫자 줄·도구 막대 색을 따로 고른 추천 스타일 (숫자 줄을 켜고): 라이트, 다크를 나란히 위아래로. */
+    @Test
+    public void numberAndToolbarColors() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        prepare();
+        List<CustomTheme> themes = new java.util.ArrayList<>();
+        for (CustomTheme.Starter st : CustomTheme.starters()) {
+            if (!st.theme.ownColor(CustomTheme.SLOT_NUMBER) && !st.theme.ownColor(CustomTheme.SLOT_TOOLBAR)) continue;
+            themes.add(st.theme);
+            themes.add(st.theme.forMode(true));
+        }
+        assertTrue(themes.size() > 0);
+        int width = context.getResources().getDisplayMetrics().widthPixels;
+        List<Bitmap> parts = new java.util.ArrayList<>();
+        int total = 0;
+        for (int i = 0; i < themes.size(); i++) {
+            Map<String, Object> values = new HashMap<>(new Prefs(context).raw().getAll());
+            values.put(Prefs.THEME_CUSTOM, true);
+            values.put(Prefs.NUMBER_ROW, true);
+            values.putAll(themes.get(i).toValues());
+            KeyboardPreview preview = KeyboardPreview.display(context, Prefs.detached(values), KeyboardTheme.custom(themes.get(i)));
+            preview.setTab(KeyboardPreview.TAB_ENGLISH);
+            preview.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            preview.layout(0, 0, preview.getMeasuredWidth(), preview.getMeasuredHeight());
+            Bitmap b = Bitmap.createBitmap(width, preview.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(b);
+            c.drawColor(Color.WHITE);
+            preview.draw(c);
+            parts.add(b);
+            total += b.getHeight();
+        }
+        Bitmap all = Bitmap.createBitmap(width, total, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(all);
+        int y = 0;
+        for (Bitmap b : parts) {
+            c.drawBitmap(b, 0, y, null);
+            y += b.getHeight();
+        }
+        save(all, "custom_number_toolbar");
+    }
+
     /**
      * 키캡 테마로 그린 자판 (커서 이동 조이스틱을 켜고): 그대로, 키를 누른 채 (누름 말풍선), 길게 누른 채 (길게 누름 말풍선),
      * 조이스틱에 파인 엔터 키를 누른 채, 조이스틱을 누른 채.

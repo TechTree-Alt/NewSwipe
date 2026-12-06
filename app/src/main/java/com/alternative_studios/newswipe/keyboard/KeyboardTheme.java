@@ -19,6 +19,10 @@ public final class KeyboardTheme {
     public final int popup;
     public final int popupSelected;
     public final int divider;
+    /** 숫자 줄 키 면과 그 글자 색: 내 테마에서 따로 고를 수 있고, 그 밖에는 글자 키 색·키 글자 색. */
+    public final int numberKey, numberText;
+    /** 도구 막대 버튼 면과 아이콘 색: 내 테마에서 따로 고를 수 있고, 그 밖에는 기능키 색·키 글자 색. */
+    public final int toolbar, toolbarIcon;
     /**
      * 면을 '밝게' 할 때 섞는 색. 라이트 모드는 키 면보다 밝은 바탕색, 다크 모드는 바탕색이 키 면보다 어두워서
      * 그쪽으로 섞으면 오히려 어두워지므로 흰색이다.
@@ -197,6 +201,10 @@ public final class KeyboardTheme {
         }
         accent = accentColor;
         onAccent = onAccentColor;
+        numberKey = key;
+        numberText = text;
+        toolbar = functionKey;
+        toolbarIcon = text;
         popupSelected = this.nothing ? display : accentColor;   // Nothing: 고른 칸은 빨강이 아니라 뒤집힌 제목색
         active = this.nothing ? display : accentColor;
         onActive = this.nothing ? onDisplay : onAccentColor;
@@ -243,6 +251,10 @@ public final class KeyboardTheme {
         border = t.borderColor;
         shape = t.shape;
         bold = t.bold;
+        numberKey = t.number;
+        numberText = t.numberText();
+        toolbar = t.toolbar;
+        toolbarIcon = t.toolbarIcon();
     }
 
     /** 내 테마 t의 키보드 색 (미리보기·키보드). t는 그릴 모드의 색이어야 한다 ({@link CustomTheme#forMode}). 캐시하지 않는다. */

@@ -1073,9 +1073,11 @@ public final class KeyboardView extends View {
             c.save();
             c.clipOutPath(joyHoles);
         }
-        for (KeyboardLayout.Row row : layout.rows) {
-            for (Key k : row.keys) if (k.type != Key.SPACER && k.type != Key.GAP && !k.hidden && !k.joystick) drawKey(c, k);
+        for (int ri = 0; ri < layout.rows.length; ri++) {
+            drawingNumberRow = rowArea(ri) == AREA_NUMBER;
+            for (Key k : layout.rows[ri].keys) if (k.type != Key.SPACER && k.type != Key.GAP && !k.hidden && !k.joystick) drawKey(c, k);
         }
+        drawingNumberRow = false;
         if (holes) c.restore();
         // 조이스틱은 키들 위에 얹는다.
         for (int i = 0; i < joys.size(); i++) drawJoystick(c, joys.get(i));
@@ -1582,6 +1584,14 @@ public final class KeyboardView extends View {
         return Math.min(Math.min(base, dp(capDp)) * textScale, maxPx);
     }
 
+    /** 지금 그리는 키가 숫자 줄({@link #AREA_NUMBER})에 있는지: onDraw가 줄마다 정한다. */
+    private boolean drawingNumberRow;
+
+    /** 숫자 줄의 숫자 키인지 (내 테마에서 숫자 줄 색을 따로 쓴다). */
+    private boolean numberRowKey(Key k) {
+        return drawingNumberRow && !k.isFunctional();
+    }
+
     /** 키 면의 색 (눌리지 않았을 때). 강조색이면 글자는 onAccent, 아니면 글자 색이다. */
     private int faceColor(Key k) {
         if (k.type == Key.ENTER) {
@@ -1602,6 +1612,8 @@ public final class KeyboardView extends View {
             return theme.functionKey;   // 스페이스바는 맨 아래 줄의 다른 기능키 색
         } else if (k.type == Key.SHIFT && shiftState == 2) {
             return theme.nothing ? theme.display : theme.accent;   // Nothing: Shift 고정은 빨강 대신 뒤집힌 제목색
+        } else if (numberRowKey(k)) {
+            return theme.numberKey;
         } else {
             return k.isFunctional() ? theme.functionKey : theme.key;
         }
@@ -1612,7 +1624,8 @@ public final class KeyboardView extends View {
         r.set(k.rect.left + gapX / 2, k.rect.top + gapY / 2, k.rect.right - gapX / 2, k.rect.bottom - gapY / 2);
         boolean pressed = isPressed(k);
         int bg = faceColor(k);
-        int fg = bg == theme.accent && (k.type == Key.ENTER || k.type == Key.SHIFT) ? theme.onAccent : theme.text;
+        int fg = bg == theme.accent && (k.type == Key.ENTER || k.type == Key.SHIFT) ? theme.onAccent
+                : numberRowKey(k) ? theme.numberText : theme.text;
         // Nothing: Shift 고정은 제목색 면에 뒤집힌 글자색. '색 정렬'이면 면이 글자 키 색 그대로이므로 글자색도 그대로 둔다.
         boolean displayFace = theme.nothing && k.type == Key.SHIFT && shiftState == 2 && bg == theme.display;
         if (displayFace) fg = theme.onDisplay;
