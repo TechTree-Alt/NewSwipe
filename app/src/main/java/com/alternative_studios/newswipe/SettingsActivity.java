@@ -833,7 +833,7 @@ public final class SettingsActivity extends Activity {
 
     /** Metro 피벗에서 첫 소제목 앞의 내용에 따로 줄 맨 앞 페이지의 이름 (없으면 null: 첫 섹션 페이지에 붙인다). */
     private static String pivotLeadTitle(String id) {
-        if ("app".equals(id)) return L.t("NewSwipe 정보", "About NewSwipe");   // 앱 이름·버전과 업데이트 확인 등의 버튼
+        if ("app".equals(id)) return L.t("정보", "About");   // 앱 이름·버전과 업데이트 확인 등의 버튼
         return null;
     }
 
