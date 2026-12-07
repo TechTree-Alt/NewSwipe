@@ -3,7 +3,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- GitHub 릴리스에서 업데이트·사전 팩·언어 팩을 받는다 (설정 화면에서 버튼을 눌렀을 때만). 키보드는 번역 줄에서
-         번역할 때만 번역 엔진(Microsoft Translator·DeepL)에 그 원문을, 이미지 검색창에서 찾을 때만 검색 엔진(덕덕고)에
+         번역할 때만 번역 엔진(Microsoft Translator·DeepL)에 그 원문을, 이미지 검색창에서 찾을 때만 검색 엔진(DuckDuckGo)에
          그 검색어를 보낸다. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- 받은 업데이트를 시스템 설치 도구로 설치한다. 설치할 때마다 시스템이 사용자에게 확인을 받는다. -->

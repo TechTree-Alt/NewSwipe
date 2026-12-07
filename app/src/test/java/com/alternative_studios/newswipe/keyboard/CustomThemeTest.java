@@ -509,6 +509,26 @@ public class CustomThemeTest {
         return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
     }
 
+    /** '라이트 모드와 동일하게': 다크 모드도 라이트 색을 쓰고, 저장했다 읽어도 남고, 끄면 따로 고른 다크 색이 돌아온다. */
+    @Test
+    public void darkSameUsesLightColors() {
+        CustomTheme t = CustomTheme.DEFAULT.withDarkColor(CustomTheme.SLOT_KEY, 0xFF102030);
+        CustomTheme same = t.withDarkSame(true);
+        for (int i = 0; i < CustomTheme.SLOTS; i++) {
+            assertEquals("slot " + i, same.color(i, false), same.color(i, true));
+            assertEquals(same.mode(i, false), same.mode(i, true));
+        }
+        assertEquals(same.color(CustomTheme.SLOT_BACKGROUND), same.forMode(true).color(CustomTheme.SLOT_BACKGROUND));
+        assertNotEquals(t, same);
+        CustomTheme read = CustomTheme.fromValues(same.toValues());
+        assertEquals(same, read);
+        assertTrue(read.darkSame);
+        assertEquals(0xFF102030, read.withDarkSame(false).color(CustomTheme.SLOT_KEY, true));
+        assertFalse("끈 동안은 저장하지 않는다", t.toValues().containsKey(CustomTheme.DARK_SAME));
+        // 다른 값을 바꿔도 그대로 남는다
+        assertTrue(same.withColor(CustomTheme.SLOT_ACCENT, 0xFFFF0000).withRadius(3).darkSame);
+    }
+
     /** 편집 화면의 '색 하나로 전체 맞추기'처럼 라이트 모드 색을 색 하나로 맞춘 테마. */
     private static CustomTheme harmonized(CustomTheme t, int base, boolean dark) {
         return t.withPalette(CustomTheme.harmonizedColors(base, dark), false);

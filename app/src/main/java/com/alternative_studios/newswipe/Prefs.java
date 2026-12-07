@@ -1086,6 +1086,11 @@ public final class Prefs {
         return new Prefs(new SafePrefs(new MapPrefs(values)), false, PROFILE_PORTRAIT, false);
     }
 
+    /** base를 그대로 읽되 values의 값만 바꿔 보이는 읽기 전용 설정 ({@link OverlayPrefs}: 파일을 복사하지 않는다). */
+    static Prefs overlay(SharedPreferences base, java.util.Map<String, ?> values) {
+        return new Prefs(new SafePrefs(new OverlayPrefs(base, values)), false, PROFILE_PORTRAIT, false);
+    }
+
     public static boolean isEditorKey(String key) {
         for (EditorScope sc : editorScopes()) {
             for (String k : sc.keys) if (k.equals(key)) return true;
@@ -1316,7 +1321,7 @@ public final class Prefs {
     public boolean doubleTapVowel() { return sp.getBoolean(DOUBLE_TAP_VOWEL, true); }
     /** 기본은 꺼짐: 쌍자음은 밀어서 입력하므로 '학교→하꾜' 문제가 없다. 켜면 예전 단모음처럼 두 번 탭으로도 입력. */
     public boolean doubleTapConsonant() { return sp.getBoolean(DOUBLE_TAP_CONSONANT, false); }
-    public int doubleTapConsonantMs() { return sp.getInt(DOUBLE_TAP_CONSONANT_MS, 200); }
+    public int doubleTapConsonantMs() { return sp.getInt(DOUBLE_TAP_CONSONANT_MS, 300); }
     public boolean swipeDownConsonant() { return sp.getBoolean(SWIPE_DOWN_CONSONANT, true); }
     public boolean swipeDownVowel() { return sp.getBoolean(SWIPE_DOWN_VOWEL, true); }
 

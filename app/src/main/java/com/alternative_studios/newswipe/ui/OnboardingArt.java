@@ -187,23 +187,26 @@ public final class OnboardingArt {
 
     // ---------------------------------------------------------------- 키를 밀거나 두 번 탭하는 시연
 
-    /** 시연 한 단계: 한 줄의 키들 중 index번째 키를 아래로 밀거나 두 번 탭해 result를 입력한다. */
+    /** 시연 동작: 아래로 밀기, 두 번 누르기, 길게 누르기. */
+    public static final int GESTURE_SWIPE = 0, GESTURE_TAP = 1, GESTURE_LONG = 2;
+
+    /** 시연 한 단계: 한 줄의 키들 중 index번째 키를 gesture(아래로 밀기·두 번 누르기·길게 누르기)로 눌러 result를 입력한다. */
     public static final class Step {
         final String[] row;
         final int index;
         final String result;
-        final boolean doubleTap;
+        final int gesture;
 
-        public Step(String[] row, int index, String result, boolean doubleTap) {
+        public Step(String[] row, int index, String result, int gesture) {
             this.row = row;
             this.index = index;
             this.result = result;
-            this.doubleTap = doubleTap;
+            this.gesture = gesture;
         }
     }
 
     /**
-     * 자판 한 줄을 그려 놓고, 손가락이 키를 아래로 밀거나 두 번 탭하면 위에 결과 글자 말풍선이 튀어나오는 시연.
+     * 자판 한 줄을 그려 놓고, 손가락이 키를 아래로 밀거나 두 번 탭하거나 길게 누르면 위에 결과 글자 말풍선이 튀어나오는 시연.
      * 단계를 차례로 되풀이한다.
      */
     public static final class KeyDemo extends Looping {
@@ -270,8 +273,15 @@ public final class OnboardingArt {
             canvas.drawRoundRect(rect, 18 * dp, 18 * dp, paint);
 
             // 누름 정도와 손가락 위치
-            float press, fingerDy = 0f, fingerAlpha, ring = -1f, bubble;
-            if (s.doubleTap) {
+            float press, fingerDy = 0f, fingerAlpha, ring = -1f, hold = -1f, bubble;
+            boolean tap = s.gesture == GESTURE_TAP, longPress = s.gesture == GESTURE_LONG;
+            if (longPress) {
+                // 길게 누르기: 누른 채로 손가락 둘레에 고리가 차오르고, 다 차면 말풍선이 뜬다.
+                press = ramp(t, 0.12f, 0.17f) * (1f - ramp(t, 0.6f, 0.65f));
+                fingerAlpha = ramp(t, 0.04f, 0.12f) * (1f - ramp(t, 0.62f, 0.7f));
+                hold = t < 0.17f || t > 0.62f ? -1f : ramp(t, 0.17f, 0.42f);
+                bubble = popIn(t, 0.42f) * (1f - ramp(t, 0.84f, 0.92f));
+            } else if (tap) {
                 float tap1 = window(t, 0.14f, 0.24f), tap2 = window(t, 0.32f, 0.42f);
                 press = Math.max(tap1, tap2);
                 fingerAlpha = ramp(t, 0.06f, 0.12f) * (1f - ramp(t, 0.5f, 0.58f));
@@ -288,7 +298,8 @@ public final class OnboardingArt {
             if (!moving) {
                 press = 1f;
                 fingerAlpha = 1f;
-                fingerDy = s.doubleTap ? 0f : keyH * 0.62f;
+                fingerDy = s.gesture == GESTURE_SWIPE ? keyH * 0.62f : 0f;
+                if (longPress) hold = 1f;
                 bubble = 1f;
             }
 
@@ -311,7 +322,7 @@ public final class OnboardingArt {
             float cy = keyTop + keyH / 2f;
 
             // 미는 자취: 손가락이 지나간 길을 강조색 선과 화살표로 남긴다.
-            if (!s.doubleTap && fingerDy > 2 * dp) {
+            if (s.gesture == GESTURE_SWIPE && fingerDy > 2 * dp) {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeCap(Paint.Cap.ROUND);
                 paint.setStrokeJoin(Paint.Join.ROUND);
@@ -337,6 +348,19 @@ public final class OnboardingArt {
                 paint.setColor(accent);
                 paint.setAlpha(Math.round(200 * (1f - ring)));
                 canvas.drawCircle(cx, cy, 18 * dp + ring * 22 * dp, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
+
+            // 길게 누르기: 손가락 둘레에서 시계 방향으로 차오르는 고리
+            if (hold >= 0f) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setStrokeWidth(4 * dp);
+                paint.setColor(accent);
+                paint.setAlpha(Math.round(255 * fingerAlpha));
+                float r = 25 * dp;
+                rect.set(cx - r, cy - r, cx + r, cy + r);
+                canvas.drawArc(rect, -90f, 360f * hold, false, paint);
                 paint.setStyle(Paint.Style.FILL);
             }
 
@@ -372,9 +396,8 @@ public final class OnboardingArt {
             }
 
             // 아래 설명: 지금 단계의 동작
-            String caption = s.doubleTap
-                    ? s.row[s.index] + L.t(" 두 번 누르기 → ", " double tap → ") + s.result
-                    : s.row[s.index] + L.t(" 아래로 밀기 → ", " swipe down → ") + s.result;
+            String caption = s.row[s.index] + (tap ? L.t(" 두 번 누르기 → ", " double tap → ")
+                    : longPress ? L.t(" 길게 누르기 → ", " long press → ") : L.t(" 아래로 밀기 → ", " swipe down → ")) + s.result;
             captionPaint.setAlpha(Math.round(255 * rowAlpha));
             canvas.drawText(caption, w / 2f, keyTop + keyH + pad + 44 * dp, captionPaint);
         }
@@ -400,162 +423,6 @@ public final class OnboardingArt {
         /** at부터 스프링으로 튀어나온다 (0→1, 살짝 넘었다 돌아옴). */
         private static float popIn(float t, float at) {
             return Spring.BOUNCY.getInterpolation(ramp(t, at, at + 0.22f));
-        }
-    }
-
-    // ---------------------------------------------------------------- 작은 키보드 (키보드 설정 화면)
-
-    /** 단모음 자판을 작게 그린다. 처음 보일 때 키들이 물결처럼 차례로 튀어나오고, 이후 키가 하나씩 눌린다. */
-    public static final class MiniKeyboard extends Looping {
-        private static final String[][] ROWS = {
-                {"ㅂ", "ㅈ", "ㄷ", "ㄱ", "ㅅ", "ㅗ", "ㅐ", "ㅔ"},
-                {"ㅁ", "ㄴ", "ㅇ", "ㄹ", "ㅎ", "ㅓ", "ㅏ", "ㅣ"},
-                {"⇧", "ㅋ", "ㅌ", "ㅊ", "ㅍ", "ㅜ", "ㅡ", "⌫"},
-                {"!#1", ",", "", ".", "↵"},
-        };
-        /** 맨 아래 줄 키 폭 (보통 키 몇 칸인지). */
-        private static final float[] BOTTOM = {1.5f, 1f, 3f, 1f, 1.5f};
-        /** '새로운 시작'을 치는 순서: ㅅ ㅐ ㄹ ㅗ ㅇ ㅜ ㄴ (띄어쓰기) ㅅ ㅣ ㅈ ㅏ ㄱ. 키는 {줄, 칸}. */
-        private static final int[][] TAPS = {{0, 4}, {0, 6}, {1, 3}, {0, 5}, {1, 2}, {2, 5}, {1, 1}, {3, 2},
-                {0, 4}, {1, 7}, {0, 1}, {1, 6}, {0, 3}};
-        /** 한 글자를 누르는 데 걸리는 시간 (ms). */
-        private static final long TAP_MS = 300;
-        /** 다 치고 나서 쉬는 칸 수 (다음 반복 전에 한숨 돌린다). */
-        private static final int PAUSE = 4;
-
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF rect = new RectF();
-        private final int plate, key, fn, text, accent, onAccent;
-        private final float dp;
-        private ValueAnimator intro;
-        private float introT = 1f;
-        /** 등장이 끝나고 잠깐 쉰 뒤에 true가 된다. 그전에는 키를 누르지 않는다. */
-        private boolean typing = true;
-        private final Runnable startTyping = () -> {
-            typing = true;
-            restart();   // 타이핑은 첫 글자부터 시작한다
-        };
-        /** 등장이 끝나고 타이핑을 시작하기까지 쉬는 시간 (ms). */
-        private static final long TYPING_DELAY_MS = 300;
-
-        /** @param colors {키보드 바탕, 키, 기능키, 글자, 강조, 강조 위 글자} */
-        public MiniKeyboard(Context c, int[] colors) {
-            super(c, TAP_MS * (TAPS.length + PAUSE));
-            plate = colors[0];
-            key = colors[1];
-            fn = colors[2];
-            text = colors[3];
-            accent = colors[4];
-            onAccent = colors[5];
-            dp = Ui.dp(c, 1);
-            textPaint.setTextAlign(Paint.Align.CENTER);
-        }
-
-        /** 키들이 차례로 튀어나오는 등장 애니메이션을 처음부터 다시 한다. */
-        public void playIntro() {
-            if (intro != null) intro.cancel();
-            removeCallbacks(startTyping);
-            if (!motionEnabled()) {
-                introT = 1f;
-                typing = true;
-                invalidate();
-                return;
-            }
-            introT = 0f;
-            typing = false;
-            intro = ValueAnimator.ofFloat(0f, 1f);
-            intro.setDuration(1200);   // 마지막 키(지연 0.555 + 길이 0.55)까지 스프링이 다 끝나는 시간
-            intro.setInterpolator(new LinearInterpolator());
-            intro.addUpdateListener(a -> {
-                introT = (float) a.getAnimatedValue();
-                invalidate();
-            });
-            intro.addListener(new android.animation.AnimatorListenerAdapter() {
-                private boolean canceled;
-
-                @Override
-                public void onAnimationCancel(android.animation.Animator animation) {
-                    canceled = true;
-                }
-
-                @Override
-                public void onAnimationEnd(android.animation.Animator animation) {
-                    if (canceled) return;
-                    introT = 1f;
-                    postDelayed(startTyping, TYPING_DELAY_MS);   // 잠깐 쉬었다가 첫 글자부터 친다
-                }
-            });
-            intro.start();   // 등장 동안은 키가 눌리지 않는다 (onDraw는 introT < 1이면 누르지 않음)
-        }
-
-        @Override
-        protected void onDetachedFromWindow() {
-            if (intro != null) intro.cancel();
-            removeCallbacks(startTyping);
-            super.onDetachedFromWindow();
-        }
-
-        @Override
-        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            int w = MeasureSpec.getSize(widthMeasureSpec);
-            float plateW = Math.min(w, 340 * dp);
-            float keyW = (plateW - 2 * 8 * dp - 7 * 4 * dp) / 8f;
-            float keyH = keyW * 1.25f;
-            setMeasuredDimension(w, Math.round(4 * keyH + 3 * 5 * dp + 2 * 10 * dp));
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            float w = getWidth();
-            float plateW = Math.min(w, 340 * dp);
-            float pad = 8 * dp, gapX = 4 * dp, gapY = 5 * dp;
-            float keyW = (plateW - 2 * pad - 7 * gapX) / 8f;
-            float keyH = keyW * 1.25f;
-            float left = (w - plateW) / 2f;
-            paint.setColor(plate);
-            rect.set(left, 0, left + plateW, getHeight());
-            canvas.drawRoundRect(rect, 20 * dp, 20 * dp, paint);
-
-            boolean moving = motionEnabled();
-            int slots = TAPS.length + PAUSE;
-            int slot = moving ? Math.min(slots - 1, (int) (phase * slots)) : -1;
-            int tapIndex = slot < TAPS.length ? slot : -1;   // 쉬는 칸에서는 눌린 키가 없다
-            float tapT = moving ? phase * slots - slot : 0f;
-            float tapLevel = tapT < 0.2f ? tapT / 0.2f : Math.max(0f, 1f - (tapT - 0.2f) / 0.6f);
-            if (introT < 1f || !typing) tapIndex = -1;
-
-            textPaint.setTextSize(Math.min(keyW * 0.5f, 15 * dp));
-            for (int r = 0; r < ROWS.length; r++) {
-                float y = 10 * dp + r * (keyH + gapY);
-                float x = left + pad;
-                for (int i = 0; i < ROWS[r].length; i++) {
-                    float units = r == 3 ? BOTTOM[i] : 1f;
-                    float kw = keyW * units + gapX * (units - 1f);
-                    String label = ROWS[r][i];
-                    boolean function = r == 3 ? i != 2 : (r == 2 && (i == 0 || i == 7));
-                    // 등장: 왼쪽 위부터 대각선 물결로 튀어나온다.
-                    float delay = (i * 0.045f + r * 0.08f);
-                    float k = introT >= 1f ? 1f : Spring.BOUNCY.getInterpolation(clamp((introT - delay) / 0.55f));
-                    if (k <= 0.001f) {
-                        x += kw + gapX;
-                        continue;
-                    }
-                    boolean tapped = tapIndex >= 0 && TAPS[tapIndex][0] == r && TAPS[tapIndex][1] == i;
-                    float lv = tapped ? tapLevel : 0f;
-                    canvas.save();
-                    canvas.translate(x + kw / 2f, y + keyH / 2f);
-                    canvas.scale(k * (1f - 0.06f * lv), k * (1f - 0.06f * lv));
-                    paint.setColor(blend(function ? fn : key, accent, lv));
-                    rect.set(-kw / 2f, -keyH / 2f, kw / 2f, keyH / 2f);
-                    canvas.drawRoundRect(rect, 7 * dp, 7 * dp, paint);
-                    textPaint.setColor(blend(text, onAccent, lv));
-                    Paint.FontMetrics fm = textPaint.getFontMetrics();
-                    canvas.drawText(label, 0, -(fm.ascent + fm.descent) / 2f, textPaint);
-                    canvas.restore();
-                    x += kw + gapX;
-                }
-            }
         }
     }
 

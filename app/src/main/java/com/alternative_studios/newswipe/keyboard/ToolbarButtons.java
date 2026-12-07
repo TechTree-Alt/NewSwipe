@@ -50,7 +50,7 @@ public final class ToolbarButtons {
             case FLOAT: return L.t("누르면 키보드를 화면 위에 띄우고, 다시 누르면 원래대로 돌아옵니다.", "Tap to float the keyboard over the screen; tap again to dock it.");
             case TEXT_EDIT: return L.t("커서 이동·선택·복사·붙여넣기 버튼이 모인 텍스트 편집 창을 엽니다.", "Opens the text editing panel with buttons to move the cursor, select, copy and paste.");
             case TRANSLATE: return L.t("번역 줄을 엽니다. 친 글을 번역해 입력란에 넣습니다 (Microsoft Translator나 DeepL의 API 키가 필요합니다).", "Opens the translation bar. What you type is translated and put into the field (needs a Microsoft Translator or DeepL API key).");
-            case IMAGE_SEARCH: return L.t("도구 막대 자리에 이미지 검색창을 엽니다. 검색어를 치고 엔터를 누르면 자판 자리에 결과가 뜨고, 이미지를 누르면 입력란에 붙여 넣고, 길게 누르면 원본을 기기에 저장합니다 (덕덕고).", "Opens an image search box in place of the toolbar. Type a search and press Enter to see results in place of the keys; tap an image to paste it into the field, or long-press it to save the original to your device (DuckDuckGo).");
+            case IMAGE_SEARCH: return L.t("도구 막대 자리에 이미지 검색창을 엽니다. 검색어를 치고 엔터를 누르면 자판 자리에 결과가 뜨고, 이미지를 누르면 입력란에 붙여 넣고, 길게 누르면 원본을 기기에 저장합니다 (DuckDuckGo).", "Opens an image search box in place of the toolbar. Type a search and press Enter to see results in place of the keys; tap an image to paste it into the field, or long-press it to save the original to your device (DuckDuckGo).");
             default: return null;
         }
     }

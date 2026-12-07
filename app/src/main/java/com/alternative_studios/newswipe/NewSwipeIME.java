@@ -6577,7 +6577,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      * 이미지 검색: 도구 막대의 이미지 검색 버튼을 누르면 도구 막대 자리에 검색창이 뜨고 (이모지 검색창과 같은 줄·같은 버퍼:
      * search·searchComposing, searchImages가 켜짐), 엔터를 누르면 자판 자리에 결과 격자가 뜬다 (PANEL_IMAGES, ImagePanel).
      * 결과를 누르면 원본을 받아 (받지 못하면 미리보기) 입력란에 바로 붙여 넣고 자판으로 돌아간다. 입력란이 이미지를 받지 않으면
-     * 클립보드 이미지처럼 시스템 클립보드에 담는다 (pasteImageUri). 검색어는 덕덕고에만 보낸다.
+     * 클립보드 이미지처럼 시스템 클립보드에 담는다 (pasteImageUri). 검색어는 DuckDuckGo에만 보낸다.
      * 결과 창을 닫으면 미리보기·격자·스레드를 모두 놓는다. Edition.online이 있을 때만 쓴다 (Prefs.toolAvailable).
      */
 

@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 키보드가 쓰는 이미지 검색: 검색과 미리보기·원본 받기(HTTPS)는 인터넷 프로세스({@link NetService}, 덕덕고)에서 하고, 여기서는 요청을
+ * 키보드가 쓰는 이미지 검색: 검색과 미리보기·원본 받기(HTTPS)는 인터넷 프로세스({@link NetService}, DuckDuckGo)에서 하고, 여기서는 요청을
  * 넘기고 결과를 받는다. 그래서 이미지 검색을 써도 키보드 프로세스에는 TLS·연결 풀 같은 메모리가 남지 않는다. 받은 내용은 Binder로
  * 넘기지 않고 앱 캐시 폴더의 파일로 받는다 (미리보기는 읽고 바로 지운다).
  */

@@ -3058,12 +3058,12 @@ public final class SettingsActivity extends Activity {
         c.addView(detail);
     }
 
-    /** 쌍자음·이중모음 입력 방식의 이름 (INPUT_MODE_BITS 차례). */
-    private static String[] inputModes() {
+    /** 쌍자음·이중모음 입력 방식의 이름 (INPUT_MODE_BITS 차례). 첫 시작 가이드의 한글 자판 화면도 쓴다. */
+    static String[] inputModes() {
         return new String[]{L.t("아래로 밀기", "Swipe down"), L.t("두 번 누르기", "Double tap"), L.t("길게 누르기", "Long press")};
     }
 
-    private static final int[] INPUT_MODE_BITS = {Prefs.INPUT_SWIPE, Prefs.INPUT_TAP, Prefs.INPUT_LONG};
+    static final int[] INPUT_MODE_BITS = {Prefs.INPUT_SWIPE, Prefs.INPUT_TAP, Prefs.INPUT_LONG};
 
     /** 고른 입력 방식들을 줄 옆에 보일 글 (아래로 밀기, 길게 누르기). */
     private static String inputModesText(int modes) {
@@ -3440,6 +3440,11 @@ public final class SettingsActivity extends Activity {
 
     /** 고른 한글 배열의 설명. */
     private String layoutNoteText() {
+        return koreanLayoutNote(prefs);
+    }
+
+    /** 고른 한글 배열의 설명. 첫 시작 가이드의 한글 자판 화면도 쓴다. */
+    static String koreanLayoutNote(Prefs prefs) {
         if (prefs.koreanDubeolsik()) {
             return L.t("컴퓨터 키보드와 같은 표준 한글 배열입니다.", "The standard Korean layout, the same as on computer keyboards.");
         }

@@ -30,30 +30,42 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.alternative_studios.newswipe.keyboard.CustomTheme;
 import com.alternative_studios.newswipe.keyboard.Icons;
 import com.alternative_studios.newswipe.keyboard.KeyboardTheme;
+import com.alternative_studios.newswipe.ui.ExpressiveChoiceButton;
+import com.alternative_studios.newswipe.ui.Metro;
 import com.alternative_studios.newswipe.ui.NeuUi;
 import com.alternative_studios.newswipe.ui.ExpressiveButton;
 import com.alternative_studios.newswipe.ui.OnboardingArt;
 import com.alternative_studios.newswipe.ui.Spring;
+import com.alternative_studios.newswipe.ui.ThemeArt;
 import com.alternative_studios.newswipe.ui.Ui;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 앱을 처음 열 때 한 번 보여 주는 첫 시작 가이드.
- * 1. 앱 이름·아이콘과 '시작하기' (또는 '설정 가져오기'로 바로 끝내기) → 2. 키보드 사용 설정·기본 키보드로 선택
- * → 3. 입력 언어 고르기 (한국어·영어) → 4. 자음 키를 아래로 밀어 된소리 입력해 보기
- * → 5. 모음 키를 아래로 밀거나 두 번 탭해 ㅣ계 이중모음 입력해 보기 → 6. 축하.
- * 한국어를 고르지 않으면 4·5(한글 입력 연습)는 건너뛴다.
- * 마치면 설정 화면으로 넘어가고, 다시는 뜨지 않는다.
+ * 1. 앱 이름·아이콘과 '시작하기' (또는 '설정 가져오기'로 바로 끝내기, 왼쪽 아래 지구본으로 앱 언어 고르기) → 2. 키보드 사용 설정·기본 키보드로 선택
+ * → 3. 한글 자판 배열과 쌍자음·이중모음 입력 방식 고르기
+ * → 4. 자음 키로 된소리 입력해 보기 → 5. 모음 키로 ㅣ계 이중모음 입력해 보기 (4·5는 3에서 고른 입력 방식으로)
+ * → 6. 키보드 테마(추천 스타일) 고르기 → 7. 인터넷 연결 권한 (인터넷 권한이 있는 판에만) → 8. 축하.
+ * 입력 언어는 앱 언어를 따른다: 한국어면 한국어·영어, 영어면 영어만 (첫 화면에서 앱 언어를 고르면 함께 바뀌고,
+ * 그 뒤에는 설정 › 입력 언어에서 바꾼다). 한국어를 쓰지 않으면 3~5(한글 자판·한글 입력 연습)는
+ * 건너뛴다. 고르는 화면은 모두 기본값이 골라져 있어
+ * '다음으로'만 눌러도 된다. 마치면 설정 화면으로 넘어가고, 다시는 뜨지 않는다.
  */
 public final class OnboardingActivity extends Activity {
 
-    private static final int PAGE_WELCOME = 0, PAGE_SETUP = 1, PAGE_LANGUAGE = 2, PAGE_SWIPE = 3, PAGE_VOWEL = 4, PAGE_FINISH = 5;
-    /** 쪽 표시 점은 2~5번째 화면(따라 하는 단계)에만 보인다. 한국어를 고르지 않으면 한글 연습 두 화면이 빠진다. */
-    private static final int FIRST_STEP = PAGE_SETUP;
+    /** 화면 번호는 보이는 차례대로다 ({@link #flow}가 판과 고른 언어에 따라 몇 화면을 뺀다). */
+    private static final int PAGE_WELCOME = 0, PAGE_SETUP = 1, PAGE_KOREAN = 2, PAGE_SWIPE = 3,
+            PAGE_VOWEL = 4, PAGE_THEME = 5, PAGE_INTERNET = 6, PAGE_FINISH = 7;
     private static final int REQ_IMPORT = 1;
 
     private Prefs prefs;
+    /** 자판 그림이 읽는 설정: 지금 설정 그대로이되 도구 막대 줄만 뺀다 (설정 파일을 복사하지 않고 늘 지금 값을 읽는다). */
+    private Prefs sample;
     private AppTheme colors;
     private KeyboardTheme keys;
     private FrameLayout pages;
@@ -62,22 +74,34 @@ public final class OnboardingActivity extends Activity {
     private OnboardingArt.PageDots dots;
 
     // 1번째 화면
-    private View welcomeHero, welcomeTitle, welcomeSub, welcomeButton, welcomeImport;
+    private View welcomeHero, welcomeTitle, welcomeSub, welcomeButton, welcomeImport, welcomeLanguage;
     private boolean welcomePlayed;
 
     // 2번째 화면
-    private OnboardingArt.MiniKeyboard miniKeyboard;
+    private OnboardingKeyboard miniKeyboard;
+    /** 키보드 설정 화면의 자판을 마지막으로 그린 한글 배열·입력 방식 (바뀌었을 때만 다시 그린다). */
+    private String miniKeyboardKey;
     private View enableButton, selectButton, nextButton;
     private CheckMark enableCheck, selectCheck;
     private boolean nextShown;
 
-    // 3번째 화면: 입력 언어
-    private SwitchCard koreanCard, englishCard;
+    // 3번째 화면: 한글 자판
+    private KeyboardPreview koreanSample;
+    private TextView koreanNote;
 
-    // 4·5번째 화면
+    // 4·5번째 화면: 3번째 화면에서 고른 입력 방식으로 만든다 (바꾸면 다시 만든다: practiceModes)
     private Practice swipePractice, vowelPractice;
+    private int practiceModes = -1;
 
-    // 5번째 화면
+    // 6번째 화면: 테마. 고른 추천 스타일은 내 테마 보관함에 한 항목으로 더해 적용하고, 다시 고르면 그 항목을 고친다.
+    private final List<ThemeCard> themeCards = new ArrayList<>();
+    private int themeChoice;
+    private String themeEntryId;
+
+    // 7번째 화면: 인터넷 연결 권한
+    private View internetFeatures;
+
+    // 8번째 화면
     private OnboardingArt.ShapeBadge finishBadge;
     private OnboardingArt.Confetti confetti;
     private View finishTitle, finishSub, finishButton;
@@ -107,6 +131,10 @@ public final class OnboardingActivity extends Activity {
         super.onCreate(savedInstanceState);
         AppTheme.applyFonts(this);   // Nothing 모드: 화면의 기본 글꼴 (화면을 만들기 전에)
         prefs = new Prefs(this);
+        java.util.Map<String, Object> noBar = new java.util.HashMap<>();
+        noBar.put(Prefs.TOOLBAR, false);
+        noBar.put(Prefs.SUGGEST_WORDS, false);
+        sample = Prefs.overlay(prefs.raw(), noBar);
         colors = AppTheme.of(this);
         keys = KeyboardTheme.of(this);
         // 가이드를 시작했다고 적어 둔다: 도중에 키보드를 고르고 닫아도 다음에 가이드를 다시 보여 준다 (Prefs.onboardingDone 참고).
@@ -114,10 +142,11 @@ public final class OnboardingActivity extends Activity {
             prefs.raw().edit().putBoolean(Prefs.ONBOARDING_DONE, false).apply();
         }
 
+        if (savedInstanceState != null) themeEntryId = savedInstanceState.getString("themeEntry");
         if (!prefs.raw().contains(Prefs.INPUT_KO)) {
-            // 입력 언어를 처음 정하는 것이면 시스템 언어로 기본값을 정해 둔다 (입력 언어 화면을 그냥 넘겨도 그대로 쓰인다).
-            // 쪽 표시 점의 수가 이 값을 따르므로 화면을 만들기 전에 정한다.
-            saveLanguages(isKoreanSystem(), true);
+            // 입력 언어를 처음 정하는 것이면 앱 언어로 정해 둔다 (첫 화면에서 앱 언어를 고르면 다시 정한다).
+            // 한글 화면을 보일지가 이 값을 따르므로 화면을 만들기 전에 정한다.
+            applyInputLanguages(L.ko());
         }
 
         Ui.edgeToEdge(getWindow(), colors.dark);
@@ -132,22 +161,17 @@ public final class OnboardingActivity extends Activity {
         root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 40)));
 
         pages = new FrameLayout(this);
-        pageViews = new View[]{buildWelcome(), buildSetup(), buildLanguage(), buildSwipe(), buildVowel(), buildFinish()};
-        for (View v : pageViews) {
-            v.setVisibility(View.GONE);
-            pages.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT));
-        }
+        pageViews = new View[PAGE_FINISH + 1];   // 화면은 처음 보일 때 만든다 (ensurePage): 흐름에서 빠진 화면은 만들지 않는다
         root.addView(pages, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         Ui.padForSystemBars(root);
         setContentView(root);
 
         page = savedInstanceState == null ? PAGE_WELCOME : savedInstanceState.getInt("page", PAGE_WELCOME);
-        if (page < 0 || page > PAGE_FINISH) page = PAGE_WELCOME;
-        pageViews[page].setVisibility(View.VISIBLE);
+        if (indexOf(flow(), page) < 0) page = PAGE_WELCOME;
+        ensurePage(page).setVisibility(View.VISIBLE);
         boolean stepPage = isStep(page);
         dots.setAlpha(stepPage ? 1f : 0f);
-        if (stepPage) dots.setPosition(page - FIRST_STEP, false);
+        if (stepPage) dots.setPosition(stepIndex(page), false);
         onPageShown(savedInstanceState == null);
     }
 
@@ -155,6 +179,7 @@ public final class OnboardingActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt("page", page);
+        if (themeEntryId != null) out.putString("themeEntry", themeEntryId);
     }
 
     @Override
@@ -166,7 +191,7 @@ public final class OnboardingActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) updateSetup(true);   // 입력기 선택 창을 닫고 돌아왔을 때
+        if (hasFocus && page == PAGE_SETUP) updateSetup(true);   // 입력기 선택 창을 닫고 돌아왔을 때
     }
 
     @Override
@@ -177,24 +202,79 @@ public final class OnboardingActivity extends Activity {
         SettingsImport.onPicked(this, data.getData(), this::finishOnboarding);
     }
 
+    /**
+     * 보여 줄 화면들의 차례. 한국어를 쓰지 않으면 한글 자판·한글 입력 연습이 빠지고,
+     * 인터넷 권한이 없는 판(오프라인 판)에는 인터넷 연결 권한 화면이 없다.
+     */
+    private int[] flow() {
+        List<Integer> f = new ArrayList<>();
+        f.add(PAGE_WELCOME);
+        f.add(PAGE_SETUP);
+        if (prefs.inputKorean()) {
+            f.add(PAGE_KOREAN);
+            f.add(PAGE_SWIPE);
+            f.add(PAGE_VOWEL);
+        }
+        f.add(PAGE_THEME);
+        if (Edition.ONLINE) f.add(PAGE_INTERNET);
+        f.add(PAGE_FINISH);
+        int[] a = new int[f.size()];
+        for (int i = 0; i < a.length; i++) a[i] = f.get(i);
+        return a;
+    }
+
+    private static int indexOf(int[] a, int v) {
+        for (int i = 0; i < a.length; i++) if (a[i] == v) return i;
+        return -1;
+    }
+
+    /** 쪽 표시 점은 따라 하는 단계(첫 화면과 축하 화면 사이)에만 보인다. */
     private boolean isStep(int p) {
-        return p >= FIRST_STEP && p < FIRST_STEP + stepCount();
+        return p != PAGE_WELCOME && p != PAGE_FINISH && indexOf(flow(), p) >= 0;
     }
 
-    /** 따라 하는 단계의 수: 키보드 설정·입력 언어에, 한국어를 쓰면 한글 연습 두 화면을 더한다. */
+    /** 따라 하는 단계의 수 (첫 화면과 축하 화면을 뺀 화면 수). */
     private int stepCount() {
-        return prefs.inputKorean() ? 4 : 2;
+        return flow().length - 2;
     }
 
-    /** 다음 화면. 한국어를 쓰지 않으면 입력 언어 다음에 한글 연습을 건너뛰고 축하 화면으로 간다. */
+    /** 따라 하는 단계 가운데 몇 번째인지 (0부터). */
+    private int stepIndex(int p) {
+        return indexOf(flow(), p) - 1;
+    }
+
     private int nextPage(int p) {
-        if (p == PAGE_LANGUAGE && !prefs.inputKorean()) return PAGE_FINISH;
-        return p + 1;
+        int[] f = flow();
+        int i = indexOf(f, p);
+        return i < 0 || i + 1 >= f.length ? PAGE_FINISH : f[i + 1];
     }
 
     private int previousPage(int p) {
-        if (p == PAGE_FINISH && !prefs.inputKorean()) return PAGE_LANGUAGE;
-        return p - 1;
+        int[] f = flow();
+        int i = indexOf(f, p);
+        return i <= 0 ? PAGE_WELCOME : f[i - 1];
+    }
+
+    /** 화면 p를 돌려준다. 아직 만들지 않았으면 만들어 (숨긴 채로) 붙인다. */
+    private View ensurePage(int p) {
+        if (pageViews[p] != null) return pageViews[p];
+        View v;
+        switch (p) {
+            case PAGE_WELCOME: v = buildWelcome(); break;
+            case PAGE_SETUP: v = buildSetup(); break;
+            case PAGE_KOREAN: v = buildKorean(); break;
+            case PAGE_SWIPE: v = buildSwipe(); break;
+            case PAGE_VOWEL: v = buildVowel(); break;
+            case PAGE_THEME: v = buildTheme(); break;
+            case PAGE_INTERNET: v = buildInternet(); break;
+            default: v = buildFinish(); break;
+        }
+        if (p == PAGE_SWIPE || p == PAGE_VOWEL) practiceModes = inputModesKey();
+        v.setVisibility(View.GONE);
+        pages.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        pageViews[p] = v;
+        return v;
     }
 
     // ---------------------------------------------------------------- 1. 환영
@@ -242,14 +322,22 @@ public final class OnboardingActivity extends Activity {
         root.addView(start, bottomButton());
         welcomeButton = start;
 
-        // 오른쪽 아래: 다른 기기에서 내보낸 설정을 바로 가져온다.
+        // 맨 아래 줄: 왼쪽은 앱 언어 (지구본과 지금 언어 이름. 고르면 입력 언어와 가이드의 흐름도 그 언어에 맞춘다),
+        // 오른쪽은 다른 기기에서 내보낸 설정을 바로 가져오기.
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        View language = textButton(L.ko() ? "한국어" : "English", Icons.GLOBE, this::pickAppLanguage);
+        language.setContentDescription(L.t("앱 언어: 한국어", "App language: English"));
+        bottom.addView(language, wrap());
+        welcomeLanguage = language;
+        bottom.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         View importButton = textButton(L.t("설정 가져오기", "Import settings"), Icons.IMPORT, v -> SettingsImport.pick(this, REQ_IMPORT));
-        LinearLayout.LayoutParams ilp = wrap();
-        ilp.gravity = Gravity.END;
-        ilp.topMargin = Ui.dp(this, 8);
-        ilp.rightMargin = -Ui.dp(this, 12);   // 화면 가장자리 쪽으로 붙인다 (글자 버튼의 안쪽 여백만큼)
-        root.addView(importButton, ilp);
+        bottom.addView(importButton, wrap());
         welcomeImport = importButton;
+        LinearLayout.LayoutParams blp = matchWrap();
+        blp.topMargin = Ui.dp(this, 8);
+        blp.leftMargin = blp.rightMargin = -Ui.dp(this, 12);   // 화면 가장자리 쪽으로 붙인다 (글자 버튼의 안쪽 여백만큼)
+        root.addView(bottom, blp);
         return wrapScroll(root);
     }
 
@@ -263,12 +351,42 @@ public final class OnboardingActivity extends Activity {
         welcomeHero.animate().scaleX(1f).scaleY(1f).alpha(1f).rotation(0f).setDuration(800).setStartDelay(80)
                 .setInterpolator(Spring.BOUNCY).start();
         int i = 0;
-        for (View v : new View[]{welcomeTitle, welcomeSub, welcomeButton, welcomeImport}) {
+        for (View v : new View[]{welcomeTitle, welcomeSub, welcomeButton, welcomeImport, welcomeLanguage}) {
             v.setAlpha(0f);
             v.setTranslationY(Ui.dp(this, 24));
             v.animate().alpha(1f).translationY(0f).setDuration(600).setStartDelay(260 + 90L * i++)
                     .setInterpolator(Spring.SOFT).start();
         }
+    }
+
+    /**
+     * 앱 언어를 고른다 (한국어·English). 고른 언어가 기기 언어와 같으면 앱 언어는 '시스템'으로 둔다. 입력 언어도 함께 정한다:
+     * 한국어면 한국어·영어 (한글 자판·연습 화면이 나온다), 영어면 영어만. 화면은 새 언어로 다시 만든다
+     * (Android 13 이상은 시스템이 다시 만든다).
+     */
+    private void pickAppLanguage(View anchor) {
+        DropdownMenu.of(anchor, new String[]{"한국어", "English"}, L.ko() ? 0 : 1).show(i -> {
+            boolean ko = i == 0, was = L.ko();
+            L.setLanguage(this, ko == systemKorean() ? "" : ko ? "ko" : "en");
+            applyInputLanguages(ko);
+            dots.setCount(stepCount());
+            if (ko != was && Build.VERSION.SDK_INT < 33) recreate();
+        });
+    }
+
+    /** 기기(시스템) 언어가 한국어인지. 앱 언어와 상관없이 기기 설정을 본다. */
+    private static boolean systemKorean() {
+        android.os.LocaleList system = android.content.res.Resources.getSystem().getConfiguration().getLocales();
+        return !system.isEmpty() && "ko".equals(system.get(0).getLanguage());
+    }
+
+    /**
+     * 입력 언어를 앱 언어에 맞춘다: 한국어면 한국어·영어, 영어면 영어만. 언어가 하나뿐이면 바꿀 언어가 없으니
+     * 기능키의 지구본 자리에 이모지 키를 놓는다 (기능키 사용자화에서 되돌릴 수 있다).
+     */
+    private void applyInputLanguages(boolean korean) {
+        saveLanguages(korean, true);
+        prefs.applyLanguageKeyDefault();
     }
 
     // ---------------------------------------------------------------- 2. 키보드 설정
@@ -278,8 +396,8 @@ public final class OnboardingActivity extends Activity {
         root.addView(pageTitle(L.t("키보드 설정", "Keyboard setup")));
         root.addView(pageNote(L.t("NewSwipe로 입력하려면 아래 두 가지를 차례로 해 주세요.", "To type with NewSwipe, do these two steps in order.")));
 
-        miniKeyboard = new OnboardingArt.MiniKeyboard(this,
-                new int[]{keys.background, keys.key, keys.functionKey, keys.text, colors.accent, colors.onAccent});
+        // 실제 키보드와 같은 자판(보기 전용 미리보기) 위에서 '새로운 시작'을 쳐 보인다.
+        miniKeyboard = new OnboardingKeyboard(this, sample, keys, colors.accent);
         LinearLayout.LayoutParams mlp = matchWrap();
         mlp.topMargin = Ui.dp(this, 28);
         root.addView(miniKeyboard, mlp);
@@ -303,7 +421,7 @@ public final class OnboardingActivity extends Activity {
         root.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
 
         ExpressiveButton next = new ExpressiveButton(this, L.t("다음으로", "Next"), colors.accent, colors.onAccent);
-        next.setOnClickListener(v -> goTo(PAGE_LANGUAGE));
+        next.setOnClickListener(v -> goTo(nextPage(PAGE_SETUP)));
         next.setVisibility(View.INVISIBLE);   // 두 가지를 다 마치면 나타난다 (자리는 미리 잡아 둔다)
         root.addView(next, bottomButton());
         nextButton = next;
@@ -334,10 +452,10 @@ public final class OnboardingActivity extends Activity {
 
     /** 키보드 상태를 읽어 체크 표시·버튼 흐림·'다음으로'를 맞춘다. */
     private void updateSetup(boolean animate) {
-        if (enableButton == null) return;
         boolean[] state = keyboardState(this);
         boolean enabled = state[0], selected = state[1];
         if (selected && !prefs.setupDone()) prefs.raw().edit().putBoolean(Prefs.SETUP_DONE, true).apply();
+        if (enableButton == null) return;   // 키보드 설정 화면을 아직 만들지 않았다
         boolean anim = animate && page == PAGE_SETUP;
         setStepDone(enableButton, enableCheck, enabled, anim);
         setStepDone(selectButton, selectCheck, selected, anim);
@@ -360,71 +478,7 @@ public final class OnboardingActivity extends Activity {
         check.setShown(done, animate);
     }
 
-    // ---------------------------------------------------------------- 3. 입력 언어
-
-    /**
-     * 키보드로 입력할 언어(한국어·영어)를 고른다. 처음에는 시스템 언어가 한국어면 둘 다, 그 밖에는 영어만 골라져 있다.
-     * 둘 다 끌 수는 없다. 일본어·중국어는 실험실에서 쓸 수 있다고 알려 준다.
-     */
-    private View buildLanguage() {
-        LinearLayout root = column();
-        root.addView(pageTitle(L.t("입력 언어", "Input languages")));
-        root.addView(pageNote(L.t("키보드로 입력할 언어를 고르세요. 나중에 설정 › 입력 언어에서 바꿀 수 있습니다.",
-                "Choose the languages you'll type in. You can change this later in Settings › Input languages.")));
-
-        koreanCard = new SwitchCard(L.t("한국어", "Korean"),
-                L.t("두벌식·단모음·NewSwipe 단모음 자판", "한국어 · Dubeolsik, Danmoeum and NewSwipe Danmoeum layouts"),
-                prefs.inputKorean(), on -> onLanguageToggled(true, on));
-        englishCard = new SwitchCard(L.t("영어", "English"), L.t("English · QWERTY 자판", "QWERTY layout"),
-                prefs.inputEnglish(), on -> onLanguageToggled(false, on));
-        LinearLayout.LayoutParams first = matchWrap();
-        first.topMargin = Ui.dp(this, 28);
-        root.addView(koreanCard.view, first);
-        LinearLayout.LayoutParams second = matchWrap();
-        second.topMargin = Ui.dp(this, 12);
-        root.addView(englishCard.view, second);
-
-        TextView labs = text(L.t("중국어와 일본어 입력은 실험실 기능으로 제공합니다. 설정을 마친 후 실험실 메뉴에서 활성화하세요.",
-                "Chinese and Japanese input are available as experimental features. Enable them from the Labs menu after you finish setup."),
-                14, colors.hint, false);
-        labs.setLineSpacing(Ui.dp(this, 2), 1f);
-        labs.setBackground(Ui.round((colors.hint & 0x00FFFFFF) | 0x1A000000, Ui.dp(this, 16)));
-        int pad = Ui.dp(this, 16);
-        labs.setPadding(pad, Ui.dp(this, 12), pad, Ui.dp(this, 12));
-        LinearLayout.LayoutParams llp = matchWrap();
-        llp.topMargin = Ui.dp(this, 20);
-        root.addView(labs, llp);
-
-        root.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
-
-        ExpressiveButton next = new ExpressiveButton(this, L.t("다음으로", "Next"), colors.accent, colors.onAccent);
-        next.setOnClickListener(v -> {
-            // 언어가 하나뿐이면 바꿀 언어가 없으니 기능키의 지구본 자리에 이모지 키를 놓는다 (기능키 사용자화에서 되돌릴 수 있다).
-            prefs.applyLanguageKeyDefault();
-            goTo(nextPage(PAGE_LANGUAGE));
-        });
-        root.addView(next, bottomButton());
-        return wrapScroll(root);
-    }
-
-    /** 시스템(기기) 언어가 한국어인지. 앱 언어를 따로 한국어로 정해 한국어 화면이 보이고 있어도 한국어로 본다. */
-    private boolean isKoreanSystem() {
-        android.os.LocaleList system = android.content.res.Resources.getSystem().getConfiguration().getLocales();
-        return L.ko() || (!system.isEmpty() && "ko".equals(system.get(0).getLanguage()));
-    }
-
-    private void onLanguageToggled(boolean korean, boolean on) {
-        boolean ko = korean ? on : prefs.inputKorean(), en = korean ? prefs.inputEnglish() : on;
-        if (!ko && !en) {
-            // 하나는 남겨 두어야 한다: 방금 끈 스위치를 되돌린다.
-            (korean ? koreanCard : englishCard).setChecked(true);
-            android.widget.Toast.makeText(this, L.t("한국어와 영어 중 하나는 골라야 합니다", "Choose Korean or English"),
-                    android.widget.Toast.LENGTH_SHORT).show();
-            return;
-        }
-        saveLanguages(ko, en);
-        dots.setCount(stepCount());
-    }
+    // ---------------------------------------------------------------- 입력 언어
 
     /** 입력 언어를 저장하고, 키보드가 켠 언어로 시작하게 한다 (한국어를 쓰면 한국어로). */
     private void saveLanguages(boolean korean, boolean english) {
@@ -474,36 +528,269 @@ public final class OnboardingActivity extends Activity {
             row.setOnClickListener(v -> sw.toggle());
             view = row;
         }
+    }
 
-        void setChecked(boolean on) {
-            sw.post(() -> sw.setCheckedSilently(on));
+    // ---------------------------------------------------------------- 3. 한글 자판
+
+    /**
+     * 한글 자판 배열(두벌식·단모음·NewSwipe 단모음)과 쌍자음·이중모음 입력 방식(아래로 밀기·두 번 누르기·길게 누르기)을 고른다.
+     * 고르는 즉시 저장하고, 작은 자판 견본과 예시(ㄱ↓ → ㄲ)가 따라 바뀐다. 처음에는 기본값이 골라져 있다.
+     */
+    private View buildKorean() {
+        LinearLayout root = column();
+        root.addView(pageTitle(L.t("한글 자판", "Korean keyboard")));
+        root.addView(pageNote(L.t("손에 맞는 배열과 입력 방식을 고르세요. 나중에 설정에서 바꿀 수 있습니다.",
+                "Pick the layout and input style that suit you. You can change them later in Settings.")));
+
+        String[] layouts = {Prefs.KOREAN_LAYOUT_DUBEOLSIK, Prefs.KOREAN_LAYOUT_8, Prefs.KOREAN_LAYOUT_D7};
+        int selected = prefs.koreanDubeolsik() ? 0 : prefs.koreanD7() ? 2 : 1;
+        LinearLayout choices = Ui.choiceRow(this, new String[]{L.t("두벌식", "Dubeolsik"), L.t("단모음", "Danmoeum"),
+                        L.t("NewSwipe 단모음", "NewSwipe Danmoeum")}, selected, colors.accent, colors.onAccent, colors.text,
+                colors.hint, 0, i -> {
+                    prefs.setKoreanLayout(layouts[i]);
+                    updateKoreanSample(true);
+                });
+        ((LinearLayout.LayoutParams) choices.getLayoutParams()).topMargin = Ui.dp(this, 20);
+        root.addView(choices);
+
+        // 실제 키보드와 같은 자판 뷰(설정 화면의 미리보기를 보기 전용으로)로 그린다: Shift·⌫·?123·지구본·엔터 키와 키 위 힌트까지 같다.
+        koreanSample = KeyboardPreview.display(this, sample, keys);
+        koreanSample.setTab(KeyboardPreview.TAB_KOREAN);
+        koreanSample.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        FrameLayout sampleFrame = new FrameLayout(this);
+        sampleFrame.addView(koreanSample, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        OnboardingKeyboard.clipToKeys(sampleFrame, koreanSample);   // 모서리는 키 곡률에 맞춘다
+        LinearLayout.LayoutParams slp = matchWrap();
+        slp.topMargin = Ui.dp(this, 12);
+        root.addView(sampleFrame, slp);
+
+        koreanNote = text("", 14, colors.hint, false);
+        koreanNote.setLineSpacing(Ui.dp(this, 2), 1f);
+        koreanNote.setMinLines(2);   // 배열마다 설명 길이가 달라도 아래 항목이 출렁이지 않게
+        LinearLayout.LayoutParams nlp = matchWrap();
+        nlp.topMargin = Ui.dp(this, 10);
+        root.addView(koreanNote, nlp);
+        updateKoreanSample(false);
+
+        TextView modesTitle = text(L.t("쌍자음·이중모음 입력", "Double consonants & Y-vowels"), 18, colors.text, true);
+        LinearLayout.LayoutParams mlp = matchWrap();
+        mlp.topMargin = Ui.dp(this, 24);
+        root.addView(modesTitle, mlp);
+        TextView modesNote = text(L.t("여러 개를 함께 고를 수 있습니다.", "You can pick more than one."), 13, colors.hint, false);
+        LinearLayout.LayoutParams mnlp = matchWrap();
+        mnlp.topMargin = Ui.dp(this, 2);
+        root.addView(modesNote, mnlp);
+        root.addView(inputModeGroup(false));
+        root.addView(inputModeGroup(true));
+
+        root.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+
+        ExpressiveButton next = new ExpressiveButton(this, L.t("다음으로", "Next"), colors.accent, colors.onAccent);
+        next.setOnClickListener(v -> {
+            refreshPractices();   // 연습 화면을 고른 입력 방식으로
+            goTo(nextPage(PAGE_KOREAN));
+        });
+        root.addView(next, bottomButton());
+        return wrapScroll(root);
+    }
+
+
+    /** 고른 한글 배열로 자판 미리보기와 설명을 바꾼다. animate면 미리보기가 살짝 흐려졌다가 새 배열로 나타난다. */
+    private void updateKoreanSample(boolean animate) {
+        koreanNote.setText(SettingsActivity.koreanLayoutNote(prefs));
+        if (!animate || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            koreanSample.setDisplay(sample, keys);
+            return;
         }
+        koreanSample.animate().cancel();
+        koreanSample.animate().alpha(0f).setDuration(90).setStartDelay(0).withEndAction(() -> {
+            koreanSample.setDisplay(sample, keys);
+            koreanSample.animate().alpha(1f).setDuration(220).start();
+        }).start();
+    }
+
+    /**
+     * 쌍자음(vowel이 false) 또는 이중모음의 입력 방식 고르기: 이름과 지금 고른 방식의 예시(ㄱ↓ 또는 ㄱㄱ → ㄲ), 그 아래 세 칸짜리
+     * 연결된 버튼 그룹. 여럿을 함께 켤 수 있고, 마지막 하나는 끌 수 없다.
+     */
+    private View inputModeGroup(boolean vowel) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(text(vowel ? L.t("이중모음", "Y-vowels") : L.t("쌍자음", "Double consonants"), 15, colors.text, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView example = text("", 14, colors.accent, true);
+        head.addView(example, wrap());
+        LinearLayout.LayoutParams hlp = matchWrap();
+        hlp.topMargin = Ui.dp(this, 16);
+        box.addView(head, hlp);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setBaselineAligned(false);
+        row.setClipChildren(false);
+        String[] names = SettingsActivity.inputModes();
+        int[] bits = SettingsActivity.INPUT_MODE_BITS;
+        int[] modes = {vowel ? prefs.vowelInputModes() : prefs.consonantInputModes()};
+        ExpressiveChoiceButton[] cells = new ExpressiveChoiceButton[names.length];
+        for (int i = 0; i < names.length; i++) {
+            int bit = bits[i];
+            ExpressiveChoiceButton cell = new ExpressiveChoiceButton(this, names[i], (modes[0] & bit) != 0, i == 0,
+                    i == names.length - 1, colors.accent, colors.onAccent, colors.text, colors.hint);
+            cells[i] = cell;
+            cell.setOnClickListener(v -> {
+                int m = modes[0] ^ bit;
+                if (m == 0) {
+                    android.widget.Toast.makeText(this, L.t("입력 방식을 하나는 골라야 합니다", "Choose at least one input style"),
+                            android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                modes[0] = m;
+                cell.setChosen((m & bit) != 0, true);
+                if (v.isHapticFeedbackEnabled()) {
+                    v.performHapticFeedback(Build.VERSION.SDK_INT >= 30
+                            ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.KEYBOARD_TAP);
+                }
+                if (vowel) prefs.setVowelInputModes(m);
+                else prefs.setConsonantInputModes(m);
+                example.setText(inputModeExample(vowel, m));
+                koreanSample.setDisplay(sample, keys);   // 길게 누르기를 켜고 끄면 키 위 힌트가 바뀐다
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            int gap = NeuUi.on ? 5 : Metro.on ? 2 : com.alternative_studios.newswipe.ui.Nothing.on ? 0 : 1;   // Ui.choiceRow와 같은 칸 사이
+            lp.setMargins(Ui.dp(this, gap), 0, Ui.dp(this, gap), 0);
+            row.addView(cell, lp);
+        }
+        for (int i = 0; i < cells.length; i++) {
+            cells[i].setNeighbors(i > 0 ? cells[i - 1] : null, i + 1 < cells.length ? cells[i + 1] : null);
+        }
+        LinearLayout.LayoutParams rlp = matchWrap();
+        rlp.topMargin = Ui.dp(this, 8);
+        box.addView(row, rlp);
+        example.setText(inputModeExample(vowel, modes[0]));
+        return box;
+    }
+
+    /** 고른 입력 방식의 예시: "ㄱ↓ 또는 ㄱㄱ → ㄲ" (설정 화면의 설명과 같은 표기). */
+    private static String inputModeExample(boolean vowel, int modes) {
+        String from = vowel ? "ㅓ" : "ㄱ", to = vowel ? "ㅕ" : "ㄲ";
+        String[] forms = {from + "↓", from + from, from + "…"};
+        int[] g = gestures(modes);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < g.length; i++) {
+            if (i > 0) b.append(i == g.length - 1 ? L.t(" 또는 ", " or ") : ", ");
+            b.append(forms[g[i]]);
+        }
+        return b.append(" → ").append(to).toString();
     }
 
     // ---------------------------------------------------------------- 4·5. 입력해 보기
 
     private View buildSwipe() {
+        int modes = prefs.consonantInputModes();
+        int[] g = gestures(modes);
         String[] row = {"ㅂ", "ㅈ", "ㄷ", "ㄱ", "ㅅ"};
-        swipePractice = new Practice(L.t("밀어서 된소리 입력", "Swipe for double consonants"),
-                L.t("자음 키를 아래로 밀어 된소리를 입력하세요", "Swipe a consonant key down to type its double consonant"),
+        String[][] titles = {
+                {"밀어서 된소리 입력", "Swipe for double consonants"},
+                {"두 번 눌러 된소리 입력", "Double-tap for double consonants"},
+                {"길게 눌러 된소리 입력", "Long-press for double consonants"}};
+        String title = g.length == 1 ? L.t(titles[g[0]][0], titles[g[0]][1]) : L.t("된소리 입력", "Type double consonants");
+        String when = verbsKo(modes, true, true);
+        swipePractice = new Practice(title,
+                L.t("자음 키를 " + verbsKo(modes, false, true) + " 된소리를 입력하세요",
+                        capitalize(verbsEn(modes, true)) + " a consonant key to type its double consonant"),
                 "빨간색 꼬까옷",
-                L.t("ㅂ을 아래로 밀면 ㅃ, ㄱ을 아래로 밀면 ㄲ", "Swipe ㅂ down for ㅃ, and ㄱ down for ㄲ"),
-                PAGE_VOWEL,
-                new OnboardingArt.Step(row, 0, "ㅃ", false),
-                new OnboardingArt.Step(row, 3, "ㄲ", false));
+                L.t(g.length == 1 ? "ㅂ을 " + when + " ㅃ, ㄱ을 " + when + " ㄲ" : "ㅂ을 " + when + " ㅃ, ㄱ은 ㄲ",
+                        capitalize(verbsEn(modes, true)) + " ㅂ for ㅃ, and ㄱ for ㄲ"),
+                PAGE_SWIPE,
+                new OnboardingArt.Step(row, 0, "ㅃ", g[0]),
+                new OnboardingArt.Step(row, 3, "ㄲ", g[1 % g.length]));
         return swipePractice.view;
     }
 
     private View buildVowel() {
+        int modes = prefs.vowelInputModes();
+        int[] g = gestures(modes);
         vowelPractice = new Practice(L.t("ㅣ계 이중모음 입력", "Type Y-vowels"),
-                L.t("모음 키를 아래로 밀거나 두 번 연속으로 눌러서 ㅣ계 이중모음을 입력하세요", "Swipe a vowel key down or double-tap it to type its Y-vowel"),
+                L.t("모음 키를 " + verbsKo(modes, false, false) + " ㅣ계 이중모음을 입력하세요",
+                        capitalize(verbsEn(modes, false)) + " a vowel key to type its Y-vowel"),
                 "여유 있는 요즘",
-                L.t("ㅓ를 아래로 밀거나 두 번 누르면 ㅕ, ㅜ는 ㅠ, ㅗ는 ㅛ", "Swipe ㅓ down or double-tap it for ㅕ; ㅜ gives ㅠ, ㅗ gives ㅛ"),
-                PAGE_FINISH,
-                new OnboardingArt.Step(new String[]{"ㅎ", "ㅓ", "ㅏ", "ㅣ"}, 1, "ㅕ", false),
-                new OnboardingArt.Step(new String[]{"ㅊ", "ㅍ", "ㅜ", "ㅡ"}, 2, "ㅠ", true),
-                new OnboardingArt.Step(new String[]{"ㅅ", "ㅗ", "ㅐ", "ㅔ"}, 1, "ㅛ", false));
+                L.t("ㅓ를 " + verbsKo(modes, true, false) + " ㅕ, ㅜ는 ㅠ, ㅗ는 ㅛ",
+                        capitalize(verbsEn(modes, false)) + " ㅓ for ㅕ; ㅜ gives ㅠ, ㅗ gives ㅛ"),
+                PAGE_VOWEL,
+                new OnboardingArt.Step(new String[]{"ㅎ", "ㅓ", "ㅏ", "ㅣ"}, 1, "ㅕ", g[0]),
+                new OnboardingArt.Step(new String[]{"ㅊ", "ㅍ", "ㅜ", "ㅡ"}, 2, "ㅠ", g[1 % g.length]),
+                new OnboardingArt.Step(new String[]{"ㅅ", "ㅗ", "ㅐ", "ㅔ"}, 1, "ㅛ", g[2 % g.length]));
         return vowelPractice.view;
+    }
+
+    /** 고른 입력 방식(Prefs.INPUT_* 비트)을 시연 동작으로 (아래로 밀기 → 두 번 누르기 → 길게 누르기 차례). */
+    private static int[] gestures(int modes) {
+        int[] all = {OnboardingArt.GESTURE_SWIPE, OnboardingArt.GESTURE_TAP, OnboardingArt.GESTURE_LONG};
+        List<Integer> g = new ArrayList<>();
+        for (int i = 0; i < all.length; i++) if ((modes & SettingsActivity.INPUT_MODE_BITS[i]) != 0) g.add(all[i]);
+        if (g.isEmpty()) g.add(OnboardingArt.GESTURE_SWIPE);
+        int[] a = new int[g.size()];
+        for (int i = 0; i < a.length; i++) a[i] = g.get(i);
+        return a;
+    }
+
+    /** 고른 동작을 '-거나'로 잇는다: "아래로 밀거나 두 번 눌러" (when이면 "… 두 번 누르면"). */
+    private static String verbsKo(int modes, boolean when, boolean quick) {
+        // 자음 두 번 누르기는 두 번째 누르기가 '쌍자음 인식 시간'(기본 0.3초) 안에 들어와야 한다: 천천히 누르면 ㄱㄱ로 남는다.
+        // 모음 두 번 누르기는 시간 제한이 없다.
+        String tap = quick ? "빠르게 두 번 " : "두 번 ";
+        String[] middle = {"아래로 밀거나", tap + "누르거나", "길게 누르거나"};
+        String[] last = when ? new String[]{"아래로 밀면", tap + "누르면", "길게 누르면"}
+                : new String[]{"아래로 밀어", tap + "눌러", "길게 눌러"};
+        int[] g = gestures(modes);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < g.length; i++) {
+            if (i > 0) b.append(' ');
+            b.append(i == g.length - 1 ? last[g[i]] : middle[g[i]]);
+        }
+        return b.toString();
+    }
+
+    /** 고른 동작을 영어로 잇는다: "swipe down, double-tap or long-press". */
+    private static String verbsEn(int modes, boolean quick) {
+        String[] names = {"swipe down", quick ? "quickly double-tap" : "double-tap", "long-press"};
+        int[] g = gestures(modes);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < g.length; i++) {
+            if (i > 0) b.append(i == g.length - 1 ? " or " : ", ");
+            b.append(names[g[i]]);
+        }
+        return b.toString();
+    }
+
+    private static String capitalize(String s) {
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    /** 쌍자음·이중모음 입력 방식을 한 값으로 (연습 화면을 다시 만들어야 하는지 알아보는 데 쓴다). */
+    private int inputModesKey() {
+        return prefs.consonantInputModes() | prefs.vowelInputModes() << 4;
+    }
+
+    /** 한글 자판 화면에서 입력 방식을 바꿨으면 연습 두 화면을 그 방식으로 다시 만든다. */
+    private void refreshPractices() {
+        int key = inputModesKey();
+        if (key == practiceModes) return;
+        practiceModes = key;
+        // 아직 만들지 않은 화면은 처음 보일 때 지금 입력 방식으로 만든다.
+        if (pageViews[PAGE_SWIPE] != null) replacePage(PAGE_SWIPE, buildSwipe());
+        if (pageViews[PAGE_VOWEL] != null) replacePage(PAGE_VOWEL, buildVowel());
+    }
+
+    private void replacePage(int p, View v) {
+        int at = pages.indexOfChild(pageViews[p]);
+        pages.removeViewAt(at);
+        v.setVisibility(View.GONE);
+        pages.addView(v, at, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        pageViews[p] = v;
     }
 
     /** 따라 입력해 보는 화면: 시연 그림, 따라 칠 글, 입력창. 다 맞게 치면 '다음으로'가 나타난다. */
@@ -516,7 +803,7 @@ public final class OnboardingActivity extends Activity {
         final View done, next, skip;
         boolean ok;
 
-        Practice(String title, String note, String target, String tip, int nextPage, OnboardingArt.Step... steps) {
+        Practice(String title, String note, String target, String tip, int pageId, OnboardingArt.Step... steps) {
             this.target = target;
             LinearLayout root = column();
             root.addView(pageTitle(title));
@@ -595,12 +882,12 @@ public final class OnboardingActivity extends Activity {
             skipView.setBackground(Ui.ripple((colors.hint & 0x00FFFFFF) | 0x33000000, null, Ui.dp(c, 24)));
             skipView.setClickable(true);
             skipView.setFocusable(true);
-            skipView.setOnClickListener(v -> goTo(nextPage));
+            skipView.setOnClickListener(v -> goTo(nextPage(pageId)));
             bottom.addView(skipView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
             skip = skipView;
             ExpressiveButton nextView = new ExpressiveButton(c, L.t("다음으로", "Next"), colors.accent, colors.onAccent);
-            nextView.setOnClickListener(v -> goTo(nextPage));
+            nextView.setOnClickListener(v -> goTo(nextPage(pageId)));
             nextView.setVisibility(View.INVISIBLE);
             bottom.addView(nextView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
@@ -664,7 +951,232 @@ public final class OnboardingActivity extends Activity {
         }
     }
 
-    // ---------------------------------------------------------------- 6. 축하
+    // ---------------------------------------------------------------- 6. 테마
+
+    /**
+     * 키보드 테마를 추천 스타일에서 고른다 (화면 모드·디자인 모드는 고르지 않는다). 맨 앞의 '기본'은 지금 모드의 키보드 모양
+     * 그대로이고 처음에는 이것이 골라져 있다. 추천 스타일을 고르면 그 이름으로 내 테마 보관함에 더해 바로 적용하고, 다른 스타일을
+     * 다시 고르면 더한 항목을 그 스타일로 고친다 (보관함에 고른 것 하나만 남는다). '기본'으로 돌아가면 더한 항목을 지운다.
+     * 목록이 길어 '다음으로'는 스크롤 밖 아래에 둔다.
+     */
+    private View buildTheme() {
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout content = column();
+        content.setPadding(content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingRight(), Ui.dp(this, 16));
+        content.setClipChildren(false);
+        content.setClipToPadding(false);
+        content.addView(pageTitle(L.t("키보드 테마", "Keyboard theme")));
+        content.addView(pageNote(L.t("마음에 드는 스타일을 골라 보세요. 나중에 설정 › 테마에서 바꾸거나 직접 꾸밀 수 있습니다.",
+                "Pick a style you like. You can change it or design your own later in Settings › Theme.")));
+
+        ThemeLibrary lib = new ThemeLibrary(prefs.raw());
+        ThemeLibrary.Entry added = themeEntryId == null ? null : lib.get(themeEntryId);
+        if (added == null) themeEntryId = null;
+        List<CustomTheme.Starter> starters = CustomTheme.starters();
+        themeChoice = 0;
+        if (added != null) {
+            for (int i = 0; i < starters.size(); i++) if (starters.get(i).theme.equals(added.theme)) themeChoice = i + 1;
+        }
+        themeCards.clear();
+        // 기본: 지금 모드(기본·Neumorphism·Metro·Nothing)의 키보드 모양. 내 테마를 적용해도 바뀌지 않게 모드의 색으로 만든다.
+        boolean neu = prefs.neumorphism() && !colors.metro && !colors.nothing;
+        CustomTheme base = KeyboardTheme.preview(colors.dark, colors.keyAccent, colors.keyOnAccent, neu, colors.metro, colors.nothing)
+                .toCustom(prefs.keyRadiusDp(), prefs.keyShadow() ? prefs.keyShadowStrength() : 0);
+        themeCards.add(new ThemeCard(0, L.t("기본", "Default"), base, true));
+        for (int i = 0; i < starters.size(); i++) {
+            CustomTheme.Starter st = starters.get(i);
+            // 추천 스타일의 '기본'은 앞의 '기본' 카드와 겹친다: 여기서는 지금 모드·다크 모드를 따르는 앞의 카드만 둔다.
+            if (st.theme.equals(CustomTheme.DEFAULT)) continue;
+            themeCards.add(new ThemeCard(i + 1, L.t(st.ko, st.en), st.theme, false));
+        }
+        LinearLayout row = null;
+        for (int i = 0; i < themeCards.size(); i++) {
+            if (i % 3 == 0) {   // 세 칸씩
+                row = new LinearLayout(this);
+                row.setClipChildren(false);
+                LinearLayout.LayoutParams rlp = matchWrap();
+                rlp.topMargin = Ui.dp(this, i == 0 ? 20 : 4);
+                rlp.leftMargin = rlp.rightMargin = -Ui.dp(this, 4);   // 카드 안 여백만큼 넓혀 그림의 가장자리를 글자와 맞춘다
+                content.addView(row, rlp);
+            }
+            row.addView(themeCards.get(i).view, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        for (int i = themeCards.size() % 3; i > 0 && i < 3; i++) row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+
+        ScrollView scroll = wrapScroll(content);
+        scroll.setVerticalFadingEdgeEnabled(true);   // 아래에 더 있다는 것을 흐려지는 끝으로 알린다
+        scroll.setFadingEdgeLength(Ui.dp(this, 32));
+        outer.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        ExpressiveButton next = new ExpressiveButton(this, L.t("다음으로", "Next"), colors.accent, colors.onAccent);
+        next.setOnClickListener(v -> goTo(nextPage(PAGE_THEME)));
+        LinearLayout.LayoutParams blp = bottomButton();
+        blp.topMargin = Ui.dp(this, 8);
+        blp.bottomMargin = Ui.dp(this, 32);
+        outer.addView(next, blp);
+        return outer;
+    }
+
+    /** 테마 카드: 작은 키보드 그림과 이름. 고른 카드는 그림 둘레에 강조색 테두리와 ✓, 옅은 강조색 면. */
+    private final class ThemeCard {
+        final int index;
+        final CustomTheme theme;
+        final LinearLayout view;
+        final ThemeArt art;
+        final TextView name;
+
+        ThemeCard(int index, String label, CustomTheme theme, boolean base) {
+            this.index = index;
+            this.theme = theme;
+            Context c = OnboardingActivity.this;
+            view = new LinearLayout(c);
+            view.setOrientation(LinearLayout.VERTICAL);
+            int pad = Ui.dp(c, 4);
+            view.setPadding(pad, pad, pad, Ui.dp(c, 6));
+            art = new ThemeArt(c);
+            if (base) art.setDark(false);   // 기본의 색은 이미 지금 모드의 색이다 (다크 모드 색을 따로 만들지 않는다)
+            view.addView(art, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 68)));
+            name = text(label, 13, colors.text, false);
+            name.setGravity(Gravity.CENTER);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams nlp = matchWrap();
+            nlp.topMargin = Ui.dp(c, 6);
+            view.addView(name, nlp);
+            view.setClickable(true);
+            view.setFocusable(true);
+            view.setContentDescription(label);
+            view.setOnClickListener(v -> chooseTheme(index));
+            Metro.tilt(view);
+            show(index == themeChoice);
+        }
+
+        void show(boolean selected) {
+            art.set(theme, "", selected, colors.accent);   // 그림이 작아 글자는 그리지 않는다 (테마 편집 화면의 추천 스타일과 같다)
+            name.setTextColor(selected ? colors.accent : colors.text);
+            name.setTypeface(selected && !Metro.on ? Ui.bold(OnboardingActivity.this) : android.graphics.Typeface.DEFAULT);
+            float r = Ui.dp(OnboardingActivity.this, 16);
+            view.setBackground(Ui.ripple(Ui.tint(colors.text), selected && !Metro.on ? Ui.round(Ui.tint(colors.accent), r) : null, r));
+            view.setSelected(selected);
+        }
+    }
+
+    /** 테마 카드를 골랐을 때: 0은 기본(내 테마를 끈다), 그 밖에는 추천 스타일을 내 테마로 적용한다. */
+    private void chooseTheme(int index) {
+        if (index == themeChoice) return;
+        ThemeLibrary lib = new ThemeLibrary(prefs.raw());
+        if (index == 0) {
+            if (themeEntryId != null) lib.remove(themeEntryId);   // 쓰고 있던 항목이라 내 테마도 꺼진다
+            themeEntryId = null;
+        } else {
+            CustomTheme.Starter st = CustomTheme.starters().get(index - 1);
+            String name = L.t(st.ko, st.en);
+            ThemeLibrary.Entry e = null;
+            if (themeEntryId != null && lib.update(themeEntryId, name, st.theme)) e = lib.get(themeEntryId);
+            if (e == null) {
+                e = lib.add(name, st.theme);
+                if (e == null) {
+                    MyThemesSection.warnFull(this);
+                    return;
+                }
+                themeEntryId = e.id;
+            }
+            lib.apply(e);
+        }
+        themeChoice = index;
+        View v = null;
+        for (ThemeCard card : themeCards) {
+            card.show(card.index == index);
+            if (card.index == index) v = card.view;
+        }
+        if (v == null) return;
+        if (v.isHapticFeedbackEnabled()) {
+            v.performHapticFeedback(Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.KEYBOARD_TAP);
+        }
+        // 고른 카드가 살짝 통통 튄다.
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            v.setScaleX(0.94f);
+            v.setScaleY(0.94f);
+            v.animate().scaleX(1f).scaleY(1f).setDuration(450).setStartDelay(0).setInterpolator(Spring.BOUNCY).start();
+        }
+    }
+
+    // ---------------------------------------------------------------- 7. 인터넷 연결 권한
+
+    /**
+     * 인터넷 연결 권한 (인터넷 권한이 있는 판에만, 설정 › 정보의 '인터넷 연결 권한'과 같은 값). 인터넷을 쓰는 기능을 보여 주고
+     * 스위치로 켜고 끈다. 처음에는 켜져 있고, 끄면 기능 목록이 흐려진다.
+     */
+    private View buildInternet() {
+        LinearLayout root = column();
+        root.addView(pageTitle(L.t("인터넷 연결", "Internet access")));
+        root.addView(pageNote(L.t("NewSwipe는 아래 기능을 쓸 때만 인터넷에 연결합니다. 입력한 글은 번역이나 이미지 검색을 직접 할 때만 보냅니다.",
+                "NewSwipe connects to the internet only for the features below. What you type is sent only when you use translation or image search yourself.")));
+
+        LinearLayout features = new LinearLayout(this);
+        features.setOrientation(LinearLayout.VERTICAL);
+        features.setBackground(Ui.round(colors.card, Ui.dp(this, 24)));
+        if (NeuUi.on) NeuUi.card(features, Ui.dp(this, 24));
+        features.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 8));
+        features.addView(featureRow(Icons.TRANSLATE, L.t("번역", "Translation"),
+                L.t("키보드에서 바로 번역 (Microsoft Translator·DeepL)", "Translate right in the keyboard (Microsoft Translator, DeepL)")));
+        features.addView(featureRow(Icons.IMAGE_SEARCH, L.t("이미지 검색", "Image search"),
+                L.t("DuckDuckGo에서 이미지를 찾아 붙여 넣기", "Find images on DuckDuckGo and paste them")));
+        features.addView(featureRow(Icons.IMPORT, L.t("내려받기", "Downloads"),
+                L.t("사전·언어 팩, 테마 갤러리 등", "Dictionary and language packs, theme gallery and more")));
+        features.addView(featureRow(Icons.REFRESH, L.t("업데이트", "Updates"),
+                L.t("새 버전과 변경 사항 확인", "Check for new versions and what's changed")));
+        LinearLayout.LayoutParams flp = matchWrap();
+        flp.topMargin = Ui.dp(this, 24);
+        root.addView(features, flp);
+        internetFeatures = features;
+
+        SwitchCard allow = new SwitchCard(L.t("인터넷 연결 허용", "Allow internet access"),
+                L.t("끄면 인터넷을 전혀 쓰지 않습니다", "When off, no internet access is used at all"), prefs.internet(), on -> {
+                    prefs.raw().edit().putBoolean(Prefs.INTERNET, on).apply();
+                    internetFeatures.animate().alpha(on ? 1f : 0.38f).setDuration(150).setStartDelay(0).start();
+                });
+        features.setAlpha(prefs.internet() ? 1f : 0.38f);
+        LinearLayout.LayoutParams alp = matchWrap();
+        alp.topMargin = Ui.dp(this, 12);
+        root.addView(allow.view, alp);
+
+        TextView later = text(L.t("나중에 설정 › 정보 › 인터넷 연결 권한에서 바꿀 수 있습니다.",
+                "You can change this later in Settings › About › Internet access."), 13, colors.hint, false);
+        LinearLayout.LayoutParams llp = matchWrap();
+        llp.topMargin = Ui.dp(this, 12);
+        llp.leftMargin = Ui.dp(this, 4);
+        root.addView(later, llp);
+
+        root.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+
+        ExpressiveButton next = new ExpressiveButton(this, L.t("다음으로", "Next"), colors.accent, colors.onAccent);
+        next.setOnClickListener(v -> goTo(nextPage(PAGE_INTERNET)));
+        root.addView(next, bottomButton());
+        return wrapScroll(root);
+    }
+
+    /** 인터넷을 쓰는 기능 한 줄: 강조색 아이콘, 이름과 설명. */
+    private View featureRow(int icon, String name, String desc) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+        View iconView = iconView(icon, colors.accent, 22);
+        row.addView(iconView, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(text(name, 16, colors.text, true));
+        LinearLayout.LayoutParams dlp = wrap();
+        dlp.topMargin = Ui.dp(this, 1);
+        texts.addView(text(desc, 13, colors.hint, false), dlp);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tlp.leftMargin = Ui.dp(this, 16);
+        row.addView(texts, tlp);
+        return row;
+    }
+
+    // ---------------------------------------------------------------- 8. 축하
 
     private View buildFinish() {
         FrameLayout frame = new FrameLayout(this);
@@ -769,7 +1281,7 @@ public final class OnboardingActivity extends Activity {
      */
     private void goTo(int to) {
         if (to == page) return;
-        View out = pageViews[page], in = pageViews[to];
+        View out = pageViews[page], in = ensurePage(to);
         float dir = to > page ? 1f : -1f;
         float shift = Ui.dp(this, 48) * dir;
         boolean keepKeyboard = practice(to) != null && practice(page) != null;
@@ -804,7 +1316,7 @@ public final class OnboardingActivity extends Activity {
         boolean step = isStep(to);
         dots.animate().cancel();
         dots.animate().alpha(step ? 1f : 0f).setDuration(150).setStartDelay(0).start();
-        if (step) dots.setPosition(to - FIRST_STEP, dots.getAlpha() > 0f && motion);
+        if (step) dots.setPosition(stepIndex(to), dots.getAlpha() > 0f && motion);
         onPageShown(true);
     }
 
@@ -813,13 +1325,17 @@ public final class OnboardingActivity extends Activity {
     }
 
     private void onPageShown(boolean first) {
-        updateSetup(false);
+        if (page == PAGE_SETUP) updateSetup(false);
         switch (page) {
             case PAGE_WELCOME:
                 if (first && !welcomePlayed) animateWelcome();
                 welcomePlayed = true;
                 break;
             case PAGE_SETUP:
+                // 한글 자판 화면에서 배열·입력 방식을 바꾸고 돌아왔으면 다시 그린다.
+                String key = prefs.koreanLayoutId() + "/" + inputModesKey();
+                if (miniKeyboardKey != null && !key.equals(miniKeyboardKey)) miniKeyboard.setDisplay(sample, keys);
+                miniKeyboardKey = key;
                 if (first) miniKeyboard.playIntro();
                 break;
             case PAGE_SWIPE:
@@ -904,23 +1420,7 @@ public final class OnboardingActivity extends Activity {
         b.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), h, Ui.dp(this, 10));
         b.setMinimumHeight(Ui.dp(this, 48));
         b.setBackground(Ui.ripple((colors.accent & 0x00FFFFFF) | 0x33000000, null, Ui.dp(this, 24)));
-        View iconView = new View(this) {
-            private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-            @Override
-            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                int s = Ui.dp(getContext(), 20);
-                setMeasuredDimension(s, s);
-            }
-
-            @Override
-            protected void onDraw(Canvas c) {
-                p.setColor(colors.accent);
-                Icons.draw(c, icon, getWidth() / 2f, getHeight() / 2f, Ui.dp(getContext(), 18), p);
-            }
-        };
-        iconView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        b.addView(iconView);
+        b.addView(iconView(icon, colors.accent, 18), new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
         TextView t = text(label, 15, colors.accent, true);
         LinearLayout.LayoutParams tlp = wrap();
         tlp.leftMargin = Ui.dp(this, 8);
@@ -930,6 +1430,21 @@ public final class OnboardingActivity extends Activity {
         b.setContentDescription(label);
         b.setOnClickListener(l);
         return b;
+    }
+
+    /** 아이콘 하나를 가운데에 그리는 뷰 (크기는 담는 쪽의 LayoutParams로 정한다). */
+    private View iconView(int icon, int color, int sizeDp) {
+        View v = new View(this) {
+            private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            protected void onDraw(Canvas c) {
+                p.setColor(color);
+                Icons.draw(c, icon, getWidth() / 2f, getHeight() / 2f, Ui.dp(getContext(), sizeDp), p);
+            }
+        };
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return v;
     }
 
     private TextView pageTitle(String s) {

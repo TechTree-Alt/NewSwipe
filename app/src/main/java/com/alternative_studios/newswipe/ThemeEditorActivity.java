@@ -80,6 +80,8 @@ public final class ThemeEditorActivity extends Activity {
     private SettingsWidgets.Slider borderSlider, radiusSlider, lineSlider, lineLenSlider, shadowSlider;
     private TextView contrastNote, shadowNote, radiusNote, darkNote;
     private View darkAutoButton;
+    /** 다크 모드의 '라이트 모드와 동일하게' 토글과, 그것을 켜면 감추는 색 설정 묶음. */
+    private View darkSameToggle, colorControls;
     /** 색을 고치는 모드: 다크 모드 색이면 true (처음에는 라이트). 미리보기와 작은 그림도 이 모드의 색으로 그린다. */
     private boolean editDark;
     private View boldToggle, lineRoundToggle;
@@ -441,6 +443,17 @@ public final class ThemeEditorActivity extends Activity {
         darkNote = widgets.note(L.t("기기가 다크 모드일 때 쓰는 색입니다. 따로 고르지 않은 색은 라이트 모드 색에 맞춰 자동으로 정해집니다.",
                 "Colors used when the device is in dark mode. Colors you don't set follow the light mode colors automatically."));
         colorBox.addView(darkNote);
+        // 라이트 모드와 동일하게: 켜면 다크 모드에서도 라이트 모드 색을 쓰고, 아래의 다크 모드 색 설정은 모두 감춘다.
+        darkSameToggle = widgets.toggle(L.t("라이트 모드와 동일하게", "Same as light mode"),
+                L.t("다크 모드에서도 라이트 모드와 같은 색을 씁니다.", "Uses the light mode colors in dark mode too."),
+                theme.darkSame, on -> change(theme.withDarkSame(on)));
+        colorBox.addView(darkSameToggle);
+        // 아래의 색 설정은 한 묶음: 다크 모드에서 '라이트 모드와 동일하게'를 켜면 통째로 감춘다.
+        LinearLayout colorBoxAll = colorBox;
+        colorBox = new LinearLayout(this);
+        colorBox.setOrientation(LinearLayout.VERTICAL);
+        colorControls = colorBox;
+        colorBoxAll.addView(colorControls, SettingsWidgets.matchWrap());
         // 바탕과 강조색(엔터 키)은 어느 영역에도 들지 않고 따로, 나머지는 영역마다 누르면 펼쳐지는 묶음 (면·글자·테두리)
         String[] names = slotNames();
         for (int i : CustomTheme.EDITOR_SHARED) colorBox.addView(colorRow(i, names[i]));
@@ -711,6 +724,14 @@ public final class ThemeEditorActivity extends Activity {
             }
         }
         darkNote.setVisibility(editDark ? View.VISIBLE : View.GONE);
+        darkSameToggle.setVisibility(editDark ? View.VISIBLE : View.GONE);
+        ExpressiveSwitch sameSw = SettingsWidgets.switchOf(darkSameToggle);
+        if (sameSw != null && sameSw.isChecked() != theme.darkSame) sameSw.setCheckedSilently(theme.darkSame);
+        boolean showColors = !(editDark && theme.darkSame);
+        if ((colorControls.getVisibility() == View.VISIBLE) != showColors) {
+            if (colorControls.isLaidOut()) Ui.setVisibleAnimated(colorControls, showColors);
+            else colorControls.setVisibility(showColors ? View.VISIBLE : View.GONE);
+        }
         darkAutoButton.setVisibility(editDark && theme.hasDarkColors() ? View.VISIBLE : View.GONE);
         for (int i = 0; i < CustomTheme.SLOTS; i++) {
             if (colorRows[i] == null) continue;
