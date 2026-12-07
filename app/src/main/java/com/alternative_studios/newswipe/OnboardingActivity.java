@@ -48,11 +48,12 @@ import java.util.List;
 
 /**
  * 앱을 처음 열 때 한 번 보여 주는 첫 시작 가이드.
- * 1. 앱 이름·아이콘과 '시작하기' (또는 '설정 가져오기'로 바로 끝내기) → 2. 키보드 사용 설정·기본 키보드로 선택
+ * 1. 앱 이름·아이콘과 '시작하기' (또는 '설정 가져오기'로 바로 끝내기, 오른쪽 위 지구본으로 앱 언어 고르기) → 2. 키보드 사용 설정·기본 키보드로 선택
  * → 3. 한글 자판 배열과 쌍자음·이중모음 입력 방식 고르기
  * → 4. 자음 키로 된소리 입력해 보기 → 5. 모음 키로 ㅣ계 이중모음 입력해 보기 (4·5는 3에서 고른 입력 방식으로)
  * → 6. 키보드 테마(추천 스타일) 고르기 → 7. 인터넷 연결 권한 (인터넷 권한이 있는 판에만) → 8. 축하.
- * 입력 언어는 고르지 않고 시스템 언어로 정한다 (설정 › 입력 언어에서 바꾼다). 한국어를 쓰지 않으면 3~5(한글 자판·한글 입력 연습)는
+ * 입력 언어는 앱 언어를 따른다: 한국어면 한국어·영어, 영어면 영어만 (첫 화면에서 앱 언어를 고르면 함께 바뀌고,
+ * 그 뒤에는 설정 › 입력 언어에서 바꾼다). 한국어를 쓰지 않으면 3~5(한글 자판·한글 입력 연습)는
  * 건너뛴다. 고르는 화면은 모두 기본값이 골라져 있어
  * '다음으로'만 눌러도 된다. 마치면 설정 화면으로 넘어가고, 다시는 뜨지 않는다.
  */
@@ -72,7 +73,7 @@ public final class OnboardingActivity extends Activity {
     private OnboardingArt.PageDots dots;
 
     // 1번째 화면
-    private View welcomeHero, welcomeTitle, welcomeSub, welcomeButton, welcomeImport;
+    private View welcomeHero, welcomeTitle, welcomeSub, welcomeButton, welcomeImport, welcomeLanguage;
     private boolean welcomePlayed;
 
     // 2번째 화면
@@ -136,11 +137,9 @@ public final class OnboardingActivity extends Activity {
 
         if (savedInstanceState != null) themeEntryId = savedInstanceState.getString("themeEntry");
         if (!prefs.raw().contains(Prefs.INPUT_KO)) {
-            // 입력 언어를 처음 정하는 것이면 시스템 언어로 정해 둔다: 한국어면 한국어·영어, 그 밖에는 영어만
-            // (가이드에서 고르지 않고, 설정 › 입력 언어에서 바꾼다). 한글 화면을 보일지가 이 값을 따르므로 화면을 만들기 전에 정한다.
-            saveLanguages(isKoreanSystem(), true);
-            // 언어가 하나뿐이면 바꿀 언어가 없으니 기능키의 지구본 자리에 이모지 키를 놓는다 (기능키 사용자화에서 되돌릴 수 있다).
-            prefs.applyLanguageKeyDefault();
+            // 입력 언어를 처음 정하는 것이면 앱 언어로 정해 둔다 (첫 화면에서 앱 언어를 고르면 다시 정한다).
+            // 한글 화면을 보일지가 이 값을 따르므로 화면을 만들기 전에 정한다.
+            applyInputLanguages(L.ko());
         }
 
         Ui.edgeToEdge(getWindow(), colors.dark);
@@ -263,6 +262,16 @@ public final class OnboardingActivity extends Activity {
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         root.setPadding(root.getPaddingLeft(), root.getPaddingTop(), root.getPaddingRight(), Ui.dp(this, 12));
 
+        // 오른쪽 위: 앱 언어 (지구본과 지금 언어 이름). 고르면 입력 언어와 가이드의 흐름도 그 언어에 맞춘다.
+        View language = textButton(L.ko() ? "한국어" : "English", Icons.GLOBE, this::pickAppLanguage);
+        language.setContentDescription(L.t("앱 언어: 한국어", "App language: English"));
+        LinearLayout.LayoutParams glp = wrap();
+        glp.gravity = Gravity.END;
+        glp.topMargin = -Ui.dp(this, 8);
+        glp.rightMargin = -Ui.dp(this, 12);   // 화면 가장자리 쪽으로 붙인다 (글자 버튼의 안쪽 여백만큼)
+        root.addView(language, glp);
+        welcomeLanguage = language;
+
         root.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
 
         // 아이콘 바탕색의 물결 모양(Material 3 Expressive 모양)이 천천히 돌고, 그 위에 아이콘의 앞면(잔상, 키, 화살표)만 얹는다.
@@ -322,12 +331,44 @@ public final class OnboardingActivity extends Activity {
         welcomeHero.animate().scaleX(1f).scaleY(1f).alpha(1f).rotation(0f).setDuration(800).setStartDelay(80)
                 .setInterpolator(Spring.BOUNCY).start();
         int i = 0;
+        welcomeLanguage.setAlpha(0f);
+        welcomeLanguage.animate().alpha(1f).setDuration(400).setStartDelay(500).start();
         for (View v : new View[]{welcomeTitle, welcomeSub, welcomeButton, welcomeImport}) {
             v.setAlpha(0f);
             v.setTranslationY(Ui.dp(this, 24));
             v.animate().alpha(1f).translationY(0f).setDuration(600).setStartDelay(260 + 90L * i++)
                     .setInterpolator(Spring.SOFT).start();
         }
+    }
+
+    /**
+     * 앱 언어를 고른다 (한국어·English). 고른 언어가 기기 언어와 같으면 앱 언어는 '시스템'으로 둔다. 입력 언어도 함께 정한다:
+     * 한국어면 한국어·영어 (한글 자판·연습 화면이 나온다), 영어면 영어만. 화면은 새 언어로 다시 만든다
+     * (Android 13 이상은 시스템이 다시 만든다).
+     */
+    private void pickAppLanguage(View anchor) {
+        DropdownMenu.of(anchor, new String[]{"한국어", "English"}, L.ko() ? 0 : 1).show(i -> {
+            boolean ko = i == 0, was = L.ko();
+            L.setLanguage(this, ko == systemKorean() ? "" : ko ? "ko" : "en");
+            applyInputLanguages(ko);
+            dots.setCount(stepCount());
+            if (ko != was && Build.VERSION.SDK_INT < 33) recreate();
+        });
+    }
+
+    /** 기기(시스템) 언어가 한국어인지. 앱 언어와 상관없이 기기 설정을 본다. */
+    private static boolean systemKorean() {
+        android.os.LocaleList system = android.content.res.Resources.getSystem().getConfiguration().getLocales();
+        return !system.isEmpty() && "ko".equals(system.get(0).getLanguage());
+    }
+
+    /**
+     * 입력 언어를 앱 언어에 맞춘다: 한국어면 한국어·영어, 영어면 영어만. 언어가 하나뿐이면 바꿀 언어가 없으니
+     * 기능키의 지구본 자리에 이모지 키를 놓는다 (기능키 사용자화에서 되돌릴 수 있다).
+     */
+    private void applyInputLanguages(boolean korean) {
+        saveLanguages(korean, true);
+        prefs.applyLanguageKeyDefault();
     }
 
     // ---------------------------------------------------------------- 2. 키보드 설정
@@ -419,13 +460,7 @@ public final class OnboardingActivity extends Activity {
         check.setShown(done, animate);
     }
 
-    // ---------------------------------------------------------------- 입력 언어 기본값
-
-    /** 시스템(기기) 언어가 한국어인지. 앱 언어를 따로 한국어로 정해 한국어 화면이 보이고 있어도 한국어로 본다. */
-    private boolean isKoreanSystem() {
-        android.os.LocaleList system = android.content.res.Resources.getSystem().getConfiguration().getLocales();
-        return L.ko() || (!system.isEmpty() && "ko".equals(system.get(0).getLanguage()));
-    }
+    // ---------------------------------------------------------------- 입력 언어
 
     /** 입력 언어를 저장하고, 키보드가 켠 언어로 시작하게 한다 (한국어를 쓰면 한국어로). */
     private void saveLanguages(boolean korean, boolean english) {
