@@ -3101,35 +3101,42 @@ public final class SettingsActivity extends Activity {
                     refreshLayoutPreview();
                 }));
         input.addView(vowel[0].view);
-        input.addView(note(L.t("아래로 밀기는 자음·모음 키를 아래로 밀어(ㄱ→ㄲ, ㅏ→ㅑ), 두 번 연속으로 누르기는 같은 키를 두 번 눌러(ㄱㄱ→ㄲ, ㅏㅏ→ㅑ), "
-                + "길게 누르기는 키를 길게 눌러(ㄱ… → ㄲ) 입력합니다. 여럿을 함께 고를 수 있습니다. "
-                + "길게 누르기를 고르면 그 키들의 길게 눌러 고를 문자 맨 앞에 쌍자음·이중모음이 오고, 원래 문자는 그 뒤로 밀립니다. "
-                + "이때 그 키들의 길게 누르기는 '문자 입력'으로 바뀝니다. "
-                + "이중모음을 아래로 밀어 입력할 때 모음 키를 민 채 손가락을 멈추고 있으면 그 이중모음이 계속 입력됩니다(ㅜ↓ → ㅠㅠㅠ).",
-                "Swipe down: swipe a consonant or vowel key down (ㄱ→ㄲ, ㅏ→ㅑ). Double tap: tap the same key twice (ㄱㄱ→ㄲ, ㅏㅏ→ㅑ). "
-                + "Long press: hold the key (ㄱ… → ㄲ). You can pick more than one. "
-                + "With long press, the double consonant or Y-vowel comes first among the characters to pick on long press, and the original characters move after it. "
-                + "Those keys' long press is then set to 'Pick a character'. "
-                + "Swipe a vowel key down and hold still to keep typing its Y-vowel (ㅜ↓ → ㅠㅠㅠ).")));
+        input.addView(note(L.t("아래로 밀기: 키를 아래로 밀어(ㄱ ↓ → ㄲ) 쌍자음·이중모음을 입력합니다.\n"
+                + "두 번 연속으로 누르기: 키를 두 번 눌러(ㄱㄱ → ㄲ) 쌍자음·이중모음을 입력합니다.\n"
+                + "길게 누르기: 키를 길게 눌러(ㄱ… → ㄲ) 쌍자음·이중모음을 입력합니다.",
+                "Swipe down: swipe a key down (ㄱ ↓ → ㄲ) to type a double consonant or Y-vowel.\n"
+                + "Double tap: tap a key twice (ㄱㄱ → ㄲ) to type a double consonant or Y-vowel.\n"
+                + "Long press: hold a key (ㄱ… → ㄲ) to type a double consonant or Y-vowel.")));
     }
 
-    /** 쌍자음·이중모음 입력 방식을 체크박스로 고르는 대화상자. 하나도 고르지 않으면 확인을 누를 수 없다. */
+    /**
+     * 쌍자음·이중모음 입력 방식을 체크박스로 고르는 대화상자. 다른 대화상자(백업에 담을 기록 등)처럼 체크박스를 직접 쌓는다.
+     * 하나도 고르지 않으면 확인을 누를 수 없다.
+     */
     private void pickInputModes(String title, int current, java.util.function.IntConsumer onPick) {
+        Context dc = AppTheme.dialogContext(this);
+        LinearLayout box = new LinearLayout(dc);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 20);
+        box.setPadding(pad, Ui.dp(this, 4), pad, Ui.dp(this, 8));
         String[] names = inputModes();
-        boolean[] checked = new boolean[names.length];
-        for (int i = 0; i < names.length; i++) checked[i] = (current & INPUT_MODE_BITS[i]) != 0;
+        android.widget.CheckBox[] checks = new android.widget.CheckBox[names.length];
         AppDialog[] dialog = new AppDialog[1];
-        dialog[0] = AppTheme.dialogBuilder(this)
+        for (int i = 0; i < names.length; i++) {
+            checks[i] = exportCheck(dc, box, names[i]);
+            checks[i].setChecked((current & INPUT_MODE_BITS[i]) != 0);
+            checks[i].setOnCheckedChangeListener((btn, on) -> {
+                boolean any = false;
+                for (android.widget.CheckBox c : checks) any |= c.isChecked();
+                if (dialog[0] != null) dialog[0].getButton(AppDialog.BUTTON_POSITIVE).setEnabled(any);
+            });
+        }
+        dialog[0] = AppTheme.accentBuilder(dc)
                 .setTitle(title)
-                .setMultiChoiceItems(names, checked, (d, which, on) -> {
-                    checked[which] = on;
-                    boolean any = false;
-                    for (boolean c : checked) any |= c;
-                    dialog[0].getButton(AppDialog.BUTTON_POSITIVE).setEnabled(any);
-                })
+                .setView(box)
                 .setPositiveButton(L.t("확인", "OK"), (d, w) -> {
                     int modes = 0;
-                    for (int i = 0; i < checked.length; i++) if (checked[i]) modes |= INPUT_MODE_BITS[i];
+                    for (int i = 0; i < checks.length; i++) if (checks[i].isChecked()) modes |= INPUT_MODE_BITS[i];
                     if (modes != 0) onPick.accept(modes);
                 })
                 .setNegativeButton(L.t("취소", "Cancel"), null)

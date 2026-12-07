@@ -438,8 +438,8 @@ final class KeyEditPanel {
     /** 길게 눌러 고를 문자를 한 칸에 하나씩 고치는 대화상자 (띄어쓰기가 있는 문장도 한 항목). */
     private void editPopup() {
         String g = group(), s = slot();
-        LinearLayout box = dialogBox(L.t("길게 눌렀을 때 고를 문자를 한 칸에 하나씩 적어 주세요. 띄어쓰기가 있는 문장도 됩니다. "
-                + "첫 번째 칸이 키 위에 작게 표시되고, 모두 비우면 길게 누르기가 없어집니다.", "Enter one character per box to pick on long press. Phrases with spaces work too. The first box is shown small on the key; clear them all to remove the long press."));
+        LinearLayout box = dialogBox(L.t("길게 눌렀을 때 나오는 문자/기호를 입력해주세요. 단어나 문장을 넣어 단축어처럼 활용할 수도 있습니다.",
+                "Enter the characters or symbols that appear on long press. You can also enter words or sentences to use them like shortcuts."));
         LinearLayout rows = new LinearLayout(a);
         rows.setOrientation(LinearLayout.VERTICAL);
         box.addView(rows);
