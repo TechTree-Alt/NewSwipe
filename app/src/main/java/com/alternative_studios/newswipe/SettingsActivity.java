@@ -3060,7 +3060,7 @@ public final class SettingsActivity extends Activity {
 
     /** 쌍자음·이중모음 입력 방식의 이름 (INPUT_MODE_BITS 차례). */
     private static String[] inputModes() {
-        return new String[]{L.t("아래로 밀기", "Swipe down"), L.t("두 번 연속으로 누르기", "Double tap"), L.t("길게 누르기", "Long press")};
+        return new String[]{L.t("아래로 밀기", "Swipe down"), L.t("두 번 누르기", "Double tap"), L.t("길게 누르기", "Long press")};
     }
 
     private static final int[] INPUT_MODE_BITS = {Prefs.INPUT_SWIPE, Prefs.INPUT_TAP, Prefs.INPUT_LONG};
@@ -3073,7 +3073,7 @@ public final class SettingsActivity extends Activity {
         return String.join(", ", names);
     }
 
-    /** 한글 글자 키의 입력 동작: 쌍자음·이중모음 입력 방식 (아래로 밀기·두 번 연속으로 누르기·길게 누르기, 여럿 고를 수 있다). */
+    /** 한글 글자 키의 입력 동작: 쌍자음·이중모음 입력 방식 (아래로 밀기·두 번 누르기·길게 누르기, 여럿 고를 수 있다). */
     private void addKoreanInput(LinearLayout input) {
         View doubleTapTime = subGroup(
                 slider(L.t("쌍자음 인식 시간", "Double consonant tap window"), Prefs.DOUBLE_TAP_CONSONANT_MS, prefs.doubleTapConsonantMs(),
@@ -3102,7 +3102,7 @@ public final class SettingsActivity extends Activity {
                 }));
         input.addView(vowel[0].view);
         input.addView(note(L.t("아래로 밀기: 키를 아래로 밀어(ㄱ ↓ → ㄲ) 쌍자음·이중모음을 입력합니다.\n"
-                + "두 번 연속으로 누르기: 키를 두 번 눌러(ㄱㄱ → ㄲ) 쌍자음·이중모음을 입력합니다.\n"
+                + "두 번 누르기: 키를 두 번 눌러(ㄱㄱ → ㄲ) 쌍자음·이중모음을 입력합니다.\n"
                 + "길게 누르기: 키를 길게 눌러(ㄱ… → ㄲ) 쌍자음·이중모음을 입력합니다.",
                 "Swipe down: swipe a key down (ㄱ ↓ → ㄲ) to type a double consonant or Y-vowel.\n"
                 + "Double tap: tap a key twice (ㄱㄱ → ㄲ) to type a double consonant or Y-vowel.\n"

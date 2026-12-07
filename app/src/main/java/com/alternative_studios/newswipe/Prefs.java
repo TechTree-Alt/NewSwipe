@@ -1323,7 +1323,7 @@ public final class Prefs {
     public boolean longPressConsonant() { return sp.getBoolean(LONG_PRESS_CONSONANT, false); }
     public boolean longPressVowel() { return sp.getBoolean(LONG_PRESS_VOWEL, false); }
 
-    /** 쌍자음 입력 방식 (INPUT_* 비트): 아래로 밀기·두 번 연속으로 누르기·길게 누르기. 모두 꺼진 값이 남아 있으면 아래로 밀기로 본다. */
+    /** 쌍자음 입력 방식 (INPUT_* 비트): 아래로 밀기·두 번 누르기·길게 누르기. 모두 꺼진 값이 남아 있으면 아래로 밀기로 본다. */
     public int consonantInputModes() { return inputModes(swipeDownConsonant(), doubleTapConsonant(), longPressConsonant()); }
     /** ㅣ계 이중모음(ㅑ·ㅕ·ㅛ·ㅠ·ㅒ·ㅖ) 입력 방식 (INPUT_* 비트). */
     public int vowelInputModes() { return inputModes(swipeDownVowel(), doubleTapVowel(), longPressVowel()); }
