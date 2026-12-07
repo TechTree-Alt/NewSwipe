@@ -24,7 +24,7 @@ import java.lang.reflect.Method;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 첫 시작 가이드의 첫 화면(오른쪽 위 앱 언어)과 고르는 화면들(한글 자판, 테마, 인터넷 연결 권한)과, 고른 입력 방식으로 바뀌는 연습 화면을 그려 PNG로 남긴다.
+ * 첫 시작 가이드의 첫 화면(왼쪽 아래 앱 언어)과 고르는 화면들(한글 자판, 테마, 인터넷 연결 권한)과, 고른 입력 방식으로 바뀌는 연습 화면을 그려 PNG로 남긴다.
  * 인터넷 연결 권한 화면은 인터넷 권한이 있는 판에만 있으므로 온라인 판으로 돌린다.
  * ./gradlew testOnlineDebugUnitTest -Probolectric --tests '*OnboardingScreenshotTest' → app/build/screenshots/onboarding_*.png
  */

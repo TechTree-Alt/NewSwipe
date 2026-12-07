@@ -48,7 +48,7 @@ import java.util.List;
 
 /**
  * 앱을 처음 열 때 한 번 보여 주는 첫 시작 가이드.
- * 1. 앱 이름·아이콘과 '시작하기' (또는 '설정 가져오기'로 바로 끝내기, 오른쪽 위 지구본으로 앱 언어 고르기) → 2. 키보드 사용 설정·기본 키보드로 선택
+ * 1. 앱 이름·아이콘과 '시작하기' (또는 '설정 가져오기'로 바로 끝내기, 왼쪽 아래 지구본으로 앱 언어 고르기) → 2. 키보드 사용 설정·기본 키보드로 선택
  * → 3. 한글 자판 배열과 쌍자음·이중모음 입력 방식 고르기
  * → 4. 자음 키로 된소리 입력해 보기 → 5. 모음 키로 ㅣ계 이중모음 입력해 보기 (4·5는 3에서 고른 입력 방식으로)
  * → 6. 키보드 테마(추천 스타일) 고르기 → 7. 인터넷 연결 권한 (인터넷 권한이 있는 판에만) → 8. 축하.
@@ -262,16 +262,6 @@ public final class OnboardingActivity extends Activity {
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         root.setPadding(root.getPaddingLeft(), root.getPaddingTop(), root.getPaddingRight(), Ui.dp(this, 12));
 
-        // 오른쪽 위: 앱 언어 (지구본과 지금 언어 이름). 고르면 입력 언어와 가이드의 흐름도 그 언어에 맞춘다.
-        View language = textButton(L.ko() ? "한국어" : "English", Icons.GLOBE, this::pickAppLanguage);
-        language.setContentDescription(L.t("앱 언어: 한국어", "App language: English"));
-        LinearLayout.LayoutParams glp = wrap();
-        glp.gravity = Gravity.END;
-        glp.topMargin = -Ui.dp(this, 8);
-        glp.rightMargin = -Ui.dp(this, 12);   // 화면 가장자리 쪽으로 붙인다 (글자 버튼의 안쪽 여백만큼)
-        root.addView(language, glp);
-        welcomeLanguage = language;
-
         root.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
 
         // 아이콘 바탕색의 물결 모양(Material 3 Expressive 모양)이 천천히 돌고, 그 위에 아이콘의 앞면(잔상, 키, 화살표)만 얹는다.
@@ -310,14 +300,22 @@ public final class OnboardingActivity extends Activity {
         root.addView(start, bottomButton());
         welcomeButton = start;
 
-        // 오른쪽 아래: 다른 기기에서 내보낸 설정을 바로 가져온다.
+        // 맨 아래 줄: 왼쪽은 앱 언어 (지구본과 지금 언어 이름. 고르면 입력 언어와 가이드의 흐름도 그 언어에 맞춘다),
+        // 오른쪽은 다른 기기에서 내보낸 설정을 바로 가져오기.
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        View language = textButton(L.ko() ? "한국어" : "English", Icons.GLOBE, this::pickAppLanguage);
+        language.setContentDescription(L.t("앱 언어: 한국어", "App language: English"));
+        bottom.addView(language, wrap());
+        welcomeLanguage = language;
+        bottom.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         View importButton = textButton(L.t("설정 가져오기", "Import settings"), Icons.IMPORT, v -> SettingsImport.pick(this, REQ_IMPORT));
-        LinearLayout.LayoutParams ilp = wrap();
-        ilp.gravity = Gravity.END;
-        ilp.topMargin = Ui.dp(this, 8);
-        ilp.rightMargin = -Ui.dp(this, 12);   // 화면 가장자리 쪽으로 붙인다 (글자 버튼의 안쪽 여백만큼)
-        root.addView(importButton, ilp);
+        bottom.addView(importButton, wrap());
         welcomeImport = importButton;
+        LinearLayout.LayoutParams blp = matchWrap();
+        blp.topMargin = Ui.dp(this, 8);
+        blp.leftMargin = blp.rightMargin = -Ui.dp(this, 12);   // 화면 가장자리 쪽으로 붙인다 (글자 버튼의 안쪽 여백만큼)
+        root.addView(bottom, blp);
         return wrapScroll(root);
     }
 
@@ -331,9 +329,7 @@ public final class OnboardingActivity extends Activity {
         welcomeHero.animate().scaleX(1f).scaleY(1f).alpha(1f).rotation(0f).setDuration(800).setStartDelay(80)
                 .setInterpolator(Spring.BOUNCY).start();
         int i = 0;
-        welcomeLanguage.setAlpha(0f);
-        welcomeLanguage.animate().alpha(1f).setDuration(400).setStartDelay(500).start();
-        for (View v : new View[]{welcomeTitle, welcomeSub, welcomeButton, welcomeImport}) {
+        for (View v : new View[]{welcomeTitle, welcomeSub, welcomeButton, welcomeImport, welcomeLanguage}) {
             v.setAlpha(0f);
             v.setTranslationY(Ui.dp(this, 24));
             v.animate().alpha(1f).translationY(0f).setDuration(600).setStartDelay(260 + 90L * i++)
