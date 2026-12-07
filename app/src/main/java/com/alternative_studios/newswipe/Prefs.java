@@ -1316,7 +1316,7 @@ public final class Prefs {
     public boolean doubleTapVowel() { return sp.getBoolean(DOUBLE_TAP_VOWEL, true); }
     /** 기본은 꺼짐: 쌍자음은 밀어서 입력하므로 '학교→하꾜' 문제가 없다. 켜면 예전 단모음처럼 두 번 탭으로도 입력. */
     public boolean doubleTapConsonant() { return sp.getBoolean(DOUBLE_TAP_CONSONANT, false); }
-    public int doubleTapConsonantMs() { return sp.getInt(DOUBLE_TAP_CONSONANT_MS, 200); }
+    public int doubleTapConsonantMs() { return sp.getInt(DOUBLE_TAP_CONSONANT_MS, 300); }
     public boolean swipeDownConsonant() { return sp.getBoolean(SWIPE_DOWN_CONSONANT, true); }
     public boolean swipeDownVowel() { return sp.getBoolean(SWIPE_DOWN_VOWEL, true); }
 

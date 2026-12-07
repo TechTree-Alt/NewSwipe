@@ -56,7 +56,7 @@ public final class HangulComposer {
     private char lastTapConsonant;
     private long lastTapConsonantTime;
     private boolean doubleTapConsonant;
-    private int doubleTapConsonantMs = 200;
+    private int doubleTapConsonantMs = 300;
 
     public void setDoubleTapVowel(boolean enabled) {
         doubleTapVowel = enabled;

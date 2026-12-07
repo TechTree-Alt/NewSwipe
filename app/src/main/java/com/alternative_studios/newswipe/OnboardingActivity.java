@@ -732,7 +732,7 @@ public final class OnboardingActivity extends Activity {
 
     /** 고른 동작을 '-거나'로 잇는다: "아래로 밀거나 두 번 눌러" (when이면 "… 두 번 누르면"). */
     private static String verbsKo(int modes, boolean when, boolean quick) {
-        // 자음 두 번 누르기는 두 번째 누르기가 '쌍자음 인식 시간'(기본 0.2초) 안에 들어와야 한다: 천천히 누르면 ㄱㄱ로 남는다.
+        // 자음 두 번 누르기는 두 번째 누르기가 '쌍자음 인식 시간'(기본 0.3초) 안에 들어와야 한다: 천천히 누르면 ㄱㄱ로 남는다.
         // 모음 두 번 누르기는 시간 제한이 없다.
         String tap = quick ? "빠르게 두 번 " : "두 번 ";
         String[] middle = {"아래로 밀거나", tap + "누르거나", "길게 누르거나"};
