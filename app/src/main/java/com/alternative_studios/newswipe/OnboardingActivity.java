@@ -32,7 +32,6 @@ import android.widget.TextView;
 
 import com.alternative_studios.newswipe.keyboard.CustomTheme;
 import com.alternative_studios.newswipe.keyboard.Icons;
-import com.alternative_studios.newswipe.keyboard.KeyboardLayout;
 import com.alternative_studios.newswipe.keyboard.KeyboardTheme;
 import com.alternative_studios.newswipe.ui.ExpressiveChoiceButton;
 import com.alternative_studios.newswipe.ui.Metro;
@@ -83,7 +82,7 @@ public final class OnboardingActivity extends Activity {
     private boolean nextShown;
 
     // 3번째 화면: 한글 자판
-    private OnboardingArt.LayoutSample koreanSample;
+    private KeyboardPreview koreanSample;
     private TextView koreanNote;
 
     // 4·5번째 화면: 3번째 화면에서 고른 입력 방식으로 만든다 (바꾸면 다시 만든다: practiceModes)
@@ -535,10 +534,23 @@ public final class OnboardingActivity extends Activity {
         ((LinearLayout.LayoutParams) choices.getLayoutParams()).topMargin = Ui.dp(this, 20);
         root.addView(choices);
 
-        koreanSample = new OnboardingArt.LayoutSample(this, new int[]{keys.background, keys.key, keys.functionKey, keys.text});
+        // 실제 키보드와 같은 자판 뷰(설정 화면의 미리보기를 보기 전용으로)로 그린다: Shift·⌫·?123·지구본·엔터 키와 키 위 힌트까지 같다.
+        koreanSample = KeyboardPreview.display(this, samplePrefs(), keys);
+        koreanSample.setTab(KeyboardPreview.TAB_KOREAN);
+        koreanSample.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        FrameLayout sampleFrame = new FrameLayout(this);
+        sampleFrame.setClipToOutline(true);   // 둥근 모서리로 자른다 (화면의 다른 카드와 같은 곡률)
+        sampleFrame.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Ui.dp(OnboardingActivity.this, 20));
+            }
+        });
+        sampleFrame.addView(koreanSample, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams slp = matchWrap();
         slp.topMargin = Ui.dp(this, 12);
-        root.addView(koreanSample, slp);
+        root.addView(sampleFrame, slp);
 
         koreanNote = text("", 14, colors.hint, false);
         koreanNote.setLineSpacing(Ui.dp(this, 2), 1f);
@@ -570,40 +582,26 @@ public final class OnboardingActivity extends Activity {
         return wrapScroll(root);
     }
 
-    /** 고른 한글 배열로 자판 견본과 설명을 바꾼다. 견본의 줄은 실제 자판의 글자 줄에 Shift·⌫와 맨 아래 줄을 더한 것이다. */
+    /** 자판 미리보기가 그릴 설정: 지금 설정 그대로이되, 자판만 보이게 도구 막대 줄은 뺀다. */
+    private Prefs samplePrefs() {
+        java.util.Map<String, Object> m = new java.util.HashMap<>(prefs.raw().getAll());
+        m.put(Prefs.TOOLBAR, false);
+        m.put(Prefs.SUGGEST_WORDS, false);
+        return Prefs.detached(m);
+    }
+
+    /** 고른 한글 배열로 자판 미리보기와 설명을 바꾼다. animate면 미리보기가 살짝 흐려졌다가 새 배열로 나타난다. */
     private void updateKoreanSample(boolean animate) {
-        String[][] letters = KeyboardLayout.koreanLetterRows(prefs);
-        float[] offsets = KeyboardLayout.koreanRowOffsets(prefs);
-        int columns = KeyboardLayout.koreanColumns(prefs);
-        String[][] labels = new String[4][];
-        float[][] units = new float[4][];
-        for (int r = 0; r < 3; r++) {
-            List<String> l = new ArrayList<>();
-            List<Float> u = new ArrayList<>();
-            float lead = offsets != null && r < offsets.length ? offsets[r] : 0f;
-            boolean last = r == 2;   // 셋째 줄: 앞자리는 Shift, 남는 뒷자리는 ⌫
-            if (lead > 0f) {
-                l.add(last ? "⇧" : null);
-                u.add(lead);
-            }
-            float used = lead;
-            for (String k : letters[r]) {
-                l.add(k.isEmpty() ? "⇧" : k);   // 8열 단모음의 셋째 줄 첫 칸은 Shift 자리
-                u.add(1f);
-                used += 1f;
-            }
-            if (columns - used > 0.01f) {
-                l.add(last ? "⌫" : null);
-                u.add(columns - used);
-            }
-            labels[r] = l.toArray(new String[0]);
-            units[r] = new float[u.size()];
-            for (int i = 0; i < units[r].length; i++) units[r][i] = u.get(i);
-        }
-        labels[3] = new String[]{"!#1", ",", "", ".", "↵"};
-        units[3] = new float[]{1.5f, 1f, columns - 5f, 1f, 1.5f};
-        koreanSample.set(labels, units, columns, animate);
         koreanNote.setText(SettingsActivity.koreanLayoutNote(prefs));
+        if (!animate || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            koreanSample.setDisplay(samplePrefs(), keys);
+            return;
+        }
+        koreanSample.animate().cancel();
+        koreanSample.animate().alpha(0f).setDuration(90).setStartDelay(0).withEndAction(() -> {
+            koreanSample.setDisplay(samplePrefs(), keys);
+            koreanSample.animate().alpha(1f).setDuration(220).start();
+        }).start();
     }
 
     /**
@@ -651,6 +649,7 @@ public final class OnboardingActivity extends Activity {
                 if (vowel) prefs.setVowelInputModes(m);
                 else prefs.setConsonantInputModes(m);
                 example.setText(inputModeExample(vowel, m));
+                koreanSample.setDisplay(samplePrefs(), keys);   // 길게 누르기를 켜고 끄면 키 위 힌트가 바뀐다
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
             int gap = NeuUi.on ? 5 : Metro.on ? 2 : com.alternative_studios.newswipe.ui.Nothing.on ? 0 : 1;   // Ui.choiceRow와 같은 칸 사이
@@ -691,13 +690,13 @@ public final class OnboardingActivity extends Activity {
                 {"두 번 눌러 된소리 입력", "Double-tap for double consonants"},
                 {"길게 눌러 된소리 입력", "Long-press for double consonants"}};
         String title = g.length == 1 ? L.t(titles[g[0]][0], titles[g[0]][1]) : L.t("된소리 입력", "Type double consonants");
-        String when = verbsKo(modes, true);
+        String when = verbsKo(modes, true, true);
         swipePractice = new Practice(title,
-                L.t("자음 키를 " + verbsKo(modes, false) + " 된소리를 입력하세요",
-                        capitalize(verbsEn(modes)) + " a consonant key to type its double consonant"),
+                L.t("자음 키를 " + verbsKo(modes, false, true) + " 된소리를 입력하세요",
+                        capitalize(verbsEn(modes, true)) + " a consonant key to type its double consonant"),
                 "빨간색 꼬까옷",
                 L.t(g.length == 1 ? "ㅂ을 " + when + " ㅃ, ㄱ을 " + when + " ㄲ" : "ㅂ을 " + when + " ㅃ, ㄱ은 ㄲ",
-                        capitalize(verbsEn(modes)) + " ㅂ for ㅃ, and ㄱ for ㄲ"),
+                        capitalize(verbsEn(modes, true)) + " ㅂ for ㅃ, and ㄱ for ㄲ"),
                 PAGE_SWIPE,
                 new OnboardingArt.Step(row, 0, "ㅃ", g[0]),
                 new OnboardingArt.Step(row, 3, "ㄲ", g[1 % g.length]));
@@ -708,11 +707,11 @@ public final class OnboardingActivity extends Activity {
         int modes = prefs.vowelInputModes();
         int[] g = gestures(modes);
         vowelPractice = new Practice(L.t("ㅣ계 이중모음 입력", "Type Y-vowels"),
-                L.t("모음 키를 " + verbsKo(modes, false) + " ㅣ계 이중모음을 입력하세요",
-                        capitalize(verbsEn(modes)) + " a vowel key to type its Y-vowel"),
+                L.t("모음 키를 " + verbsKo(modes, false, false) + " ㅣ계 이중모음을 입력하세요",
+                        capitalize(verbsEn(modes, false)) + " a vowel key to type its Y-vowel"),
                 "여유 있는 요즘",
-                L.t("ㅓ를 " + verbsKo(modes, true) + " ㅕ, ㅜ는 ㅠ, ㅗ는 ㅛ",
-                        capitalize(verbsEn(modes)) + " ㅓ for ㅕ; ㅜ gives ㅠ, ㅗ gives ㅛ"),
+                L.t("ㅓ를 " + verbsKo(modes, true, false) + " ㅕ, ㅜ는 ㅠ, ㅗ는 ㅛ",
+                        capitalize(verbsEn(modes, false)) + " ㅓ for ㅕ; ㅜ gives ㅠ, ㅗ gives ㅛ"),
                 PAGE_VOWEL,
                 new OnboardingArt.Step(new String[]{"ㅎ", "ㅓ", "ㅏ", "ㅣ"}, 1, "ㅕ", g[0]),
                 new OnboardingArt.Step(new String[]{"ㅊ", "ㅍ", "ㅜ", "ㅡ"}, 2, "ㅠ", g[1 % g.length]),
@@ -732,10 +731,13 @@ public final class OnboardingActivity extends Activity {
     }
 
     /** 고른 동작을 '-거나'로 잇는다: "아래로 밀거나 두 번 눌러" (when이면 "… 두 번 누르면"). */
-    private static String verbsKo(int modes, boolean when) {
-        String[] middle = {"아래로 밀거나", "두 번 누르거나", "길게 누르거나"};
-        String[] last = when ? new String[]{"아래로 밀면", "두 번 누르면", "길게 누르면"}
-                : new String[]{"아래로 밀어", "두 번 눌러", "길게 눌러"};
+    private static String verbsKo(int modes, boolean when, boolean quick) {
+        // 자음 두 번 누르기는 두 번째 누르기가 '쌍자음 인식 시간'(기본 0.2초) 안에 들어와야 한다: 천천히 누르면 ㄱㄱ로 남는다.
+        // 모음 두 번 누르기는 시간 제한이 없다.
+        String tap = quick ? "빠르게 두 번 " : "두 번 ";
+        String[] middle = {"아래로 밀거나", tap + "누르거나", "길게 누르거나"};
+        String[] last = when ? new String[]{"아래로 밀면", tap + "누르면", "길게 누르면"}
+                : new String[]{"아래로 밀어", tap + "눌러", "길게 눌러"};
         int[] g = gestures(modes);
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < g.length; i++) {
@@ -746,8 +748,8 @@ public final class OnboardingActivity extends Activity {
     }
 
     /** 고른 동작을 영어로 잇는다: "swipe down, double-tap or long-press". */
-    private static String verbsEn(int modes) {
-        String[] names = {"swipe down", "double-tap", "long-press"};
+    private static String verbsEn(int modes, boolean quick) {
+        String[] names = {"swipe down", quick ? "quickly double-tap" : "double-tap", "long-press"};
         int[] g = gestures(modes);
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < g.length; i++) {
@@ -1317,9 +1319,6 @@ public final class OnboardingActivity extends Activity {
                 break;
             case PAGE_SETUP:
                 if (first) miniKeyboard.playIntro();
-                break;
-            case PAGE_KOREAN:
-                if (first) updateKoreanSample(true);   // 자판 견본의 키들이 물결처럼 튀어나온다
                 break;
             case PAGE_SWIPE:
             case PAGE_VOWEL:

@@ -1070,7 +1070,7 @@ final class KeyboardPreview extends FrameLayout {
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         if (!shown && !board) {
             column.addView(placeholder(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 30)));
-        } else if (!bottom) {
+        } else if (shown && !bottom) {
             column.addView(bar, blp);
         }
         if (numberGap) column.addView(numberPlaceholder(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 30)));
