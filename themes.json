@@ -3,6 +3,13 @@
  "version": 1,
  "themes": [
   {
+   "id": "202",
+   "github": "TechTree-Alt",
+   "url": "https://github.com/TechTree-Alt/NewSwipe/issues/202",
+   "name": "민트초코",
+   "code": "NewSwipe-Theme:eNp9k72O00AUhXs_hV_A0fxnppiCF6DhAaKJfUOs9Y7D2NlAR0QKtNUWi9hFG4kKiYqCCEUCxPtsJu-A482PnRDac67ud-bMjIVJMUlHEBVD4yCJyiFcQogDay5Br779Wl8v_eK9_30bmHE5zJ1-lpXgrCnTKwgSKGKXjso0t7vZ-7dhPf-w-vLHz-_C9f2dfzf1n6d-vgwff0zXH776-Sx8DpMXG6z_eONnD-Hq-ubx52L1feFnS__pthPEDkwJiSaIiAiTCHUDMxr1rsAVGxjtoA4K6qy9uNd_qSMmOaeU7bULeKMjhSWReK8NbCUxSbtY7bUSXpc6wlhhrtRBNnEMdmMQQRWp6HtW7hJwvTjPqi6iLmVKkkMSO77UESEUcSYOiDzP-sadsgd2i6ecYU7kEX1rCkaEELzJ2DonZ3kCnVmaGHdRV4WZRAIh3HbqwjCRSsnGcWtr0xumimPWiFE72_YkFRKLtrVrUDJBFFJHMVotYswlU92jqHWXZ7C7Rs_l3QarrqdLOP1XsF10hrBEFJ2g_7eh3fPxyCDNMl26MRy_mVf6gHEmSceFxmSvVP8vySe6EaWfZ4kemKyA5tAIGmuy1EK1V7aFDKzmvK25fGyTp1h_AZwObwA"
+  },
+  {
    "id": "185",
    "github": "TechTree-Alt",
    "url": "https://github.com/TechTree-Alt/NewSwipe/issues/185",
@@ -10,5 +17,5 @@
    "code": "NewSwipe-Theme:eNpdkDtOwzAYx3efIhdw5Lh1Uw8eOElk4q80Ik2C4zSwIQRS1S6VYCwIpEqsPDJU4kZ1egdShhhY_4_f98igLuukAFxOpQaFzRRm4AUokzMQ9nlxWO7sy8Y73GztZ2PvN0hWZpprcZIa0Jk0yRyQgjLWSWGSPBPt01370ezf1u1j49nlev_VtK_XdvngOdjRvX13zK5jVwu72voo1iANKEEJHeGAYsKQLIpoDro80gc-8Qn62TGKo9MzgQMWjAbDca-dw5XAjI4DxnttkglMx5xTznrNwKXp2jQkAafDXpZxDFlnUM4JodSNyrUCHcV52t2OQxbSEXOwSZKmwugK_ucvhENoqZKqFG7V7uMqr8Wve_JU_cV0kQJEiL4Bbwepow"
   }
  ],
- "updated": "2026-12-05T07:41:58Z"
+ "updated": "2026-12-07T02:15:54Z"
 }
