@@ -882,16 +882,8 @@ final class KeyboardPreview extends FrameLayout {
         keys.setTheme(theme);
         keys.configure(prefs.longPressMs(), prefs.swipeThresholdDp(), false,
                 prefs.keyTextSize());
-        keys.setKeyShadow(prefs.keyShadow(), prefs.keyShadowStrength());
-        keys.setKeyRadius(Ui.dp(c, prefs.keyRadiusDp()));
-        keys.setGridColors(prefs.gridColors());
-        keys.setPopupHints(!prefs.popupHintHidden(), prefs.popupHintPosition());
-        keys.setPopupHintStyle(prefs.popupHintKeyColor(), prefs.popupHintLarge());
-        keys.setDubeolsikHint(prefs.dubeolsikHintShown());
-        keys.setDubeolsikHintStyle(prefs.dubeolsikHintKeyColor(), prefs.dubeolsikHintLarge());
-        keys.setNumberHintHidden(prefs.numberHintHidden());
+        keys.applyLook(prefs);
         keys.setRepeatChars(prefs.repeatChars());
-        keys.setKeyGaps(Ui.dp(c, prefs.keyGapXDp()), Ui.dp(c, prefs.keyGapYDp()));
         int padT = Ui.dp(c, prefs.padTopDp()), padB = Ui.dp(c, prefs.padBottomDp());
         // 키보드와 같다: 도구 막대를 자판 아래에 두면 자판의 아래쪽 여백은 도구 막대 밑으로 옮긴다 (전체 높이는 그대로).
         int lift = barLifted() ? padB : 0;
@@ -1249,7 +1241,6 @@ final class KeyboardPreview extends FrameLayout {
     }
 
     // ---------------------------------------------------------------- 끌어서 크기 바꾸기
-
 
     /** 키보드 전체(도구 막대·자판)를 감싼 테두리 자리 (키보드 전체를 골랐을 때 그리는 윤곽선). */
     boolean boardBounds(RectF out) {

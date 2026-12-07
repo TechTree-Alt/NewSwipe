@@ -31,7 +31,6 @@ final class ProgressBox {
     private volatile boolean cancelled;
     private boolean finished;
     private Transfer download;
-    private Runnable onCancel;
     private String label = "";
 
     ProgressBox(Activity activity, String title, String text) {
@@ -74,11 +73,6 @@ final class ProgressBox {
         void cancel();
     }
 
-    /** 사용자가 창을 닫아 취소하면 할 일 (UI 스레드에서). */
-    void onCancel(Runnable r) {
-        onCancel = r;
-    }
-
     /** 사용자가 취소했는지 (창을 닫았는지). 백그라운드 스레드에서도 읽는다. */
     boolean cancelled() {
         return cancelled;
@@ -94,7 +88,6 @@ final class ProgressBox {
         Transfer d = download;
         if (d != null) d.cancel();
         ui.removeCallbacksAndMessages(null);
-        if (onCancel != null) onCancel.run();
     }
 
     /** 상태 글을 바꾼다 (아무 스레드에서나). */

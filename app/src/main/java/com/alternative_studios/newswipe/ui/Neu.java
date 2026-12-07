@@ -90,7 +90,6 @@ public final class Neu {
             end = blend(base, t.lift, t.tune(KeyboardTheme.T_FN_END_TINT));
             endAt = t.tune(KeyboardTheme.T_FN_END);
         }
-        float density = android.content.res.Resources.getSystem().getDisplayMetrics().density;
         if (isLong(r.width(), r.height())) {
             fill.setColor(end);
             c.drawRoundRect(r, radius, radius, fill);
@@ -561,10 +560,6 @@ public final class Neu {
     }
 
     public static int blend(int a, int b, float t) {
-        return blendRaw(a, b, t);
-    }
-
-    private static int blendRaw(int a, int b, float t) {
         int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
         int br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
         return 0xFF000000 | ((int) (ar + (br - ar) * t) << 16) | ((int) (ag + (bg - ag) * t) << 8)

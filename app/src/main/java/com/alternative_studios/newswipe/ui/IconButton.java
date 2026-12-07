@@ -36,12 +36,6 @@ public final class IconButton extends View {
     /**
      * 배경을 칩으로 바꾼다: 버튼 영역에서 좌우 insetH, 위아래 insetV만큼 들어간 둥근 바탕(fill)이고, 누르면 pressed 색으로
      * 물결이 퍼진다. 터치 영역은 버튼 전체 그대로다.
-     */
-    public void setChip(int fill, int pressed, int insetH, int insetV, float radius) {
-        setChip(fill, pressed, insetH, insetV, radius, Metro.on, Nothing.on);
-    }
-
-    /**
      * metro·nothing: 칩을 그릴 디자인 모드. 보통은 앱의 모드(Metro.on·Nothing.on)이고, 도구 막대 버튼은 키보드 테마의 모드를 따른다
      * (테마 편집 화면의 미리보기처럼 앱과 다른 모드의 키보드를 그릴 때도 키와 같은 모양이 되게).
      */

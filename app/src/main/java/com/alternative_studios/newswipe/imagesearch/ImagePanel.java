@@ -80,7 +80,7 @@ public final class ImagePanel extends FrameLayout {
             }, "NewSwipe-images"));
     private final LruCache<String, Bitmap> cache;
     /** 캐시에서 밀려났지만 아직 칸에 보이고 있는 미리보기. 그 칸이 다른 그림으로 바뀌면 놓는다. 화면 스레드에서만. */
-    private final java.util.Set<Bitmap> orphans = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    private final java.util.Set<Bitmap> orphans = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private final android.widget.LinearLayout pick;
     private final TextView pickText;
     private final ProgressBar pickBar;

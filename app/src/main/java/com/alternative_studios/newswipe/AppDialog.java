@@ -415,6 +415,8 @@ public final class AppDialog extends Dialog {
         private final Path check = new Path();
         private final android.graphics.RectF tmp = new android.graphics.RectF();
         private Nothing.Check nothingMark;
+        private static final int[] CHECKED_STATE = {android.R.attr.state_checked, android.R.attr.state_enabled};
+        private static final int[] ENABLED_STATE = {android.R.attr.state_enabled};
         boolean checked;
 
         Mark(Context c, boolean metroLook) {
@@ -449,8 +451,7 @@ public final class AppDialog extends Dialog {
             if (Nothing.on) {   // Nothing: 1.5dp 테두리 상자, 고르면 제목색으로 채운 상자에 바탕색 체크
                 if (nothingMark == null) nothingMark = new Nothing.Check(getContext(), false);
                 nothingMark.setBounds(0, 0, Math.round(w), Math.round(h));
-                nothingMark.setState(checked ? new int[]{android.R.attr.state_checked, android.R.attr.state_enabled}
-                        : new int[]{android.R.attr.state_enabled});
+                nothingMark.setState(checked ? CHECKED_STATE : ENABLED_STATE);
                 nothingMark.draw(c);
                 return;
             }

@@ -89,10 +89,10 @@ public final class ExpressiveButton extends TextView {
         rect.set(sx, sy, sx + w, sy + h);
         float r = h / 2f;
         if (press > 0.5f) {
-            com.alternative_studios.newswipe.ui.NeuUi.drawInset(getContext(), canvas, rect, r,
+            NeuUi.drawInset(getContext(), canvas, rect, r,
                     Neu.blend(fill, 0xFF000000, 0.08f), paint);
         } else {
-            com.alternative_studios.newswipe.ui.NeuUi.drawRaised(getContext(), canvas, rect, r, com.alternative_studios.newswipe.ui.NeuUi.SMALL);
+            NeuUi.drawRaised(getContext(), canvas, rect, r, NeuUi.SMALL);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(fill);
             canvas.drawRoundRect(rect, r, r, paint);
@@ -135,7 +135,7 @@ public final class ExpressiveButton extends TextView {
             super.onDraw(canvas);
             return;
         }
-        if (com.alternative_studios.newswipe.ui.NeuUi.on) {
+        if (NeuUi.on) {
             drawNeu(canvas);
             return;
         }

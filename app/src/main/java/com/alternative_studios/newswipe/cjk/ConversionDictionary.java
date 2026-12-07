@@ -197,7 +197,7 @@ public final class ConversionDictionary {
 
     /** 정렬된 키와 값으로 사전 파일을 만든다 (단위 테스트에서 쓴다). 키는 서로 달라야 한다. */
     static byte[] build(java.util.Map<String, List<Entry>> data) {
-        java.util.List<byte[]> ks = new java.util.ArrayList<>();
+        List<byte[]> ks = new java.util.ArrayList<>();
         for (String k : data.keySet()) ks.add(utf8(k));
         ks.sort((x, y) -> {
             int n = Math.min(x.length, y.length);
@@ -212,7 +212,7 @@ public final class ConversionDictionary {
         for (int i = 0; i < ks.size(); i++) {
             byte[] k = ks.get(i);
             kb.write(k, 0, k.length);
-            java.util.List<Entry> es = new java.util.ArrayList<>(data.get(new String(k, StandardCharsets.UTF_8)));
+            List<Entry> es = new java.util.ArrayList<>(data.get(new String(k, StandardCharsets.UTF_8)));
             es.sort((a, b) -> a.cost - b.cost);
             for (Entry e : es) {
                 byte[] t = utf8(e.text);

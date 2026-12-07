@@ -419,7 +419,6 @@ public final class KeyboardLayout {
         return splitRow(consonants, vowels, 1f, prefs);
     }
 
-
     /**
      * 쿼티 모양 자판(두벌식, 영어)의 자·모음 균형 배열 r번째 줄 (세로 모드만: 분리 키보드는 {@link #splitNormal}로 나눈다).
      * 기호 자판처럼 일반 자판의 줄을 그대로 만들어 가운데에서 자르고, 각 쪽을 묶음 폭만큼 줄이거나 늘린다.
@@ -767,11 +766,11 @@ public final class KeyboardLayout {
      * 길게 누르기 문자 편집 화면의 기호 탭에 놓을 키들: 지금 설정의 기호 자판 1쪽·2쪽을 그대로 줄 단위로 돌려준다
      * (숫자 줄과 맨 아래 줄은 빼고, 글자 키가 아닌 칸은 {@code null}로 폭만 남긴다). 각 칸은 {이름, 폭} 쌍이다.
      */
-    public static java.util.List<java.util.List<Object[]>> editableSymbolRows(boolean page2, Prefs prefs) {
+    public static List<List<Object[]>> editableSymbolRows(boolean page2, Prefs prefs) {
         KeyboardLayout l = page2 ? symbols2(true, prefs) : symbols(true, prefs);
-        java.util.List<java.util.List<Object[]>> out = new ArrayList<>();
+        List<List<Object[]>> out = new ArrayList<>();
         for (int r = 1; r < l.rows.length - 1; r++) {
-            java.util.List<Object[]> line = new ArrayList<>();
+            List<Object[]> line = new ArrayList<>();
             for (Key k : l.rows[r].keys) {
                 if (k.type == Key.GAP) continue;
                 boolean editable = k.type == Key.CHAR && !k.grayStyle && !isDigit(k.label);

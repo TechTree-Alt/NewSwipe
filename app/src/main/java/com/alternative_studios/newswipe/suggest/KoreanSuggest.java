@@ -248,7 +248,7 @@ final class KoreanSuggest {
      * 앞 단어의 끝 글자로 모은 분포). out[k] = 조사 종류 k의 확률 합, 모은 것이 없으면 모두 0. 종류는 {@link #particleClass}.
      */
     void particleClassesAfter(Context cx, double[] out) {
-        java.util.Arrays.fill(out, 0);
+        Arrays.fill(out, 0);
         if (cx.group >= 0) {
             for (int i = next.from(cx.group); i < next.to(cx.group); i++) addClass(out, next.word(i), next.prob(i));
         }
@@ -289,7 +289,7 @@ final class KoreanSuggest {
     }
 
     /** 추천란에만 보일, 끝 글자의 어미를 잘못 친 말의 바른 꼴 ({@link KoreanCorrect#endingCandidates}). */
-    java.util.List<String> endingCandidates(String word, int max) {
+    List<String> endingCandidates(String word, int max) {
         return corrector.endingCandidates(word, max);
     }
 

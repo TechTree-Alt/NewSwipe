@@ -61,7 +61,7 @@ final class MapPrefs implements SharedPreferences {
 
     private final class MapEditor implements Editor {
         private final Map<String, Object> puts = new HashMap<>();
-        private final java.util.Set<String> removes = new java.util.HashSet<>();
+        private final Set<String> removes = new java.util.HashSet<>();
         private boolean clear;
 
         @Override public Editor putString(String key, String value) { return put(key, value); }

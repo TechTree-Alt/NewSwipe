@@ -918,6 +918,25 @@ public final class KeyboardView extends View {
         return null;
     }
 
+    /** 설정의 글자 키 힌트(길게 누르기 힌트, 두벌식 자모 힌트, 숫자 힌트)를 따른다. */
+    public void applyHints(com.alternative_studios.newswipe.Prefs prefs) {
+        setPopupHints(!prefs.popupHintHidden(), prefs.popupHintPosition());
+        setPopupHintStyle(prefs.popupHintKeyColor(), prefs.popupHintLarge());
+        setDubeolsikHint(prefs.dubeolsikHintShown());
+        setDubeolsikHintStyle(prefs.dubeolsikHintKeyColor(), prefs.dubeolsikHintLarge());
+        setNumberHintHidden(prefs.numberHintHidden());
+    }
+
+    /** 설정의 키 모양(그림자, 모서리, 격자 색, 키 간격)과 글자 키 힌트를 따른다 (설정 화면의 키보드 미리보기). */
+    public void applyLook(com.alternative_studios.newswipe.Prefs prefs) {
+        Context c = getContext();
+        setKeyShadow(prefs.keyShadow(), prefs.keyShadowStrength());
+        setKeyRadius(com.alternative_studios.newswipe.ui.Ui.dp(c, prefs.keyRadiusDp()));
+        setGridColors(prefs.gridColors());
+        applyHints(prefs);
+        setKeyGaps(com.alternative_studios.newswipe.ui.Ui.dp(c, prefs.keyGapXDp()), com.alternative_studios.newswipe.ui.Ui.dp(c, prefs.keyGapYDp()));
+    }
+
     /** 색 정렬: Shift·⌫는 글자 키 색, 스페이스바는 기능키 색, Shift 고정은 강조색 없이. */
     private boolean gridColors;
 
@@ -1279,7 +1298,7 @@ public final class KeyboardView extends View {
     private static final class Notch {
         final Key key;
         final RectF face = new RectF();
-        final java.util.ArrayList<Key> holes = new java.util.ArrayList<>(1);
+        final ArrayList<Key> holes = new ArrayList<>(1);
         /** 기본 모드 그림자 모양: 뷰 좌표, 좌우를 조금 줄이고 그림자 거리만큼 내린 (네모 - 원). */
         Path flatShadow;
         /** 내 테마의 테두리 모양과 그때의 두께 (px). */
@@ -1297,8 +1316,8 @@ public final class KeyboardView extends View {
     }
 
     private boolean joyGeomDirty = true;
-    private final java.util.ArrayList<Key> joys = new java.util.ArrayList<>();
-    private final java.util.ArrayList<Notch> notchList = new java.util.ArrayList<>();
+    private final ArrayList<Key> joys = new ArrayList<>();
+    private final ArrayList<Notch> notchList = new ArrayList<>();
     private final java.util.IdentityHashMap<Key, Notch> notches = new java.util.IdentityHashMap<>();
 
     /** 바뀐 것이 있으면 조이스틱 자리·오려 낼 모양·파인 키를 다시 센다 (그리기 전에 부른다). */
@@ -1666,7 +1685,7 @@ public final class KeyboardView extends View {
             if (pressed) {
                 // 눌린 키는 안으로 들어가 테두리 안쪽에 그림자가 진다. 글자도 함께 살짝 내려간다.
                 Neu.drawInset(c, r, radius, neuOffset(), neuBlur(),
-                        accent ? blend(theme.accent, theme.text, 0.12f) : theme.keyPressed, Neu.pressedLight(theme, bg),
+                        accent ? Neu.blend(theme.accent, theme.text, 0.12f) : theme.keyPressed, Neu.pressedLight(theme, bg),
                         Neu.pressedDark(theme, bg), fill);
                 cy += dp(1);
             } else {
@@ -1677,9 +1696,9 @@ public final class KeyboardView extends View {
             // Nothing: 그림자 없는 평평한 면. 누른 키는 밝아진다(보이는 테두리 색). 엔터(빨강)는 조금 밝은 빨강.
             if (pressed) {
                 if (k.type == Key.ENTER) {
-                    bg = blend(theme.accent, 0xFFFFFFFF, 0.18f);
+                    bg = Neu.blend(theme.accent, 0xFFFFFFFF, 0.18f);
                 } else if (displayFace) {
-                    bg = blend(theme.display, theme.background, 0.2f);
+                    bg = Neu.blend(theme.display, theme.background, 0.2f);
                 } else {
                     bg = theme.keyPressed;
                 }
@@ -1712,7 +1731,7 @@ public final class KeyboardView extends View {
             } else {
                 // 밑줄 형태의 막대도 다른 형태의 면처럼 그 키의 면 색이다 (사용자가 영역마다 고른다)
                 if (pressed) {
-                    int pc = k.type == Key.ENTER ? blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
+                    int pc = k.type == Key.ENTER ? Neu.blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
                     fill.setColor((pc & 0x00FFFFFF) | (Math.max(theme.faceAlpha, 0x66) << 24));
                 } else {
                     fill.setColor(theme.face(bg));
@@ -1736,7 +1755,7 @@ public final class KeyboardView extends View {
                 if (keycap) cy -= keycapLift(r);
             }
         } else {
-            if (pressed) bg = k.type == Key.ENTER ? blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
+            if (pressed) bg = k.type == Key.ENTER ? Neu.blend(theme.accent, theme.text, 0.25f) : theme.keyPressed;
             if (keyShadow && !pressed && (notches.isEmpty() || !notches.containsKey(k))) drawShadow(c, r);   // 파인 키는 onDraw가 파인 모양으로
             fill.setColor(bg);
             c.drawRoundRect(r, radius, radius, fill);
@@ -1793,7 +1812,7 @@ public final class KeyboardView extends View {
                         if (theme.nothing) {
                             // Nothing: 스페이스바의 언어 이름은 계기판 라벨 (Space Mono 대문자, 넓은 자간)
                             text.setLetterSpacing(com.alternative_studios.newswipe.ui.Nothing.LABEL_TRACKING);
-                            drawCentered(c, spaceLabel.toUpperCase(Locale.ROOT), cx, cy);
+                            drawCentered(c, spaceLabelUpper, cx, cy);
                             text.setLetterSpacing(0f);
                         } else {
                             drawCentered(c, spaceLabel, cx, cy);
@@ -1877,8 +1896,7 @@ public final class KeyboardView extends View {
     private String dubeolsikHint(Key k) {
         if (dubeolsikHintPosition < 0 || layout.kind != KeyboardLayout.ENGLISH || k.type != Key.CHAR
                 || k.label == null || k.label.length() != 1) return null;
-        char j = com.alternative_studios.newswipe.hangul.Dubeolsik.jamo(k.label.charAt(0), shiftState != 0);
-        return j == 0 ? null : String.valueOf(j);
+        return com.alternative_studios.newswipe.hangul.Dubeolsik.jamoText(k.label.charAt(0), shiftState != 0);
     }
 
     // ---------------------------------------------------------------- 뉴모피즘
@@ -1961,7 +1979,7 @@ public final class KeyboardView extends View {
         c.drawPath(symbolPath, icon);
     }
 
-    private final android.graphics.Path symbolPath = new android.graphics.Path();
+    private final Path symbolPath = new Path();
 
     private void drawCentered(Canvas c, String s, float cx, float cy) {
         text.getFontMetrics(fm);
@@ -2712,12 +2730,15 @@ public final class KeyboardView extends View {
 
     /** 글자 자판의 스페이스바에 보일 언어 이름. null이면 비워 둔다. */
     private String spaceLabel;
+    /** spaceLabel의 대문자 (Nothing 모드가 그린다). */
+    private String spaceLabelUpper;
     /** 글자 Paint의 처음 언어 목록 (일본어·중국어 자판에서 바꿨다가 되돌린다). */
     private android.os.LocaleList defaultTextLocales;
 
     public void setSpaceLabel(String label) {
         if (!java.util.Objects.equals(spaceLabel, label)) {
             spaceLabel = label;
+            spaceLabelUpper = label != null ? label.toUpperCase(Locale.ROOT) : null;
             invalidate();
         }
     }
@@ -2887,12 +2908,5 @@ public final class KeyboardView extends View {
 
     private float sp(float v) {
         return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, getResources().getDisplayMetrics()) * textScale;
-    }
-
-    private static int blend(int a, int b, float t) {
-        int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
-        int br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
-        return 0xFF000000 | ((int) (ar + (br - ar) * t) << 16) | ((int) (ag + (bg - ag) * t) << 8)
-                | (int) (ab + (bb - ab) * t);
     }
 }

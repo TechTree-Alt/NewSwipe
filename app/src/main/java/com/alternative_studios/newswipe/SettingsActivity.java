@@ -28,6 +28,7 @@ import com.alternative_studios.newswipe.keyboard.Icons;
 import com.alternative_studios.newswipe.keyboard.KeyboardTheme;
 import com.alternative_studios.newswipe.suggest.CorrectionMemory;
 import com.alternative_studios.newswipe.suggest.DictionaryPack;
+import com.alternative_studios.newswipe.suggest.PackFiles;
 import com.alternative_studios.newswipe.suggest.UsageHistory;
 import com.alternative_studios.newswipe.suggest.UserDictionary;
 import com.alternative_studios.newswipe.translate.TranslateEngines;
@@ -78,7 +79,6 @@ public final class SettingsActivity extends Activity {
     private TextView status;
     private View setupCard, setupHeading, appCard;
     /** 첫 화면의 설정 메뉴 (제목과 카드). 시작하기를 처음 마치기 전에는 흐리게 하고 막는다. */
-    private View menuCard;
     /** 시작하기를 마칠 때까지 막아 두는 메인 화면의 설정 메뉴 줄 (정보는 늘 열 수 있다). */
     private final java.util.List<View> lockedRows = new java.util.ArrayList<>();
     private int textColor, hintColor, accentColor, cardColor, onAccentColor;
@@ -131,7 +131,6 @@ public final class SettingsActivity extends Activity {
         themeSignature = AppTheme.signature(this);
         builtGeneration = importGeneration;
         builtTiles = mainTiles();
-        int bg = colors.bg;
         cardColor = colors.card;
         textColor = colors.text;
         hintColor = colors.hint;
@@ -460,7 +459,6 @@ public final class SettingsActivity extends Activity {
     private void buildMainList() {
         LinearLayout menu = menuCard(card());
         appCard = menu;
-        menuCard = menu;
         menu.addView(menuRow(menuIcon(appEntry()[0]), appEntry()[1], appEntry()[2], v -> openSection(appEntry()[0])));
         for (String[] sec : sections()) {
             menu.addView(divider());
@@ -480,7 +478,6 @@ public final class SettingsActivity extends Activity {
         LinearLayout.LayoutParams lp = matchWrap();
         list.addView(tiles, lp);
         appCard = tiles;
-        menuCard = tiles;
         for (String[] sec : sections()) {
             View tile = addTile(tiles, sec[0], sec[1], sec[2]);
             lockedRows.add(tile);
@@ -517,7 +514,7 @@ public final class SettingsActivity extends Activity {
         }
         t = liveTiles.get(KEYBOARD);
         if (t != null) {
-            com.alternative_studios.newswipe.keyboard.KeyboardTheme k = com.alternative_studios.newswipe.keyboard.KeyboardTheme.of(this);
+            KeyboardTheme k = KeyboardTheme.of(this);
             t.setArt(new MetroTiles.KeyboardArt(k.background, k.key, k.functionKey, k.accent), k.text);
         }
     }
@@ -1444,7 +1441,7 @@ public final class SettingsActivity extends Activity {
         try {
             // lastUpdateTime은 설치·업데이트·재설치 때마다 바뀌므로, 버전 번호를 올리지 않은
             // 빌드를 덮어 설치해도 예전 메뉴로 모은 목록을 쓰지 않는다.
-            android.content.pm.PackageInfo info =
+            PackageInfo info =
                     getPackageManager().getPackageInfo(getPackageName(), 0);
             // 화면 언어가 바뀌면 이름도 바뀌므로 언어마다 따로 모은다.
             // 온라인 판에서 인터넷 연결을 켜고 끄면 팩 받기 버튼 이름이 바뀌므로 따로 모은다.
@@ -1866,7 +1863,6 @@ public final class SettingsActivity extends Activity {
     /** Android 13+: 편집 칸이 열린 동안 뒤로 가기로 칸을 닫는다. */
     private Object panelBackCallback;
 
-
     /**
      * 키보드 사용자화: 목록에는 '키보드 전체 설정'·'도구 막대 설정'·'숫자 줄 설정'·'글자 키 설정'·'기능키 설정' 항목과
      * 그 아래 폴더블 설정을 둔다. 항목을 누르면 목록 위로 그 설정 창(시트)이 올라오고, 화면 아래에 실제 키보드와 같은 미리보기가
@@ -2256,61 +2252,14 @@ public final class SettingsActivity extends Activity {
         previewPrepared = false;
         previewSlidingOut = hide;
         if (previewHideAnim != null) previewHideAnim.cancel();
-        previewHideAnim = null;
-        View p = pinnedBottom;
-        if (!(p.getLayoutParams() instanceof LinearLayout.LayoutParams)) {
-            p.setVisibility(hide ? View.GONE : View.VISIBLE);
+        previewHideAnim = Ui.slideFromBottom(pinnedBottom, hide, () -> {
+            previewHideAnim = null;
+            // 창을 닫아 내려갔다: 고른 것은 다 내려간 뒤에 움직임 없이 푼다 (내려가는 동안 전체 모습으로 바뀌지 않게).
+            if (hide && previewIdle && editorPreview != null && !panelOpen()) editorPreview.select(null, false);
             updatePreviewHideButton();
-            return;
-        }
-        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) p.getLayoutParams();
-        if (!hide && p.getVisibility() != View.VISIBLE) {
-            // 없앴던 미리보기를 화면 아래에 숨긴 채로 되살려 위로 올린다: 먼저 높이를 재어 그만큼 아래로 밀어 둔다.
-            p.setAlpha(0f);
-            p.setVisibility(View.VISIBLE);
-            p.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, ((View) p.getParent()).getWidth()), View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-            lp.bottomMargin = -p.getMeasuredHeight();
-            p.setLayoutParams(lp);
-        }
-        int h = p.getVisibility() == View.VISIBLE && p.getHeight() > 0 ? p.getHeight() : p.getMeasuredHeight();
-        float from = h > 0 ? Math.min(1f, -lp.bottomMargin / (float) h) : (hide ? 0f : 1f);
-        float to = hide ? 1f : 0f;
-        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(from, to);
-        a.setDuration(hide ? 300 : 250);
-        a.setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f));
-        a.addUpdateListener(an -> {
-            float t = (float) an.getAnimatedValue();
-            int height = p.getHeight() > 0 ? p.getHeight() : p.getMeasuredHeight();
-            lp.bottomMargin = -Math.round(height * t);
-            p.setLayoutParams(lp);
-            p.setAlpha(1f - t);
         });
-        a.addListener(new android.animation.AnimatorListenerAdapter() {
-            private boolean cancelled;
-
-            @Override
-            public void onAnimationCancel(android.animation.Animator animation) {
-                cancelled = true;
-            }
-
-            @Override
-            public void onAnimationEnd(android.animation.Animator animation) {
-                if (cancelled) return;
-                previewHideAnim = null;
-                if (hide) {
-                    p.setVisibility(View.GONE);   // 목록이 화면 맨 아래까지 온전히 쓴다
-                    // 창을 닫아 내려갔다: 고른 것은 다 내려간 뒤에 움직임 없이 푼다 (내려가는 동안 전체 모습으로 바뀌지 않게).
-                    if (previewIdle && editorPreview != null && !panelOpen()) editorPreview.select(null, false);
-                }
-                lp.bottomMargin = 0;
-                p.setLayoutParams(lp);
-                p.setAlpha(1f);
-                updatePreviewHideButton();
-            }
-        });
-        previewHideAnim = a;
-        a.start();
+        if (previewHideAnim != null) previewHideAnim.start();
+        else updatePreviewHideButton();
     }
 
     /** 미리보기를 줄인 정도: 0 = 실제 크기, 1 = 화면 오른쪽 절반에 맞춘 크기 (그 사이는 움직이는 중). */
@@ -2554,7 +2503,7 @@ public final class SettingsActivity extends Activity {
         TextView t = note("");
         t.setText(span);
         t.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
-        t.setHighlightColor(android.graphics.Color.TRANSPARENT);
+        t.setHighlightColor(Color.TRANSPARENT);
         t.setVisibility(toolbarSpaceLeft() ? View.VISIBLE : View.GONE);
         list.addView(t, matchWrap());
         toolbarSpaceNote = t;
@@ -2980,7 +2929,7 @@ public final class SettingsActivity extends Activity {
         int blocked = prefs.popupHintHidden() ? -1 : prefs.popupHintPosition();
         AppDialog[] dialog = new AppDialog[1];
         HintPositionPicker picker = new HintPositionPicker(this,
-                com.alternative_studios.newswipe.keyboard.KeyboardTheme.of(this), accentColor, onAccentColor,
+                KeyboardTheme.of(this), accentColor, onAccentColor,
                 "r", "ㄱ", L.t("두벌식 자모 힌트 위치", "Dubeolsik hint position"), current, blocked, "4", p -> {
                     if (dialog[0] != null) dialog[0].dismiss();
                     if (p != current) onPick.accept(p);
@@ -3010,7 +2959,7 @@ public final class SettingsActivity extends Activity {
         int current = prefs.popupHintPosition();
         AppDialog[] dialog = new AppDialog[1];
         HintPositionPicker picker = new HintPositionPicker(this,
-                com.alternative_studios.newswipe.keyboard.KeyboardTheme.of(this), accentColor, onAccentColor, current, p -> {
+                KeyboardTheme.of(this), accentColor, onAccentColor, current, p -> {
                     if (dialog[0] != null) dialog[0].dismiss();
                     if (p != current) onPick.accept(p);
                 });
@@ -3617,7 +3566,7 @@ public final class SettingsActivity extends Activity {
 
     /** 일본어·중국어에서 자주 고른 변환 후보의 기록을 지운다 (키보드가 쓰는 것과 같은 기록, 파일은 백그라운드에서 지운다). */
     private void forgetCjkLearning(String... langs) {
-        java.io.File dir = getFilesDir();
+        File dir = getFilesDir();
         new Thread(() -> {
             for (String lang : langs) com.alternative_studios.newswipe.cjk.CjkLearning.forget(dir, lang);
         }, "NewSwipe-forget").start();
@@ -3671,7 +3620,7 @@ public final class SettingsActivity extends Activity {
      */
     private void importLanguagePack(android.net.Uri uri) {
         Toast.makeText(this, L.t("언어 팩을 확인하는 중입니다…", "Checking language pack…"), Toast.LENGTH_SHORT).show();
-        android.content.Context app = getApplicationContext();
+        Context app = getApplicationContext();
         new Thread(() -> {
             PackResult r;
             try (java.io.InputStream in = app.getContentResolver().openInputStream(uri)) {
@@ -3702,7 +3651,7 @@ public final class SettingsActivity extends Activity {
                     ? L.t("한국어 사전 팩은 여기서 설치할 수 없습니다. 설정 › 추천, 학습 및 완성 › 한국어 사전에서 가져와 주세요",
                     "Korean dictionary packs can't be installed here. Import it from Settings › Suggestions, learning & autofill › Korean dictionary")
                     : L.t("설치할 수 없는 언어 팩입니다: ", "Can't install this language pack: ") + e.getMessage(), null);
-        } catch (com.alternative_studios.newswipe.cjk.CjkPack.InvalidPackException e) {
+        } catch (PackFiles.InvalidPackException e) {
             return new PackResult(false, L.t("설치할 수 없는 언어 팩입니다: ", "Can't install this language pack: ") + e.getMessage(), null);
         } catch (Exception e) {
             return new PackResult(false, L.t("언어 팩을 설치하지 못했습니다: ", "Couldn't install the language pack: ") + e.getMessage(), null);
@@ -4588,7 +4537,7 @@ public final class SettingsActivity extends Activity {
     /** 고른 사전 팩 파일을 검사해 설치한다 (크기가 커서 따로 처리한다). */
     private void importDictionaryPack(android.net.Uri uri) {
         Toast.makeText(this, L.t("사전 팩을 확인하는 중입니다…", "Checking dictionary pack…"), Toast.LENGTH_SHORT).show();
-        android.content.Context app = getApplicationContext();
+        Context app = getApplicationContext();
         new Thread(() -> {
             PackResult r;
             try (java.io.InputStream in = app.getContentResolver().openInputStream(uri)) {
@@ -4607,7 +4556,7 @@ public final class SettingsActivity extends Activity {
         try {
             DictionaryPack.Info info = DictionaryPack.install(in, getApplicationContext().getFilesDir());
             return new PackResult(true, L.t("'" + info.name + "' 사전을 가져왔습니다", "Imported the '" + info.name + "' dictionary"), null);
-        } catch (DictionaryPack.InvalidPackException e) {
+        } catch (PackFiles.InvalidPackException e) {
             return new PackResult(false, L.t("가져올 수 없는 사전 팩입니다: ", "Can't import this dictionary pack: ") + e.getMessage(), null);
         } catch (Exception e) {
             return new PackResult(false, L.t("사전 팩을 가져오지 못했습니다: ", "Couldn't import the dictionary pack: ") + e.getMessage(), null);
@@ -5211,7 +5160,7 @@ public final class SettingsActivity extends Activity {
         TextView t = note("");
         t.setText(span);
         t.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
-        t.setHighlightColor(android.graphics.Color.TRANSPARENT);
+        t.setHighlightColor(Color.TRANSPARENT);
         return t;
     }
 
@@ -5691,7 +5640,7 @@ public final class SettingsActivity extends Activity {
      * 기록은 이 창에서 켜고 끈다 (기본 꺼짐: 재는 데 전력을 쓰므로).
      */
     private void showMemoryReport() {
-        java.io.File dir = getFilesDir();
+        File dir = getFilesDir();
         new Thread(() -> {
             MemoryReport.Snapshot now = MemoryReport.measure(L.t("지금 (설정 화면을 연 채)", "Now (with settings open)"));
             StringBuilder b = new StringBuilder(MemoryReport.format(now));
@@ -5813,7 +5762,7 @@ public final class SettingsActivity extends Activity {
         TextView t = note("");
         t.setText(span);
         t.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
-        t.setHighlightColor(android.graphics.Color.TRANSPARENT);
+        t.setHighlightColor(Color.TRANSPARENT);
         return t;
     }
 
@@ -5915,14 +5864,7 @@ public final class SettingsActivity extends Activity {
             paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
             paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
             paint.setShader(new android.graphics.LinearGradient(0, 47, 0, 65.5f,
-                    mix(mid, 0xFFFFFFFF, 0.15f), mix(mid, 0xFF000000, 0.25f), android.graphics.Shader.TileMode.CLAMP));
-        }
-
-        private static int mix(int a, int b, float t) {
-            int r = Math.round(android.graphics.Color.red(a) * (1 - t) + android.graphics.Color.red(b) * t);
-            int g = Math.round(android.graphics.Color.green(a) * (1 - t) + android.graphics.Color.green(b) * t);
-            int bl = Math.round(android.graphics.Color.blue(a) * (1 - t) + android.graphics.Color.blue(b) * t);
-            return android.graphics.Color.rgb(r, g, bl);
+                    AppTheme.blend(mid, 0xFFFFFFFF, 0.15f), AppTheme.blend(mid, 0xFF000000, 0.25f), android.graphics.Shader.TileMode.CLAMP));
         }
 
         @Override
@@ -6095,8 +6037,8 @@ public final class SettingsActivity extends Activity {
                 + BackupCrypto.MIN_PASSWORD + " English letters, numbers or symbols. If you forget it, the file can't be opened, so keep it safe."));
         info.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         box.addView(info);
-        android.widget.EditText pw1 = SettingsImport.passwordField(dc, L.t("비밀번호", "Password"));
-        android.widget.EditText pw2 = SettingsImport.passwordField(dc, L.t("비밀번호 확인", "Confirm password"));
+        EditText pw1 = SettingsImport.passwordField(dc, L.t("비밀번호", "Password"));
+        EditText pw2 = SettingsImport.passwordField(dc, L.t("비밀번호 확인", "Confirm password"));
         box.addView(pw1);
         box.addView(pw2);
         TextView error = new TextView(dc);
@@ -6159,7 +6101,7 @@ public final class SettingsActivity extends Activity {
             exportPassword = null;
             if (password != null) Toast.makeText(this, L.t("암호화하는 중입니다…", "Encrypting…"), Toast.LENGTH_SHORT).show();
             // 비밀번호에서 키를 만드는 데 시간이 걸리므로 화면이 멈추지 않게 따로 처리한다.
-            android.content.Context app = getApplicationContext();
+            Context app = getApplicationContext();
             new Thread(() -> {
                 String message;
                 try {

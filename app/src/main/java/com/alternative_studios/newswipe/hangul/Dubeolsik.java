@@ -27,6 +27,22 @@ public final class Dubeolsik {
         return (shift ? SHIFTED : PLAIN).charAt(c - 'a');
     }
 
+    /** a~z 자리의 자모 글자 (자판 그림의 힌트용, 그릴 때마다 문자열을 만들지 않게 미리 만들어 둔다). */
+    private static final String[] PLAIN_TEXT = texts(PLAIN), SHIFTED_TEXT = texts(SHIFTED);
+
+    private static String[] texts(String jamo) {
+        String[] out = new String[jamo.length()];
+        for (int i = 0; i < out.length; i++) out[i] = String.valueOf(jamo.charAt(i));
+        return out;
+    }
+
+    /** {@link #jamo}를 글자로. 영문자가 아니면 null. */
+    public static String jamoText(char letter, boolean shift) {
+        char c = Character.toLowerCase(letter);
+        if (c < 'a' || c > 'z') return null;
+        return (shift ? SHIFTED_TEXT : PLAIN_TEXT)[c - 'a'];
+    }
+
     /** 화면 자판의 글자 줄 (쿼티 자리 순서). */
     private static final String[] QWERTY_ROWS = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
 

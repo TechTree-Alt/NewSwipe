@@ -170,7 +170,7 @@ public final class Metro {
      */
     static void tightLine(TextView t) {
         t.setIncludeFontPadding(false);
-        if (android.os.Build.VERSION.SDK_INT >= 28) t.setFallbackLineSpacing(false);
+        t.setFallbackLineSpacing(false);
     }
 
     /** 직접 그리는 글(피벗 이름 줄)의 Segoe WP 줄 높이와 기준선 (px). */
@@ -1427,7 +1427,7 @@ public final class Metro {
             tlp.topMargin = Math.round(baseline + fm.ascent) - rowBottom;
             tlp.bottomMargin = Math.round(menuTop - (baseline + fm.descent));
             // 보일 때만 쓰는 여백: 펼치고 접는 동안 높이와 함께 0에서/으로 움직인다 (Ui.setVisibleAnimated).
-            t.setTag(com.alternative_studios.newswipe.R.id.shown_margins, new int[]{tlp.topMargin, tlp.bottomMargin});
+            t.setTag(R.id.shown_margins, new int[]{tlp.topMargin, tlp.bottomMargin});
             col.addView(t, tlp);
             hints.add(t);
             buttons.addView(col, new LayoutParams(Ui.dp(c, 76), LayoutParams.WRAP_CONTENT));

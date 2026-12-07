@@ -1,17 +1,12 @@
 package com.alternative_studios.newswipe;
 
-import android.app.Activity;
-import android.content.Context;
-import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.InputType;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -26,59 +21,15 @@ import com.alternative_studios.newswipe.ui.Ui;
 import java.util.Map;
 
 /** 단축어(줄임말 → 문장)를 추가·고치고·지우는 화면. 줄임말을 입력하면 그 문장이 추천란에 뜬다. */
-public final class ShortcutEditorActivity extends Activity {
-
-    private Prefs prefs;
-    private LinearLayout list;
-    private String themeSignature;
-    private int bg, cardColor, textColor, hintColor, accentColor;
+public final class ShortcutEditorActivity extends EditorActivity {
 
     @Override
-    protected void attachBaseContext(Context base) {
-        super.attachBaseContext(AppTheme.wrap(base));
+    String title() {
+        return L.t("단축어 사용자화", "Customize text shortcuts");
     }
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        AppTheme.applyFonts(this);   // Nothing 모드: 화면의 기본 글꼴 (화면을 만들기 전에)
-        prefs = new Prefs(this);
-        AppTheme colors = AppTheme.of(this);
-        themeSignature = AppTheme.signature(this);
-        bg = colors.bg;
-        cardColor = colors.card;
-        textColor = colors.text;
-        hintColor = colors.hint;
-        accentColor = colors.accent;
-
-        ScrollView scroll = new ScrollView(this);
-        Metro.scrollIndicator(scroll);   // Metro: WP8처럼 끄는 동안만 보이는 가는 표시
-        scroll.setBackgroundColor(bg);
-        scroll.setFillViewport(true);
-        list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        int pad = Metro.pagePad(this, 16);
-        list.setPadding(pad, 0, pad, Ui.dp(this, 32));
-        scroll.addView(list);
-        setContentView(new SettingsFrame(this, L.t("단축어 사용자화", "Customize text shortcuts"), getString(R.string.app_name)).wrap(scroll));
-        render();
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (!themeSignature.equals(AppTheme.signature(this))) SettingsFrame.recreateQuietly(this);   // 옛 색이 한 프레임 보이지 않게
-    }
-
-    private TextView text(String s, int sp, int color) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setTextColor(color);
-        return t;
-    }
-
-    private void render() {
+    void render() {
         list.removeAllViews();
         TextView note = text(L.t("줄임말을 입력하면 정해 둔 문장이 추천란에 뜹니다 (예: 'ㅈㄱㅈ' → '지금 가는 중'). "
                 + "줄임말은 한글(자음·모음 포함)이나 영어로만 정할 수 있고, 영어는 대소문자를 가리지 않습니다. "
@@ -263,11 +214,5 @@ public final class ShortcutEditorActivity extends Activity {
             d.dismiss();
         }));
         d.show();
-    }
-
-    /** 뒤로 가기: 검색창이나 키보드 시험 입력창이 열려 있으면 그것부터 닫고, 그다음에 이전 화면으로 간다 (Android 12 이하). */
-    @Override
-    public void onBackPressed() {
-        if (!SettingsFrame.consumeBack(this) && !SettingsFrame.metroBack(this)) super.onBackPressed();
     }
 }

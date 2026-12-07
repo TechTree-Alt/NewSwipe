@@ -71,7 +71,7 @@ final class KeyEditPanel {
     private final Prefs prefs;
     private final Host host;
     private final KeyboardTheme kt;
-    private final int textColor, hintColor, accentColor, onAccentColor, cardColor;
+    private final int textColor, hintColor, accentColor, onAccentColor;
     /** 칸을 이루는 뷰들. */
     private final LinearLayout root;
     /** 설정 화면과 같은 모양의 공통 조각. */
@@ -94,7 +94,6 @@ final class KeyEditPanel {
         hintColor = colors.hint;
         accentColor = colors.accent;
         onAccentColor = colors.onAccent;
-        cardColor = colors.card;
         // 설정 화면 안에 놓이면 항목 줄을 알려 준다 (설정 검색 결과로 들어왔을 때 이름 글자만이 아니라 줄 전체를 깜빡이게).
         widgets = new SettingsWidgets(a, colors, a instanceof SettingsActivity ? ((SettingsActivity) a)::markItem : null);
         root = new LinearLayout(a);
@@ -104,8 +103,6 @@ final class KeyEditPanel {
     View view() {
         return root;
     }
-
-
 
     /** 고른 것을 편집하는 칸을 새로 만든다. */
     void show(KeyboardPreview.Selection s, Key k) {
@@ -370,12 +367,12 @@ final class KeyEditPanel {
     private void editSwipeText(int dir) {
         String g = group(), s = slot();
         if (SwipeCustom.englishUpperSwipe(prefs, korean, s, dir)) {
-            android.widget.Toast.makeText(a, L.t("'아래로 밀어 대문자 입력'이 켜져 있어 아래쪽은 대문자로 고정됩니다.", "'Swipe down for capitals' is on, so down is fixed to the capital letter."),
-                    android.widget.Toast.LENGTH_SHORT).show();
+            Toast.makeText(a, L.t("'아래로 밀어 대문자 입력'이 켜져 있어 아래쪽은 대문자로 고정됩니다.", "'Swipe down for capitals' is on, so down is fixed to the capital letter."),
+                    Toast.LENGTH_SHORT).show();
             return;
         }
         if (SwipeCustom.hangulDownLocked(prefs, korean, s, dir)) {
-            android.widget.Toast.makeText(a, downLockNote(), android.widget.Toast.LENGTH_SHORT).show();
+            Toast.makeText(a, downLockNote(), Toast.LENGTH_SHORT).show();
             return;
         }
         String dirName = SwipeCustom.dirName(dir);
@@ -1345,5 +1342,4 @@ final class KeyEditPanel {
                     done.run();
                 });
     }
-
 }

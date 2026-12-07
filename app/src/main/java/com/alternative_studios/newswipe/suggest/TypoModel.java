@@ -102,7 +102,6 @@ public final class TypoModel {
 
     /** 호환 자모 0x3131~0x3163 쌍의 비용 표 (51×51). direct는 대각선 키를 이웃으로 치지 않은 표. */
     private final float[] table = new float[51 * 51], direct = new float[51 * 51];
-    private boolean aspirateSwipe;
     private String[] families = KEY_FAMILY;
     private float[] r0 = new float[66], r1 = new float[66], r2 = new float[66];
 
@@ -137,7 +136,6 @@ public final class TypoModel {
      * 이웃을 쓴다.
      */
     public synchronized void setRows(String[][] rows, float[] offsets, boolean aspirateSwipe, boolean iotizedKeys) {
-        this.aspirateSwipe = aspirateSwipe;
         this.families = iotizedKeys ? KEY_FAMILY_IOTIZED_KEYS : KEY_FAMILY;
         int n = 51;
         for (int a = 0; a < n; a++) {

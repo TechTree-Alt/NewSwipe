@@ -27,6 +27,8 @@ public final class ExpressiveSlider extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final RectF rect = new RectF();
+    /** 구간 모서리 반지름 (그릴 때마다 만들지 않게 재사용). */
+    private final float[] radii = new float[8];
     private final int accent;
     private final float trackH, handleW, handleH, gap, innerRadius, side;
     private final int touchSlop;
@@ -209,8 +211,7 @@ public final class ExpressiveSlider extends View {
             paint.setColor(accent);
             rect.set(trackLeft(), top, activeRight, bottom);
             path.reset();
-            path.addRoundRect(rect, new float[]{r, r, innerRadius, innerRadius, innerRadius, innerRadius, r, r},
-                    Path.Direction.CW);
+            path.addRoundRect(rect, radii(r, innerRadius), Path.Direction.CW);
             c.drawPath(path, paint);
         }
         // 비활성 구간 (오른쪽)
@@ -219,8 +220,7 @@ public final class ExpressiveSlider extends View {
             paint.setColor((accent & 0x00FFFFFF) | 0x3D000000);
             rect.set(inactiveLeft, top, trackRight(), bottom);
             path.reset();
-            path.addRoundRect(rect, new float[]{innerRadius, innerRadius, r, r, r, r, innerRadius, innerRadius},
-                    Path.Direction.CW);
+            path.addRoundRect(rect, radii(innerRadius, r), Path.Direction.CW);
             c.drawPath(path, paint);
             // 끝 정지점
             paint.setColor(accent);
@@ -283,5 +283,12 @@ public final class ExpressiveSlider extends View {
     @Override
     public boolean performClick() {
         return super.performClick();
+    }
+
+    /** 왼쪽 모서리 반지름 left, 오른쪽 모서리 반지름 right (Path.addRoundRect의 순서: 왼쪽 위부터 시계 방향). */
+    private float[] radii(float left, float right) {
+        radii[0] = radii[1] = radii[6] = radii[7] = left;
+        radii[2] = radii[3] = radii[4] = radii[5] = right;
+        return radii;
     }
 }
