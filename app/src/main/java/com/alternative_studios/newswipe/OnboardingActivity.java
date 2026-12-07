@@ -539,15 +539,9 @@ public final class OnboardingActivity extends Activity {
         koreanSample.setTab(KeyboardPreview.TAB_KOREAN);
         koreanSample.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         FrameLayout sampleFrame = new FrameLayout(this);
-        sampleFrame.setClipToOutline(true);   // 둥근 모서리로 자른다 (화면의 다른 카드와 같은 곡률)
-        sampleFrame.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override
-            public void getOutline(View v, android.graphics.Outline o) {
-                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Ui.dp(OnboardingActivity.this, 20));
-            }
-        });
         sampleFrame.addView(koreanSample, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
+        OnboardingKeyboard.clipToKeys(sampleFrame, koreanSample);   // 모서리는 키 곡률에 맞춘다
         LinearLayout.LayoutParams slp = matchWrap();
         slp.topMargin = Ui.dp(this, 12);
         root.addView(sampleFrame, slp);

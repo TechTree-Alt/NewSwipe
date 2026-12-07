@@ -17,7 +17,6 @@ import com.alternative_studios.newswipe.keyboard.KeyboardLayout;
 import com.alternative_studios.newswipe.keyboard.KeyboardTheme;
 import com.alternative_studios.newswipe.keyboard.KeyboardView;
 import com.alternative_studios.newswipe.ui.Spring;
-import com.alternative_studios.newswipe.ui.Ui;
 
 /**
  * 첫 시작 가이드의 '키보드 설정' 화면 그림: 실제 키보드와 같은 자판(보기 전용 {@link KeyboardPreview})이 튀어나온 뒤,
@@ -48,18 +47,52 @@ final class OnboardingKeyboard extends FrameLayout {
         super(c);
         this.accent = accent;
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        setClipToOutline(true);   // 둥근 모서리로 자른다 (화면의 다른 카드와 같은 곡률)
-        setOutlineProvider(new ViewOutlineProvider() {
-            @Override
-            public void getOutline(View v, Outline o) {
-                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Ui.dp(v.getContext(), 20));
-            }
-        });
         preview = KeyboardPreview.display(c, prefs, theme);
         addView(preview, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        clipToKeys(this, preview);
         taps = new Taps(c);
         addView(taps, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setKorean(prefs.inputKorean());
+    }
+
+    /**
+     * frame(자판 미리보기 p를 담은 뷰)의 모서리를 키 곡률에 맞춰 둥글게 자른다: 왼쪽 위 키와 같은 중심을 갖도록, 키의 곡률에 자판
+     * 가장자리에서 그 키까지의 거리를 더한 곡률로 (안쪽 키와 바깥 모서리가 나란한 곡선이 된다). 자판을 다시 그리면 다시 잰다.
+     */
+    static void clipToKeys(View frame, KeyboardPreview p) {
+        frame.setClipToOutline(true);
+        frame.setOutlineProvider(new ViewOutlineProvider() {
+            private final RectF face = new RectF();
+
+            @Override
+            public void getOutline(View v, Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), cornerRadius(v, p, face));
+            }
+        });
+        // 키 곡률·여백·배열이 바뀌면(설정을 바꿔 다시 그림) 키 자리도 바뀐다.
+        p.keyView().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> frame.invalidateOutline());
+    }
+
+    private static float cornerRadius(View frame, KeyboardPreview p, RectF face) {
+        KeyboardView kv = p.keyView();
+        KeyboardLayout l = kv.getLayout();
+        Key first = null;
+        if (l != null && l.rows.length > 0) {
+            for (Key k : l.rows[0].keys) {
+                if (k.type == Key.GAP || k.type == Key.SPACER) continue;
+                first = k;
+                break;
+            }
+        }
+        if (first == null || first.rect.isEmpty()) return 0f;
+        float r = kv.keyFace(first, face);
+        float ox = 0, oy = 0;
+        for (View v = kv; v != null && v != frame; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+            ox += v.getLeft();
+            oy += v.getTop();
+        }
+        float inset = Math.max(0f, Math.min(face.left + ox, face.top + oy));
+        return r + inset;
     }
 
     /** 크기는 자판이 정한다. 위에 얹은 누르기 층은 그 크기를 그대로 따른다 (층이 높이를 키우지 않게). */
