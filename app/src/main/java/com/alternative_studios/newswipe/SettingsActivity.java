@@ -926,8 +926,8 @@ public final class SettingsActivity extends Activity {
             {KEYBOARD, L.t("문자 길게 누르기 시간", "Character long-press delay"), L.t("롱프레스 길게 누르기 시간 지연 특수문자 반복 입력 연타 연속 입력", "long press delay time special characters repeat")},
             {KEYBOARD, L.t("기능키 길게 누르기 시간", "Function key long-press delay"), L.t("롱프레스 시간 길게 눌러 지우기 이모지 입력기 선택", "long press delay hold delete emoji keyboard picker")},
             {KEYBOARD, L.t("쌍자음 인식 시간", "Double consonant tap window"), L.t("연속 탭 연속 누르기 된소리 ㄲ ㅆ 시간", "double tap repeat ㄲ ㅆ time")},
-            {KEYBOARD, L.t("쌍자음 입력", "Double consonant input"), L.t("된소리 ㄲ ㅆ ㅃ 자음 연속 탭 연속 누르기 두 번 아래로 밀기", "double consonants ㄲ ㅆ ㅃ double tap swipe down")},
-            {KEYBOARD, L.t("이중모음 입력", "Y-vowel input"), L.t("ㅑ ㅛ ㅕ 모음 연속 탭 연속 누르기 두 번 아래로 밀기", "ㅑ ㅛ ㅕ vowels double tap swipe down")},
+            {KEYBOARD, L.t("쌍자음 입력", "Double consonant input"), L.t("된소리 ㄲ ㅆ ㅃ 자음 연속 탭 연속 누르기 두 번 아래로 밀기 길게 누르기", "double consonants ㄲ ㅆ ㅃ double tap swipe down long press")},
+            {KEYBOARD, L.t("이중모음 입력", "Y-vowel input"), L.t("ㅑ ㅛ ㅕ 모음 연속 탭 연속 누르기 두 번 아래로 밀기 길게 누르기", "ㅑ ㅛ ㅕ vowels double tap swipe down long press")},
             {KEYBOARD, L.t("영어 자동 대문자", "English auto-capitalize"), L.t("대소문자 자동 대문자 shift 첫 글자", "capital letters uppercase shift first letter sentence")},
             {KEYBOARD, L.t("두 번 눌러 마침표", "Double-tap for period"), L.t("점 온점 더블 스페이스바", "period dot double tap space")},
             {KEYBOARD, L.t("인식 범위 좁히기", "Shrink touch area"), L.t("지우기 백스페이스 시프트 Shift Fn 스페이스바 하단 기능키 엔터 기호 키 쉼표 온점 오타 오입력 터치 영역", "delete backspace shift Fn space bar bottom function keys enter symbol comma period typos mistaps touch area")},
@@ -1225,6 +1225,8 @@ public final class SettingsActivity extends Activity {
         values.addAll(java.util.Arrays.asList(KeyEditPanel.longPressModes()));
         values.add(L.t("기본값으로 되돌리기", "Reset to default"));
         values.addAll(java.util.Arrays.asList(inputModes()));   // 쌍자음·이중모음 입력 줄 옆의 지금 값
+        values.add(inputModesText(prefs.consonantInputModes()));
+        values.add(inputModesText(prefs.vowelInputModes()));
         values.add(detailName(Prefs.DETAIL_NONE));   // 상세 배열 줄 옆의 지금 값 (나머지는 설정 이름으로도 찾게 둔다)
         values.add(detailName(Prefs.DETAIL_FOLLOW));
         out.removeIf(e -> e[0].startsWith(EDITOR_PART) && values.contains(e[1]) && !e[1].endsWith(L.t(" 설정", " settings")));
@@ -3056,44 +3058,89 @@ public final class SettingsActivity extends Activity {
         c.addView(detail);
     }
 
-    /** 쌍자음·이중모음 입력 방식의 이름 (Prefs.INPUT_* 차례). */
+    /** 쌍자음·이중모음 입력 방식의 이름 (INPUT_MODE_BITS 차례). */
     private static String[] inputModes() {
-        return new String[]{L.t("아래로 밀기", "Swipe down"), L.t("두 번 연속으로 누르기", "Double tap"), L.t("둘 다", "Both")};
+        return new String[]{L.t("아래로 밀기", "Swipe down"), L.t("두 번 누르기", "Double tap"), L.t("길게 누르기", "Long press")};
     }
 
-    /** 한글 글자 키의 입력 동작: 쌍자음·이중모음 입력 방식 (아래로 밀기·두 번 연속으로 누르기·둘 다). */
+    private static final int[] INPUT_MODE_BITS = {Prefs.INPUT_SWIPE, Prefs.INPUT_TAP, Prefs.INPUT_LONG};
+
+    /** 고른 입력 방식들을 줄 옆에 보일 글 (아래로 밀기, 길게 누르기). */
+    private static String inputModesText(int modes) {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        String[] all = inputModes();
+        for (int i = 0; i < all.length; i++) if ((modes & INPUT_MODE_BITS[i]) != 0) names.add(all[i]);
+        return String.join(", ", names);
+    }
+
+    /** 한글 글자 키의 입력 동작: 쌍자음·이중모음 입력 방식 (아래로 밀기·두 번 누르기·길게 누르기, 여럿 고를 수 있다). */
     private void addKoreanInput(LinearLayout input) {
         View doubleTapTime = subGroup(
                 slider(L.t("쌍자음 인식 시간", "Double consonant tap window"), Prefs.DOUBLE_TAP_CONSONANT_MS, prefs.doubleTapConsonantMs(),
                         80, 500, 10, "ms"),
                 note(L.t("두 번째 누르기가 이 시간 안에 들어와야 쌍자음이 됩니다. 값을 줄이면 '학교'가 '하꾜'로 바뀌는 일이 줄고, "
                         + "대신 쌍자음을 낼 때 더 빨리 눌러야 합니다.", "The second tap must come within this time to make a double consonant. Lower values make '학교' turn into '하꾜' less often, but you need to tap faster for double consonants.")));
-        doubleTapTime.setVisibility(prefs.consonantInputMode() != Prefs.INPUT_SWIPE || harvesting ? View.VISIBLE : View.GONE);
+        doubleTapTime.setVisibility((prefs.consonantInputModes() & Prefs.INPUT_TAP) != 0 || harvesting ? View.VISIBLE : View.GONE);
         SettingsWidgets.ValueRow[] consonant = new SettingsWidgets.ValueRow[1];
-        consonant[0] = widgets.dropdownRow(L.t("쌍자음 입력", "Double consonant input"), inputModes()[prefs.consonantInputMode()], v ->
-                pickInputMode(v, prefs.consonantInputMode(), Prefs.INPUT_SWIPE, mode -> {
-                    prefs.setConsonantInputMode(mode);
-                    consonant[0].set(inputModes()[mode]);
-                    Ui.setVisibleAnimated(doubleTapTime, mode != Prefs.INPUT_SWIPE);
+        String consonantTitle = L.t("쌍자음 입력", "Double consonant input");
+        consonant[0] = widgets.valueRow(consonantTitle, inputModesText(prefs.consonantInputModes()), v ->
+                pickInputModes(consonantTitle, prefs.consonantInputModes(), modes -> {
+                    prefs.setConsonantInputModes(modes);
+                    consonant[0].set(inputModesText(prefs.consonantInputModes()));
+                    Ui.setVisibleAnimated(doubleTapTime, (modes & Prefs.INPUT_TAP) != 0);
+                    refreshLayoutPreview();
                 }));
         input.addView(consonant[0].view);
         input.addView(doubleTapTime);
         SettingsWidgets.ValueRow[] vowel = new SettingsWidgets.ValueRow[1];
-        vowel[0] = widgets.dropdownRow(L.t("이중모음 입력", "Y-vowel input"), inputModes()[prefs.vowelInputMode()], v ->
-                pickInputMode(v, prefs.vowelInputMode(), Prefs.INPUT_BOTH, mode -> {
-                    prefs.setVowelInputMode(mode);
-                    vowel[0].set(inputModes()[mode]);
+        String vowelTitle = L.t("이중모음 입력", "Y-vowel input");
+        vowel[0] = widgets.valueRow(vowelTitle, inputModesText(prefs.vowelInputModes()), v ->
+                pickInputModes(vowelTitle, prefs.vowelInputModes(), modes -> {
+                    prefs.setVowelInputModes(modes);
+                    vowel[0].set(inputModesText(prefs.vowelInputModes()));
+                    refreshLayoutPreview();
                 }));
         input.addView(vowel[0].view);
-        input.addView(note(L.t("아래로 밀기는 자음·모음 키를 아래로 밀어(ㄱ→ㄲ, ㅏ→ㅑ), 두 번 연속으로 누르기는 같은 키를 두 번 눌러(ㄱㄱ→ㄲ, ㅏㅏ→ㅑ) "
-                + "입력합니다. 이중모음을 아래로 밀어 입력할 때 모음 키를 민 채 손가락을 멈추고 있으면 그 이중모음이 계속 입력됩니다(ㅜ↓ → ㅠㅠㅠ).",
-                "Swipe down: swipe a consonant or vowel key down (ㄱ→ㄲ, ㅏ→ㅑ). Double tap: tap the same key twice (ㄱㄱ→ㄲ, ㅏㅏ→ㅑ). "
-                + "Swipe a vowel key down and hold still to keep typing its Y-vowel (ㅜ↓ → ㅠㅠㅠ).")));
+        input.addView(note(L.t("아래로 밀기: 키를 아래로 밀어(ㄱ ↓ → ㄲ) 쌍자음·이중모음을 입력합니다.\n"
+                + "두 번 누르기: 키를 두 번 눌러(ㄱㄱ → ㄲ) 쌍자음·이중모음을 입력합니다.\n"
+                + "길게 누르기: 키를 길게 눌러(ㄱ… → ㄲ) 쌍자음·이중모음을 입력합니다.",
+                "Swipe down: swipe a key down (ㄱ ↓ → ㄲ) to type a double consonant or Y-vowel.\n"
+                + "Double tap: tap a key twice (ㄱㄱ → ㄲ) to type a double consonant or Y-vowel.\n"
+                + "Long press: hold a key (ㄱ… → ㄲ) to type a double consonant or Y-vowel.")));
     }
 
-    /** 쌍자음·이중모음 입력 방식을 고르는 드롭다운 (아래로 밀기·두 번 연속으로 누르기·둘 다). 기본값에는 '기본'이 붙는다. */
-    private void pickInputMode(View anchor, int current, int defaultMode, java.util.function.IntConsumer onPick) {
-        DropdownMenu.of(anchor, inputModes(), current).defaultIndex(defaultMode).show(onPick);
+    /**
+     * 쌍자음·이중모음 입력 방식을 체크박스로 고르는 대화상자. 다른 대화상자(백업에 담을 기록 등)처럼 체크박스를 직접 쌓는다.
+     * 하나도 고르지 않으면 확인을 누를 수 없다.
+     */
+    private void pickInputModes(String title, int current, java.util.function.IntConsumer onPick) {
+        Context dc = AppTheme.dialogContext(this);
+        LinearLayout box = new LinearLayout(dc);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 20);
+        box.setPadding(pad, Ui.dp(this, 4), pad, Ui.dp(this, 8));
+        String[] names = inputModes();
+        android.widget.CheckBox[] checks = new android.widget.CheckBox[names.length];
+        AppDialog[] dialog = new AppDialog[1];
+        for (int i = 0; i < names.length; i++) {
+            checks[i] = exportCheck(dc, box, names[i]);
+            checks[i].setChecked((current & INPUT_MODE_BITS[i]) != 0);
+            checks[i].setOnCheckedChangeListener((btn, on) -> {
+                boolean any = false;
+                for (android.widget.CheckBox c : checks) any |= c.isChecked();
+                if (dialog[0] != null) dialog[0].getButton(AppDialog.BUTTON_POSITIVE).setEnabled(any);
+            });
+        }
+        dialog[0] = AppTheme.accentBuilder(dc)
+                .setTitle(title)
+                .setView(box)
+                .setPositiveButton(L.t("확인", "OK"), (d, w) -> {
+                    int modes = 0;
+                    for (int i = 0; i < checks.length; i++) if (checks[i].isChecked()) modes |= INPUT_MODE_BITS[i];
+                    if (modes != 0) onPick.accept(modes);
+                })
+                .setNegativeButton(L.t("취소", "Cancel"), null)
+                .show();
     }
 
     /** 영어 글자 키의 입력 동작: 자동 대문자, 아래로 밀어 대문자, 이메일 입력란. */

@@ -65,8 +65,12 @@ public final class Prefs {
     public static final String SWIPE_DOWN_CONSONANT = "swipe_down_consonant";
     /** 모음 키를 아래로 밀어 ㅣ계 이중모음 (기본 켬). 끄면 키마다 따로 정하지 않은 모음의 아래로 밀기는 아무것도 입력하지 않는다. */
     public static final String SWIPE_DOWN_VOWEL = "swipe_down_vowel";
-    /** 쌍자음·이중모음 입력 방식 (consonantInputMode·vowelInputMode). */
-    public static final int INPUT_SWIPE = 0, INPUT_TAP = 1, INPUT_BOTH = 2;
+    /** 자음 키를 길게 눌러 쌍자음 (기본 끔). 켜면 길게 눌러 고를 문자의 첫 번째가 쌍자음이 된다. */
+    public static final String LONG_PRESS_CONSONANT = "long_press_consonant";
+    /** 모음 키를 길게 눌러 ㅣ계 이중모음 (기본 끔). */
+    public static final String LONG_PRESS_VOWEL = "long_press_vowel";
+    /** 쌍자음·이중모음 입력 방식 (consonantInputModes·vowelInputModes): 여럿을 함께 고를 수 있는 비트. */
+    public static final int INPUT_SWIPE = 1, INPUT_TAP = 2, INPUT_LONG = 4;
     public static final String DOUBLE_TAP_CONSONANT_MS = "double_tap_consonant_ms"; // 80~500
     public static final String CLIPBOARD_HISTORY = "clipboard_history";
     public static final String CLIPBOARD_IMAGES = "clipboard_images";
@@ -1014,6 +1018,7 @@ public final class Prefs {
                             PORTRAIT_PREFIX + SPLIT_REACH_COLUMN + "_")),
             new EditorScope(SCOPE_LETTERS_KO, L.t("한글 글자 키 (자판 배열·상세 배열·쌍자음·이중모음 입력)", "Korean letter keys (layout · advanced layout · double consonant and Y-vowel input)"), keys(KOREAN_LAYOUT,
                     DOUBLE_TAP_VOWEL, DOUBLE_TAP_CONSONANT, DOUBLE_TAP_CONSONANT_MS, SWIPE_DOWN_CONSONANT, SWIPE_DOWN_VOWEL,
+                    LONG_PRESS_CONSONANT, LONG_PRESS_VOWEL,
                     PORTRAIT_SPLIT),
                     keys(BALANCED_LAYOUT)),
             new EditorScope(SCOPE_LETTERS_EN, L.t("영어 글자 키 (상세 배열·자동 대문자·대문자 밀기·이메일 입력란·두벌식 자모 힌트)", "English letter keys (advanced layout · auto-capitalize · swipe for capitals · email fields · Dubeolsik hints)"), keys(AUTO_CAP,
@@ -1315,23 +1320,57 @@ public final class Prefs {
     public boolean swipeDownConsonant() { return sp.getBoolean(SWIPE_DOWN_CONSONANT, true); }
     public boolean swipeDownVowel() { return sp.getBoolean(SWIPE_DOWN_VOWEL, true); }
 
-    /** 쌍자음 입력 방식 (INPUT_*): 아래로 밀기·연속 탭·둘 다. 둘 다 꺼진 값이 남아 있으면 아래로 밀기로 본다. */
-    public int consonantInputMode() { return inputMode(swipeDownConsonant(), doubleTapConsonant()); }
-    /** ㅣ계 이중모음(ㅑ·ㅕ·ㅛ·ㅠ·ㅒ·ㅖ) 입력 방식 (INPUT_*). */
-    public int vowelInputMode() { return inputMode(swipeDownVowel(), doubleTapVowel()); }
+    public boolean longPressConsonant() { return sp.getBoolean(LONG_PRESS_CONSONANT, false); }
+    public boolean longPressVowel() { return sp.getBoolean(LONG_PRESS_VOWEL, false); }
 
-    private static int inputMode(boolean swipe, boolean tap) {
-        return swipe && tap ? INPUT_BOTH : tap ? INPUT_TAP : INPUT_SWIPE;
+    /** 쌍자음 입력 방식 (INPUT_* 비트): 아래로 밀기·두 번 누르기·길게 누르기. 모두 꺼진 값이 남아 있으면 아래로 밀기로 본다. */
+    public int consonantInputModes() { return inputModes(swipeDownConsonant(), doubleTapConsonant(), longPressConsonant()); }
+    /** ㅣ계 이중모음(ㅑ·ㅕ·ㅛ·ㅠ·ㅒ·ㅖ) 입력 방식 (INPUT_* 비트). */
+    public int vowelInputModes() { return inputModes(swipeDownVowel(), doubleTapVowel(), longPressVowel()); }
+
+    private static int inputModes(boolean swipe, boolean tap, boolean longPress) {
+        int m = (swipe ? INPUT_SWIPE : 0) | (tap ? INPUT_TAP : 0) | (longPress ? INPUT_LONG : 0);
+        return m == 0 ? INPUT_SWIPE : m;
     }
 
-    /** 쌍자음 입력 방식을 정한다 (INPUT_*). */
-    public void setConsonantInputMode(int mode) {
-        sp.edit().putBoolean(SWIPE_DOWN_CONSONANT, mode != INPUT_TAP).putBoolean(DOUBLE_TAP_CONSONANT, mode != INPUT_SWIPE).apply();
+    /** 쌍자음 입력 방식을 정한다 (INPUT_* 비트, 0이면 아래로 밀기). */
+    public void setConsonantInputModes(int modes) {
+        setInputModes(false, modes, SWIPE_DOWN_CONSONANT, DOUBLE_TAP_CONSONANT, LONG_PRESS_CONSONANT);
     }
 
-    /** ㅣ계 이중모음 입력 방식을 정한다 (INPUT_*). */
-    public void setVowelInputMode(int mode) {
-        sp.edit().putBoolean(SWIPE_DOWN_VOWEL, mode != INPUT_TAP).putBoolean(DOUBLE_TAP_VOWEL, mode != INPUT_SWIPE).apply();
+    /** ㅣ계 이중모음 입력 방식을 정한다 (INPUT_* 비트, 0이면 아래로 밀기). */
+    public void setVowelInputModes(int modes) {
+        setInputModes(true, modes, SWIPE_DOWN_VOWEL, DOUBLE_TAP_VOWEL, LONG_PRESS_VOWEL);
+    }
+
+    private void setInputModes(boolean vowel, int modes, String swipeKey, String tapKey, String longKey) {
+        if (modes == 0) modes = INPUT_SWIPE;
+        boolean longPress = (modes & INPUT_LONG) != 0;
+        sp.edit().putBoolean(swipeKey, (modes & INPUT_SWIPE) != 0).putBoolean(tapKey, (modes & INPUT_TAP) != 0)
+                .putBoolean(longKey, longPress).apply();
+        if (!longPress) return;
+        // 길게 누르기로 쌍자음·이중모음을 입력하면 그 키들의 길게 누르기는 '문자 입력'이어야 한다:
+        // '연속 입력'은 끄고, '없음'으로 꺼 둔 문자는 되살린다 (쌍자음·이중모음이 그 앞에 붙는다).
+        String g = com.alternative_studios.newswipe.keyboard.KeyboardLayout.GROUP_KO;
+        for (char c : com.alternative_studios.newswipe.hangul.HangulComposer.doubleSources(vowel).toCharArray()) {
+            String l = String.valueOf(c);
+            setRepeatChar(g, l, false);
+            String[] o = popupOverride(g, l);
+            if (o != null && o.length == 0) turnOnPopup(g, l);
+        }
+    }
+
+    /**
+     * 한글 키 label을 길게 눌렀을 때 맨 앞에 올 쌍자음·이중모음 ('쌍자음 입력'·'이중모음 입력'에서 길게 누르기를 골랐을 때).
+     * 그렇지 않거나 쌍자음·이중모음이 없는 키(ㅁ·ㅇ·ㅑ …)면 null.
+     */
+    public String longPressDoubled(String label) {
+        if (label == null || label.length() != 1) return null;
+        char c = label.charAt(0);
+        char d = com.alternative_studios.newswipe.hangul.HangulComposer.doubled(c);
+        if (d == 0) return null;
+        boolean on = com.alternative_studios.newswipe.hangul.HangulComposer.isVowel(c) ? longPressVowel() : longPressConsonant();
+        return on ? String.valueOf(d) : null;
     }
     /** 이 프로필의 '스페이스바 잇기'와 '하단 기능키 폭' 설정 키. */
     public String splitSpaceJoinKey() { return portrait() ? PORTRAIT_PREFIX + SPLIT_SPACE_JOIN : large() ? LARGE_PREFIX + SPLIT_SPACE_JOIN + "_" + largeSide() : SPLIT_SPACE_JOIN; }

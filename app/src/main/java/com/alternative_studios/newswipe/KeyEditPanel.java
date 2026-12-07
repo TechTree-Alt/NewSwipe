@@ -196,11 +196,23 @@ final class KeyEditPanel {
         LinearLayout lp = section(L.t("길게 누르기", "Long press"));
         LinearLayout lpBody = new LinearLayout(a);
         lpBody.setOrientation(LinearLayout.VERTICAL);
-        lp.addView(Ui.choiceRow(a, new String[]{L.t("문자 입력", "Pick a character"), L.t("연속 입력", "Repeat"), L.t("없음", "None")}, longPressMode(), accentColor, onAccentColor,
+        LinearLayout modes = Ui.choiceRow(a, new String[]{L.t("문자 입력", "Pick a character"), L.t("연속 입력", "Repeat"), L.t("없음", "None")}, longPressMode(), accentColor, onAccentColor,
                 textColor, hintColor, 0, i -> {
                     setLongPressMode(i);
                     fillLongPress(lpBody);
-                }));
+                });
+        if (longDoubled() != null) {
+            // 쌍자음·이중모음을 길게 눌러 입력하면 '문자 입력'만 쓸 수 있다: '연속 입력'·'없음'은 흐리게 두고 누르면 이유를 알린다.
+            for (int i = 1; i < modes.getChildCount(); i++) {
+                View cell = modes.getChildAt(i);
+                cell.setAlpha(0.38f);
+                cell.setOnClickListener(v -> Toast.makeText(a, vowel()
+                        ? L.t("이중모음 입력을 길게 누르기로 설정해 사용할 수 없습니다.", "Unavailable because Y-vowel input is set to long press.")
+                        : L.t("쌍자음 입력을 길게 누르기로 설정해 사용할 수 없습니다.", "Unavailable because double consonant input is set to long press."),
+                        Toast.LENGTH_SHORT).show());
+            }
+        }
+        lp.addView(modes);
         lp.addView(lpBody);
         fillLongPress(lpBody);
 
@@ -210,8 +222,14 @@ final class KeyEditPanel {
         resetRow(L.t("'" + shown + "' 키 설정", "'" + shown + "' key settings"), this::resetCharKey);
     }
 
+    /** 쌍자음·이중모음 입력에서 길게 누르기를 골라 이 키를 길게 누르면 맨 앞에 오는 글자 (ㄲ, ㅑ …). 아니면 null. */
+    private String longDoubled() {
+        return hangul() && KeyboardLayout.GROUP_KO.equals(group()) ? prefs.longPressDoubled(slot()) : null;
+    }
+
     /** 0 = 문자 입력, 1 = 연속 입력, 2 = 없음. */
     private int longPressMode() {
+        if (longDoubled() != null) return 0;   // 쌍자음·이중모음 길게 누르기는 늘 '문자 입력'
         if (prefs.repeatChar(group(), slot())) return 1;
         String[] items = currentPopup();
         return items.length == 0 ? 2 : 0;
@@ -253,8 +271,17 @@ final class KeyEditPanel {
         body.removeAllViews();
         int mode = longPressMode();
         if (mode == 0) {
+            String doubled = longDoubled();
             String[] items = currentPopup();
+            if (doubled != null) items = KeyboardLayout.withFirst(doubled, items);
             body.addView(valueRow(L.t("길게 눌러 고를 문자", "Characters to pick on long press"), items.length == 0 ? L.t("없음", "None") : joinItems(items), v -> editPopup()));
+            if (doubled != null) {
+                body.addView(note(vowel()
+                        ? L.t("'이중모음 입력'이 '길게 누르기'를 쓰고 있어 첫 번째 문자는 " + doubled + "(으)로 고정되고, 정한 문자는 그 뒤에 옵니다. 글자 키 설정에서 바꿀 수 있습니다.",
+                                "'Y-vowel input' uses 'Long press', so the first character is fixed to " + doubled + " and your characters follow it. You can change this in the letter key settings.")
+                        : L.t("'쌍자음 입력'이 '길게 누르기'를 쓰고 있어 첫 번째 문자는 " + doubled + "(으)로 고정되고, 정한 문자는 그 뒤에 옵니다. 글자 키 설정에서 바꿀 수 있습니다.",
+                                "'Double consonant input' uses 'Long press', so the first character is fixed to " + doubled + " and your characters follow it. You can change this in the letter key settings.")));
+            }
             body.addView(note(L.t("첫 번째 문자는 키 오른쪽 위에 작게 보입니다.", "The first character is shown small at the top right of the key.")
                     + (".".equals(slot()) ? L.t(" 이메일·인터넷 주소 입력란에서는 .com 같은 주소가 대신 나옵니다.", " On email and web address fields, addresses like .com appear instead.") : "")));
         } else if (mode == 1) {
@@ -307,8 +334,8 @@ final class KeyEditPanel {
 
     /** 쌍자음·이중모음을 아래로 밀기로 입력해 이 키의 아래쪽이 고정된 이유. */
     private String downLockNote() {
-        return vowel() ? L.t("'이중모음 입력'이 '아래로 밀기'를 쓰고 있어 아래쪽은 이중모음으로 고정됩니다. 글자 키 설정에서 '두 번 연속으로 누르기'로 바꾸면 정할 수 있습니다.", "'Y-vowel input' uses 'Swipe down', so down is fixed to the Y-vowel. Change it to 'Double tap' in the letter key settings to set it.")
-                : L.t("'쌍자음 입력'이 '아래로 밀기'를 쓰고 있어 아래쪽은 쌍자음으로 고정됩니다. 글자 키 설정에서 '두 번 연속으로 누르기'로 바꾸면 정할 수 있습니다.", "'Double consonant input' uses 'Swipe down', so down is fixed to the double consonant. Change it to 'Double tap' in the letter key settings to set it.");
+        return vowel() ? L.t("'이중모음 입력'이 '아래로 밀기'를 쓰고 있어 아래쪽은 이중모음으로 고정됩니다. 글자 키 설정에서 '아래로 밀기'를 끄면 정할 수 있습니다.", "'Y-vowel input' uses 'Swipe down', so down is fixed to the Y-vowel. Turn off 'Swipe down' in the letter key settings to set it.")
+                : L.t("'쌍자음 입력'이 '아래로 밀기'를 쓰고 있어 아래쪽은 쌍자음으로 고정됩니다. 글자 키 설정에서 '아래로 밀기'를 끄면 정할 수 있습니다.", "'Double consonant input' uses 'Swipe down', so down is fixed to the double consonant. Turn off 'Swipe down' in the letter key settings to set it.");
     }
 
     private String dialogTitle(int dir) {
@@ -411,8 +438,8 @@ final class KeyEditPanel {
     /** 길게 눌러 고를 문자를 한 칸에 하나씩 고치는 대화상자 (띄어쓰기가 있는 문장도 한 항목). */
     private void editPopup() {
         String g = group(), s = slot();
-        LinearLayout box = dialogBox(L.t("길게 눌렀을 때 고를 문자를 한 칸에 하나씩 적어 주세요. 띄어쓰기가 있는 문장도 됩니다. "
-                + "첫 번째 칸이 키 위에 작게 표시되고, 모두 비우면 길게 누르기가 없어집니다.", "Enter one character per box to pick on long press. Phrases with spaces work too. The first box is shown small on the key; clear them all to remove the long press."));
+        LinearLayout box = dialogBox(L.t("길게 눌렀을 때 나오는 문자/기호를 입력해주세요. 단어나 문장을 넣어 단축어처럼 활용할 수도 있습니다.",
+                "Enter the characters or symbols that appear on long press. You can also enter words or sentences to use them like shortcuts."));
         LinearLayout rows = new LinearLayout(a);
         rows.setOrientation(LinearLayout.VERTICAL);
         box.addView(rows);
