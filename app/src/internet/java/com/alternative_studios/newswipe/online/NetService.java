@@ -36,7 +36,7 @@ public final class NetService extends Service {
     static final int TRANSLATE = IBinder.FIRST_CALL_TRANSACTION;
     /** 번역 엔진 키 확인. 요청: 엔진·키·지역. 응답: 사용량이 있는지(1/0), 쓴 양, 한도. */
     static final int CHECK = IBinder.FIRST_CALL_TRANSACTION + 1;
-    /** 이미지 검색 (덕덕고). 요청: 검색어, 한국어인지(1/0). 응답: 결과 수, 결과마다 미리보기·원본·제목·너비·높이. */
+    /** 이미지 검색 (DuckDuckGo). 요청: 검색어, 한국어인지(1/0). 응답: 결과 수, 결과마다 미리보기·원본·제목·너비·높이. */
     static final int IMAGE_SEARCH = IBinder.FIRST_CALL_TRANSACTION + 2;
     /** 이미지 받기 (검색 결과의 미리보기·원본). 요청: 주소, 최대 크기, 받을 파일, 진행(IBinder, null 가능). */
     static final int IMAGE_FETCH = IBinder.FIRST_CALL_TRANSACTION + 3;

@@ -13,8 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 덕덕고 이미지 검색. API 키 없이 검색 페이지의 요청 토큰으로 결과(JSON)를 받는다 ({@link ImageRequests}).
- * 보내는 것은 검색어와 지역 코드뿐이다. 미리보기는 덕덕고가 넘겨주는 이미지 서버에서, 원본은 그 이미지가 있는 사이트에서 받는다
+ * DuckDuckGo 이미지 검색. API 키 없이 검색 페이지의 요청 토큰으로 결과(JSON)를 받는다 ({@link ImageRequests}).
+ * 보내는 것은 검색어와 지역 코드뿐이다. 미리보기는 DuckDuckGo가 넘겨주는 이미지 서버에서, 원본은 그 이미지가 있는 사이트에서 받는다
  * ({@link ImageHttp}). 인터넷 프로세스({@link NetService})에서만 부른다 (키보드는 {@link RemoteImageSearch}로 쓴다).
  */
 final class DuckDuckGoImages {
@@ -28,7 +28,7 @@ final class DuckDuckGoImages {
     static List<ImageSearch.Result> search(String query, boolean korean) throws IOException {
         String page = text(ImageHttp.get(ImageRequests.ddgPageUrl(query), null, MAX_PAGE));
         String vqd = ImageRequests.ddgVqd(page);
-        if (vqd == null) throw new IOException(L.t("덕덕고에서 결과를 받지 못했습니다", "Couldn't get results from DuckDuckGo"));
+        if (vqd == null) throw new IOException(L.t("DuckDuckGo에서 결과를 받지 못했습니다", "Couldn't get results from DuckDuckGo"));
         // 결과 목록(JSON)은 통째로 문자열·객체 트리로 만들지 않고, 받는 대로 흘려 읽으며 쓰는 칸만 꺼낸다.
         return ImageHttp.read(ImageRequests.ddgApiUrl(query, vqd, ImageRequests.ddgRegion(korean)), REFERER, MAX_JSON,
                 in -> parse(new JsonReader(new InputStreamReader(in, StandardCharsets.UTF_8))));
@@ -70,7 +70,7 @@ final class DuckDuckGoImages {
             }
             r.endObject();
         } catch (IllegalStateException | NumberFormatException e) {
-            throw new IOException(L.t("덕덕고의 응답을 읽지 못했습니다", "Couldn't read DuckDuckGo's response"));
+            throw new IOException(L.t("DuckDuckGo의 응답을 읽지 못했습니다", "Couldn't read DuckDuckGo's response"));
         }
         return out;
     }

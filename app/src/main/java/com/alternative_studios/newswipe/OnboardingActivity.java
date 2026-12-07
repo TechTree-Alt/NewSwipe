@@ -49,17 +49,18 @@ import java.util.List;
 /**
  * 앱을 처음 열 때 한 번 보여 주는 첫 시작 가이드.
  * 1. 앱 이름·아이콘과 '시작하기' (또는 '설정 가져오기'로 바로 끝내기) → 2. 키보드 사용 설정·기본 키보드로 선택
- * → 3. 입력 언어 고르기 (한국어·영어) → 4. 한글 자판 배열과 쌍자음·이중모음 입력 방식 고르기
- * → 5. 자음 키로 된소리 입력해 보기 → 6. 모음 키로 ㅣ계 이중모음 입력해 보기 (5·6은 4에서 고른 입력 방식으로)
- * → 7. 키보드 테마(추천 스타일) 고르기 → 8. 인터넷 연결 권한 (인터넷 권한이 있는 판에만) → 9. 축하.
- * 한국어를 고르지 않으면 4~6(한글 자판·한글 입력 연습)은 건너뛴다. 고르는 화면은 모두 기본값이 골라져 있어
+ * → 3. 한글 자판 배열과 쌍자음·이중모음 입력 방식 고르기
+ * → 4. 자음 키로 된소리 입력해 보기 → 5. 모음 키로 ㅣ계 이중모음 입력해 보기 (4·5는 3에서 고른 입력 방식으로)
+ * → 6. 키보드 테마(추천 스타일) 고르기 → 7. 인터넷 연결 권한 (인터넷 권한이 있는 판에만) → 8. 축하.
+ * 입력 언어는 고르지 않고 시스템 언어로 정한다 (설정 › 입력 언어에서 바꾼다). 한국어를 쓰지 않으면 3~5(한글 자판·한글 입력 연습)는
+ * 건너뛴다. 고르는 화면은 모두 기본값이 골라져 있어
  * '다음으로'만 눌러도 된다. 마치면 설정 화면으로 넘어가고, 다시는 뜨지 않는다.
  */
 public final class OnboardingActivity extends Activity {
 
     /** 화면 번호는 보이는 차례대로다 ({@link #flow}가 판과 고른 언어에 따라 몇 화면을 뺀다). */
-    private static final int PAGE_WELCOME = 0, PAGE_SETUP = 1, PAGE_LANGUAGE = 2, PAGE_KOREAN = 3, PAGE_SWIPE = 4,
-            PAGE_VOWEL = 5, PAGE_THEME = 6, PAGE_INTERNET = 7, PAGE_FINISH = 8;
+    private static final int PAGE_WELCOME = 0, PAGE_SETUP = 1, PAGE_KOREAN = 2, PAGE_SWIPE = 3,
+            PAGE_VOWEL = 4, PAGE_THEME = 5, PAGE_INTERNET = 6, PAGE_FINISH = 7;
     private static final int REQ_IMPORT = 1;
 
     private Prefs prefs;
@@ -80,26 +81,23 @@ public final class OnboardingActivity extends Activity {
     private CheckMark enableCheck, selectCheck;
     private boolean nextShown;
 
-    // 3번째 화면: 입력 언어
-    private SwitchCard koreanCard, englishCard;
-
-    // 4번째 화면: 한글 자판
+    // 3번째 화면: 한글 자판
     private OnboardingArt.LayoutSample koreanSample;
     private TextView koreanNote;
 
-    // 5·6번째 화면: 4번째 화면에서 고른 입력 방식으로 만든다 (바꾸면 다시 만든다: practiceModes)
+    // 4·5번째 화면: 3번째 화면에서 고른 입력 방식으로 만든다 (바꾸면 다시 만든다: practiceModes)
     private Practice swipePractice, vowelPractice;
     private int practiceModes = -1;
 
-    // 7번째 화면: 테마. 고른 추천 스타일은 내 테마 보관함에 한 항목으로 더해 적용하고, 다시 고르면 그 항목을 고친다.
+    // 6번째 화면: 테마. 고른 추천 스타일은 내 테마 보관함에 한 항목으로 더해 적용하고, 다시 고르면 그 항목을 고친다.
     private final List<ThemeCard> themeCards = new ArrayList<>();
     private int themeChoice;
     private String themeEntryId;
 
-    // 8번째 화면: 인터넷 연결 권한
+    // 7번째 화면: 인터넷 연결 권한
     private View internetFeatures;
 
-    // 9번째 화면
+    // 8번째 화면
     private OnboardingArt.ShapeBadge finishBadge;
     private OnboardingArt.Confetti confetti;
     private View finishTitle, finishSub, finishButton;
@@ -138,9 +136,11 @@ public final class OnboardingActivity extends Activity {
 
         if (savedInstanceState != null) themeEntryId = savedInstanceState.getString("themeEntry");
         if (!prefs.raw().contains(Prefs.INPUT_KO)) {
-            // 입력 언어를 처음 정하는 것이면 시스템 언어로 기본값을 정해 둔다 (입력 언어 화면을 그냥 넘겨도 그대로 쓰인다).
-            // 쪽 표시 점의 수가 이 값을 따르므로 화면을 만들기 전에 정한다.
+            // 입력 언어를 처음 정하는 것이면 시스템 언어로 정해 둔다: 한국어면 한국어·영어, 그 밖에는 영어만
+            // (가이드에서 고르지 않고, 설정 › 입력 언어에서 바꾼다). 한글 화면을 보일지가 이 값을 따르므로 화면을 만들기 전에 정한다.
             saveLanguages(isKoreanSystem(), true);
+            // 언어가 하나뿐이면 바꿀 언어가 없으니 기능키의 지구본 자리에 이모지 키를 놓는다 (기능키 사용자화에서 되돌릴 수 있다).
+            prefs.applyLanguageKeyDefault();
         }
 
         Ui.edgeToEdge(getWindow(), colors.dark);
@@ -155,7 +155,7 @@ public final class OnboardingActivity extends Activity {
         root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 40)));
 
         pages = new FrameLayout(this);
-        pageViews = new View[]{buildWelcome(), buildSetup(), buildLanguage(), buildKorean(), buildSwipe(), buildVowel(),
+        pageViews = new View[]{buildWelcome(), buildSetup(), buildKorean(), buildSwipe(), buildVowel(),
                 buildTheme(), buildInternet(), buildFinish()};
         practiceModes = inputModesKey();
         for (View v : pageViews) {
@@ -211,7 +211,6 @@ public final class OnboardingActivity extends Activity {
         List<Integer> f = new ArrayList<>();
         f.add(PAGE_WELCOME);
         f.add(PAGE_SETUP);
-        f.add(PAGE_LANGUAGE);
         if (prefs.inputKorean()) {
             f.add(PAGE_KOREAN);
             f.add(PAGE_SWIPE);
@@ -363,7 +362,7 @@ public final class OnboardingActivity extends Activity {
         root.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
 
         ExpressiveButton next = new ExpressiveButton(this, L.t("다음으로", "Next"), colors.accent, colors.onAccent);
-        next.setOnClickListener(v -> goTo(PAGE_LANGUAGE));
+        next.setOnClickListener(v -> goTo(nextPage(PAGE_SETUP)));
         next.setVisibility(View.INVISIBLE);   // 두 가지를 다 마치면 나타난다 (자리는 미리 잡아 둔다)
         root.addView(next, bottomButton());
         nextButton = next;
@@ -420,70 +419,12 @@ public final class OnboardingActivity extends Activity {
         check.setShown(done, animate);
     }
 
-    // ---------------------------------------------------------------- 3. 입력 언어
-
-    /**
-     * 키보드로 입력할 언어(한국어·영어)를 고른다. 처음에는 시스템 언어가 한국어면 둘 다, 그 밖에는 영어만 골라져 있다.
-     * 둘 다 끌 수는 없다. 일본어·중국어는 실험실에서 쓸 수 있다고 알려 준다.
-     */
-    private View buildLanguage() {
-        LinearLayout root = column();
-        root.addView(pageTitle(L.t("입력 언어", "Input languages")));
-        root.addView(pageNote(L.t("키보드로 입력할 언어를 고르세요. 나중에 설정 › 입력 언어에서 바꿀 수 있습니다.",
-                "Choose the languages you'll type in. You can change this later in Settings › Input languages.")));
-
-        koreanCard = new SwitchCard(L.t("한국어", "Korean"),
-                L.t("두벌식·단모음·NewSwipe 단모음 자판", "한국어 · Dubeolsik, Danmoeum and NewSwipe Danmoeum layouts"),
-                prefs.inputKorean(), on -> onLanguageToggled(true, on));
-        englishCard = new SwitchCard(L.t("영어", "English"), L.t("English · QWERTY 자판", "QWERTY layout"),
-                prefs.inputEnglish(), on -> onLanguageToggled(false, on));
-        LinearLayout.LayoutParams first = matchWrap();
-        first.topMargin = Ui.dp(this, 28);
-        root.addView(koreanCard.view, first);
-        LinearLayout.LayoutParams second = matchWrap();
-        second.topMargin = Ui.dp(this, 12);
-        root.addView(englishCard.view, second);
-
-        TextView labs = text(L.t("중국어와 일본어 입력은 실험실 기능으로 제공합니다. 설정을 마친 후 실험실 메뉴에서 활성화하세요.",
-                "Chinese and Japanese input are available as experimental features. Enable them from the Labs menu after you finish setup."),
-                14, colors.hint, false);
-        labs.setLineSpacing(Ui.dp(this, 2), 1f);
-        labs.setBackground(Ui.round((colors.hint & 0x00FFFFFF) | 0x1A000000, Ui.dp(this, 16)));
-        int pad = Ui.dp(this, 16);
-        labs.setPadding(pad, Ui.dp(this, 12), pad, Ui.dp(this, 12));
-        LinearLayout.LayoutParams llp = matchWrap();
-        llp.topMargin = Ui.dp(this, 20);
-        root.addView(labs, llp);
-
-        root.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
-
-        ExpressiveButton next = new ExpressiveButton(this, L.t("다음으로", "Next"), colors.accent, colors.onAccent);
-        next.setOnClickListener(v -> {
-            // 언어가 하나뿐이면 바꿀 언어가 없으니 기능키의 지구본 자리에 이모지 키를 놓는다 (기능키 사용자화에서 되돌릴 수 있다).
-            prefs.applyLanguageKeyDefault();
-            goTo(nextPage(PAGE_LANGUAGE));
-        });
-        root.addView(next, bottomButton());
-        return wrapScroll(root);
-    }
+    // ---------------------------------------------------------------- 입력 언어 기본값
 
     /** 시스템(기기) 언어가 한국어인지. 앱 언어를 따로 한국어로 정해 한국어 화면이 보이고 있어도 한국어로 본다. */
     private boolean isKoreanSystem() {
         android.os.LocaleList system = android.content.res.Resources.getSystem().getConfiguration().getLocales();
         return L.ko() || (!system.isEmpty() && "ko".equals(system.get(0).getLanguage()));
-    }
-
-    private void onLanguageToggled(boolean korean, boolean on) {
-        boolean ko = korean ? on : prefs.inputKorean(), en = korean ? prefs.inputEnglish() : on;
-        if (!ko && !en) {
-            // 하나는 남겨 두어야 한다: 방금 끈 스위치를 되돌린다.
-            (korean ? koreanCard : englishCard).setChecked(true);
-            android.widget.Toast.makeText(this, L.t("한국어와 영어 중 하나는 골라야 합니다", "Choose Korean or English"),
-                    android.widget.Toast.LENGTH_SHORT).show();
-            return;
-        }
-        saveLanguages(ko, en);
-        dots.setCount(stepCount());
     }
 
     /** 입력 언어를 저장하고, 키보드가 켠 언어로 시작하게 한다 (한국어를 쓰면 한국어로). */
@@ -540,7 +481,7 @@ public final class OnboardingActivity extends Activity {
         }
     }
 
-    // ---------------------------------------------------------------- 4. 한글 자판
+    // ---------------------------------------------------------------- 3. 한글 자판
 
     /**
      * 한글 자판 배열(두벌식·단모음·NewSwipe 단모음)과 쌍자음·이중모음 입력 방식(아래로 밀기·두 번 누르기·길게 누르기)을 고른다.
@@ -708,7 +649,7 @@ public final class OnboardingActivity extends Activity {
         return b.append(" → ").append(to).toString();
     }
 
-    // ---------------------------------------------------------------- 5·6. 입력해 보기
+    // ---------------------------------------------------------------- 4·5. 입력해 보기
 
     private View buildSwipe() {
         int modes = prefs.consonantInputModes();
@@ -969,7 +910,7 @@ public final class OnboardingActivity extends Activity {
         }
     }
 
-    // ---------------------------------------------------------------- 7. 테마
+    // ---------------------------------------------------------------- 6. 테마
 
     /**
      * 키보드 테마를 추천 스타일에서 고른다 (화면 모드·디자인 모드는 고르지 않는다). 맨 앞의 '기본'은 지금 모드의 키보드 모양
@@ -1114,7 +1055,7 @@ public final class OnboardingActivity extends Activity {
         }
     }
 
-    // ---------------------------------------------------------------- 8. 인터넷 연결 권한
+    // ---------------------------------------------------------------- 7. 인터넷 연결 권한
 
     /**
      * 인터넷 연결 권한 (인터넷 권한이 있는 판에만, 설정 › 정보의 '인터넷 연결 권한'과 같은 값). 인터넷을 쓰는 기능을 보여 주고
@@ -1134,9 +1075,11 @@ public final class OnboardingActivity extends Activity {
         features.addView(featureRow(Icons.TRANSLATE, L.t("번역", "Translation"),
                 L.t("키보드에서 바로 번역 (Microsoft Translator·DeepL)", "Translate right in the keyboard (Microsoft Translator, DeepL)")));
         features.addView(featureRow(Icons.IMAGE_SEARCH, L.t("이미지 검색", "Image search"),
-                L.t("덕덕고에서 이미지를 찾아 붙여 넣기", "Find images on DuckDuckGo and paste them")));
+                L.t("DuckDuckGo에서 이미지를 찾아 붙여 넣기", "Find images on DuckDuckGo and paste them")));
         features.addView(featureRow(Icons.IMPORT, L.t("내려받기", "Downloads"),
                 L.t("사전·언어 팩, 테마 갤러리 등", "Dictionary and language packs, theme gallery and more")));
+        features.addView(featureRow(Icons.REFRESH, L.t("업데이트", "Updates"),
+                L.t("새 버전과 변경 사항 확인", "Check for new versions and what's changed")));
         LinearLayout.LayoutParams flp = matchWrap();
         flp.topMargin = Ui.dp(this, 24);
         root.addView(features, flp);
@@ -1186,7 +1129,7 @@ public final class OnboardingActivity extends Activity {
         return row;
     }
 
-    // ---------------------------------------------------------------- 9. 축하
+    // ---------------------------------------------------------------- 8. 축하
 
     private View buildFinish() {
         FrameLayout frame = new FrameLayout(this);

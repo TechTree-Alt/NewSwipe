@@ -65,7 +65,7 @@ public interface Online {
     Translator translator(Context context, String engine, String apiKey, String region);
 
     /**
-     * 이미지 검색 (덕덕고). 붙잡는 것이 없어 닫을 필요가 없다. 번역처럼 실제 HTTPS 호출은 따로 떨어진 인터넷 프로세스에서 하고,
+     * 이미지 검색 (DuckDuckGo). 붙잡는 것이 없어 닫을 필요가 없다. 번역처럼 실제 HTTPS 호출은 따로 떨어진 인터넷 프로세스에서 하고,
      * 받은 미리보기·원본은 앱 캐시 폴더의 파일로 넘겨받는다 (키보드 프로세스에 TLS 등의 메모리가 남지 않게).
      */
     ImageSearch imageSearch(Context context);

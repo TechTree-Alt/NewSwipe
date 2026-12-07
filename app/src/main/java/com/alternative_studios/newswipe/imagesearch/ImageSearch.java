@@ -5,7 +5,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * 이미지 검색 (온라인 기능). 구현은 인터넷 판에만 있다 (src/internet: 덕덕고). 키보드는 {@link com.alternative_studios.newswipe.Online#imageSearch}로만 얻는다.
+ * 이미지 검색 (온라인 기능). 구현은 인터넷 판에만 있다 (src/internet: DuckDuckGo). 키보드는 {@link com.alternative_studios.newswipe.Online#imageSearch}로만 얻는다.
  * 붙잡는 것(연결·뷰)이 없어 닫을 필요가 없다. 모든 메서드는 백그라운드 스레드에서 부른다.
  */
 public interface ImageSearch {

@@ -6,7 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 덕덕고 이미지 검색의 요청 주소를 만들고 요청 토큰을 읽는 부분 (네트워크·org.json 없이 시험할 수 있게 떼어 냈다).
+ * DuckDuckGo 이미지 검색의 요청 주소를 만들고 요청 토큰을 읽는 부분 (네트워크·org.json 없이 시험할 수 있게 떼어 냈다).
  * 검색 페이지에서 요청 토큰(vqd)을 읽고, 그 토큰으로 이미지 결과(JSON, i.js)를 받는다. 세이프서치를 켠다.
  */
 final class ImageRequests {
@@ -24,7 +24,7 @@ final class ImageRequests {
         }
     }
 
-    /** 덕덕고의 지역 코드: 한국어로 쓰면 한국 결과를 앞세운다. */
+    /** DuckDuckGo의 지역 코드: 한국어로 쓰면 한국 결과를 앞세운다. */
     static String ddgRegion(boolean korean) {
         return korean ? "kr-kr" : "wt-wt";
     }

@@ -25,7 +25,7 @@ import java.util.function.Function;
 
 /**
  * 인터넷 권한이 있는 판(NewSwipe, NewSwipe의 Google Play 판)이 함께 쓰는 인터넷 기능 ({@link Online}): GitHub 릴리스에서
- * 사전·언어 팩을 받고, Microsoft Translator·DeepL로 번역하고, 덕덕고에서 이미지를 찾는다. 앱 업데이트는 판마다 다르다 ({@link #checkForUpdate}:
+ * 사전·언어 팩을 받고, Microsoft Translator·DeepL로 번역하고, DuckDuckGo에서 이미지를 찾는다. 앱 업데이트는 판마다 다르다 ({@link #checkForUpdate}:
  * GitHub 판은 APK를 받아 설치하고, Play 판은 Play 스토어를 연다).
  * HTTPS는 모두 인터넷 프로세스({@link NetService})에서 한다: 설정 화면은 키보드와 같은 프로세스라, 여기서 HTTPS를 쓰면 TLS 등의
  * 메모리가 키보드의 몫으로 계속 남는다. 결과는 그 화면이 아직 살아 있을 때만 보인다.
