@@ -105,6 +105,11 @@ public final class HangulComposer {
         return split == 0 ? 0 : (char) (split >> 16);
     }
 
+    /** 쌍자음(vowel이면 ㅣ계 이중모음)이 있는 홑자모들 (ㄱㄷㅂㅅㅈ, ㅏㅓㅗㅜㅐㅔ). */
+    public static String doubleSources(boolean vowel) {
+        return vowel ? DOUBLE_VOWEL_FROM : DOUBLE_CONSONANT_FROM;
+    }
+
     /** 스와이프(또는 Shift)했을 때 들어갈 자모. 없으면 0. */
     public static char doubled(char c) {
         int i = DOUBLE_CONSONANT_FROM.indexOf(c);

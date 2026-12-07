@@ -959,11 +959,27 @@ public final class KeyboardLayout {
             } else {
                 shifted = l.toUpperCase(Locale.ROOT);
             }
-            keys[i] = new Key(Key.CHAR, l, l, shifted, null, popupFor(prefs, korean, l, popups[i]), 1f);
+            String[] popup = popupFor(prefs, korean, l, popups[i]);
+            String longDoubled = korean && prefs != null ? prefs.longPressDoubled(l) : null;
+            if (longDoubled != null) popup = withFirst(longDoubled, popup);
+            keys[i] = new Key(Key.CHAR, l, l, shifted, null, popup, 1f);
+            // 길게 눌러 쌍자음·이중모음을 입력하면 이 키의 길게 누르기는 늘 '문자 입력'이다 (연속 입력 안 함).
+            if (longDoubled != null) keys[i].noRepeat = true;
             // 네 방향 밀기는 키마다 정한 글자 (정하지 않은 방향은 기본 배치: 쌍자음·겹받침·이중모음, NewSwipe 단모음의 거센소리).
             applyCustomSwipes(keys[i], prefs, korean, l);
         }
         return keys;
+    }
+
+    /**
+     * 길게 눌러 고를 문자의 맨 앞에 first를 놓는다 (쌍자음·이중모음 길게 누르기). 원래 문자들은 한 칸씩 뒤로 밀리고,
+     * 이미 들어 있던 같은 글자는 뺀다.
+     */
+    public static String[] withFirst(String first, String[] popup) {
+        List<String> out = new ArrayList<>();
+        out.add(first);
+        if (popup != null) for (String p : popup) if (!first.equals(p)) out.add(p);
+        return out.toArray(new String[0]);
     }
 
     /** 글자 키 밀기: 네 방향 모두 키마다 정한 글자(없으면 기본 배치)를 따른다. */

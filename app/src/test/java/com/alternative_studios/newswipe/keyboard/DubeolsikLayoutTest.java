@@ -713,6 +713,54 @@ public class DubeolsikLayoutTest {
         return false;
     }
 
+    /**
+     * 쌍자음·이중모음 길게 누르기: 길게 눌러 고를 문자 맨 앞에 쌍자음·이중모음이 오고 원래 문자는 밀린다.
+     * 켜면 그 키들의 '연속 입력'·'없음'은 '문자 입력'으로 바뀐다.
+     */
+    @Test
+    public void longPressDoubleInput() throws Exception {
+        for (String layout : new String[]{Prefs.KOREAN_LAYOUT_DUBEOLSIK, Prefs.KOREAN_LAYOUT_8, Prefs.KOREAN_LAYOUT_D7}) {
+            FakeSp sp = new FakeSp();
+            sp.m.put(Prefs.KOREAN_LAYOUT, layout);
+            Prefs p = portrait(sp);
+            String[] before = key(KeyboardLayout.korean(p), "ㄱ").popup;
+            assertNull(p.longPressDoubled("ㄱ"));
+            // ㄷ은 연속 입력, ㅂ은 없음, ㅅ은 사용자가 정한 문자 (ㅆ이 이미 들어 있다)
+            p.setRepeatChar(KeyboardLayout.GROUP_KO, "ㄷ", true);
+            p.setPopupOverride(KeyboardLayout.GROUP_KO, "ㅂ", new String[]{"#"});
+            p.turnOffPopup(KeyboardLayout.GROUP_KO, "ㅂ");
+            p.setPopupOverride(KeyboardLayout.GROUP_KO, "ㅅ", new String[]{"!", "ㅆ"});
+            p.setConsonantInputModes(Prefs.INPUT_SWIPE | Prefs.INPUT_LONG);
+            assertEquals(Prefs.INPUT_SWIPE | Prefs.INPUT_LONG, p.consonantInputModes());
+            assertTrue(p.longPressConsonant());
+            assertFalse(p.longPressVowel());
+            assertFalse(p.repeatChar(KeyboardLayout.GROUP_KO, "ㄷ"));
+            assertArrayEquals(new String[]{"#"}, p.popupOverride(KeyboardLayout.GROUP_KO, "ㅂ"));   // '없음' 전의 문자를 되살린다
+            KeyboardLayout l = KeyboardLayout.korean(portrait(sp));
+            String[] g = key(l, "ㄱ").popup;
+            assertEquals(layout, "ㄲ", g[0]);
+            assertEquals(layout, (before == null ? 0 : before.length) + 1, g.length);
+            if (before != null) assertEquals(layout, before[0], g[1]);   // 원래 문자는 한 칸 밀린다
+            assertArrayEquals(new String[]{"ㅃ", "#"}, key(l, "ㅂ").popup);
+            assertArrayEquals(new String[]{"ㅆ", "!"}, key(l, "ㅅ").popup);
+            assertTrue(key(l, "ㄷ").noRepeat);
+            assertEquals("ㄲ", key(l, "ㄱ").swipeDown);   // 아래로 밀기도 함께 쓴다
+            assertFalse(key(l, "ㅏ").popup != null && "ㅑ".equals(key(l, "ㅏ").popup[0]));   // 모음은 따로
+            // 길게 누르기만 고르면 아래로 밀기는 풀린다
+            p.setConsonantInputModes(Prefs.INPUT_LONG);
+            assertEquals(Prefs.INPUT_LONG, p.consonantInputModes());
+            assertFalse(SwipeCustom.hangulDownLocked(p, true, "ㄱ", Key.SWIPE_DOWN));
+            // 모음
+            p.setVowelInputModes(Prefs.INPUT_LONG);
+            assertEquals("ㅑ", p.longPressDoubled("ㅏ"));
+            assertNull(p.longPressDoubled("ㅣ"));
+            assertEquals("ㅑ", key(KeyboardLayout.korean(portrait(sp)), "ㅏ").popup[0]);
+            // 0은 아래로 밀기로 본다
+            p.setVowelInputModes(0);
+            assertEquals(Prefs.INPUT_SWIPE, p.vowelInputModes());
+        }
+    }
+
     /** 쌍자음·이중모음 입력 방식: 아래로 밀기·연속 탭·둘 다. 연속 탭만이면 기본 배치의 아래로 밀기는 쓰지 않는다. */
     @Test
     public void doubleInputModes() throws Exception {
@@ -721,8 +769,8 @@ public class DubeolsikLayoutTest {
             sp.m.put(Prefs.KOREAN_LAYOUT, layout);
             Prefs p = portrait(sp);
             // 기본: 쌍자음은 아래로 밀기, 이중모음은 둘 다
-            assertEquals(Prefs.INPUT_SWIPE, p.consonantInputMode());
-            assertEquals(Prefs.INPUT_BOTH, p.vowelInputMode());
+            assertEquals(Prefs.INPUT_SWIPE, p.consonantInputModes());
+            assertEquals((Prefs.INPUT_SWIPE | Prefs.INPUT_TAP), p.vowelInputModes());
             assertEquals("ㄲ", key(KeyboardLayout.korean(p), "ㄱ").swipeDown);
             assertEquals("ㅑ", key(KeyboardLayout.korean(p), "ㅏ").swipeDown);
             // 아래로 밀기를 쓰는 방식이면 기본 글자가 있는 키의 아래로 밀기는 고정이고, 키마다 정한 값이 있어도 쓰지 않는다
@@ -737,8 +785,8 @@ public class DubeolsikLayoutTest {
             assertEquals("ㅂ", key(KeyboardLayout.korean(portrait(sp)), "ㅁ").swipeDown);
             sp.m.remove("swipe_custom_ko_ㄱ_down");
             sp.m.remove("swipe_custom_ko_ㅁ_down");
-            p.setConsonantInputMode(Prefs.INPUT_TAP);
-            p.setVowelInputMode(Prefs.INPUT_TAP);
+            p.setConsonantInputModes(Prefs.INPUT_TAP);
+            p.setVowelInputModes(Prefs.INPUT_TAP);
             assertFalse(SwipeCustom.hangulDownLocked(p, true, "ㄱ", Key.SWIPE_DOWN));   // 연속 탭만이면 풀린다
             assertTrue(p.doubleTapConsonant() && p.doubleTapVowel());
             KeyboardLayout l = KeyboardLayout.korean(portrait(sp));
@@ -748,10 +796,10 @@ public class DubeolsikLayoutTest {
             // 키마다 정한 아래로 밀기 글자는 그대로 쓴다
             sp.m.put("swipe_custom_ko_ㄱ_down", "ㅋ");
             assertEquals("ㅋ", key(KeyboardLayout.korean(portrait(sp)), "ㄱ").swipeDown);
-            p.setConsonantInputMode(Prefs.INPUT_BOTH);
-            p.setVowelInputMode(Prefs.INPUT_SWIPE);
-            assertEquals(Prefs.INPUT_BOTH, p.consonantInputMode());
-            assertEquals(Prefs.INPUT_SWIPE, p.vowelInputMode());
+            p.setConsonantInputModes((Prefs.INPUT_SWIPE | Prefs.INPUT_TAP));
+            p.setVowelInputModes(Prefs.INPUT_SWIPE);
+            assertEquals((Prefs.INPUT_SWIPE | Prefs.INPUT_TAP), p.consonantInputModes());
+            assertEquals(Prefs.INPUT_SWIPE, p.vowelInputModes());
             assertTrue(p.doubleTapConsonant() && p.swipeDownConsonant());
             assertFalse(p.doubleTapVowel());
             assertEquals("ㅑ", key(KeyboardLayout.korean(portrait(sp)), "ㅏ").swipeDown);
