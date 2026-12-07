@@ -187,23 +187,26 @@ public final class OnboardingArt {
 
     // ---------------------------------------------------------------- 키를 밀거나 두 번 탭하는 시연
 
-    /** 시연 한 단계: 한 줄의 키들 중 index번째 키를 아래로 밀거나 두 번 탭해 result를 입력한다. */
+    /** 시연 동작: 아래로 밀기, 두 번 누르기, 길게 누르기. */
+    public static final int GESTURE_SWIPE = 0, GESTURE_TAP = 1, GESTURE_LONG = 2;
+
+    /** 시연 한 단계: 한 줄의 키들 중 index번째 키를 gesture(아래로 밀기·두 번 누르기·길게 누르기)로 눌러 result를 입력한다. */
     public static final class Step {
         final String[] row;
         final int index;
         final String result;
-        final boolean doubleTap;
+        final int gesture;
 
-        public Step(String[] row, int index, String result, boolean doubleTap) {
+        public Step(String[] row, int index, String result, int gesture) {
             this.row = row;
             this.index = index;
             this.result = result;
-            this.doubleTap = doubleTap;
+            this.gesture = gesture;
         }
     }
 
     /**
-     * 자판 한 줄을 그려 놓고, 손가락이 키를 아래로 밀거나 두 번 탭하면 위에 결과 글자 말풍선이 튀어나오는 시연.
+     * 자판 한 줄을 그려 놓고, 손가락이 키를 아래로 밀거나 두 번 탭하거나 길게 누르면 위에 결과 글자 말풍선이 튀어나오는 시연.
      * 단계를 차례로 되풀이한다.
      */
     public static final class KeyDemo extends Looping {
@@ -270,8 +273,15 @@ public final class OnboardingArt {
             canvas.drawRoundRect(rect, 18 * dp, 18 * dp, paint);
 
             // 누름 정도와 손가락 위치
-            float press, fingerDy = 0f, fingerAlpha, ring = -1f, bubble;
-            if (s.doubleTap) {
+            float press, fingerDy = 0f, fingerAlpha, ring = -1f, hold = -1f, bubble;
+            boolean tap = s.gesture == GESTURE_TAP, longPress = s.gesture == GESTURE_LONG;
+            if (longPress) {
+                // 길게 누르기: 누른 채로 손가락 둘레에 고리가 차오르고, 다 차면 말풍선이 뜬다.
+                press = ramp(t, 0.12f, 0.17f) * (1f - ramp(t, 0.6f, 0.65f));
+                fingerAlpha = ramp(t, 0.04f, 0.12f) * (1f - ramp(t, 0.62f, 0.7f));
+                hold = t < 0.17f || t > 0.62f ? -1f : ramp(t, 0.17f, 0.42f);
+                bubble = popIn(t, 0.42f) * (1f - ramp(t, 0.84f, 0.92f));
+            } else if (tap) {
                 float tap1 = window(t, 0.14f, 0.24f), tap2 = window(t, 0.32f, 0.42f);
                 press = Math.max(tap1, tap2);
                 fingerAlpha = ramp(t, 0.06f, 0.12f) * (1f - ramp(t, 0.5f, 0.58f));
@@ -288,7 +298,8 @@ public final class OnboardingArt {
             if (!moving) {
                 press = 1f;
                 fingerAlpha = 1f;
-                fingerDy = s.doubleTap ? 0f : keyH * 0.62f;
+                fingerDy = s.gesture == GESTURE_SWIPE ? keyH * 0.62f : 0f;
+                if (longPress) hold = 1f;
                 bubble = 1f;
             }
 
@@ -311,7 +322,7 @@ public final class OnboardingArt {
             float cy = keyTop + keyH / 2f;
 
             // 미는 자취: 손가락이 지나간 길을 강조색 선과 화살표로 남긴다.
-            if (!s.doubleTap && fingerDy > 2 * dp) {
+            if (s.gesture == GESTURE_SWIPE && fingerDy > 2 * dp) {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeCap(Paint.Cap.ROUND);
                 paint.setStrokeJoin(Paint.Join.ROUND);
@@ -337,6 +348,19 @@ public final class OnboardingArt {
                 paint.setColor(accent);
                 paint.setAlpha(Math.round(200 * (1f - ring)));
                 canvas.drawCircle(cx, cy, 18 * dp + ring * 22 * dp, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
+
+            // 길게 누르기: 손가락 둘레에서 시계 방향으로 차오르는 고리
+            if (hold >= 0f) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setStrokeWidth(4 * dp);
+                paint.setColor(accent);
+                paint.setAlpha(Math.round(255 * fingerAlpha));
+                float r = 25 * dp;
+                rect.set(cx - r, cy - r, cx + r, cy + r);
+                canvas.drawArc(rect, -90f, 360f * hold, false, paint);
                 paint.setStyle(Paint.Style.FILL);
             }
 
@@ -372,9 +396,8 @@ public final class OnboardingArt {
             }
 
             // 아래 설명: 지금 단계의 동작
-            String caption = s.doubleTap
-                    ? s.row[s.index] + L.t(" 두 번 누르기 → ", " double tap → ") + s.result
-                    : s.row[s.index] + L.t(" 아래로 밀기 → ", " swipe down → ") + s.result;
+            String caption = s.row[s.index] + (tap ? L.t(" 두 번 누르기 → ", " double tap → ")
+                    : longPress ? L.t(" 길게 누르기 → ", " long press → ") : L.t(" 아래로 밀기 → ", " swipe down → ")) + s.result;
             captionPaint.setAlpha(Math.round(255 * rowAlpha));
             canvas.drawText(caption, w / 2f, keyTop + keyH + pad + 44 * dp, captionPaint);
         }
@@ -553,6 +576,120 @@ public final class OnboardingArt {
                     Paint.FontMetrics fm = textPaint.getFontMetrics();
                     canvas.drawText(label, 0, -(fm.ascent + fm.descent) / 2f, textPaint);
                     canvas.restore();
+                    x += kw + gapX;
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- 한글 자판 견본 (한글 자판 화면)
+
+    /**
+     * 고른 한글 배열의 자판을 작게 그린다: 글자 세 줄과 맨 아래 줄. 줄마다 키의 이름과 폭(키 한 칸 단위)을 받고,
+     * 이름이 null인 칸은 비워 둔다 (두벌식의 엇갈린 줄). 배열을 바꾸면 키들이 왼쪽 위부터 물결처럼 다시 튀어나온다.
+     */
+    public static final class LayoutSample extends View {
+        private static final java.util.Set<String> FUNCTION = new java.util.HashSet<>(
+                java.util.Arrays.asList("⇧", "⌫", "!#1", "↵", ",", "."));
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
+        private final int plate, key, fn, text;
+        private final float dp;
+        private String[][] labels = new String[0][];
+        private float[][] units = new float[0][];
+        private float columns = 1f;
+        private float appear = 1f;
+        private ValueAnimator anim;
+
+        /** @param colors {키보드 바탕, 키, 기능키, 글자} */
+        public LayoutSample(Context c, int[] colors) {
+            super(c);
+            plate = colors[0];
+            key = colors[1];
+            fn = colors[2];
+            text = colors[3];
+            dp = Ui.dp(c, 1);
+            textPaint.setTextAlign(Paint.Align.CENTER);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        /**
+         * @param labels  줄마다 키 이름 (null은 빈 칸, ""는 이름 없는 키: 스페이스바)
+         * @param units   줄마다 키 폭 (키 한 칸 단위). 줄의 합이 columns다
+         * @param animate 키들이 물결처럼 다시 튀어나오게 할지
+         */
+        public void set(String[][] labels, float[][] units, float columns, boolean animate) {
+            this.labels = labels;
+            this.units = units;
+            this.columns = columns;
+            if (anim != null) anim.cancel();
+            if (!animate || !ValueAnimator.areAnimatorsEnabled()) {
+                appear = 1f;
+                invalidate();
+                return;
+            }
+            appear = 0f;
+            anim = ValueAnimator.ofFloat(0f, 1f);
+            anim.setDuration(900);
+            anim.setInterpolator(new LinearInterpolator());
+            anim.addUpdateListener(a -> {
+                appear = (float) a.getAnimatedValue();
+                invalidate();
+            });
+            anim.start();
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            if (anim != null) anim.cancel();
+            super.onDetachedFromWindow();
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int w = MeasureSpec.getSize(widthMeasureSpec);
+            setMeasuredDimension(w, Math.round(4 * 36 * dp + 3 * 5 * dp + 2 * 10 * dp));
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float w = getWidth();
+            float plateW = Math.min(w, 340 * dp);
+            float pad = 8 * dp, gapX = 4 * dp, gapY = 5 * dp, keyH = 36 * dp;
+            float left = (w - plateW) / 2f;
+            paint.setColor(plate);
+            rect.set(left, 0, left + plateW, getHeight());
+            canvas.drawRoundRect(rect, 20 * dp, 20 * dp, paint);
+            // 키 한 칸의 폭: 틈까지 포함한 칸 폭에서 틈을 뺀다 (폭이 1.5칸인 키도 칸 사이 틈과 맞는다).
+            float cell = (plateW - 2 * pad + gapX) / columns;
+            textPaint.setTextSize(Math.min(cell * 0.5f, 15 * dp));
+            for (int r = 0; r < labels.length; r++) {
+                float y = 10 * dp + r * (keyH + gapY);
+                float x = left + pad;
+                for (int i = 0; i < labels[r].length; i++) {
+                    float kw = cell * units[r][i] - gapX;
+                    String label = labels[r][i];
+                    if (label == null) {
+                        x += kw + gapX;
+                        continue;
+                    }
+                    float delay = x / Math.max(1f, w) * 0.35f + r * 0.08f;
+                    float k = appear >= 1f ? 1f : Spring.BOUNCY.getInterpolation(clamp((appear - delay) / 0.5f));
+                    if (k > 0.001f) {
+                        canvas.save();
+                        canvas.translate(x + kw / 2f, y + keyH / 2f);
+                        canvas.scale(k, k);
+                        paint.setColor(FUNCTION.contains(label) ? fn : key);
+                        rect.set(-kw / 2f, -keyH / 2f, kw / 2f, keyH / 2f);
+                        canvas.drawRoundRect(rect, 7 * dp, 7 * dp, paint);
+                        if (!label.isEmpty()) {
+                            textPaint.setColor(text);
+                            Paint.FontMetrics fm = textPaint.getFontMetrics();
+                            canvas.drawText(label, 0, -(fm.ascent + fm.descent) / 2f, textPaint);
+                        }
+                        canvas.restore();
+                    }
                     x += kw + gapX;
                 }
             }
