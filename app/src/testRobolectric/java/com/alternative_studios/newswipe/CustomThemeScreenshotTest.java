@@ -411,6 +411,24 @@ public class CustomThemeScreenshotTest {
         shoot(a, "custom_theme_preview_same", 1f);
     }
 
+    /** 다크 모드 색: '라이트 모드와 동일하게'를 끈 모습과 켠 모습 (켜면 그 아래 색 설정이 모두 사라진다). */
+    @Test
+    public void editorDarkSame() throws Exception {
+        prepare();
+        Context context = RuntimeEnvironment.getApplication();
+        for (boolean same : new boolean[]{false, true}) {
+            Activity a = Robolectric.buildActivity(ThemeEditorActivity.class,
+                    ThemeEditorActivity.newTheme(context, "내 테마 1", CustomTheme.DEFAULT.withDarkSame(same))).setup().get();
+            java.lang.reflect.Field dark = ThemeEditorActivity.class.getDeclaredField("editDark");
+            dark.setAccessible(true);
+            dark.setBoolean(a, true);
+            java.lang.reflect.Method render = ThemeEditorActivity.class.getDeclaredMethod("render");
+            render.setAccessible(true);
+            render.invoke(a);
+            shoot(a, same ? "custom_editor_dark_same" : "custom_editor_dark", 2.4f);
+        }
+    }
+
     /** 색 고르기 창. */
     @Test
     public void colorPicker() throws Exception {

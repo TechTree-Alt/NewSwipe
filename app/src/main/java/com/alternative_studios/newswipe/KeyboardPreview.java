@@ -718,6 +718,11 @@ final class KeyboardPreview extends FrameLayout {
         return new KeyboardPreview(context, prefs, null, theme);
     }
 
+    /** 자판을 그리는 뷰 (첫 시작 가이드가 키 자리를 찾는 데 쓴다). */
+    KeyboardView keyView() {
+        return keys;
+    }
+
     /** 보기 전용 미리보기인지 ({@link #display}). */
     private final boolean displayOnly;
     /** 보기 전용 미리보기의 색 (아니면 null: 지금 앱의 테마). */

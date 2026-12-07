@@ -33,11 +33,16 @@ import java.util.concurrent.TimeUnit;
 @Config(qualifiers = "ko-rKR-w411dp-h891dp-xxhdpi")
 public class OnboardingScreenshotTest {
     // OnboardingActivity의 화면 번호
-    private static final int PAGE_KOREAN = 2, PAGE_SWIPE = 3, PAGE_VOWEL = 4, PAGE_THEME = 5, PAGE_INTERNET = 6;
+    private static final int PAGE_SETUP = 1, PAGE_KOREAN = 2, PAGE_SWIPE = 3, PAGE_VOWEL = 4, PAGE_THEME = 5, PAGE_INTERNET = 6;
 
     @Test
     public void welcomePage() throws Exception {
         shoot(open(0), "onboarding_welcome");
+    }
+
+    @Test
+    public void setupPage() throws Exception {
+        shoot(open(PAGE_SETUP), "onboarding_setup");
     }
 
     @Test

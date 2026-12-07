@@ -76,7 +76,7 @@ public final class OnboardingActivity extends Activity {
     private boolean welcomePlayed;
 
     // 2번째 화면
-    private OnboardingArt.MiniKeyboard miniKeyboard;
+    private OnboardingKeyboard miniKeyboard;
     private View enableButton, selectButton, nextButton;
     private CheckMark enableCheck, selectCheck;
     private boolean nextShown;
@@ -373,8 +373,8 @@ public final class OnboardingActivity extends Activity {
         root.addView(pageTitle(L.t("키보드 설정", "Keyboard setup")));
         root.addView(pageNote(L.t("NewSwipe로 입력하려면 아래 두 가지를 차례로 해 주세요.", "To type with NewSwipe, do these two steps in order.")));
 
-        miniKeyboard = new OnboardingArt.MiniKeyboard(this,
-                new int[]{keys.background, keys.key, keys.functionKey, keys.text, colors.accent, colors.onAccent});
+        // 실제 키보드와 같은 자판(보기 전용 미리보기) 위에서 '새로운 시작'을 쳐 보인다.
+        miniKeyboard = new OnboardingKeyboard(this, samplePrefs(), keys, colors.accent);
         LinearLayout.LayoutParams mlp = matchWrap();
         mlp.topMargin = Ui.dp(this, 28);
         root.addView(miniKeyboard, mlp);
@@ -978,6 +978,8 @@ public final class OnboardingActivity extends Activity {
         themeCards.add(new ThemeCard(0, L.t("기본", "Default"), base, true));
         for (int i = 0; i < starters.size(); i++) {
             CustomTheme.Starter st = starters.get(i);
+            // 추천 스타일의 '기본'은 앞의 '기본' 카드와 겹친다: 여기서는 지금 모드·다크 모드를 따르는 앞의 카드만 둔다.
+            if (st.theme.equals(CustomTheme.DEFAULT)) continue;
             themeCards.add(new ThemeCard(i + 1, L.t(st.ko, st.en), st.theme, false));
         }
         LinearLayout row = null;
@@ -1075,8 +1077,12 @@ public final class OnboardingActivity extends Activity {
             lib.apply(e);
         }
         themeChoice = index;
-        for (ThemeCard card : themeCards) card.show(card.index == index);
-        View v = themeCards.get(index).view;
+        View v = null;
+        for (ThemeCard card : themeCards) {
+            card.show(card.index == index);
+            if (card.index == index) v = card.view;
+        }
+        if (v == null) return;
         if (v.isHapticFeedbackEnabled()) {
             v.performHapticFeedback(Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.KEYBOARD_TAP);
         }
@@ -1318,6 +1324,7 @@ public final class OnboardingActivity extends Activity {
                 welcomePlayed = true;
                 break;
             case PAGE_SETUP:
+                miniKeyboard.setDisplay(samplePrefs(), keys);   // 한글 자판 화면에서 배열을 바꾸고 돌아왔을 수 있다
                 if (first) miniKeyboard.playIntro();
                 break;
             case PAGE_SWIPE:

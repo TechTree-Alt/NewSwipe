@@ -1523,6 +1523,15 @@ public final class KeyboardView extends View {
         KeyShapePath.drawSunkShade(c, sunkPaint, facePath, cx - r, cy - r, cx + r, cy + r, r, off, blur, theme.dark);
     }
 
+    /**
+     * 키 k가 그려지는 면(키 사이 틈을 뺀 자리)을 out에 넣고 그 곡률을 돌려준다 (이 뷰 기준 좌표). 첫 시작 가이드가 실제 키 자리에
+     * 누르는 모습을 얹는 데 쓴다.
+     */
+    public float keyFace(Key k, RectF out) {
+        out.set(k.rect.left + gapX / 2, k.rect.top + gapY / 2, k.rect.right - gapX / 2, k.rect.bottom - gapY / 2);
+        return keyRadius(out);
+    }
+
     /** 키 r의 실제 곡률 (짧은 변의 반까지). */
     private float keyRadius(RectF r) {
         return Math.min(radius, Math.min(r.width(), r.height()) / 2f);
