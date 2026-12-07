@@ -37,6 +37,12 @@ final class OnboardingKeyboard extends FrameLayout {
     private boolean korean;
     private ValueAnimator clock, intro;
     private float phase;
+    /** 지금 그려 둔 누르기의 세기 (0이면 아무것도 얹지 않았다): 그대로 0이면 다시 그리지 않는다. */
+    private float drawnLevel;
+    /** 칠 글자마다의 키 (cachedFor 배열·cachedText 글에서 찾은 것). 배열이 바뀌면 다시 찾는다. */
+    private KeyboardLayout cachedFor;
+    private String cachedText;
+    private Key[] cachedKeys;
     private boolean typing = true;
     private final Runnable startTyping = () -> {
         typing = true;
@@ -193,7 +199,8 @@ final class OnboardingKeyboard extends FrameLayout {
         clock.setInterpolator(new LinearInterpolator());
         clock.addUpdateListener(a -> {
             phase = (float) a.getAnimatedValue();
-            taps.invalidate();
+            // 키를 누르는 동안(과 막 뗐을 때 한 번)만 다시 그린다: 키 사이·다 치고 쉬는 동안은 그릴 것이 없다.
+            if (level() > 0f || drawnLevel > 0f) taps.invalidate();
         });
         clock.start();
     }
@@ -205,7 +212,35 @@ final class OnboardingKeyboard extends FrameLayout {
         }
     }
 
-    /** 지금 자판에서 글자 ch(띄어쓰기면 스페이스바)를 입력하는 키. 없으면 null. */
+    /** 지금 몇 번째 글자를 누르는 중인지 (쉬는 칸이면 -1). */
+    private int slot() {
+        int n = text().length(), slots = n + PAUSE;
+        int slot = Math.min(slots - 1, (int) (phase * slots));
+        return slot < n ? slot : -1;
+    }
+
+    /** 지금 누르는 세기 (0~1): 빨리 눌렀다가 천천히 뗀다. 누르지 않으면 0. */
+    private float level() {
+        if (!typing || clock == null) return 0f;
+        int slot = slot();
+        if (slot < 0) return 0f;
+        float t = phase * (text().length() + PAUSE) - slot;
+        return t < 0.2f ? t / 0.2f : Math.max(0f, 1f - (t - 0.2f) / 0.6f);
+    }
+
+    /** 지금 자판에서 i번째 글자를 치는 키 (없으면 null). 배열이나 글이 바뀌었을 때만 다시 찾는다. */
+    private Key keyAt(KeyboardLayout l, int i) {
+        String s = text();
+        if (l != cachedFor || !s.equals(cachedText)) {
+            cachedFor = l;
+            cachedText = s;
+            cachedKeys = new Key[s.length()];
+            for (int j = 0; j < s.length(); j++) cachedKeys[j] = keyFor(l, s.charAt(j));
+        }
+        return cachedKeys[i];
+    }
+
+    /** 자판에서 글자 ch(띄어쓰기면 스페이스바)를 입력하는 키. 없으면 null. */
     private static Key keyFor(KeyboardLayout l, char ch) {
         if (l == null) return null;
         for (KeyboardLayout.Row row : l.rows) {
@@ -231,16 +266,12 @@ final class OnboardingKeyboard extends FrameLayout {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            if (!typing || clock == null) return;
-            String s = text();
-            int slots = s.length() + PAUSE;
-            int slot = Math.min(slots - 1, (int) (phase * slots));
-            if (slot >= s.length()) return;   // 쉬는 칸
-            float t = phase * slots - slot;
-            float level = t < 0.2f ? t / 0.2f : Math.max(0f, 1f - (t - 0.2f) / 0.6f);
+            float level = level();
+            drawnLevel = level;
+            if (level <= 0f) return;
             KeyboardView kv = preview.keyView();
-            Key k = keyFor(kv.getLayout(), s.charAt(slot));
-            if (k == null || level <= 0f) return;
+            Key k = keyAt(kv.getLayout(), slot());
+            if (k == null) return;
             // 자판 뷰가 이 층 안에서 놓인 자리 (도구 막대 줄 등 위에 다른 줄이 있을 수 있다).
             float ox = 0, oy = 0;
             for (View v = kv; v != null && v != OnboardingKeyboard.this; v = (View) v.getParent()) {

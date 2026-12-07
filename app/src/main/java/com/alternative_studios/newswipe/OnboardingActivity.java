@@ -64,6 +64,8 @@ public final class OnboardingActivity extends Activity {
     private static final int REQ_IMPORT = 1;
 
     private Prefs prefs;
+    /** 자판 그림이 읽는 설정: 지금 설정 그대로이되 도구 막대 줄만 뺀다 (설정 파일을 복사하지 않고 늘 지금 값을 읽는다). */
+    private Prefs sample;
     private AppTheme colors;
     private KeyboardTheme keys;
     private FrameLayout pages;
@@ -77,6 +79,8 @@ public final class OnboardingActivity extends Activity {
 
     // 2번째 화면
     private OnboardingKeyboard miniKeyboard;
+    /** 키보드 설정 화면의 자판을 마지막으로 그린 한글 배열·입력 방식 (바뀌었을 때만 다시 그린다). */
+    private String miniKeyboardKey;
     private View enableButton, selectButton, nextButton;
     private CheckMark enableCheck, selectCheck;
     private boolean nextShown;
@@ -127,6 +131,10 @@ public final class OnboardingActivity extends Activity {
         super.onCreate(savedInstanceState);
         AppTheme.applyFonts(this);   // Nothing 모드: 화면의 기본 글꼴 (화면을 만들기 전에)
         prefs = new Prefs(this);
+        java.util.Map<String, Object> noBar = new java.util.HashMap<>();
+        noBar.put(Prefs.TOOLBAR, false);
+        noBar.put(Prefs.SUGGEST_WORDS, false);
+        sample = Prefs.overlay(prefs.raw(), noBar);
         colors = AppTheme.of(this);
         keys = KeyboardTheme.of(this);
         // 가이드를 시작했다고 적어 둔다: 도중에 키보드를 고르고 닫아도 다음에 가이드를 다시 보여 준다 (Prefs.onboardingDone 참고).
@@ -153,21 +161,14 @@ public final class OnboardingActivity extends Activity {
         root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 40)));
 
         pages = new FrameLayout(this);
-        pageViews = new View[]{buildWelcome(), buildSetup(), buildKorean(), buildSwipe(), buildVowel(),
-                buildTheme(), buildInternet(), buildFinish()};
-        practiceModes = inputModesKey();
-        for (View v : pageViews) {
-            v.setVisibility(View.GONE);
-            pages.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT));
-        }
+        pageViews = new View[PAGE_FINISH + 1];   // 화면은 처음 보일 때 만든다 (ensurePage): 흐름에서 빠진 화면은 만들지 않는다
         root.addView(pages, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         Ui.padForSystemBars(root);
         setContentView(root);
 
         page = savedInstanceState == null ? PAGE_WELCOME : savedInstanceState.getInt("page", PAGE_WELCOME);
         if (indexOf(flow(), page) < 0) page = PAGE_WELCOME;
-        pageViews[page].setVisibility(View.VISIBLE);
+        ensurePage(page).setVisibility(View.VISIBLE);
         boolean stepPage = isStep(page);
         dots.setAlpha(stepPage ? 1f : 0f);
         if (stepPage) dots.setPosition(stepIndex(page), false);
@@ -190,7 +191,7 @@ public final class OnboardingActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) updateSetup(true);   // 입력기 선택 창을 닫고 돌아왔을 때
+        if (hasFocus && page == PAGE_SETUP) updateSetup(true);   // 입력기 선택 창을 닫고 돌아왔을 때
     }
 
     @Override
@@ -252,6 +253,28 @@ public final class OnboardingActivity extends Activity {
         int[] f = flow();
         int i = indexOf(f, p);
         return i <= 0 ? PAGE_WELCOME : f[i - 1];
+    }
+
+    /** 화면 p를 돌려준다. 아직 만들지 않았으면 만들어 (숨긴 채로) 붙인다. */
+    private View ensurePage(int p) {
+        if (pageViews[p] != null) return pageViews[p];
+        View v;
+        switch (p) {
+            case PAGE_WELCOME: v = buildWelcome(); break;
+            case PAGE_SETUP: v = buildSetup(); break;
+            case PAGE_KOREAN: v = buildKorean(); break;
+            case PAGE_SWIPE: v = buildSwipe(); break;
+            case PAGE_VOWEL: v = buildVowel(); break;
+            case PAGE_THEME: v = buildTheme(); break;
+            case PAGE_INTERNET: v = buildInternet(); break;
+            default: v = buildFinish(); break;
+        }
+        if (p == PAGE_SWIPE || p == PAGE_VOWEL) practiceModes = inputModesKey();
+        v.setVisibility(View.GONE);
+        pages.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        pageViews[p] = v;
+        return v;
     }
 
     // ---------------------------------------------------------------- 1. 환영
@@ -374,7 +397,7 @@ public final class OnboardingActivity extends Activity {
         root.addView(pageNote(L.t("NewSwipe로 입력하려면 아래 두 가지를 차례로 해 주세요.", "To type with NewSwipe, do these two steps in order.")));
 
         // 실제 키보드와 같은 자판(보기 전용 미리보기) 위에서 '새로운 시작'을 쳐 보인다.
-        miniKeyboard = new OnboardingKeyboard(this, samplePrefs(), keys, colors.accent);
+        miniKeyboard = new OnboardingKeyboard(this, sample, keys, colors.accent);
         LinearLayout.LayoutParams mlp = matchWrap();
         mlp.topMargin = Ui.dp(this, 28);
         root.addView(miniKeyboard, mlp);
@@ -429,10 +452,10 @@ public final class OnboardingActivity extends Activity {
 
     /** 키보드 상태를 읽어 체크 표시·버튼 흐림·'다음으로'를 맞춘다. */
     private void updateSetup(boolean animate) {
-        if (enableButton == null) return;
         boolean[] state = keyboardState(this);
         boolean enabled = state[0], selected = state[1];
         if (selected && !prefs.setupDone()) prefs.raw().edit().putBoolean(Prefs.SETUP_DONE, true).apply();
+        if (enableButton == null) return;   // 키보드 설정 화면을 아직 만들지 않았다
         boolean anim = animate && page == PAGE_SETUP;
         setStepDone(enableButton, enableCheck, enabled, anim);
         setStepDone(selectButton, selectCheck, selected, anim);
@@ -505,10 +528,6 @@ public final class OnboardingActivity extends Activity {
             row.setOnClickListener(v -> sw.toggle());
             view = row;
         }
-
-        void setChecked(boolean on) {
-            sw.post(() -> sw.setCheckedSilently(on));
-        }
     }
 
     // ---------------------------------------------------------------- 3. 한글 자판
@@ -535,7 +554,7 @@ public final class OnboardingActivity extends Activity {
         root.addView(choices);
 
         // 실제 키보드와 같은 자판 뷰(설정 화면의 미리보기를 보기 전용으로)로 그린다: Shift·⌫·?123·지구본·엔터 키와 키 위 힌트까지 같다.
-        koreanSample = KeyboardPreview.display(this, samplePrefs(), keys);
+        koreanSample = KeyboardPreview.display(this, sample, keys);
         koreanSample.setTab(KeyboardPreview.TAB_KOREAN);
         koreanSample.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         FrameLayout sampleFrame = new FrameLayout(this);
@@ -576,24 +595,17 @@ public final class OnboardingActivity extends Activity {
         return wrapScroll(root);
     }
 
-    /** 자판 미리보기가 그릴 설정: 지금 설정 그대로이되, 자판만 보이게 도구 막대 줄은 뺀다. */
-    private Prefs samplePrefs() {
-        java.util.Map<String, Object> m = new java.util.HashMap<>(prefs.raw().getAll());
-        m.put(Prefs.TOOLBAR, false);
-        m.put(Prefs.SUGGEST_WORDS, false);
-        return Prefs.detached(m);
-    }
 
     /** 고른 한글 배열로 자판 미리보기와 설명을 바꾼다. animate면 미리보기가 살짝 흐려졌다가 새 배열로 나타난다. */
     private void updateKoreanSample(boolean animate) {
         koreanNote.setText(SettingsActivity.koreanLayoutNote(prefs));
         if (!animate || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
-            koreanSample.setDisplay(samplePrefs(), keys);
+            koreanSample.setDisplay(sample, keys);
             return;
         }
         koreanSample.animate().cancel();
         koreanSample.animate().alpha(0f).setDuration(90).setStartDelay(0).withEndAction(() -> {
-            koreanSample.setDisplay(samplePrefs(), keys);
+            koreanSample.setDisplay(sample, keys);
             koreanSample.animate().alpha(1f).setDuration(220).start();
         }).start();
     }
@@ -643,7 +655,7 @@ public final class OnboardingActivity extends Activity {
                 if (vowel) prefs.setVowelInputModes(m);
                 else prefs.setConsonantInputModes(m);
                 example.setText(inputModeExample(vowel, m));
-                koreanSample.setDisplay(samplePrefs(), keys);   // 길게 누르기를 켜고 끄면 키 위 힌트가 바뀐다
+                koreanSample.setDisplay(sample, keys);   // 길게 누르기를 켜고 끄면 키 위 힌트가 바뀐다
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
             int gap = NeuUi.on ? 5 : Metro.on ? 2 : com.alternative_studios.newswipe.ui.Nothing.on ? 0 : 1;   // Ui.choiceRow와 같은 칸 사이
@@ -767,14 +779,16 @@ public final class OnboardingActivity extends Activity {
         int key = inputModesKey();
         if (key == practiceModes) return;
         practiceModes = key;
-        replacePage(PAGE_SWIPE, buildSwipe());
-        replacePage(PAGE_VOWEL, buildVowel());
+        // 아직 만들지 않은 화면은 처음 보일 때 지금 입력 방식으로 만든다.
+        if (pageViews[PAGE_SWIPE] != null) replacePage(PAGE_SWIPE, buildSwipe());
+        if (pageViews[PAGE_VOWEL] != null) replacePage(PAGE_VOWEL, buildVowel());
     }
 
     private void replacePage(int p, View v) {
-        pages.removeView(pageViews[p]);
+        int at = pages.indexOfChild(pageViews[p]);
+        pages.removeViewAt(at);
         v.setVisibility(View.GONE);
-        pages.addView(v, p, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        pages.addView(v, at, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         pageViews[p] = v;
     }
@@ -1267,7 +1281,7 @@ public final class OnboardingActivity extends Activity {
      */
     private void goTo(int to) {
         if (to == page) return;
-        View out = pageViews[page], in = pageViews[to];
+        View out = pageViews[page], in = ensurePage(to);
         float dir = to > page ? 1f : -1f;
         float shift = Ui.dp(this, 48) * dir;
         boolean keepKeyboard = practice(to) != null && practice(page) != null;
@@ -1311,14 +1325,17 @@ public final class OnboardingActivity extends Activity {
     }
 
     private void onPageShown(boolean first) {
-        updateSetup(false);
+        if (page == PAGE_SETUP) updateSetup(false);
         switch (page) {
             case PAGE_WELCOME:
                 if (first && !welcomePlayed) animateWelcome();
                 welcomePlayed = true;
                 break;
             case PAGE_SETUP:
-                miniKeyboard.setDisplay(samplePrefs(), keys);   // 한글 자판 화면에서 배열을 바꾸고 돌아왔을 수 있다
+                // 한글 자판 화면에서 배열·입력 방식을 바꾸고 돌아왔으면 다시 그린다.
+                String key = prefs.koreanLayoutId() + "/" + inputModesKey();
+                if (miniKeyboardKey != null && !key.equals(miniKeyboardKey)) miniKeyboard.setDisplay(sample, keys);
+                miniKeyboardKey = key;
                 if (first) miniKeyboard.playIntro();
                 break;
             case PAGE_SWIPE:

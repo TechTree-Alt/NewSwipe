@@ -1086,6 +1086,11 @@ public final class Prefs {
         return new Prefs(new SafePrefs(new MapPrefs(values)), false, PROFILE_PORTRAIT, false);
     }
 
+    /** base를 그대로 읽되 values의 값만 바꿔 보이는 읽기 전용 설정 ({@link OverlayPrefs}: 파일을 복사하지 않는다). */
+    static Prefs overlay(SharedPreferences base, java.util.Map<String, ?> values) {
+        return new Prefs(new SafePrefs(new OverlayPrefs(base, values)), false, PROFILE_PORTRAIT, false);
+    }
+
     public static boolean isEditorKey(String key) {
         for (EditorScope sc : editorScopes()) {
             for (String k : sc.keys) if (k.equals(key)) return true;
