@@ -60,7 +60,7 @@ public class CustomThemeScreenshotTest {
         prepare();
         List<CustomTheme.Starter> s = CustomTheme.starters();
         CustomTheme[] themes = {s.get(1).theme, s.get(5).theme, s.get(4).theme, s.get(6).theme, s.get(7).theme,
-                s.get(12).theme.withFilled(false).withBorder(1).withShadow(60), s.get(15).theme, s.get(14).theme.withBold(true),
+                s.get(12).theme.withFilled(false).withBorder(1).withShadow(60), s.get(17).theme, s.get(14).theme.withBold(true),
                 s.get(1).theme.withShape(KeyShape.PILL).withBorderQ(3), s.get(7).theme.withShape(KeyShape.SQUIRCLE),
                 s.get(1).theme.withShape(KeyShape.UNDERLINE).withStyle(CustomTheme.STYLE_FILLED).withLineQ(12).withLineLen(90).withLineRound(false), s.get(9).theme.withShape(KeyShape.KEYCAP).withShadow(40),
                 s.get(6).theme.withShape(KeyShape.KEYCAP).withFilled(false).withBorderQ(5),
