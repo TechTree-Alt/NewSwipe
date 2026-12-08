@@ -870,6 +870,13 @@ public final class CustomTheme {
                 .withDarkColor(SLOT_ACCENT_TEXT, 0xFF2A2A2C).withDarkColor(SLOT_ACCENT_BORDER, 0xFFA87E78)
                 .withDarkColor(SLOT_TOOLBAR, 0xFFE8B4AE).withDarkColor(SLOT_TOOLBAR_TEXT, 0xFF2A2A2C)
                 .withDarkColor(SLOT_TOOLBAR_BORDER, 0xFFA87E78)));
+        // 민트 크림: 크림색 글자 키·따뜻한 회색 기능키에 짙은 회색 각인, 민트 엔터와 연어색 도구 막대 (9009 계열 키캡).
+        s.add(new Starter("민트 크림", "Mint cream", new CustomTheme(0xFFD9D4C6, 0xFFEFEADC, 0xFFB5B2A7, 0xFF3A3936,
+                0xFF8FCAB8, 0xFF8E8A7D, true, 2, 4, 0, true).withBorderQ(6)
+                .withColor(SLOT_ACCENT_TEXT, 0xFF24453B).withColor(SLOT_ACCENT_BORDER, 0xFF5D9584)
+                // 도구 막대는 짙은 연어색 테두리의 연어색 칩에 짙은 갈색 아이콘
+                .withColor(SLOT_TOOLBAR, 0xFFE59C90).withColor(SLOT_TOOLBAR_TEXT, 0xFF3E2824)
+                .withColor(SLOT_TOOLBAR_BORDER, 0xFFB46A5E)));
         s.add(new Starter("네온", "Neon", new CustomTheme(0xFF0A0A0F, 0xFF0A0A0F, 0xFF0A0A0F, 0xFF39FF88, 0xFFFF2E9A,
                 0xFF39FF88, false, 1, 6, 0, true)
                 // 숫자는 청록 네온, 도구 막대·엔터는 분홍 네온 (글자와 테두리를 같은 빛으로)
