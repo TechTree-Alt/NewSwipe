@@ -3490,8 +3490,8 @@ public final class SettingsActivity extends Activity {
     private void addGlideTyping() {
         LinearLayout box = section(L.t("그어 쓰기", "Glide typing"));
         View sub = subGroup(
-                slider(L.t("긋기 민감도", "Glide sensitivity"), Prefs.GLIDE_DISTANCE, prefs.glideDistance(),
-                        Prefs.GLIDE_DISTANCE_MIN, Prefs.GLIDE_DISTANCE_MAX, 10, "%"),
+                slider(L.t("긋기 민감도", "Glide sensitivity"), Prefs.GLIDE_SENSITIVITY, prefs.glideSensitivity(),
+                        Prefs.GLIDE_SENSITIVITY_MIN, Prefs.GLIDE_SENSITIVITY_MAX, 10, "%"),
                 toggle(L.t("영어 자판에서만 쓰기", "English keyboard only"),
                         L.t("한글 자판에서는 긋지 않고 밀어서 입력만 씁니다.", "The Korean keyboard keeps swipe letters only and doesn't glide."),
                         Prefs.GLIDE_ENGLISH_ONLY, prefs.glideEnglishOnly()),
