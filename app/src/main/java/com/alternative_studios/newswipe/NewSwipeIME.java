@@ -1846,7 +1846,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         keyboard.setNumberHintHidden(prefs.numberHintHidden());
         keyboard.setRepeatChars(prefs.repeatChars());
         keyboard.setVowelSwipeHold(prefs.swipeDownVowel());   // ㅜ↓에서 멈추면 ㅠㅠㅠ
-        keyboard.setGlide(cfgGlide, prefs.glideTrail(), prefs.glideDistance());
+        keyboard.setGlide(cfgGlide, prefs.glideTrail(), prefs.glideDistance(), prefs.glideEnglishOnly());
         applySuggestLead();
         keyboard.setHitShrink(prefs.deleteHitShrink() ? prefs.deleteHitShrinkPct() / 100f : 0f,
                 prefs.spaceHitShrink() ? prefs.spaceHitShrinkPct() / 100f : 0f,
@@ -3532,12 +3532,31 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return Character.isLetterOrDigit(c) || ".,!?;:)]}…~".indexOf(c) >= 0;
     }
 
+    /** 지금 자판에서 그어 쓰기를 받는지 (영어 자판, '영어 자판에서만 쓰기'를 껐으면 한글 자판도). */
+    private boolean glideLayout() {
+        return layoutKind == KeyboardLayout.ENGLISH || (layoutKind == KeyboardLayout.KOREAN && !prefs.glideEnglishOnly());
+    }
+
+    /** 문장 첫 글자를 대문자로 써도 되는 입력란인지 (글 입력란이되 주소·이메일·비밀번호·거르기 칸이 아니다). */
+    private boolean capsField() {
+        EditorInfo ei = getCurrentInputEditorInfo();
+        if (ei == null) return false;
+        int type = ei.inputType;
+        if ((type & InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return false;
+        int v = type & InputType.TYPE_MASK_VARIATION;
+        return v != InputType.TYPE_TEXT_VARIATION_URI && v != InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+                && v != InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS && v != InputType.TYPE_TEXT_VARIATION_PASSWORD
+                && v != InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD && v != InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+                && v != InputType.TYPE_TEXT_VARIATION_FILTER;
+    }
+
     /** 영어 단어를 Shift·문장 첫머리에 맞춘다 (사전은 소문자다). i, i'm 같은 말은 늘 대문자로. */
-    private String glideCase(String word, CharSequence before, boolean space) {
+    private String glideCase(String word, CharSequence before) {
         if (korean || word.isEmpty()) return word;
         if (shiftState == 2) return word.toUpperCase(java.util.Locale.ROOT);
-        boolean sentence = space && prefs.autoCap() && before != null && before.length() > 0
-                && ".!?".indexOf(before.charAt(before.length() - 1)) >= 0;
+        // 문장 첫머리는 글에서 직접 본다 (자동 대문자로 켜진 Shift에만 기대면 Shift가 아직 안 켜졌거나 입력란이 대문자 설정을
+        // 알리지 않을 때 놓친다). 주소·이메일·비밀번호 칸은 빼고.
+        boolean sentence = prefs.autoCap() && capsField() && WordSuggester.sentenceStart(before);
         boolean pronounI = word.equals("i") || word.startsWith("i'");
         if (shiftState == 1 || sentence || pronounI) return Character.toUpperCase(word.charAt(0)) + word.substring(1);
         return word;
@@ -3545,8 +3564,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     @Override
     public void onGlideKeys(com.alternative_studios.newswipe.suggest.GlideKeys keys) {
-        if (!cfgGlide || !suggestAllowed || cjkLang != null
-                || (layoutKind != KeyboardLayout.KOREAN && layoutKind != KeyboardLayout.ENGLISH)) {
+        if (!cfgGlide || !suggestAllowed || cjkLang != null || !glideLayout()) {
             return;
         }
         final boolean lang = korean;
@@ -3555,8 +3573,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     @Override
     public void onGlide(com.alternative_studios.newswipe.suggest.GlideKeys keys, float[] xs, float[] ys, int n) {
-        if (!cfgGlide || !suggestAllowed || panel != PANEL_KEYBOARD || barInput() || cjkLang != null
-                || (layoutKind != KeyboardLayout.KOREAN && layoutKind != KeyboardLayout.ENGLISH)) {
+        if (!cfgGlide || !suggestAllowed || panel != PANEL_KEYBOARD || barInput() || cjkLang != null || !glideLayout()) {
             return;
         }
         if (!suggester.isSettled(korean)) {
@@ -3579,7 +3596,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             notice(L.t("맞는 단어를 찾지 못했습니다", "No matching word found"));
             return;
         }
-        for (int i = 0; i < found.length; i++) found[i] = glideCase(found[i], b, space);
+        for (int i = 0; i < found.length; i++) found[i] = glideCase(found[i], b);
         if (space) learnCurrentWord(b);   // 앞 단어는 스페이스를 친 것처럼 끝났다
         String word = found[0];
         String inserted = space ? " " + word : word;

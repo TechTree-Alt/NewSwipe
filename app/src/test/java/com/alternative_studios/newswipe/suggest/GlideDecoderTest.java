@@ -201,6 +201,22 @@ public class GlideDecoderTest {
         GlideDecoder.forgetIndexes();
     }
 
+    /** 그은 영어 단어를 문장 첫머리에서 대문자로 쓸지. */
+    @Test
+    public void sentenceStartFromText() {
+        assertTrue(WordSuggester.sentenceStart(""));
+        assertTrue(WordSuggester.sentenceStart("   "));
+        assertTrue(WordSuggester.sentenceStart("Hello."));
+        assertTrue(WordSuggester.sentenceStart("Hello. "));
+        assertTrue(WordSuggester.sentenceStart("Really?! "));
+        assertTrue(WordSuggester.sentenceStart("He said \"stop.\" "));
+        assertTrue(WordSuggester.sentenceStart("first line\n"));
+        assertFalse(WordSuggester.sentenceStart("Hello"));
+        assertFalse(WordSuggester.sentenceStart("Hello "));
+        assertFalse(WordSuggester.sentenceStart("Hello, "));
+        assertFalse(WordSuggester.sentenceStart("Well... "));
+    }
+
     @Test
     public void tooShortTraceFindsNothing() {
         GlideKeys k = GlideKeys.grid(QWERTY, QWERTY_OFFSETS);

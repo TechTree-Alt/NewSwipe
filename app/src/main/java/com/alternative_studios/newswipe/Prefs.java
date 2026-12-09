@@ -431,9 +431,11 @@ public final class Prefs {
     public static final String SWIPE_DOWN_RATIO = "swipe_down_ratio", SWIPE_UP_RATIO = "swipe_up_ratio";
     /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어 입력 (기본 꺼짐), 그은 자취 보이기 (기본 켜짐). */
     public static final String GLIDE_TYPING = "glide_typing", GLIDE_TRAIL = "glide_trail";
-    /** 그어 쓰기: 긋기로 볼 거리 (글자 키 한 칸의 %, 100~300, 기본 130). 클수록 길게 밀어도 밀어서 입력으로 본다. */
+    /** 그어 쓰기: 긋기로 볼 거리 (글자 키 한 칸의 %, 100~300, 기본 200). 클수록 길게 밀어도 밀어서 입력으로 본다. */
     public static final String GLIDE_DISTANCE = "glide_distance";
-    public static final int GLIDE_DISTANCE_MIN = 100, GLIDE_DISTANCE_MAX = 300, GLIDE_DISTANCE_DEFAULT = 130;
+    public static final int GLIDE_DISTANCE_MIN = 100, GLIDE_DISTANCE_MAX = 300, GLIDE_DISTANCE_DEFAULT = 200;
+    /** 그어 쓰기를 영어 자판에서만 쓴다 (기본 꺼짐: 한글 자판에서도). */
+    public static final String GLIDE_ENGLISH_ONLY = "glide_english_only";
     /** 그어 쓰기: 그은 단어 뒤에 글자를 치면 먼저 띄어 쓴다 (기본 꺼짐: 조사를 붙여 칠 수 있게). 다음 단어를 그으면 늘 띄운다. */
     public static final String GLIDE_SPACE_AFTER = "glide_space_after";
     /** 그어 쓰기: ⌫ 한 번으로 그은 단어를 통째로 지운다 (기본 켜짐). */
@@ -900,6 +902,7 @@ public final class Prefs {
     public int glideDistance() { return clamp(sp.getInt(GLIDE_DISTANCE, GLIDE_DISTANCE_DEFAULT), GLIDE_DISTANCE_MIN, GLIDE_DISTANCE_MAX); }
     public boolean glideSpaceAfter() { return sp.getBoolean(GLIDE_SPACE_AFTER, false); }
     public boolean glideDeleteWord() { return sp.getBoolean(GLIDE_DELETE_WORD, true); }
+    public boolean glideEnglishOnly() { return sp.getBoolean(GLIDE_ENGLISH_ONLY, false); }
     public int swipeUpRatioPct() { return Math.round(swipeUpRatio() * 100); }
 
     /** 실험실 '폴더블 내부 화면 별도 키보드' (기본 꺼짐). */

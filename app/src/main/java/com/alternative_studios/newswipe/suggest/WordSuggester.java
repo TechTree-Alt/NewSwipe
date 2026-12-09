@@ -739,6 +739,22 @@ public final class WordSuggester {
     }
 
     /**
+     * 커서 앞 글 before 다음이 문장 첫머리인지 (영어 대문자를 쓸 자리): 글이 비었거나, 끝의 띄어쓰기·닫는 따옴표·괄호를 건너뛰고
+     * 문장을 끝내는 부호(. ! ?)나 줄바꿈이 있다. 그어 쓰기가 입력란의 대문자 설정과 상관없이 문장 첫 단어를 대문자로 쓰는 데 쓴다.
+     */
+    public static boolean sentenceStart(CharSequence before) {
+        if (before == null) return true;
+        int i = before.length();
+        while (i > 0 && Character.isWhitespace(before.charAt(i - 1)) && before.charAt(i - 1) != '\n') i--;
+        if (i == 0) return true;
+        char c = before.charAt(i - 1);
+        if (c == '\n') return true;
+        while (i > 0 && "\"')]}’”".indexOf(before.charAt(i - 1)) >= 0) i--;
+        // 말줄임(..., …)은 문장을 끝내지 않은 것으로 본다
+        return i > 0 && ".!?".indexOf(before.charAt(i - 1)) >= 0 && !(i >= 2 && before.charAt(i - 1) == '.' && before.charAt(i - 2) == '.');
+    }
+
+    /**
      * 커서 앞 글자에서 추천에 쓸 '입력 중인 단어'를 뽑는다. 없으면 빈 문자열.
      * 영어는 글자 뒤에 붙은 '도 단어에 넣는다: 끝에 막 친 '도 넣어야 don' 에서 don't 를 추천한다.
      */
