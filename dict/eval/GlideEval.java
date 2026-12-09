@@ -45,7 +45,8 @@ import java.util.Random;
  *   --max N                단어 수 (기본 3000, 문장에서 앞에서부터 고르게)
  *   --split dev|test|all   문장을 번갈아 dev(홀수 줄)·test(짝수 줄)로 나눠 쓴다 (기본 all). 계수는 dev로만 맞춘다
  *   --seed N               난수 씨앗 (기본 11)
- *   --set NAME=VAL         인식기 계수를 바꿔 본다 (GlideDecoder의 필드: vertexWeight, pathWeight, priorWeight ...)
+ *   --set NAME=VAL         인식기 계수를 바꿔 본다 (GlideDecoder의 필드: vertexWeight, pathWeight, priorWeight ...).
+ *                          기본은 앱과 같은 계수 (GlideDecoder.configure)
  *   --show N               틀린 예를 N개 찍는다
  *   --no-context           앞 단어(다음 단어 사전)를 쓰지 않는다
  *   --sim curve|line       자취 흉내 방식 (기본 curve). line은 맞추기에 쓰지 않은 다른 손 모형으로, 계수가 흉내 방식에 지나치게
@@ -194,6 +195,7 @@ public final class GlideEval {
         }
         GlideKeys keys = layout(layoutName);
         GlideDecoder dec = new GlideDecoder();
+        dec.configure(korean);   // 앱과 같은 계수에서 시작하고, --set으로 바꾼다
         for (String[] s : sets) {
             java.lang.reflect.Field f = GlideDecoder.class.getDeclaredField(s[0]);
             f.setAccessible(true);

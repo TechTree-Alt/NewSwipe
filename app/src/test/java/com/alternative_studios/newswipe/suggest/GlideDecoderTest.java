@@ -138,7 +138,7 @@ public class GlideDecoderTest {
         GlideKeys k = GlideKeys.grid(QWERTY, QWERTY_OFFSETS);
         GlideDecoder d = new GlideDecoder();
         d.configure(false);
-        for (String w : new String[]{"hello", "there", "the", "keyboard", "people", "think", "about", "would"}) {
+        for (String w : new String[]{"hello", "there", "the", "here", "he", "keyboard", "people", "think", "about", "would"}) {
             assertEquals(w, w, decode(d, k, en, trace(k, w, 0, 0), null).get(0));
         }
         // 조금 비껴 그어도 (키의 1/4) 찾는다
