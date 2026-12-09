@@ -52,8 +52,20 @@ public final class GlideDecoder {
     int userScore = 200;
     /** 앞 단어와의 관계(다음 단어 사전)로 그럴듯함이 e배 바뀔 때 깎는 비용. */
     float contextWeight = 1f;
+    /**
+     * 내가 쓴 단어의 비율을 기본 사전 확률에 섞는 정도의 상한 (추천의 KoreanSuggest.USER_MAX와 같은 꼴). 쓴 단어가 늘수록
+     * 상한에 다가간다: mineMax × 합 / (합 + {@link #MINE_HALF}).
+     */
+    float mineMax = 0f;
+    static final double MINE_HALF = 300;
     /** 다음 단어 사전 (한국어). null이면 앞 단어를 보지 않는다. */
     private NextWords next;
+    /** 내가 쓴 사전 단어: 사전 번호(오름차순)와 쓴 횟수, 모든 단어를 쓴 횟수의 합. */
+    private int[] mineIds = new int[0], mineCounts = new int[0];
+    private int mineN;
+    private long mineTotal;
+    /** 이번 인식에서 내 단어 비율을 섞는 정도 (0이면 섞지 않는다). */
+    private double mineShare;
 
     /** 언어에 맞춘 계수를 쓴다 (dict/eval/GlideEval의 --tune으로 dev 문장에서 맞춘 값). */
     public void configure(boolean korean) {
@@ -66,6 +78,7 @@ public final class GlideDecoder {
             backWeight = 10f;
             priorWeight = 0.049f;
             contextWeight = 1.4f;
+            mineMax = 0.5f;
             // 반지름을 넓히면 (1.54, 1.82) dev에서는 조금 낫지만 test에서 맞음은 같고 인식 시간이 두 배라 좁게 둔다
             startRadius = 1.1f;
             endRadius = 1.3f;
@@ -78,6 +91,7 @@ public final class GlideDecoder {
             backWeight = 1.96f;
             priorWeight = 0.049f;
             contextWeight = 1f;
+            mineMax = 0f;   // 영어는 쓴 기록을 남기지 않는다
             startRadius = 1.5f;
             endRadius = 1.8f;
         }
@@ -86,6 +100,29 @@ public final class GlideDecoder {
     /** 앞 단어를 볼 다음 단어 사전 (사전과 같은 빌드). null이면 보지 않는다. */
     public void setNextWords(NextWords next) {
         this.next = next;
+    }
+
+    /**
+     * 내가 쓴 사전 단어 (사전 번호 오름차순 ids[0..n), 쓴 횟수 counts)와 모든 단어를 쓴 횟수의 합. 배열은 그대로 들고 있으니
+     * 바꾸지 않는다. n = 0이면 보지 않는다. 다음 단어 사전이 있을 때만 쓴다 (단어 확률을 거기서 얻는다).
+     */
+    public void setMine(int[] ids, int[] counts, int n, long total) {
+        mineIds = ids;
+        mineCounts = counts;
+        mineN = n;
+        mineTotal = total;
+    }
+
+    private int mineCount(int id) {
+        int lo = 0, hi = mineN - 1;
+        while (lo <= hi) {
+            int mid = (lo + hi) >>> 1;
+            int v = mineIds[mid];
+            if (v < id) lo = mid + 1;
+            else if (v > id) hi = mid - 1;
+            else return mineCounts[mid];
+        }
+        return 0;
     }
 
     public static final class Candidate {
@@ -139,6 +176,7 @@ public final class GlideDecoder {
             endOk[k] = near(keys, k, gx[M - 1], gy[M - 1], endRadius);
         }
         group = -1;
+        mineShare = next != null && mineN > 0 && mineTotal > 0 ? mineMax * mineTotal / (mineTotal + MINE_HALF) : 0;
         if (next != null && dict != null && prev != null) {
             int pid = dict.indexOf(prev);
             if (pid >= 0) group = next.group(pid);
@@ -174,12 +212,23 @@ public final class GlideDecoder {
     /** 앞 단어의 다음 단어 묶음 (없으면 -1). */
     private int group;
 
-    /** 앞 단어를 보고 단어 id의 비용을 얼마나 바꿀지: -ln(P(id|앞) / P(id)) × contextWeight (보간한 확률). */
+    /**
+     * 앞 단어와 내 말버릇을 보고 단어 id의 비용을 얼마나 바꿀지: -ln(P / P(id)) × contextWeight.
+     * P = (1 - s)·P(id|앞) + s·(내가 id를 쓴 비율) (P(id|앞)은 다음 단어 사전으로 보간한 확률, s = mineShare).
+     * 기본 사전은 기사·웹 글로 세어 대화에 흔한 짧은 말(거, 넌)이 낮다: 내가 자주 쓰면 올라온다.
+     */
     private float contextCost(int id, int score) {
-        if (group < 0 || id < 0) return 0;
-        double lambda = next.lambda(group);
-        int k = next.find(group, id);
-        double lift = (k >= 0 ? lambda * next.prob(k) / next.unigram(score) : 0) + (1 - lambda);
+        if (id < 0 || (group < 0 && mineShare == 0)) return 0;
+        double lift = 1;
+        if (group >= 0) {
+            double lambda = next.lambda(group);
+            int k = next.find(group, id);
+            lift = (k >= 0 ? lambda * next.prob(k) / next.unigram(score) : 0) + (1 - lambda);
+        }
+        if (mineShare > 0) {
+            int c = mineCount(id);
+            lift = (1 - mineShare) * lift + mineShare * (c / (mineTotal + 30.0)) / next.unigram(score);
+        }
         return (float) (-Math.log(lift) * contextWeight);
     }
 

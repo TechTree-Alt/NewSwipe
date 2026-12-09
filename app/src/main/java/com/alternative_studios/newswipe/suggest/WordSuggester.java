@@ -518,11 +518,47 @@ public final class WordSuggester {
         KoreanSuggest m = korean ? koModel : null;
         glideDecoder.configure(korean);
         glideDecoder.setNextWords(m != null ? m.next() : null);
+        if (korean && useUser() && usage != null) {
+            updateGlideMine(d);
+            glideDecoder.setMine(mineIds, mineCounts, mineIds.length, mineTotal);
+        } else {
+            glideDecoder.setMine(mineIds, mineCounts, 0, 0);
+        }
         List<String> extra = useUser() ? user.knownForGlideIfLoaded(korean) : null;
         List<GlideDecoder.Candidate> found = glideDecoder.decode(xs, ys, n, keys, d, extra, prev, max);
         String[] out = new String[found.size()];
         for (int i = 0; i < out.length; i++) out[i] = found.get(i).word;
         return out;
+    }
+
+    // 그어 쓰기가 볼 내가 쓴 사전 단어 (쓴 기록이 바뀔 때만 다시 만든다)
+    private WordDictionary mineDict;
+    private long mineTotal = -1;
+    private int[] mineIds = new int[0], mineCounts = new int[0];
+
+    /** 쓴 기록(UsageHistory)의 단어를 사전 번호 순으로 모은다. 기록은 4천 단어까지라 다시 만들어도 1ms 안쪽이다. */
+    private void updateGlideMine(WordDictionary d) {
+        long total = usage.totalIfLoaded();   // 쓰거나 지울 때마다 바뀐다
+        if (d == mineDict && total == mineTotal) return;
+        List<String> words = new ArrayList<>();
+        List<Integer> counts = new ArrayList<>();
+        int n = usage.snapshotIfLoaded(words, counts);
+        long[] packed = new long[n];
+        int k = 0;
+        for (int i = 0; i < n; i++) {
+            int id = d.indexOf(words.get(i));
+            if (id >= 0) packed[k++] = ((long) id << 32) | (counts.get(i) & 0xFFFFFFFFL);
+        }
+        java.util.Arrays.sort(packed, 0, k);
+        int[] ids = new int[k], cs = new int[k];
+        for (int i = 0; i < k; i++) {
+            ids[i] = (int) (packed[i] >>> 32);
+            cs[i] = (int) packed[i];
+        }
+        mineIds = ids;
+        mineCounts = cs;
+        mineDict = d;
+        mineTotal = total;
     }
 
     /** 입력 중인 단어 없이 앞 단어 prev 다음에 올 한국어 단어 (화면 스레드용). 자신이 없거나 사전을 읽지 않았으면 빈 결과. */

@@ -49,6 +49,8 @@ import java.util.Random;
  *                          기본은 앱과 같은 계수 (GlideDecoder.configure)
  *   --show N               틀린 예를 N개 찍는다
  *   --no-context           앞 단어(다음 단어 사전)를 쓰지 않는다
+ *   --learn                앞 문장을 사용자가 쓴 글로 보고 배운다 (쓴 단어 횟수, 두 번 쓴 사전 밖 단어를 그어 쓰기 후보로).
+ *                          사전 밖이어도 배운 말은 맞음 비율에 넣는다
  *   --sim curve|line       자취 흉내 방식 (기본 curve). line은 맞추기에 쓰지 않은 다른 손 모형으로, 계수가 흉내 방식에 지나치게
  *                          맞춰지지 않았는지 본다: 글자 사이를 곧게 긋되 모서리에서 잠깐 머뭇거리고(min-jerk), 세로로 더 흔들리고,
  *                          손을 떼기 전에 그은 쪽으로 조금 지나친다
@@ -142,6 +144,7 @@ public final class GlideEval {
                 case "--seed": seed = Integer.parseInt(args[++i]); break;
                 case "--show": show = Integer.parseInt(args[++i]); break;
                 case "--no-context": context = false; break;
+                case "--learn": learn = true; break;
                 case "--set": sets.add(args[++i].split("=", 2)); break;
                 case "--tune": tune = args[++i].split(","); break;
                 case "--sim": curveSim = !args[++i].equals("line"); break;
@@ -177,10 +180,18 @@ public final class GlideEval {
             }
         }
         if (words.size() > max) {
-            List<String[]> even = new ArrayList<>();
             double step = words.size() / (double) max;
-            for (int i = 0; i < max; i++) even.add(words.get((int) (i * step)));
-            words = even;
+            if (learn) {
+                // 모든 단어를 차례로 배우되, 고르게 고른 max개만 그어 본다 (세 번째 칸이 "1"이면 그을 단어)
+                for (int i = 0; i < max; i++) {
+                    String[] wp = words.get((int) (i * step));
+                    words.set((int) (i * step), new String[]{wp[0], wp[1], "1"});
+                }
+            } else {
+                List<String[]> even = new ArrayList<>();
+                for (int i = 0; i < max; i++) even.add(words.get((int) (i * step)));
+                words = even;
+            }
         }
         WordDictionary dict;
         try (InputStream in = new FileInputStream(new File(dictDir, korean ? "dict_ko.bin" : "dict_en.bin"))) {
@@ -205,6 +216,7 @@ public final class GlideEval {
         dec.setNextWords(next);
         System.out.printf(Locale.ROOT, "자판 %s, 단어 %d개 (%s, 문장 %d개)%n", layoutName, words.size(), testFile, picked.size());
         float keyW = BOARD_MM / columns(layoutName), keyH = ROW_MM;
+        if (tune != null && learn) throw new IllegalArgumentException("--tune과 --learn은 함께 쓰지 않는다 (--set으로 견준다)");
         if (tune != null) {
             tune(dec, keys, dict, words, keyW, keyH, seed, tune);
             return;
@@ -212,6 +224,61 @@ public final class GlideEval {
         for (User u : USERS) {
             if (!userName.equals("all") && !userName.equals(u.name)) continue;
             run(dec, keys, dict, words, u, keyW, keyH, new Random(seed), show, korean);
+        }
+    }
+
+    /** --learn: 앞 문장들을 사용자가 쓴 것으로 보고 배운다. */
+    static boolean learn;
+
+    /**
+     * 앱의 학습을 흉내 낸다: 쓴 단어의 횟수 (UsageHistory, 최대 {@link UsageHistory#MAX_WORDS}개)와, 두 번 넘게 쓴 사전 밖 단어
+     * (UserDictionary의 아는 단어, 그어 쓰기 후보). 평가 문장은 여러 사람의 글이라 한 사람의 말버릇보다 넓다는 점에 주의한다.
+     */
+    static final class Learner {
+        final WordDictionary dict;
+        final Map<String, long[]> counts = new java.util.HashMap<>();   // 단어 → {횟수, 마지막으로 쓴 차례}
+        final List<String> extra = new ArrayList<>();
+        long total, clock;
+        int[] ids = new int[0], cs = new int[0];
+        boolean dirty = true;
+
+        Learner(WordDictionary dict) {
+            this.dict = dict;
+        }
+
+        void record(String w) {
+            long[] c = counts.computeIfAbsent(w, k -> new long[2]);
+            c[0]++;
+            c[1] = ++clock;
+            total++;
+            if (c[0] == UserDictionary.KNOWN_COUNT && !dict.contains(w)) extra.add(w);
+            if (counts.size() > UsageHistory.MAX_WORDS) {
+                // 한 번만 쓰고 오래된 것부터 10%를 덜어 낸다
+                List<Map.Entry<String, long[]>> all = new ArrayList<>(counts.entrySet());
+                all.sort((a, b) -> a.getValue()[0] != b.getValue()[0] ? Long.compare(a.getValue()[0], b.getValue()[0])
+                        : Long.compare(a.getValue()[1], b.getValue()[1]));
+                for (int i = 0; i < UsageHistory.MAX_WORDS / 10; i++) counts.remove(all.get(i).getKey());
+            }
+            dirty = true;
+        }
+
+        void apply(GlideDecoder dec) {
+            if (dirty) {
+                List<long[]> l = new ArrayList<>();
+                for (Map.Entry<String, long[]> e : counts.entrySet()) {
+                    int id = dict.indexOf(e.getKey());
+                    if (id >= 0) l.add(new long[]{id, e.getValue()[0]});
+                }
+                l.sort((a, b) -> Long.compare(a[0], b[0]));
+                ids = new int[l.size()];
+                cs = new int[l.size()];
+                for (int i = 0; i < ids.length; i++) {
+                    ids[i] = (int) l.get(i)[0];
+                    cs[i] = (int) l.get(i)[1];
+                }
+                dirty = false;
+            }
+            dec.setMine(ids, cs, ids.length, total);
         }
     }
 
@@ -323,8 +390,21 @@ public final class GlideEval {
         int[] seq = new int[64];
         Map<Integer, int[]> byLen = new LinkedHashMap<>();   // 키 수 → {단어 수, 바로 맞음}
         List<String> fails = new ArrayList<>();
+        Learner learner = learn ? new Learner(dict) : null;
+        boolean sampledOnly = false;
+        for (String[] wp : words) if (wp.length > 2) sampledOnly = true;
         for (String[] wp : words) {
             String w = wp[0];
+            if (learner != null && sampledOnly && wp.length < 3) {   // 긋지 않는 단어는 배우기만 한다
+                learner.record(w);
+                continue;
+            }
+            List<String> extra = null;
+            if (learner != null) {
+                learner.apply(dec);
+                extra = learner.extra;
+                learner.record(w);   // 그은 뒤(맞으면 그대로, 틀리면 고쳐서) 쓴 말로 배운다
+            }
             int kn = keys.keys(w, seq);
             if (kn < 0) continue;
             total++;
@@ -332,13 +412,13 @@ public final class GlideEval {
                 single++;
                 continue;
             }
-            if (!dict.contains(w)) {
+            if (!dict.contains(w) && (extra == null || !extra.contains(w))) {
                 oov++;
                 continue;
             }
             float[][] g = gesture(keys, seq, kn, u, keyW, keyH, rnd);
             long t0 = System.nanoTime();
-            List<GlideDecoder.Candidate> r = dec.decode(g[0], g[1], g[0].length, keys, dict, null, wp[1], 3);
+            List<GlideDecoder.Candidate> r = dec.decode(g[0], g[1], g[0].length, keys, dict, extra, wp[1], 3);
             times[nt++] = System.nanoTime() - t0;
             scored += dec.scored;
             int rank = -1;

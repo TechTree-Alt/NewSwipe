@@ -443,6 +443,16 @@ public final class UsageHistory {
         return e == null ? 0 : e.count;
     }
 
+    /** 화면 스레드용: 쓴 단어를 words에, 그 횟수를 counts에 차례로 더하고 단어 수를 돌려준다 (읽지 않았으면 0). */
+    public synchronized int snapshotIfLoaded(List<String> words, List<Integer> counts) {
+        if (!loaded) return 0;
+        for (Map.Entry<String, Entry> me : this.words.entrySet()) {
+            words.add(me.getKey());
+            counts.add(me.getValue().count);
+        }
+        return this.words.size();
+    }
+
     /** 화면 스레드용: 모든 단어를 쓴 횟수의 합. */
     public synchronized long totalIfLoaded() {
         return loaded ? total : 0;

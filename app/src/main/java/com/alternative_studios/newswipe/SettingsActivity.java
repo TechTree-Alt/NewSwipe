@@ -3498,10 +3498,11 @@ public final class SettingsActivity extends Activity {
         box.addView(trail);
         box.addView(note(L.t("그은 단어 뒤에 글자를 치거나 다음 단어를 그으면 띄어쓰기가 저절로 들어갑니다. "
                 + "추천란에서 다른 후보를 골라 바꾸고, ⌫를 한 번 누르면 그은 단어를 통째로 지웁니다. "
-                + "단어는 기기 안의 사전과 학습한 단어에서만 찾으며 인터넷을 쓰지 않습니다.",
+                + "단어는 기기 안의 사전과 학습한 단어에서만 찾으며 인터넷을 쓰지 않습니다. "
+                + "단어 학습을 켜 두면 한국어는 자주 쓰는 말을 먼저 고릅니다.",
                 "A space is added automatically when you type or glide the next word. Pick another candidate in the suggestion bar to replace "
                 + "the word, or press ⌫ once to delete the whole glided word. Words come only from the on-device dictionary and your learned words; "
-                + "no internet is used.")));
+                + "no internet is used. With word learning on, Korean glides prefer the words you use often.")));
     }
 
     /** 실험실 '떠 있는 키보드': 떠 있는 키보드의 사용 여부·크기·위치를 화면(방향)마다 기억할지. 떠 있는 키보드는 도구 막대 버튼이나 기능으로 켠다. */

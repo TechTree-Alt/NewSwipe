@@ -169,6 +169,24 @@ public class GlideDecoderTest {
         assertEquals(mine, out.get(0));
     }
 
+    /** 키 차례가 같은 말(거·꺼)은 빈도로 가리는데, 기본 사전이 기사 말뭉치라 '거'가 낮다: 내가 자주 쓴 말이 앞선다. */
+    @Test
+    public void wordsIUseWinSameKeyTies() {
+        GlideKeys k = GlideKeys.grid(DAN8, null);
+        assertArrayEquals(keys(k, "거"), keys(k, "꺼"));
+        GlideDecoder d = new GlideDecoder();
+        d.configure(true);
+        d.setNextWords(koNext);
+        float[][] g = trace(k, "거", 0, 0);
+        assertEquals("꺼", decode(d, k, ko, g, null).get(0));
+        int id = ko.indexOf("거");
+        d.setMine(new int[]{id}, new int[]{20}, 1, 400);
+        assertEquals("거", decode(d, k, ko, g, null).get(0));
+        // 쓴 기록이 없으면 전과 같다
+        d.setMine(new int[0], new int[0], 0, 0);
+        assertEquals("꺼", decode(d, k, ko, g, null).get(0));
+    }
+
     @Test
     public void tooShortTraceFindsNothing() {
         GlideKeys k = GlideKeys.grid(QWERTY, QWERTY_OFFSETS);
