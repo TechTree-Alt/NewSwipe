@@ -1790,6 +1790,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         shortcuts = cfgShortcuts ? Shortcuts.of(prefs.shortcuts()) : Shortcuts.of(null);
         cfgAutoCorrect = prefs.autoCorrect();   // 단어 추천과 따로 켜고 끈다
         cfgGlide = prefs.glideTyping();
+        cfgGlideSpace = prefs.glideSpaceAfter();
+        cfgGlideDeleteWord = prefs.glideDeleteWord();
         if (!cfgGlide) clearGlide();
         cfgWords = cfgSuggest || cfgAutoCorrect || cfgGlide;   // 그어 쓰기도 사전을 쓴다
         cfgLearn = cfgWords && prefs.learnWords();
@@ -1844,7 +1846,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         keyboard.setNumberHintHidden(prefs.numberHintHidden());
         keyboard.setRepeatChars(prefs.repeatChars());
         keyboard.setVowelSwipeHold(prefs.swipeDownVowel());   // ㅜ↓에서 멈추면 ㅠㅠㅠ
-        keyboard.setGlide(cfgGlide, prefs.glideTrail());
+        keyboard.setGlide(cfgGlide, prefs.glideTrail(), prefs.glideDistance());
         applySuggestLead();
         keyboard.setHitShrink(prefs.deleteHitShrink() ? prefs.deleteHitShrinkPct() / 100f : 0f,
                 prefs.spaceHitShrink() ? prefs.spaceHitShrinkPct() / 100f : 0f,
@@ -3509,8 +3511,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private String glideWord;
     /** glideWord와 함께 찾은 후보 (첫째가 glideWord). */
     private String[] glideCandidates = new String[0];
-    /** glideWord 바로 뒤에 글자를 치면 먼저 띄어 쓴다 (다음 단어를 그을 때처럼). 문장 부호는 띄우지 않고 붙인다. */
+    /**
+     * glideWord 바로 뒤에 글자를 치면 먼저 띄어 쓴다 (다음 단어를 그을 때처럼). 문장 부호는 띄우지 않고 붙인다.
+     * 설정 '단어 뒤에 띄어쓰기'(cfgGlideSpace)를 껐으면 띄우지 않는다 (그은 단어에 조사를 쳐서 붙인다).
+     */
     private boolean glideSpacePending;
+    /** 그어 쓰기 설정: 그은 단어 뒤에 글자를 치면 띄어 쓸지, ⌫ 한 번으로 그은 단어를 통째로 지울지. */
+    private boolean cfgGlideSpace, cfgGlideDeleteWord = true;
 
     private void clearGlide() {
         glideWord = null;
@@ -3580,7 +3587,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         mirror.commit(inserted);
         glideWord = word;
         glideCandidates = found;
-        glideSpacePending = true;
+        glideSpacePending = cfgGlideSpace;
         lastWasSpace = false;
         if (shiftState == 1 && !keyboard.isShiftHeld()) setShift(0);
         applySuggestions(word, found, false, -1, false);
@@ -3597,9 +3604,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return at == 0 || !Character.isLetterOrDigit(b.charAt(at - 1));
     }
 
-    /** ⌫: 방금 그어 넣은 단어가 커서 바로 앞에 있으면 통째로 지운다. 지웠으면 true. */
+    /** ⌫: 방금 그어 넣은 단어가 커서 바로 앞에 있으면 통째로 지운다 (설정 '단어 단위로 지우기'). 지웠으면 true. */
     private boolean deleteGlideWord() {
         if (glideWord == null) return false;
+        if (!cfgGlideDeleteWord) {   // 여느 ⌫처럼 한 글자씩
+            clearGlide();
+            return false;
+        }
         InputConnection ic = getCurrentInputConnection();
         boolean there = glideWordBeforeCursor(ic);
         String word = glideWord;
@@ -5640,7 +5651,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             // 그어 넣은 단어를 다른 후보로 바꿨다: 띄어 쓰지 않았으면 바꾼 단어를 그어 넣은 단어처럼 이어 간다
             glideWord = replacement;
             glideCandidates = glideKept;
-            glideSpacePending = true;
+            glideSpacePending = cfgGlideSpace;
         }
         updateAutoCap();
     }

@@ -983,6 +983,10 @@ public final class SettingsActivity extends Activity {
             {"lab", L.t("반각 공백 쓰기", "Use half-width spaces"), L.t("일본어 스페이스 전각 공백 반각 공백 띄어쓰기", "japanese space full-width half-width spacing")},
             {"lab", L.t("중국어 자판", "Chinese keyboard"), L.t("중국어 병음 한자 간체 언어 팩 chinese pinyin", "chinese pinyin hanzi simplified language pack")},
             {KEYBOARD, L.t("기호 자판 대신 숫자 패드 사용", "Use number pad instead of symbols"), L.t("숫자 패드 넘버 패드 3×4 숫자 자판 기호 키 ?123 계산기 전화", "number pad numpad 3x4 digits symbol key ?123 calculator phone")},
+            {"lab", L.t("그어 쓰기", "Glide typing"), L.t("글라이드 스와이프 타이핑 긋기 연속 입력 단어 그리기", "glide swipe typing gesture typing shape writing")},
+            {"lab", L.t("긋기로 볼 거리", "Glide start distance"), L.t("그어 쓰기 민감도 밀어서 입력 구분 거리", "glide typing sensitivity swipe letters distance")},
+            {"lab", L.t("단어 뒤에 띄어쓰기", "Space after word"), L.t("그어 쓰기 공백 조사 붙여 쓰기 자동 띄어쓰기", "glide typing space after word auto space")},
+            {"lab", L.t("단어 단위로 지우기", "Delete whole word"), L.t("그어 쓰기 지우기 백스페이스 단어 삭제", "glide typing backspace delete word")},
             {"lab", L.t("아래로 밀기 엄격도", "Swipe-down strictness"), L.t("스와이프 방향 판정 민감도", "swipe direction detection sensitivity")},
             {"lab", L.t("위로 밀기 엄격도", "Swipe-up strictness"), L.t("스와이프 방향 판정 민감도", "swipe direction detection sensitivity")},
             {KEYBOARD, L.t("폴더블 내부 화면 판정 기준", "Inner screen threshold"), L.t("대화면 폴더블 큰 화면 태블릿 dp 짧은 쪽 폭", "large screen foldable big screen tablet dp shortest width")},
@@ -3484,25 +3488,41 @@ public final class SettingsActivity extends Activity {
     /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다 (한글·영어). */
     private void addGlideTyping() {
         LinearLayout box = section(L.t("그어 쓰기", "Glide typing"));
-        View trail = subGroup(toggle(L.t("그은 자취 보이기", "Show glide trail"),
-                L.t("긋는 동안 손가락이 지나간 길을 강조 색 선으로 그립니다.", "Draws the path of your finger in the accent color while you glide."),
-                Prefs.GLIDE_TRAIL, prefs.glideTrail()));
+        View sub = subGroup(
+                toggle(L.t("그은 자취 보이기", "Show glide trail"),
+                        L.t("긋는 동안 손가락이 지나간 길을 강조 색 선으로 그립니다.", "Draws the path of your finger in the accent color while you glide."),
+                        Prefs.GLIDE_TRAIL, prefs.glideTrail()),
+                slider(L.t("긋기로 볼 거리", "Glide start distance"), Prefs.GLIDE_DISTANCE, prefs.glideDistance(),
+                        Prefs.GLIDE_DISTANCE_MIN, Prefs.GLIDE_DISTANCE_MAX, 10, "%"),
+                note(L.t("손가락이 글자 키 한 칸의 이만큼 넘게 움직여 다른 글자 키에 닿으면 긋기로 봅니다. "
+                                + "밀어서 입력(쌍자음·이중모음 등)이 긋기로 넘어가면 늘리고, 짧은 단어가 잘 그어지지 않으면 줄이세요.",
+                        "A finger that moves more than this share of a letter key onto another letter key starts a glide. "
+                                + "Raise it if swipe letters turn into glides; lower it if short words are hard to glide.")),
+                toggle(L.t("단어 뒤에 띄어쓰기", "Space after word"),
+                        L.t("그은 단어 바로 뒤에 글자를 치면 먼저 띄어 씁니다. 끄면 그은 단어에 조사·어미를 바로 이어 칠 수 있습니다. "
+                                        + "다음 단어를 그으면 어느 쪽이든 띄어 씁니다.",
+                                "Typing a letter right after a glided word adds a space first. Turn off to type endings straight onto the glided word. "
+                                        + "Gliding the next word always adds a space."),
+                        Prefs.GLIDE_SPACE_AFTER, prefs.glideSpaceAfter()),
+                toggle(L.t("단어 단위로 지우기", "Delete whole word"),
+                        L.t("그은 단어 바로 뒤에서 ⌫를 한 번 누르면 그 단어를 통째로 지웁니다. 끄면 여느 때처럼 한 글자씩 지웁니다.",
+                                "Pressing ⌫ right after a glided word deletes the whole word. Turn off to delete one character at a time as usual."),
+                        Prefs.GLIDE_DELETE_WORD, prefs.glideDeleteWord()));
         box.addView(toggle(L.t("그어 쓰기", "Glide typing"),
                 L.t("손가락을 떼지 않고 글자 키 위를 차례로 그어 단어를 입력합니다. 한글과 영어 자판에서 쓸 수 있습니다. "
-                        + "키 한 칸 넘게 그으면 긋기로, 그보다 짧게 밀면 지금처럼 밀어서 입력으로 봅니다. "
+                        + "'긋기로 볼 거리'보다 짧게 밀면 지금처럼 밀어서 입력으로 봅니다. "
                         + "켜면 글자 키에서 시작하는 한 손가락 키보드 밀기 중 '커서 자유 이동'은 쓰지 않고, 다른 기능은 짧게 밀 때만 실행됩니다.",
                         "Enter a word by sliding your finger across its letters without lifting it. Works on the Korean and English keyboards. "
-                        + "Sliding more than one key counts as gliding; shorter swipes still type swipe letters as before. "
+                        + "Swipes shorter than the glide start distance still type swipe letters as before. "
                         + "While this is on, one-finger keyboard swipes that start on letter keys don't move the cursor freely, and other swipe actions only run on short swipes."),
-                Prefs.GLIDE_TYPING, prefs.glideTyping(), trail));
-        box.addView(trail);
-        box.addView(note(L.t("그은 단어 뒤에 글자를 치거나 다음 단어를 그으면 띄어쓰기가 저절로 들어갑니다. "
-                + "추천란에서 다른 후보를 골라 바꾸고, ⌫를 한 번 누르면 그은 단어를 통째로 지웁니다. "
+                Prefs.GLIDE_TYPING, prefs.glideTyping(), sub));
+        box.addView(sub);
+        box.addView(note(L.t("다음 단어를 그으면 띄어쓰기가 저절로 들어가고, 추천란에서 다른 후보를 골라 바꿀 수 있습니다. "
                 + "단어는 기기 안의 사전과 학습한 단어에서만 찾으며 인터넷을 쓰지 않습니다. "
                 + "단어 학습을 켜 두면 한국어는 자주 쓰는 말을 먼저 고릅니다.",
-                "A space is added automatically when you type or glide the next word. Pick another candidate in the suggestion bar to replace "
-                + "the word, or press ⌫ once to delete the whole glided word. Words come only from the on-device dictionary and your learned words; "
-                + "no internet is used. With word learning on, Korean glides prefer the words you use often.")));
+                "A space is added automatically when you glide the next word, and you can pick another candidate in the suggestion bar. "
+                + "Words come only from the on-device dictionary and your learned words; no internet is used. "
+                + "With word learning on, Korean glides prefer the words you use often.")));
     }
 
     /** 실험실 '떠 있는 키보드': 떠 있는 키보드의 사용 여부·크기·위치를 화면(방향)마다 기억할지. 떠 있는 키보드는 도구 막대 버튼이나 기능으로 켠다. */

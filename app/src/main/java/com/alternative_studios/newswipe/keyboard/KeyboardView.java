@@ -2906,9 +2906,11 @@ public final class KeyboardView extends View {
     // ---------------------------------------------------------------- 그어 쓰기 (실험실)
 
     /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다. trail = 그은 자취를 그린다. */
-    public void setGlide(boolean enabled, boolean trail) {
+    /** distancePct: 긋기로 볼 거리 (글자 키 한 칸의 %, 기본 130). 클수록 길게 밀어도 밀어서 입력으로 본다. */
+    public void setGlide(boolean enabled, boolean trail, int distancePct) {
         glideEnabled = enabled;
         glideTrail = trail;
+        glideStart = Math.max(1f, distancePct / 100f);
     }
 
     /** 지금 자판에서 그어 쓰기를 받는지 (한글·영어 글자 자판). */
@@ -2917,13 +2919,13 @@ public final class KeyboardView extends View {
                 && (layout.kind == KeyboardLayout.KOREAN || layout.kind == KeyboardLayout.ENGLISH);
     }
 
-    /** 긋기로 들어가는 거리 (글자 키 한 칸 단위). 글자를 밀어 넣는 거리(보통 키 반 칸쯤)보다 넉넉히 길다. */
-    private static final float GLIDE_START = 1.3f;
+    /** 긋기로 들어가는 거리 (글자 키 한 칸 단위, 설정 '긋기로 볼 거리'). 글자를 밀어 넣는 거리(보통 키 반 칸쯤)보다 넉넉히 길다. */
+    private float glideStart = 1.3f;
     /** 손을 뗄 때 다른 글자 키의 가운데쯤에 있으면 긋기로 보는 거리 (밀어서 넣을 글자도, 정한 밀기 기능도 없을 때). */
     private static final float GLIDE_RELEASE = 0.7f;
 
     /**
-     * 손가락 p가 (x, y)에 왔을 때 긋기로 들어가는지. 키 한 칸 넘게(GLIDE_START) 벗어나 다른 글자 키 위에 있으면 긋기다.
+     * 손가락 p가 (x, y)에 왔을 때 긋기로 들어가는지. glideStart(기본 키 1.3칸) 넘게 벗어나 다른 글자 키 위에 있으면 긋기다.
      * atRelease면 손을 떼는 순간이다: 밀어서 넣을 글자가 없어 그냥 탭이 될 손가락이 GLIDE_RELEASE 넘게 움직여 다른 글자 키의
      * 가운데쯤에서 떨어졌으면 두 글자를 그은 것으로 본다 (옆 키로 가는 짧은 단어: we, to).
      * 한 손가락으로 누르고 있을 때만 본다 (빠르게 칠 때 두 손가락이 겹치는 것과 구분한다).
@@ -2934,7 +2936,7 @@ public final class KeyboardView extends View {
         if (!ensureGlideKeys()) return false;
         float nx = (x - p.downX) / glideUnitX, ny = (y - p.downY) / (glideUnitY * 1.1f);
         float d = (float) Math.hypot(nx, ny);
-        if (d < (atRelease ? GLIDE_RELEASE : GLIDE_START)) return false;
+        if (d < (atRelease ? GLIDE_RELEASE : glideStart)) return false;
         Key k = keyAt(x, y);
         if (k == null || k == p.key || k.type != Key.CHAR || k.hidden) return false;
         if (!atRelease) return true;
