@@ -435,7 +435,7 @@ public final class Prefs {
      * 그어 쓰기: 긋기 민감도 (%, 50~200, 기본 100). 긋기로 볼 거리는 글자 키 두 칸 × 민감도 (50%면 한 칸, 100%면 두 칸,
      * 150%면 세 칸). 값이 클수록 길게 밀어도 밀어서 입력으로 본다. (뜻이 두 번 바뀌어 저장 키는 glide_start)
      */
-    public static final String GLIDE_SENSITIVITY = "glide_start";
+    public static final String GLIDE_SENSITIVITY = "glide_sense";
     public static final int GLIDE_SENSITIVITY_MIN = 50, GLIDE_SENSITIVITY_MAX = 200, GLIDE_SENSITIVITY_DEFAULT = 100;
     /** 그어 쓰기를 영어 자판에서만 쓴다 (기본 꺼짐: 한글 자판에서도). */
     public static final String GLIDE_ENGLISH_ONLY = "glide_english_only";
@@ -906,8 +906,16 @@ public final class Prefs {
         return clamp(sp.getInt(GLIDE_SENSITIVITY, GLIDE_SENSITIVITY_DEFAULT), GLIDE_SENSITIVITY_MIN, GLIDE_SENSITIVITY_MAX);
     }
 
-    /** 긋기로 볼 거리 (글자 키 한 칸의 %): 두 칸 × 긋기 민감도. */
-    public int glideDistancePct() { return 2 * glideSensitivity(); }
+    /** 긋기로 볼 거리 (글자 키 한 칸의 %). glideDistancePct(긋기 민감도)를 보라. */
+    public int glideDistancePct() { return glideDistancePct(glideSensitivity()); }
+
+    /**
+     * 긋기 민감도(%)를 긋기로 볼 거리(글자 키 한 칸의 %)로 바꾼다. 높을수록 짧게 그어도 긋기로 본다:
+     * 50% = 키 세 칸, 100% = 두 칸(기본), 150% = 한 칸, 200% = 반 칸 (150% 위로는 기울기를 반으로 줄인다).
+     */
+    public static int glideDistancePct(int sensitivity) {
+        return sensitivity <= 150 ? 400 - 2 * sensitivity : 100 - (sensitivity - 150);
+    }
     public boolean glideSpaceAfter() { return sp.getBoolean(GLIDE_SPACE_AFTER, false); }
     public boolean glideDeleteWord() { return sp.getBoolean(GLIDE_DELETE_WORD, true); }
     public boolean glideEnglishOnly() { return sp.getBoolean(GLIDE_ENGLISH_ONLY, false); }

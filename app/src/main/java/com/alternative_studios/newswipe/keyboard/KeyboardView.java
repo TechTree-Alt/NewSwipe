@@ -2906,11 +2906,11 @@ public final class KeyboardView extends View {
     // ---------------------------------------------------------------- 그어 쓰기 (실험실)
 
     /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다. trail = 그은 자취를 그린다. */
-    /** distancePct: 긋기로 볼 거리 (글자 키 한 칸의 %, 기본 130). 클수록 길게 밀어도 밀어서 입력으로 본다. */
+    /** distancePct: 긋기로 볼 거리 (글자 키 한 칸의 %, 기본 200). 클수록 길게 밀어도 밀어서 입력으로 본다. */
     public void setGlide(boolean enabled, boolean trail, int distancePct, boolean englishOnly) {
         glideEnabled = enabled;
         glideTrail = trail;
-        glideStart = Math.max(1f, distancePct / 100f);
+        glideStart = Math.max(0.5f, distancePct / 100f);
         glideEnglishOnly = englishOnly;
     }
 
