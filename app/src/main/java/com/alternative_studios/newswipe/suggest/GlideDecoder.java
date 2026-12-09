@@ -171,7 +171,7 @@ public final class GlideDecoder {
     int scored;
 
     /**
-     * xs·ys[0..n)의 자취(키 단위)를 인식한다. dict와 extra(사용자 사전 단어, null이면 없음)에서 비용이 작은 차례로 최대 max개.
+     * xs·ys[0..n)의 자취(키 단위)를 인식한다. dict와 extra(사전에 없는 사용자 사전 단어, null이면 없음)에서 비용이 작은 차례로 최대 max개.
      * 자취가 너무 짧으면 빈 목록.
      */
     public List<Candidate> decode(float[] xs, float[] ys, int n, GlideKeys keys, WordDictionary dict, List<String> extra,
@@ -204,26 +204,32 @@ public final class GlideDecoder {
         }
         if (dict != null) {
             Index ix = index(dict, keys);
+            // 본보기 길이가 자취와 너무 다르면 보지 않는다 (색인의 길이는 1/64키로 반올림했으니 그만큼 넉넉히)
             float lo = (gestureLength - 1.5f) / 1.6f, hi = gestureLength * 1.6f + 1.5f;
+            int loQ = (int) Math.floor(lo * Index.LEN_SCALE) - 1, hiQ = (int) Math.ceil(hi * Index.LEN_SCALE) + 1;
             for (int k = 0; k < keys.size(); k++) {
                 if (!startOk[k]) continue;
                 for (int at = ix.from[k], to = ix.from[k + 1]; at < to; at++) {
-                    if (!endOk[ix.last[at]]) continue;
-                    float len = ix.len[at];
-                    if (len > hi || len < lo) continue;   // consider()의 길이 거르기를 키 차례를 만들기 전에
+                    int lk = ix.last[at] & 0xFF;
+                    if (!endOk[lk]) continue;
+                    int lq = ix.len[at];
+                    if (lq > hiQ || lq < loQ) continue;   // 키 차례를 만들기 전에 거른다
                     int i = ix.word[at];
                     int score = dict.score(i);
                     float prior = priorWeight * (255 - score) + contextCost(i, score);
                     // 빈도·문맥과 시작·끝 키 비용만으로도 지금 후보들보다 비싸면 키 차례를 만들지 않는다
-                    if (found == limit && prior + endsWeight * (startD[k] + endD[ix.last[at]]) >= bestCost[limit - 1]) continue;
+                    if (found == limit && prior + endsWeight * (startD[k] + endD[lk]) >= bestCost[limit - 1]) continue;
                     int kn = keys.keys(dict, i, seq);
+                    float len = 0;
+                    for (int j = 1; j < kn; j++) len += dist(keys, seq[j - 1], seq[j]);
+                    if (len > hi || len < lo) continue;
                     consider(keys, kn, len, prior, null, i);
                 }
             }
         }
         if (extra != null) {
             for (String w : extra) {
-                if (w.isEmpty() || (dict != null && dict.contains(w))) continue;
+                if (w.isEmpty()) continue;   // 사전 단어는 부르는 쪽이 미리 뺀다 (긋는 순간 사전을 찾지 않게)
                 int fk = keys.firstKey(w.charAt(0)), lk = keys.lastKey(w.charAt(w.length() - 1));
                 if (fk < 0 || lk < 0 || !startOk[fk] || !endOk[lk]) continue;
                 int kn = keys.keys(w, seq);
@@ -249,28 +255,30 @@ public final class GlideDecoder {
         final GlideKeys keys;
         /** 첫 키 k로 시작하는 단어는 word[from[k] .. from[k+1]). */
         final int[] from, word;
-        /** 같은 차례의 끝 키와 본보기 길이 (키 단위). */
-        final short[] last;
-        final float[] len;
+        /** 같은 차례의 끝 키 (자판의 키는 77개를 넘지 않는다: 영문자 26 + 자모 51)와 본보기 길이 (키 단위 × 64, 거르기에만 쓴다). */
+        final byte[] last;
+        final char[] len;
+        static final float LEN_SCALE = 64f;
 
         Index(WordDictionary dict, GlideKeys keys) {
             this.dict = dict;
             this.keys = keys;
             int n = dict.size(), kc = keys.size();
             int[] seq = new int[MAX_KEYS];
-            int[] first = new int[n];
+            byte[] first = new byte[n];   // 첫 키 + 1 (0: 키가 하나뿐이거나 그을 수 없는 말이라 뺀다)
             int[] count = new int[kc + 1];
             for (int i = 0; i < n; i++) {
                 int kn = keys.keys(dict, i, seq);
-                first[i] = kn >= 2 ? seq[0] : -1;   // 키가 하나뿐이거나 그을 수 없는 말은 뺀다
-                if (first[i] >= 0) count[first[i] + 1]++;
+                if (kn < 2) continue;
+                first[i] = (byte) (seq[0] + 1);
+                count[seq[0] + 1]++;
             }
             from = new int[kc + 1];
             for (int k = 0; k < kc; k++) from[k + 1] = from[k] + count[k + 1];
             int total = from[kc];
             word = new int[total];
-            last = new short[total];
-            len = new float[total];
+            last = new byte[total];
+            len = new char[total];
             int[] fill = Arrays.copyOf(from, kc);
             // 묶음 안은 흔한 말부터 (좋은 후보를 일찍 찾아 뒤의 말을 빨리 거른다): 점수로 세어 나누기
             int[] byScore = new int[257];
@@ -279,14 +287,14 @@ public final class GlideDecoder {
             int[] order = new int[n];
             for (int i = 0; i < n; i++) order[byScore[255 - (dict.score(i) & 0xFF)]++] = i;
             for (int i : order) {
-                if (first[i] < 0) continue;
+                if (first[i] == 0) continue;
                 int kn = keys.keys(dict, i, seq);
-                int at = fill[first[i]]++;
+                int at = fill[(first[i] & 0xFF) - 1]++;
                 word[at] = i;
-                last[at] = (short) seq[kn - 1];
+                last[at] = (byte) seq[kn - 1];
                 float l = 0;
                 for (int j = 1; j < kn; j++) l += dist(keys, seq[j - 1], seq[j]);
-                len[at] = l;
+                len[at] = (char) Math.min(Character.MAX_VALUE, Math.round(l * LEN_SCALE));
             }
         }
     }
