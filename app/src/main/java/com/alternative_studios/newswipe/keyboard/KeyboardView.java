@@ -98,6 +98,10 @@ public final class KeyboardView extends View {
         default void onGlide(com.alternative_studios.newswipe.suggest.GlideKeys keys, float[] xs, float[] ys, int n) {
         }
 
+        /** 그어 쓰기의 글자 자리를 새로 만들었다 (자판이 바뀐 뒤 글자 키를 처음 누를 때). 인식에 쓸 색인을 미리 만들 때 쓴다. */
+        default void onGlideKeys(com.alternative_studios.newswipe.suggest.GlideKeys keys) {
+        }
+
         /** 길게 눌러 악센트·언어 말풍선을 열었다 (Metro 모드 키음용). */
         default void onPopupOpen() {
         }
@@ -2232,7 +2236,10 @@ public final class KeyboardView extends View {
         p.lastX = x;
         p.lastY = y;
         p.mode = NORMAL;
-        if (glideAllowed() && k.type == Key.CHAR) p.addTrail(x, y);
+        if (glideAllowed() && k.type == Key.CHAR) {
+            p.addTrail(x, y);
+            if (glideKeys == null && ensureGlideKeys() && listener != null) listener.onGlideKeys(glideKeys);
+        }
         pointers.add(p);
         // 가운데 공간은 눌러도 아무 키도 입력되지 않고 소리·진동도 없다. 정해 둔 기능만 실행한다.
         if (!gap && listener != null) {

@@ -187,6 +187,20 @@ public class GlideDecoderTest {
         assertEquals("꺼", decode(d, k, ko, g, null).get(0));
     }
 
+    /** 자판을 다시 그려 새로 만든 글자 자리도 같으면 같은 색인을 쓴다 (한·영 자판을 오갈 때 다시 만들지 않는다). */
+    @Test
+    public void sameLayoutSharesIndex() {
+        GlideKeys a = GlideKeys.grid(DAN8, null), b = GlideKeys.grid(DAN8, null), q = GlideKeys.grid(QWERTY, QWERTY_OFFSETS);
+        assertTrue(a.sameAs(b));
+        assertFalse(a.sameAs(q));
+        assertFalse(q.sameAs(GlideKeys.grid(QWERTY, new float[]{0f, 0.25f, 1.5f})));
+        GlideDecoder.forgetIndexes();
+        assertTrue(GlideDecoder.index(ko, a) == GlideDecoder.index(ko, b));
+        assertTrue(GlideDecoder.index(ko, a) != GlideDecoder.index(en, q));
+        assertTrue(GlideDecoder.index(ko, a) == GlideDecoder.index(ko, b));   // 영어 색인을 만든 뒤에도 남아 있다
+        GlideDecoder.forgetIndexes();
+    }
+
     @Test
     public void tooShortTraceFindsNothing() {
         GlideKeys k = GlideKeys.grid(QWERTY, QWERTY_OFFSETS);

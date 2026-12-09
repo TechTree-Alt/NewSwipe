@@ -44,6 +44,16 @@ public final class GlideKeys {
         return count;
     }
 
+    /** 같은 자판인지 (키 자리와 글자 → 키가 같다). 자판을 다시 그려 새로 만든 글자 자리도 같으면 색인을 그대로 쓴다. */
+    public boolean sameAs(GlideKeys o) {
+        if (o == this) return true;
+        if (o == null || o.count != count || !Arrays.equals(o.latin, latin) || !Arrays.equals(o.jamo, jamo)) return false;
+        for (int i = 0; i < count; i++) {
+            if (Math.abs(o.x[i] - x[i]) > 1e-3f || Math.abs(o.y[i] - y[i]) > 1e-3f) return false;
+        }
+        return true;
+    }
+
     public float keyX(int k) {
         return x[k];
     }

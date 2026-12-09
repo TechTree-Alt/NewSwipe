@@ -3537,6 +3537,16 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     @Override
+    public void onGlideKeys(com.alternative_studios.newswipe.suggest.GlideKeys keys) {
+        if (!cfgGlide || !suggestAllowed || cjkLang != null
+                || (layoutKind != KeyboardLayout.KOREAN && layoutKind != KeyboardLayout.ENGLISH)) {
+            return;
+        }
+        final boolean lang = korean;
+        runIo(() -> suggester.prepareGlide(keys, lang));   // 첫 긋기가 색인을 만드느라 멈추지 않게
+    }
+
+    @Override
     public void onGlide(com.alternative_studios.newswipe.suggest.GlideKeys keys, float[] xs, float[] ys, int n) {
         if (!cfgGlide || !suggestAllowed || panel != PANEL_KEYBOARD || barInput() || cjkLang != null
                 || (layoutKind != KeyboardLayout.KOREAN && layoutKind != KeyboardLayout.ENGLISH)) {
