@@ -33,6 +33,7 @@ import com.alternative_studios.newswipe.suggest.UserDictionary;
 import com.alternative_studios.newswipe.translate.TranslateEngines;
 import com.alternative_studios.newswipe.translate.TranslateKey;
 import com.alternative_studios.newswipe.translate.TranslateLanguages;
+import com.alternative_studios.newswipe.translate.TranslateTargets;
 import com.alternative_studios.newswipe.translate.Translator;
 import com.alternative_studios.newswipe.ui.NeuUi;
 import com.alternative_studios.newswipe.ui.Chevron;
@@ -5343,8 +5344,9 @@ public final class SettingsActivity extends Activity {
             t.addView(button(L.t("사용량 확인", "Check usage"), v -> checkTranslateUsage(online, engine)));
         }
         t = section(L.t("언어", "Languages"));
-        t.addView(translateLanguageRow(L.t("내 언어", "My language"), true));
-        t.addView(translateLanguageRow(L.t("번역할 언어", "Translate into"), false));
+        t.addView(translateTargetsRow());
+        t.addView(note(L.t("번역할 글의 언어는 번역 엔진이 알아서 감지합니다. 번역 줄의 언어 버튼을 누를 때마다 여기서 고른 언어를 차례로 오갑니다.",
+                "The engine detects the language of the text you translate. Each tap on the language button in the translation bar switches to the next language chosen here.")));
         t = section(L.t("선택한 글 번역", "Translating selected text"));
         t.addView(toggle(L.t("선택하면 번역 버튼 보이기", "Show translate button on selection"),
                 L.t("글자를 선택하면 도구 막대에 '선택한 내용 번역' 버튼이 뜹니다. 누르면 번역 줄이 열리고 선택한 글을 바로 번역합니다. '선택하면 편집 버튼 보이기'가 켜져 있으면 편집 버튼 옆에 '번역' 버튼으로 뜹니다.",
@@ -5387,30 +5389,33 @@ public final class SettingsActivity extends Activity {
         return label;
     }
 
-    /** 내 언어·번역할 언어 줄. 다른 쪽과 같은 언어를 고르면 두 언어를 맞바꾼다. */
-    private View translateLanguageRow(String label, boolean mine) {
+    /** 즐겨찾는 번역 언어 줄: 누르면 언어를 여러 개 고르는 창이 뜬다. 하나는 꼭 골라야 한다. */
+    private View translateTargetsRow() {
         SettingsWidgets.ValueRow[] row = new SettingsWidgets.ValueRow[1];
-        row[0] = widgets.dropdownRow(label, TranslateLanguages.name(mine ? prefs.translateMine() : prefs.translateTheirs()), v -> {
+        row[0] = widgets.valueRow(L.t("즐겨찾는 언어", "Favorite languages"), TranslateTargets.names(prefs.translateTargets()), v -> {
             String[] codes = TranslateLanguages.codes();
             String[] names = new String[codes.length];
-            for (int i = 0; i < codes.length; i++) names[i] = TranslateLanguages.name(codes[i]);
-            String current = mine ? prefs.translateMine() : prefs.translateTheirs();
-            String other = mine ? prefs.translateTheirs() : prefs.translateMine();
-            int checked = java.util.Arrays.asList(codes).indexOf(current);
-            String def = mine ? TranslateLanguages.DEFAULT_MINE : TranslateLanguages.DEFAULT_THEIRS;
-            DropdownMenu.of(v, names, checked).defaultIndex(java.util.Arrays.asList(codes).indexOf(def)).show(i -> {
-                String picked = codes[i];
-                android.content.SharedPreferences.Editor e = prefs.raw().edit()
-                        .putString(mine ? Prefs.TRANSLATE_MINE : Prefs.TRANSLATE_THEIRS, picked);
-                if (picked.equals(other)) {   // 같은 언어끼리는 옮길 수 없다: 맞바꾼다
-                    e.putString(mine ? Prefs.TRANSLATE_THEIRS : Prefs.TRANSLATE_MINE, current);
-                    e.apply();
-                    recreateQuietly(false);
-                    return;
-                }
-                e.apply();
-                row[0].set(TranslateLanguages.name(picked));
-            });
+            boolean[] checked = new boolean[codes.length];
+            java.util.List<String> old = prefs.translateTargets();
+            for (int i = 0; i < codes.length; i++) {
+                names[i] = TranslateLanguages.name(codes[i]);
+                checked[i] = old.contains(codes[i]);
+            }
+            AppDialog[] dialog = new AppDialog[1];
+            dialog[0] = AppTheme.dialogBuilder(this)
+                    .setTitle(L.t("즐겨찾는 언어", "Favorite languages"))
+                    .setMultiChoiceItems(names, checked, (d, which, on) -> {
+                        checked[which] = on;
+                        dialog[0].getButton(AppDialog.BUTTON_POSITIVE).setEnabled(TranslateTargets.apply(old, codes, checked) != null);
+                    })
+                    .setPositiveButton(L.t("확인", "OK"), (d, w) -> {
+                        java.util.List<String> picked = TranslateTargets.apply(old, codes, checked);
+                        if (picked == null) return;
+                        prefs.setTranslateTargets(picked);
+                        row[0].set(TranslateTargets.names(picked));
+                    })
+                    .setNegativeButton(L.t("취소", "Cancel"), null)
+                    .show();
         });
         return row[0].view;
     }

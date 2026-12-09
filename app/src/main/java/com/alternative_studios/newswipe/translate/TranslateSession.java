@@ -19,32 +19,25 @@ public final class TranslateSession {
     public static final int MAX_CHARS = 1500;
     private static final int CACHE_SIZE = 48;
 
-    /** 보낼 요청. */
+    /** 보낼 요청. 원문 언어는 보내지 않는다 (엔진이 감지한다). */
     public static final class Request {
         public final int seq;
         /** 앞뒤 공백을 뗀 원문. */
         public final String text;
-        /** 원문 언어 (null이면 감지). */
-        public final String source;
         public final String target;
-        /** 자동 방향에서 감지 결과를 보고 다시 보내는 요청인지 (한 번만 다시 보낸다). */
-        public final boolean retry;
 
-        Request(int seq, String text, String source, String target, boolean retry) {
+        Request(int seq, String text, String target) {
             this.seq = seq;
             this.text = text;
-            this.source = source;
             this.target = target;
-            this.retry = retry;
         }
 
         String key() {
-            return target + '\u0000' + (source == null ? "" : source) + '\u0000' + text;
+            return target + '\u0000' + text;
         }
     }
 
-    private String mine = TranslateLanguages.DEFAULT_MINE, theirs = TranslateLanguages.DEFAULT_THEIRS;
-    private int mode = TranslateDirection.AUTO;
+    private String target = TranslateLanguages.DEFAULT_THEIRS;
     private int seq;
     private final LinkedHashMap<String, Translator.Result> cache = new LinkedHashMap<String, Translator.Result>(16, 0.75f, true) {
         @Override
@@ -53,11 +46,9 @@ public final class TranslateSession {
         }
     };
 
-    /** 언어와 방향을 정한다 (번역 줄을 열 때, 방향 버튼을 누를 때). */
-    public void configure(String mine, String theirs, int mode) {
-        this.mine = mine;
-        this.theirs = theirs;
-        this.mode = mode;
+    /** 옮길 언어를 정한다 (번역 줄을 열 때, 언어 버튼을 누를 때). */
+    public void configure(String target) {
+        this.target = target;
     }
 
     /** 번역 엔진이 바뀌었다: 다른 엔진의 결과는 쓰지 않는다. */
@@ -65,16 +56,8 @@ public final class TranslateSession {
         cache.clear();
     }
 
-    public String mine() {
-        return mine;
-    }
-
-    public String theirs() {
-        return theirs;
-    }
-
-    public int mode() {
-        return mode;
+    public String target() {
+        return target;
     }
 
     /** 원문(번역 줄에 친 글 전체)을 보낼 요청. 번호를 올려 진행 중인 요청을 지난 것으로 만든다. 글자가 없으면(공백뿐) null. */
@@ -82,8 +65,7 @@ public final class TranslateSession {
         seq++;
         String text = source.strip();
         if (text.isEmpty()) return null;
-        String target = TranslateDirection.target(text, mine, theirs, mode);
-        return new Request(seq, text, TranslateDirection.source(target, mine, theirs, mode), target, false);
+        return new Request(seq, text, target);
     }
 
     /** 진행 중인 요청을 버린다 (원문이 바뀌었거나 번역 줄을 비웠다). 그 결과가 오더라도 {@link #accept}가 null을 돌려준다. */
@@ -106,30 +88,10 @@ public final class TranslateSession {
         return r.seq == seq;
     }
 
-    /** 처리할 결과: 다시 보낼 요청(retry)이나 넣을 번역문(text) 가운데 하나. */
-    public static final class Outcome {
-        /** 다시 보낼 요청 (자동 방향에서 감지한 원문 언어가 대상 언어였다). null이면 text를 넣는다. */
-        public final Request retry;
-        public final String text;
-
-        Outcome(Request retry, String text) {
-            this.retry = retry;
-            this.text = text;
-        }
-    }
-
-    /**
-     * 요청 r의 결과가 왔다. 결과는 늘 기억해 두고, 지난 요청이면 null. 다시 보내야 하면 retry가 든 Outcome,
-     * 아니면 넣을 번역문이 든 Outcome.
-     */
-    public Outcome accept(Request r, Translator.Result result) {
+    /** 요청 r의 결과가 왔다. 결과는 늘 기억해 두고, 지금 원문의 요청이면 넣을 번역문, 지난 요청이면 null. */
+    public String accept(Request r, Translator.Result result) {
         cache.put(r.key(), result);
-        if (!isCurrent(r)) return null;
-        if (!r.retry) {
-            String other = TranslateDirection.retryTarget(result.detectedSource, r.target, mine, theirs, mode);
-            if (other != null) return new Outcome(new Request(r.seq, r.text, r.target, other, true), null);
-        }
-        return new Outcome(null, result.text);
+        return isCurrent(r) ? result.text : null;
     }
 
     /**
