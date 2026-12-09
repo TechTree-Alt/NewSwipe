@@ -3475,9 +3475,33 @@ public final class SettingsActivity extends Activity {
                 + "값이 클수록 위·아래 판정이 엄격해져 좌우로 밀 때 손가락이 처져도 좌우로 인식됩니다. "
                 + "기본값은 아래 150%, 위 120%입니다.", "For a swipe on a letter key to count as up or down, the vertical distance must exceed this percentage of the horizontal distance. Higher values make up and down stricter, so sideways swipes are still recognized when your finger drifts. Defaults are 150% for down and 120% for up.")));
 
+        addGlideTyping();
         addLanguagePacks();
         addHardwareKeyboard();
         addFloatKeyboard();
+    }
+
+    /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다 (한글·영어). */
+    private void addGlideTyping() {
+        LinearLayout box = section(L.t("그어 쓰기", "Glide typing"));
+        View trail = subGroup(toggle(L.t("그은 자취 보이기", "Show glide trail"),
+                L.t("긋는 동안 손가락이 지나간 길을 강조 색 선으로 그립니다.", "Draws the path of your finger in the accent color while you glide."),
+                Prefs.GLIDE_TRAIL, prefs.glideTrail()));
+        box.addView(toggle(L.t("그어 쓰기", "Glide typing"),
+                L.t("손가락을 떼지 않고 글자 키 위를 차례로 그어 단어를 입력합니다. 한글과 영어 자판에서 쓸 수 있습니다. "
+                        + "키 한 칸 넘게 그으면 긋기로, 그보다 짧게 밀면 지금처럼 밀어서 입력으로 봅니다. "
+                        + "켜면 글자 키에서 시작하는 한 손가락 키보드 밀기 중 '커서 자유 이동'은 쓰지 않고, 다른 기능은 짧게 밀 때만 실행됩니다.",
+                        "Enter a word by sliding your finger across its letters without lifting it. Works on the Korean and English keyboards. "
+                        + "Sliding more than one key counts as gliding; shorter swipes still type swipe letters as before. "
+                        + "While this is on, one-finger keyboard swipes that start on letter keys don't move the cursor freely, and other swipe actions only run on short swipes."),
+                Prefs.GLIDE_TYPING, prefs.glideTyping(), trail));
+        box.addView(trail);
+        box.addView(note(L.t("그은 단어 뒤에 글자를 치거나 다음 단어를 그으면 띄어쓰기가 저절로 들어갑니다. "
+                + "추천란에서 다른 후보를 골라 바꾸고, ⌫를 한 번 누르면 그은 단어를 통째로 지웁니다. "
+                + "단어는 기기 안의 사전과 학습한 단어에서만 찾으며 인터넷을 쓰지 않습니다.",
+                "A space is added automatically when you type or glide the next word. Pick another candidate in the suggestion bar to replace "
+                + "the word, or press ⌫ once to delete the whole glided word. Words come only from the on-device dictionary and your learned words; "
+                + "no internet is used.")));
     }
 
     /** 실험실 '떠 있는 키보드': 떠 있는 키보드의 사용 여부·크기·위치를 화면(방향)마다 기억할지. 떠 있는 키보드는 도구 막대 버튼이나 기능으로 켠다. */

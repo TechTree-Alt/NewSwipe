@@ -1,0 +1,335 @@
+package com.alternative_studios.newswipe.suggest;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 밀어 쓰기 인식: 손가락이 그은 자취를 보고 사전에서 가장 그럴듯한 단어를 고른다.
+ *
+ * <p>단어마다 그 글자들의 키 가운데를 잇는 꺾은선(본보기)을 만들고, 자취와 얼마나 맞는지를 잰다.
+ * <ol>
+ *   <li>자취를 길이로 고르게 {@link #M}개 점으로 다시 찍는다 (빠르기와 상관없게).</li>
+ *   <li>시작한 곳 근처의 키로 시작하고 끝난 곳 근처의 키로 끝나는 단어만 본다 (사전을 한 번 훑으며 첫·끝 글자만 본다).</li>
+ *   <li>본보기의 꼭짓점(글자 키)마다 자취의 한 점을 차례를 지켜 짝짓고, 꼭짓점 사이의 자취 점은 그 사이 선분에 짝짓는다.
+ *       짝지은 점과의 거리 제곱의 합이 가장 작은 짝짓기를 동적 계획법으로 찾는다 (꼭짓점 K개 × 점 M개).
+ *       글자 키를 지나지 않았으면 꼭짓점 비용이, 본보기에 없는 곳으로 돌아 나갔으면 선분 비용이 커진다.</li>
+ *   <li>비용에서 단어 빈도(사전 점수)만큼 뺀다.</li>
+ * </ol>
+ * 좌표는 모두 키 단위다 ({@link GlideKeys}). 한 스레드에서만 쓴다 (계산용 버퍼를 다시 쓴다).
+ */
+public final class GlideDecoder {
+    /** 자취를 다시 찍는 점의 수. */
+    public static final int M = 40;
+    /** 본보기 꼭짓점의 최대 수 (이보다 긴 단어는 보지 않는다). */
+    static final int MAX_KEYS = 40;
+
+    /** 꼭짓점 하나가 짝지은 점에서 벗어난 거리 제곱에 곱하는 값. */
+    float vertexWeight = 1f;
+    /** 자취 점이 선분에서 벗어난 거리 제곱의 합에 곱하는 값 (점 M개를 모두 더해 이만큼). */
+    float pathWeight = 3f;
+    /**
+     * 자취와 본보기를 같은 수의 점으로 고르게 찍어 차례대로 견준 거리 제곱의 평균에 곱하는 값. 짝짓기는 늘었다 줄었다 하며
+     * 맞추므로 왔던 길을 되돌아간 자취(there)와 짧은 본보기(the)를 가리지 못한다: 이것이 그 차이를 본다.
+     */
+    float propWeight = 1f;
+    /**
+     * propWeight와 같되 두 점열의 무게중심을 맞춘 뒤 잰다 (자취 전체가 한쪽으로 치우쳐도 모양이 같으면 작다).
+     * 둘을 함께 쓰면 치우침은 propWeight만, 모양은 propWeight + shapeWeight만큼 본다.
+     */
+    float shapeWeight = 0f;
+    /** 첫 글자와 마지막 글자 키에서 벗어난 거리 제곱에 더 곱하는 값 (손가락을 대고 떼는 자리는 다른 글자보다 정확하다). */
+    float endsWeight = 0f;
+    /** 사전 점수 1점(0~254)당 깎는 비용. */
+    float priorWeight = 0.035f;
+    /** 시작·끝 점에서 첫·끝 글자 키까지 허락하는 거리 (키 단위). */
+    float startRadius = 1.1f, endRadius = 1.3f;
+    /** 사용자 사전 단어의 점수 (사전 점수와 같은 잣대). */
+    int userScore = 200;
+    /** 앞 단어와의 관계(다음 단어 사전)로 그럴듯함이 e배 바뀔 때 깎는 비용. */
+    float contextWeight = 1f;
+    /** 다음 단어 사전 (한국어). null이면 앞 단어를 보지 않는다. */
+    private NextWords next;
+
+    /** 언어에 맞춘 계수를 쓴다 (dict/eval/GlideEval의 --tune으로 dev 문장에서 맞춘 값). */
+    public void configure(boolean korean) {
+        if (korean) {
+            vertexWeight = 0.507f;
+            pathWeight = 62f;
+            propWeight = 14.7f;
+            shapeWeight = 0.196f;
+            endsWeight = 4.05f;
+            priorWeight = 0.049f;
+            contextWeight = 1f;
+            startRadius = 1.1f;
+            endRadius = 1.3f;
+        } else {
+            vertexWeight = 0.71f;
+            pathWeight = 22.6f;
+            propWeight = 7.5f;
+            shapeWeight = 0f;
+            endsWeight = 0f;
+            priorWeight = 0.049f;
+            contextWeight = 1f;
+            startRadius = 2.16f;
+            endRadius = 1.82f;
+        }
+    }
+
+    /** 앞 단어를 볼 다음 단어 사전 (사전과 같은 빌드). null이면 보지 않는다. */
+    public void setNextWords(NextWords next) {
+        this.next = next;
+    }
+
+    public static final class Candidate {
+        public final String word;
+        public final float cost;
+
+        Candidate(String word, float cost) {
+            this.word = word;
+            this.cost = cost;
+        }
+
+        @Override
+        public String toString() {
+            return word + String.format(java.util.Locale.ROOT, "(%.2f)", cost);
+        }
+    }
+
+    // 자취
+    private final float[] gx = new float[M], gy = new float[M];
+    private float gestureLength;
+    // 계산용
+    private final int[] seq = new int[MAX_KEYS];
+    private final float[] prev = new float[M], cur = new float[M], prefix = new float[M];
+    private boolean[] startOk = new boolean[0], endOk = new boolean[0];
+    // 가장 좋은 후보 (비용 오름차순)
+    private int found, limit;
+    private final float[] bestCost = new float[16];
+    private final String[] bestWord = new String[16];
+    private final int[] bestId = new int[16];
+
+    /** 이번 인식에서 비용을 잰 단어 수 (평가용). */
+    int scored;
+
+    /**
+     * xs·ys[0..n)의 자취(키 단위)를 인식한다. dict와 extra(사용자 사전 단어, null이면 없음)에서 비용이 작은 차례로 최대 max개.
+     * 자취가 너무 짧으면 빈 목록.
+     */
+    public List<Candidate> decode(float[] xs, float[] ys, int n, GlideKeys keys, WordDictionary dict, List<String> extra,
+                                  String prev, int max) {
+        List<Candidate> out = new ArrayList<>();
+        if (n < 2 || keys.size() == 0 || !resample(xs, ys, n)) return out;
+        limit = Math.min(max, bestCost.length);
+        found = 0;
+        scored = 0;
+        if (startOk.length < keys.size()) {
+            startOk = new boolean[keys.size()];
+            endOk = new boolean[keys.size()];
+        }
+        for (int k = 0; k < keys.size(); k++) {
+            startOk[k] = near(keys, k, gx[0], gy[0], startRadius);
+            endOk[k] = near(keys, k, gx[M - 1], gy[M - 1], endRadius);
+        }
+        group = -1;
+        if (next != null && dict != null && prev != null) {
+            int pid = dict.indexOf(prev);
+            if (pid >= 0) group = next.group(pid);
+        }
+        if (dict != null) {
+            for (int i = 0, size = dict.size(); i < size; i++) {
+                int s = dict.start(i), e = dict.end(i);
+                int fk = keys.firstKey(dict.at(s));
+                if (fk < 0 || !startOk[fk]) continue;
+                int lk = keys.lastKey(dict.at(e - 1));
+                if (lk < 0 || !endOk[lk]) continue;
+                int kn = keys.keys(dict, i, seq);
+                if (kn < 2) continue;
+                consider(keys, kn, dict.score(i), null, i);
+            }
+        }
+        if (extra != null) {
+            for (String w : extra) {
+                if (w.isEmpty() || (dict != null && dict.contains(w))) continue;
+                int fk = keys.firstKey(w.charAt(0)), lk = keys.lastKey(w.charAt(w.length() - 1));
+                if (fk < 0 || lk < 0 || !startOk[fk] || !endOk[lk]) continue;
+                int kn = keys.keys(w, seq);
+                if (kn < 2) continue;
+                consider(keys, kn, userScore, w, -1);
+            }
+        }
+        for (int i = 0; i < found; i++) {
+            out.add(new Candidate(bestWord[i] != null ? bestWord[i] : dict.word(bestId[i]), bestCost[i]));
+        }
+        return out;
+    }
+
+    /** 앞 단어의 다음 단어 묶음 (없으면 -1). */
+    private int group;
+
+    /** 앞 단어를 보고 단어 id의 비용을 얼마나 바꿀지: -ln(P(id|앞) / P(id)) × contextWeight (보간한 확률). */
+    private float contextCost(int id, int score) {
+        if (group < 0 || id < 0) return 0;
+        double lambda = next.lambda(group);
+        int k = next.find(group, id);
+        double lift = (k >= 0 ? lambda * next.prob(k) / next.unigram(score) : 0) + (1 - lambda);
+        return (float) (-Math.log(lift) * contextWeight);
+    }
+
+    private static boolean near(GlideKeys keys, int k, float px, float py, float r) {
+        float dx = keys.x[k] - px, dy = keys.y[k] - py;
+        return dx * dx + dy * dy <= r * r;
+    }
+
+    private void consider(GlideKeys keys, int kn, int score, String word, int id) {
+        // 본보기 길이가 자취와 너무 다르면 보지 않는다 (모서리를 깎아 자취가 짧아지고, 떨림·지나침으로 길어지는 것은 봐준다).
+        float len = 0;
+        for (int j = 1; j < kn; j++) len += dist(keys, seq[j - 1], seq[j]);
+        if (len > gestureLength * 1.6f + 1.5f || gestureLength > len * 1.6f + 1.5f) return;
+        float prior = priorWeight * (255 - score) + contextCost(id, score);
+        float bound = found == limit ? bestCost[limit - 1] - prior : Float.MAX_VALUE;
+        if (bound <= 0) return;
+        float c = proportional(keys, kn, len);
+        if (c >= bound) return;
+        c += align(keys, kn, bound - c);
+        scored++;
+        if (c >= bound) return;
+        insert(c + prior, word, id);
+    }
+
+    private static float dist(GlideKeys keys, int a, int b) {
+        float dx = keys.x[a] - keys.x[b], dy = keys.y[a] - keys.y[b];
+        return (float) Math.sqrt(dx * dx + dy * dy);
+    }
+
+    private void insert(float c, String word, int id) {
+        int at = found < limit ? found++ : limit - 1;
+        while (at > 0 && bestCost[at - 1] > c) {
+            bestCost[at] = bestCost[at - 1];
+            bestWord[at] = bestWord[at - 1];
+            bestId[at] = bestId[at - 1];
+            at--;
+        }
+        bestCost[at] = c;
+        bestWord[at] = word;
+        bestId[at] = id;
+    }
+
+    /**
+     * 본보기 seq[0..kn)와 자취의 짝짓기 비용. 모든 줄의 최솟값이 bound를 넘으면 그만 잰다 (bound보다 큰 값을 돌려준다).
+     * D[j][m] = 꼭짓점 j를 자취 점 m에 짝지었을 때까지의 비용 = 꼭짓점 비용 + 선분 j-1에 짝지은 점 (m'..m]의 비용 + D[j-1][m'].
+     */
+    private float align(GlideKeys keys, int kn, float bound) {
+        float w = pathWeight / M, a = vertexWeight;
+        // 첫 꼭짓점: 그 앞의 점은 첫 키에 짝짓는다
+        float vx = keys.x[seq[0]], vy = keys.y[seq[0]];
+        float pre = 0;
+        for (int m = 0; m < M; m++) {
+            float dx = gx[m] - vx, dy = gy[m] - vy, d = dx * dx + dy * dy;
+            prev[m] = a * d + w * pre;
+            pre += d;
+        }
+        for (int j = 1; j < kn; j++) {
+            float ax = keys.x[seq[j - 1]], ay = keys.y[seq[j - 1]];
+            float bx = keys.x[seq[j]], by = keys.y[seq[j]];
+            float sx = bx - ax, sy = by - ay, ss = sx * sx + sy * sy;
+            float p = 0, best = Float.MAX_VALUE, rowMin = Float.MAX_VALUE;
+            for (int m = 0; m < M; m++) {
+                // 점 m과 선분 (a, b)의 거리 제곱
+                float px = gx[m] - ax, py = gy[m] - ay;
+                float t = ss > 0 ? (px * sx + py * sy) / ss : 0;
+                if (t < 0) t = 0;
+                else if (t > 1) t = 1;
+                float qx = px - t * sx, qy = py - t * sy;
+                p += qx * qx + qy * qy;
+                prefix[m] = p;
+                float cand = prev[m] - w * p;
+                if (cand < best) best = cand;
+                float dx = gx[m] - bx, dy = gy[m] - by;
+                float v = a * (dx * dx + dy * dy) + w * p + best;
+                cur[m] = v;
+                if (v < rowMin) rowMin = v;
+            }
+            if (rowMin >= bound) return rowMin;
+            System.arraycopy(cur, 0, prev, 0, M);
+        }
+        // 마지막 꼭짓점 뒤의 점은 마지막 키에 짝짓는다
+        float lx = keys.x[seq[kn - 1]], ly = keys.y[seq[kn - 1]];
+        float post = 0, best = Float.MAX_VALUE;
+        for (int m = M - 1; m >= 0; m--) {
+            float v = prev[m] + w * post;
+            if (v < best) best = v;
+            float dx = gx[m] - lx, dy = gy[m] - ly;
+            post += dx * dx + dy * dy;
+        }
+        return best;
+    }
+
+    /** 본보기를 자취처럼 길이로 고르게 M개 점으로 찍어, 같은 차례의 자취 점과의 거리 제곱 평균 × propWeight. */
+    private float proportional(GlideKeys keys, int kn, float len) {
+        float step = len / (M - 1), sum = 0, sdx = 0, sdy = 0;
+        int j = 0;
+        float ax = keys.x[seq[0]], ay = keys.y[seq[0]];
+        float segLen = dist(keys, seq[0], seq[Math.min(1, kn - 1)]), done = 0;
+        for (int m = 0; m < M; m++) {
+            float at = m * step;
+            while (j < kn - 2 && at > done + segLen) {
+                done += segLen;
+                j++;
+                ax = keys.x[seq[j]];
+                ay = keys.y[seq[j]];
+                segLen = dist(keys, seq[j], seq[j + 1]);
+            }
+            float t = segLen > 0 ? Math.min(1f, (at - done) / segLen) : 0;
+            float px = ax + t * (keys.x[seq[j + 1]] - ax), py = ay + t * (keys.y[seq[j + 1]] - ay);
+            float dx = gx[m] - px, dy = gy[m] - py;
+            sum += dx * dx + dy * dy;
+            sdx += dx;
+            sdy += dy;
+        }
+        float centered = sum - (sdx * sdx + sdy * sdy) / M;
+        float ends = 0;
+        if (endsWeight > 0) {
+            float ex = gx[0] - keys.x[seq[0]], ey = gy[0] - keys.y[seq[0]];
+            float fx = gx[M - 1] - keys.x[seq[kn - 1]], fy = gy[M - 1] - keys.y[seq[kn - 1]];
+            ends = endsWeight * (ex * ex + ey * ey + fx * fx + fy * fy);
+        }
+        return (propWeight * sum + shapeWeight * centered) / M + ends;
+    }
+
+    /** 자취를 길이로 고르게 M개 점으로 다시 찍는다. 움직인 거리가 없으면 false. */
+    private boolean resample(float[] xs, float[] ys, int n) {
+        float total = 0;
+        for (int i = 1; i < n; i++) total += (float) Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+        gestureLength = total;
+        if (total <= 1e-4f) return false;
+        float step = total / (M - 1);
+        gx[0] = xs[0];
+        gy[0] = ys[0];
+        int out = 1;
+        float acc = 0;
+        float px = xs[0], py = ys[0];
+        for (int i = 1; i < n && out < M; i++) {
+            float qx = xs[i], qy = ys[i];
+            float d = (float) Math.hypot(qx - px, qy - py);
+            while (d > 0 && acc + d >= step && out < M) {
+                float t = (step - acc) / d;
+                px = px + t * (qx - px);
+                py = py + t * (qy - py);
+                gx[out] = px;
+                gy[out] = py;
+                out++;
+                d = (float) Math.hypot(qx - px, qy - py);
+                acc = 0;
+            }
+            acc += d;
+            px = qx;
+            py = qy;
+        }
+        while (out < M) {
+            gx[out] = xs[n - 1];
+            gy[out] = ys[n - 1];
+            out++;
+        }
+        return true;
+    }
+}

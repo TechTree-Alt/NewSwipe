@@ -188,6 +188,11 @@ final class KoreanSuggest {
     private final KoreanForms forms;
     private final KoreanCorrect corrector;
 
+    /** 다음 단어 사전 (없으면 null). */
+    NextWords next() {
+        return next;
+    }
+
     KoreanSuggest(WordDictionary dict, NextWords next, TypoModel typo) {
         this.dict = dict;
         this.next = next;

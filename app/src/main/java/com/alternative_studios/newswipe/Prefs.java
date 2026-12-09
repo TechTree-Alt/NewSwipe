@@ -429,6 +429,8 @@ public final class Prefs {
     public static final String DELETE_PRESS_MS = "delete_press_ms";       // 기능키 길게 누르기 시간 200~800 (옛 이름 그대로 저장)
     /** 실험실 '스와이프 방향 판정': 세로 움직임이 가로 움직임의 몇 %를 넘어야 아래·위로 치는지 (100~300). */
     public static final String SWIPE_DOWN_RATIO = "swipe_down_ratio", SWIPE_UP_RATIO = "swipe_up_ratio";
+    /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어 입력 (기본 꺼짐), 그은 자취 보이기 (기본 켜짐). */
+    public static final String GLIDE_TYPING = "glide_typing", GLIDE_TRAIL = "glide_trail";
     public static final int SWIPE_DOWN_RATIO_DEFAULT = 150, SWIPE_UP_RATIO_DEFAULT = 120,
             SWIPE_RATIO_MIN = 100, SWIPE_RATIO_MAX = 300;
     public static final String DELETE_HIT_SHRINK = "delete_hit_shrink";           // ⌫의 위·왼쪽 터치 인식 범위 좁히기
@@ -884,6 +886,9 @@ public final class Prefs {
         return clamp(sp.getInt(SWIPE_UP_RATIO, SWIPE_UP_RATIO_DEFAULT), SWIPE_RATIO_MIN, SWIPE_RATIO_MAX) / 100f;
     }
     public int swipeDownRatioPct() { return Math.round(swipeDownRatio() * 100); }
+    /** 실험실 '그어 쓰기'. */
+    public boolean glideTyping() { return sp.getBoolean(GLIDE_TYPING, false); }
+    public boolean glideTrail() { return sp.getBoolean(GLIDE_TRAIL, true); }
     public int swipeUpRatioPct() { return Math.round(swipeUpRatio() * 100); }
 
     /** 실험실 '폴더블 내부 화면 별도 키보드' (기본 꺼짐). */

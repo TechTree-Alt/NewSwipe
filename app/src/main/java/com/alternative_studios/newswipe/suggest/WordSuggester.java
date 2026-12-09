@@ -505,6 +505,26 @@ public final class WordSuggester {
         return new Suggestions(words, r.correction, false);
     }
 
+    /** 그어 쓰기 인식기 (화면 스레드에서만 쓴다). */
+    private final GlideDecoder glideDecoder = new GlideDecoder();
+
+    /**
+     * 실험실 '그어 쓰기': 그은 자취 xs·ys[0..n)(키 단위, keys와 같은 잣대)에 맞는 단어를 그럴듯한 차례로 최대 max개 (화면 스레드용).
+     * 사전을 읽지 않았으면 빈 배열. prev = 바로 앞 단어 (한국어 순위에 쓴다, 없으면 null). 영어는 소문자로 돌려준다.
+     */
+    public String[] glideIfLoaded(GlideKeys keys, float[] xs, float[] ys, int n, String prev, boolean korean, int max) {
+        WordDictionary d = korean ? ko : en;
+        if (d == null) return new String[0];
+        KoreanSuggest m = korean ? koModel : null;
+        glideDecoder.configure(korean);
+        glideDecoder.setNextWords(m != null ? m.next() : null);
+        List<String> extra = useUser() ? user.knownForGlideIfLoaded(korean) : null;
+        List<GlideDecoder.Candidate> found = glideDecoder.decode(xs, ys, n, keys, d, extra, prev, max);
+        String[] out = new String[found.size()];
+        for (int i = 0; i < out.length; i++) out[i] = found.get(i).word;
+        return out;
+    }
+
     /** 입력 중인 단어 없이 앞 단어 prev 다음에 올 한국어 단어 (화면 스레드용). 자신이 없거나 사전을 읽지 않았으면 빈 결과. */
     public Suggestions predictIfLoaded(String prev, int field) {
         KoreanSuggest m = koModel;

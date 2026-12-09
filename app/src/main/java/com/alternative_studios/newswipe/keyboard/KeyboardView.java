@@ -91,6 +91,13 @@ public final class KeyboardView extends View {
             onGesture();
         }
 
+        /**
+         * 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그었다. xs·ys[0..n)는 자취를 키 단위로 잰 자리이고(keys와 같은 잣대),
+         * keys는 지금 자판의 글자마다 키 가운데 자리다.
+         */
+        default void onGlide(com.alternative_studios.newswipe.suggest.GlideKeys keys, float[] xs, float[] ys, int n) {
+        }
+
         /** 길게 눌러 악센트·언어 말풍선을 열었다 (Metro 모드 키음용). */
         default void onPopupOpen() {
         }
@@ -135,6 +142,8 @@ public final class KeyboardView extends View {
     private static final int SWIPE_REPEAT = 13;
     /** 길게 누른 뒤 밀고 있는 중: 손을 떼면 민 방향에 정한 기능을 실행한다 ('길게 누른 뒤 밀어 기능 실행'). */
     private static final int LONG_SWIPE = 14;
+    /** 실험실 '그어 쓰기': 글자 키 위를 긋고 있는 중 (손을 떼면 그은 자취로 단어를 찾는다). */
+    private static final int GLIDE = 15;
 
     private static final class Pointer {
         int id;
@@ -163,6 +172,24 @@ public final class KeyboardView extends View {
         boolean cursorStarted;
         /** 아래로 민 모음 키에서 손가락이 멈추기 시작한 자리 (이 자리에서 멈춰 있으면 ㅣ계 이중모음을 연속 입력한다). */
         float holdX, holdY;
+        /** 그어 쓰기: 글자 키에서 누른 뒤의 자취 (px). 그어 쓰기를 켰을 때 글자 키에서만 모은다. */
+        float[] trailX, trailY;
+        int trailN;
+
+        void addTrail(float x, float y) {
+            if (trailX == null) {
+                trailX = new float[64];
+                trailY = new float[64];
+            } else if (trailN == trailX.length) {
+                if (trailN >= 4096) return;   // 아주 긴 자취는 더 모으지 않는다
+                trailX = java.util.Arrays.copyOf(trailX, trailN * 2);
+                trailY = java.util.Arrays.copyOf(trailY, trailN * 2);
+            }
+            if (trailN > 0 && trailX[trailN - 1] == x && trailY[trailN - 1] == y) return;
+            trailX[trailN] = x;
+            trailY[trailN] = y;
+            trailN++;
+        }
     }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -231,6 +258,14 @@ public final class KeyboardView extends View {
     private Pointer deferred, second;
     private float deferredStartX, deferredStartY;
     private float textScale = 1f;
+    /** 실험실 '그어 쓰기'를 쓰는지, 그은 자취를 그리는지. */
+    private boolean glideEnabled, glideTrail = true;
+    /** 그어 쓰기에 쓰는 지금 자판의 글자 자리 (키 배치가 바뀌면 다시 만든다). */
+    private com.alternative_studios.newswipe.suggest.GlideKeys glideKeys;
+    /** glideKeys의 잣대: 글자 키 한 칸의 폭·높이 (px). */
+    private float glideUnitX = 1f, glideUnitY = 1f;
+    private final Paint glidePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path glidePath = new Path();
 
     // 크기
     private float gapX, gapY;   // 키 사이 간격 (좌우·상하)
@@ -433,6 +468,7 @@ public final class KeyboardView extends View {
     public void setLayout(KeyboardLayout l) {
         cancelAll();
         layout = l;
+        glideKeys = null;
         joyGeomDirty = true;   // 키가 새로 만들어졌다: 예전 키의 파인 모양·그림자는 놓아 준다
         // 같은 한자라도 일본어·중국어 글꼴 모양이 다르다: 자판 언어에 맞춰 그린다 (글꼴은 시스템 것을 쓴다).
         // 한글·영어 자판은 처음 값(시스템 언어 목록)을 그대로 쓴다.
@@ -840,6 +876,7 @@ public final class KeyboardView extends View {
     }
 
     private void layoutKeys(int w, int h) {
+        glideKeys = null;   // 키 자리가 바뀐다: 그어 쓰기의 글자 자리는 다음에 쓸 때 다시 만든다
         if (layout == null || w == 0 || h == 0) return;
         // 영역별 위·아래 여백은 그 영역의 첫 줄 위와 마지막 줄 아래에 두고, 그만큼 줄 높이에서 뺀다.
         boolean[] present = new boolean[4];
@@ -1093,6 +1130,7 @@ public final class KeyboardView extends View {
                 }
             }
         }
+        drawGlideTrail(c);
         if (popupItems != null) drawPopup(c);
     }
 
@@ -1108,7 +1146,7 @@ public final class KeyboardView extends View {
 
     private boolean isPressed(Key k) {
         for (int i = 0; i < pointers.size(); i++) {
-            if (pointers.get(i).key == k) return true;
+            if (pointers.get(i).key == k && pointers.get(i).mode != GLIDE) return true;
         }
         return false;
     }
@@ -2194,6 +2232,7 @@ public final class KeyboardView extends View {
         p.lastX = x;
         p.lastY = y;
         p.mode = NORMAL;
+        if (glideAllowed() && k.type == Key.CHAR) p.addTrail(x, y);
         pointers.add(p);
         // 가운데 공간은 눌러도 아무 키도 입력되지 않고 소리·진동도 없다. 정해 둔 기능만 실행한다.
         if (!gap && listener != null) {
@@ -2273,6 +2312,17 @@ public final class KeyboardView extends View {
         p.lastX = x;
         p.lastY = y;
         float dx = x - p.downX, dy = y - p.downY;
+        if (p.trailX != null) {
+            p.addTrail(x, y);
+            if (p.mode == GLIDE) {
+                if (glideTrail) invalidate();
+                return;
+            }
+            if (startsGlide(p, x, y, false)) {
+                beginGlide(p);
+                return;
+            }
+        }
         switch (p.mode) {
             case SWIPE_REPEAT:
                 // ㅣ계 이중모음 연속 입력 중에 손가락을 다시 움직이면 연속 입력을 끝낸다 (손을 떼도 더 입력하지 않는다).
@@ -2340,11 +2390,12 @@ public final class KeyboardView extends View {
                         p.swipeDir = dir;
                         p.pickSlot = Math.max(0, Math.min(2, (int) (p.downX * 3 / Math.max(1, getWidth()))));
                         cancelLongPress(p);
-                    } else if (kbSwipes != null && p.mode == NORMAL && deferred == null && !letterThere
+                    } else if (kbSwipes != null && p.mode == NORMAL && deferred == null && !letterThere && p.trailX == null
                             && SwipeAction.FREE_CURSOR.equals(kbSwipes.action(KeyboardSwipes.ONE, dir))
                             && swipeDistance(dir, dx, dy)
                             > fnSwipeThreshold * (dir == Key.SWIPE_UP || dir == Key.SWIPE_DOWN ? 1.5f : 1f)) {
                         // 한 손가락 키보드 밀기의 '커서 자유 이동': 문자 키 커서 이동과 똑같이 움직인다.
+                        // 그어 쓰기를 켰으면(자취를 모으는 손가락) 쓰지 않는다: 긋기와 구분할 수 없다.
                         p.mode = CURSOR;
                         p.freeCursor = true;
                         p.freeH = kbSwipes.freeCursor(true);
@@ -2475,7 +2526,11 @@ public final class KeyboardView extends View {
         boolean swipeRepeating = p.mode == SWIPE_REPEAT;
         if (p == swipeHoldPointer) cancelSwipeHold();
         if (listener == null || swipeRepeating) return;   // 연속 입력은 손을 떼면 끝난다 (더 입력하지 않는다)
+        if (p.trailX != null && p.mode == NORMAL && startsGlide(p, p.lastX, p.lastY, true)) p.mode = GLIDE;
         switch (p.mode) {
+            case GLIDE:
+                finishGlide(p);
+                break;
             case NORMAL:
                 if (p.key.type == Key.FUNCTION) {
                     String tap = fnKeyAction(FnKeyActions.I_TAP);
@@ -2839,6 +2894,122 @@ public final class KeyboardView extends View {
         deferred = second = null;
         closePopup();
         invalidate();
+    }
+
+    // ---------------------------------------------------------------- 그어 쓰기 (실험실)
+
+    /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다. trail = 그은 자취를 그린다. */
+    public void setGlide(boolean enabled, boolean trail) {
+        glideEnabled = enabled;
+        glideTrail = trail;
+    }
+
+    /** 지금 자판에서 그어 쓰기를 받는지 (한글·영어 글자 자판). */
+    private boolean glideAllowed() {
+        return glideEnabled && listener != null && layout != null
+                && (layout.kind == KeyboardLayout.KOREAN || layout.kind == KeyboardLayout.ENGLISH);
+    }
+
+    /** 긋기로 들어가는 거리 (글자 키 한 칸 단위). 글자를 밀어 넣는 거리(보통 키 반 칸쯤)보다 넉넉히 길다. */
+    private static final float GLIDE_START = 1.3f;
+    /** 손을 뗄 때 다른 글자 키의 가운데쯤에 있으면 긋기로 보는 거리 (밀어서 넣을 글자도, 정한 밀기 기능도 없을 때). */
+    private static final float GLIDE_RELEASE = 0.7f;
+
+    /**
+     * 손가락 p가 (x, y)에 왔을 때 긋기로 들어가는지. 키 한 칸 넘게(GLIDE_START) 벗어나 다른 글자 키 위에 있으면 긋기다.
+     * atRelease면 손을 떼는 순간이다: 밀어서 넣을 글자가 없어 그냥 탭이 될 손가락이 GLIDE_RELEASE 넘게 움직여 다른 글자 키의
+     * 가운데쯤에서 떨어졌으면 두 글자를 그은 것으로 본다 (옆 키로 가는 짧은 단어: we, to).
+     * 한 손가락으로 누르고 있을 때만 본다 (빠르게 칠 때 두 손가락이 겹치는 것과 구분한다).
+     */
+    private boolean startsGlide(Pointer p, float x, float y, boolean atRelease) {
+        if (!glideAllowed() || p.key.type != Key.CHAR || pointers.size() != 1 || deferred != null) return false;
+        if (p.mode != NORMAL && p.mode != SWIPED && p.mode != FN_SWIPE && p.mode != PICK_SWIPE) return false;
+        if (!ensureGlideKeys()) return false;
+        float nx = (x - p.downX) / glideUnitX, ny = (y - p.downY) / (glideUnitY * 1.1f);
+        float d = (float) Math.hypot(nx, ny);
+        if (d < (atRelease ? GLIDE_RELEASE : GLIDE_START)) return false;
+        Key k = keyAt(x, y);
+        if (k == null || k == p.key || k.type != Key.CHAR || k.hidden) return false;
+        if (!atRelease) return true;
+        return Math.abs(x - k.rect.centerX()) < k.rect.width() * 0.4f && Math.abs(y - k.rect.centerY()) < k.rect.height() * 0.4f;
+    }
+
+    private void beginGlide(Pointer p) {
+        cancelLongPress(p);
+        if (p == swipeHoldPointer) cancelSwipeHold();
+        p.mode = GLIDE;
+        p.fnAction = null;
+        invalidate();
+    }
+
+    /** 손을 뗐다: 자취를 키 단위로 바꿔 알린다. */
+    private void finishGlide(Pointer p) {
+        if (listener == null || p.trailN < 2 || !ensureGlideKeys()) return;
+        int n = p.trailN;
+        float[] xs = new float[n], ys = new float[n];
+        for (int i = 0; i < n; i++) {
+            xs[i] = p.trailX[i] / glideUnitX;
+            ys[i] = p.trailY[i] / glideUnitY;
+        }
+        listener.onGlide(glideKeys, xs, ys, n);
+        invalidate();
+    }
+
+    /** 지금 키 배치로 그어 쓰기의 글자 자리를 만든다 (없으면). 글자 키가 없으면 false. */
+    private boolean ensureGlideKeys() {
+        if (glideKeys != null) return true;
+        if (layout == null) return false;
+        java.util.List<Key> chars = new java.util.ArrayList<>();
+        for (KeyboardLayout.Row row : layout.rows) {
+            for (Key k : row.keys) {
+                if (k.type == Key.CHAR && !k.hidden && !k.grayStyle && k.rect.width() > 0 && k.rect.height() > 0) chars.add(k);
+            }
+        }
+        if (chars.isEmpty()) return false;
+        // 잣대는 글자 키 한 칸의 폭·높이 (가운데 값: 넓은 키·좁은 키에 흔들리지 않게)
+        float[] w = new float[chars.size()], h = new float[chars.size()];
+        for (int i = 0; i < w.length; i++) {
+            w[i] = chars.get(i).rect.width();
+            h[i] = chars.get(i).rect.height();
+        }
+        java.util.Arrays.sort(w);
+        java.util.Arrays.sort(h);
+        glideUnitX = Math.max(1f, w[w.length / 2]);
+        glideUnitY = Math.max(1f, h[h.length / 2]);
+        com.alternative_studios.newswipe.suggest.GlideKeys.Builder b = new com.alternative_studios.newswipe.suggest.GlideKeys.Builder();
+        for (Key k : chars) {
+            b.addKey(k.rect.centerX() / glideUnitX, k.rect.centerY() / glideUnitY, new String[]{k.output, k.label},
+                    new String[]{k.shifted, k.swipeDown, k.swipeUp, k.swipeLeft, k.swipeRight});
+        }
+        glideKeys = b.build();
+        return true;
+    }
+
+    /** 긋고 있는 손가락의 자취를 강조 색 선으로 그린다 (앞쪽일수록 진하게). */
+    private void drawGlideTrail(Canvas c) {
+        if (!glideTrail) return;
+        for (int i = 0; i < pointers.size(); i++) {
+            Pointer p = pointers.get(i);
+            if (p.mode != GLIDE || p.trailN < 2) continue;
+            glidePaint.setStyle(Paint.Style.STROKE);
+            glidePaint.setStrokeCap(Paint.Cap.ROUND);
+            glidePaint.setStrokeJoin(Paint.Join.ROUND);
+            float width = Math.max(4f, glideUnitX * 0.14f);
+            int color = theme.accent;
+            // 오래된 쪽은 가늘고 옅게: 세 토막으로 나눠 그린다 (점마다 다르게 그리지 않아 가볍다)
+            int n = p.trailN, from = Math.max(0, n - 160);
+            for (int part = 0; part < 3; part++) {
+                int a = from + (n - 1 - from) * part / 3, b = from + (n - 1 - from) * (part + 1) / 3;
+                if (b <= a) continue;
+                glidePath.rewind();
+                glidePath.moveTo(p.trailX[a], p.trailY[a]);
+                for (int k = a + 1; k <= b; k++) glidePath.lineTo(p.trailX[k], p.trailY[k]);
+                glidePaint.setColor(color);
+                glidePaint.setAlpha(90 + 55 * part);
+                glidePaint.setStrokeWidth(width * (0.6f + 0.2f * part));
+                c.drawPath(glidePath, glidePaint);
+            }
+        }
     }
 
     @Override

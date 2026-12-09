@@ -1789,7 +1789,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         cfgShortcuts = prefs.shortcutsEnabled();
         shortcuts = cfgShortcuts ? Shortcuts.of(prefs.shortcuts()) : Shortcuts.of(null);
         cfgAutoCorrect = prefs.autoCorrect();   // 단어 추천과 따로 켜고 끈다
-        cfgWords = cfgSuggest || cfgAutoCorrect;
+        cfgGlide = prefs.glideTyping();
+        if (!cfgGlide) clearGlide();
+        cfgWords = cfgSuggest || cfgAutoCorrect || cfgGlide;   // 그어 쓰기도 사전을 쓴다
         cfgLearn = cfgWords && prefs.learnWords();
         applyCjkLearning();
         cfgPredict = prefs.predictNext();
@@ -1842,6 +1844,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         keyboard.setNumberHintHidden(prefs.numberHintHidden());
         keyboard.setRepeatChars(prefs.repeatChars());
         keyboard.setVowelSwipeHold(prefs.swipeDownVowel());   // ㅜ↓에서 멈추면 ㅠㅠㅠ
+        keyboard.setGlide(cfgGlide, prefs.glideTrail());
         applySuggestLead();
         keyboard.setHitShrink(prefs.deleteHitShrink() ? prefs.deleteHitShrinkPct() / 100f : 0f,
                 prefs.spaceHitShrink() ? prefs.spaceHitShrinkPct() / 100f : 0f,
@@ -2646,6 +2649,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         initialTextFresh = true;
         hwForwarded.clear();
         lineEndAt = -1;   // 줄 맨 뒤로 보낸 자리는 다른 입력란에서는 뜻이 없다
+        clearGlide();
         // 외장 키보드를 쓰면 자판 화면이 뜨지 않아 onStartInputView가 불리지 않는다. 입력란에 맞는 언어는 여기서도 정한다.
         applyFieldLanguage(attribute, restarting);
     }
@@ -3494,6 +3498,120 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         typeText(text, false);
     }
 
+    // ---------------------------------------------------------------- 그어 쓰기 (실험실)
+
+    /** 실험실 '그어 쓰기'를 켰는지. */
+    private boolean cfgGlide;
+    /**
+     * 방금 그어 넣은 단어. 커서 바로 앞에 그대로 있는 동안 추천란에 함께 찾은 다른 후보를 보이고(골라 바꾼다), ⌫ 한 번으로
+     * 통째로 지운다. 없으면 null.
+     */
+    private String glideWord;
+    /** glideWord와 함께 찾은 후보 (첫째가 glideWord). */
+    private String[] glideCandidates = new String[0];
+    /** glideWord 바로 뒤에 글자를 치면 먼저 띄어 쓴다 (다음 단어를 그을 때처럼). 문장 부호는 띄우지 않고 붙인다. */
+    private boolean glideSpacePending;
+
+    private void clearGlide() {
+        glideWord = null;
+        glideCandidates = new String[0];
+        glideSpacePending = false;
+    }
+
+    /** 그어 넣은 단어 앞에 띄어쓰기를 넣을지: 커서 앞이 글자·숫자나 단어를 끝내는 문장 부호면 넣는다. */
+    static boolean glideNeedsSpace(CharSequence before) {
+        if (before == null || before.length() == 0) return false;
+        char c = before.charAt(before.length() - 1);
+        return Character.isLetterOrDigit(c) || ".,!?;:)]}…~".indexOf(c) >= 0;
+    }
+
+    /** 영어 단어를 Shift·문장 첫머리에 맞춘다 (사전은 소문자다). i, i'm 같은 말은 늘 대문자로. */
+    private String glideCase(String word, CharSequence before, boolean space) {
+        if (korean || word.isEmpty()) return word;
+        if (shiftState == 2) return word.toUpperCase(java.util.Locale.ROOT);
+        boolean sentence = space && prefs.autoCap() && before != null && before.length() > 0
+                && ".!?".indexOf(before.charAt(before.length() - 1)) >= 0;
+        boolean pronounI = word.equals("i") || word.startsWith("i'");
+        if (shiftState == 1 || sentence || pronounI) return Character.toUpperCase(word.charAt(0)) + word.substring(1);
+        return word;
+    }
+
+    @Override
+    public void onGlide(com.alternative_studios.newswipe.suggest.GlideKeys keys, float[] xs, float[] ys, int n) {
+        if (!cfgGlide || !suggestAllowed || panel != PANEL_KEYBOARD || barInput() || cjkLang != null
+                || (layoutKind != KeyboardLayout.KOREAN && layoutKind != KeyboardLayout.ENGLISH)) {
+            return;
+        }
+        if (!suggester.isSettled(korean)) {
+            warmSuggester();
+            notice(L.t("사전을 읽는 중입니다. 잠시 뒤에 다시 그어 주세요", "Loading the dictionary. Try again in a moment"));
+            return;
+        }
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        markTyped();
+        correctedTo = null;
+        commitComposing();
+        CharSequence before = ic.getTextBeforeCursor(TextMirror.KEEP, 0);
+        mirror.fill(before, TextMirror.KEEP);
+        String b = before == null ? "" : before.toString();
+        boolean space = glideNeedsSpace(b);
+        String prev = korean ? WordSuggester.previousWord(space ? b + " " : b) : null;
+        String[] found = suggester.glideIfLoaded(keys, xs, ys, n, prev, korean, WordSuggester.MAX);
+        if (found.length == 0) {
+            notice(L.t("맞는 단어를 찾지 못했습니다", "No matching word found"));
+            return;
+        }
+        for (int i = 0; i < found.length; i++) found[i] = glideCase(found[i], b, space);
+        if (space) learnCurrentWord(b);   // 앞 단어는 스페이스를 친 것처럼 끝났다
+        String word = found[0];
+        String inserted = space ? " " + word : word;
+        ic.commitText(inserted, 1);
+        mirror.commit(inserted);
+        glideWord = word;
+        glideCandidates = found;
+        glideSpacePending = true;
+        lastWasSpace = false;
+        if (shiftState == 1 && !keyboard.isShiftHeld()) setShift(0);
+        applySuggestions(word, found, false, -1, false);
+        scheduleSuggest();
+    }
+
+    /** 그어 넣은 단어가 아직 커서 바로 앞에 그대로 있는지 (그 뒤에 아무것도 치지 않았다). */
+    private boolean glideWordBeforeCursor(InputConnection ic) {
+        if (glideWord == null || ic == null || !composer.isEmpty() || selStart != selEnd) return false;
+        CharSequence b = ic.getTextBeforeCursor(glideWord.length() + 1, 0);
+        if (b == null || b.length() < glideWord.length()) return false;
+        int at = b.length() - glideWord.length();
+        if (!glideWord.contentEquals(b.subSequence(at, b.length()))) return false;
+        return at == 0 || !Character.isLetterOrDigit(b.charAt(at - 1));
+    }
+
+    /** ⌫: 방금 그어 넣은 단어가 커서 바로 앞에 있으면 통째로 지운다. 지웠으면 true. */
+    private boolean deleteGlideWord() {
+        if (glideWord == null) return false;
+        InputConnection ic = getCurrentInputConnection();
+        boolean there = glideWordBeforeCursor(ic);
+        String word = glideWord;
+        clearGlide();
+        if (!there) return false;
+        ic.deleteSurroundingText(word.length(), 0);
+        mirror.replaceTail(word.length(), "");
+        scheduleSuggest();
+        return true;
+    }
+
+    /** 그어 넣은 단어 바로 뒤에 글자·숫자를 치려 한다: 먼저 띄어 쓴다. */
+    private void spaceAfterGlide(String s) {
+        boolean pending = glideSpacePending;
+        glideSpacePending = false;
+        if (!pending || s.isEmpty() || !Character.isLetterOrDigit(s.codePointAt(0))) return;
+        InputConnection ic = getCurrentInputConnection();
+        if (!glideWordBeforeCursor(ic)) return;
+        learnCurrentWord(null);
+        commitText(" ");
+    }
+
     /** 모음 키를 아래로 민 채 멈춰 ㅣ계 이중모음을 연속 입력한다 (ㅜ↓ 멈춤 → ㅠㅠㅠ). 반복 입력 진동을 쓴다. */
     @Override
     public void onKeySwipeRepeat(Key key, String text) {
@@ -3861,6 +3979,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** 글자 하나(또는 문자열)를 입력한다. tap = 그냥 탭했는지 (모음·자음 연속 탭 판단용). */
     private void typeText(String s, boolean tap) {
         if (s == null || s.isEmpty()) return;
+        if (glideSpacePending) spaceAfterGlide(s);
         markTyped();
         correctedTo = null;
         boolean letters = lettersLayout();
@@ -4015,6 +4134,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     private void handleSpace() {
+        glideSpacePending = false;
         if (cjkComposing()) {
             commitCjk(cjkComposer().space());
             return;
@@ -4087,6 +4207,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             return;
         }
         if (undoAutoCorrect()) return;
+        if (deleteGlideWord()) return;
         deleteBeforeCursor(skipSelectionCheck);
         scheduleSuggest();
     }
@@ -4994,7 +5115,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void scheduleSuggest() {
         if (suggester == null || keyboard == null) return;
         main.removeCallbacks(suggestRunnable);
-        if ((!suggestOn() && !shortcutsOn()) || !lettersLayout()) {
+        if ((!suggestOn() && !shortcutsOn() && glideWord == null) || !lettersLayout()) {
             if (suggestions.length > 0 || !suggestWord.isEmpty()) clearSuggestions();   // 꺼져 있으면 키마다 하는 일이 없다
             return;
         }
@@ -5029,10 +5150,23 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     private void updateSuggestions() {
-        if ((!suggestOn() && !shortcutsOn()) || windowHidden || !lettersLayout()) return;
+        if ((!suggestOn() && !shortcutsOn() && glideWord == null) || windowHidden || !lettersLayout()) return;
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         String head = wordBeforeCursor(ic);
+        if (glideWord != null) {
+            // 방금 그어 넣은 단어 바로 뒤면 함께 찾은 후보를 보인다 (고르면 그 단어로 바꾼다). 그 뒤에 무엇이든 쳤으면 잊는다.
+            if (head.equals(glideWord) && selStart == selEnd && composer.isEmpty()) {
+                suggestTail = "";
+                applySuggestions(head, glideCandidates, false, -1, false);
+                return;
+            }
+            clearGlide();
+            if (!suggestOn() && !shortcutsOn()) {
+                clearSuggestions();
+                return;
+            }
+        }
         // 커서를 단어 중간으로 옮겼으면 커서 뒤의 나머지까지 합친 단어 전체로 추천한다 (고르면 단어 전체를 바꾼다).
         // 단어 전체로 찾은 것이 없으면 예전처럼 커서 앞부분만으로 찾고, 고르면 커서 앞부분만 바꾼다.
         suggestTail = head.isEmpty() ? "" : wordAfterCursor(ic);
@@ -5468,6 +5602,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             }
         }
         String word = head + tail;
+        boolean fromGlide = glideWord != null && tail.isEmpty() && head.equals(glideWord);
         // 설정의 '추천 단어 뒤에 공백 포함'을 따른다 (한글·영어 모두). 단축어의 문장은 늘 공백 없이 넣는다.
         // 글 중간의 단어를 바꿀 때 바로 뒤에 이미 공백이 있으면 하나 더 넣지 않는다.
         boolean withSpace = prefs.suggestSpace() && !shortcutShown && !spaceFollows;
@@ -5479,7 +5614,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         mirror.replaceTail(head.length(), inserted);
         // 단축어의 문장은 학습하지 않는다
         if (!shortcutShown) {
-            if (korean && cfgLearn && learnAllowed && !replacement.equals(word)) {
+            if (korean && cfgLearn && learnAllowed && !replacement.equals(word) && !fromGlide) {
                 runIo(() -> suggester.notePick(word, replacement));   // 같은 오타에서 여러 번 고르면 그 단어로 자동 수정한다
             }
             learnWord(replacement, korean ? WordSuggester.previousWord(before) : null, false);
@@ -5488,7 +5623,15 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (withSpace) lastSpaceTime = SystemClock.uptimeMillis();
         composer.reset();
         hadComposing = false;
+        String[] glideKept = fromGlide && !withSpace ? glideCandidates : null;
+        clearGlide();
         clearSuggestions();
+        if (glideKept != null) {
+            // 그어 넣은 단어를 다른 후보로 바꿨다: 띄어 쓰지 않았으면 바꾼 단어를 그어 넣은 단어처럼 이어 간다
+            glideWord = replacement;
+            glideCandidates = glideKept;
+            glideSpacePending = true;
+        }
         updateAutoCap();
     }
 
@@ -5702,7 +5845,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         // 읽은 글자 전체가 한 단어면 더 긴 글자 덩어리의 뒷부분일 수 있어 고치지 않는다.
         syncIgnoredWithUserWords();
         if (word.isEmpty() || word.length() == before.length() && before.length() == 32
-                || correctionIgnored.contains(word) || endsWithApostrophe(word)) {
+                || correctionIgnored.contains(word) || endsWithApostrophe(word) || word.equals(glideWord)) {
             return false;
         }
         if (cfgLearn && !userWords.isLoaded()) {
