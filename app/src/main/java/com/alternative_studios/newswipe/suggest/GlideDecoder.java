@@ -1,6 +1,7 @@
 package com.alternative_studios.newswipe.suggest;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -107,13 +108,24 @@ public final class GlideDecoder {
      * 바꾸지 않는다. n = 0이면 보지 않는다. 다음 단어 사전이 있을 때만 쓴다 (단어 확률을 거기서 얻는다).
      */
     public void setMine(int[] ids, int[] counts, int n, long total) {
+        if (ids != mineIds || n != mineN) {
+            int words = n == 0 ? 0 : (ids[n - 1] >> 6) + 1;
+            if (mineBits.length < words) mineBits = new long[words];
+            else Arrays.fill(mineBits, 0);
+            for (int i = 0; i < n; i++) mineBits[ids[i] >> 6] |= 1L << ids[i];
+        }
         mineIds = ids;
         mineCounts = counts;
         mineN = n;
         mineTotal = total;
     }
 
+    /** mineIds를 빨리 걸러 보는 비트 (대부분의 사전 단어는 내가 쓴 적이 없다). */
+    private long[] mineBits = new long[0];
+
     private int mineCount(int id) {
+        int w = id >> 6;
+        if (w >= mineBits.length || (mineBits[w] & (1L << id)) == 0) return 0;
         int lo = 0, hi = mineN - 1;
         while (lo <= hi) {
             int mid = (lo + hi) >>> 1;
@@ -147,6 +159,8 @@ public final class GlideDecoder {
     private final int[] seq = new int[MAX_KEYS];
     private final float[] prev = new float[M], cur = new float[M];
     private boolean[] startOk = new boolean[0], endOk = new boolean[0];
+    /** 자취의 시작·끝 점에서 키까지의 거리 제곱. */
+    private float[] startD = new float[0], endD = new float[0];
     // 가장 좋은 후보 (비용 오름차순)
     private int found, limit;
     private final float[] bestCost = new float[16];
@@ -171,9 +185,16 @@ public final class GlideDecoder {
             startOk = new boolean[keys.size()];
             endOk = new boolean[keys.size()];
         }
+        if (startD.length < keys.size()) {
+            startD = new float[keys.size()];
+            endD = new float[keys.size()];
+        }
         for (int k = 0; k < keys.size(); k++) {
-            startOk[k] = near(keys, k, gx[0], gy[0], startRadius);
-            endOk[k] = near(keys, k, gx[M - 1], gy[M - 1], endRadius);
+            float sx = keys.x[k] - gx[0], sy = keys.y[k] - gy[0], ex = keys.x[k] - gx[M - 1], ey = keys.y[k] - gy[M - 1];
+            startD[k] = sx * sx + sy * sy;
+            endD[k] = ex * ex + ey * ey;
+            startOk[k] = startD[k] <= startRadius * startRadius;
+            endOk[k] = endD[k] <= endRadius * endRadius;
         }
         group = -1;
         mineShare = next != null && mineN > 0 && mineTotal > 0 ? mineMax * mineTotal / (mineTotal + MINE_HALF) : 0;
@@ -182,15 +203,22 @@ public final class GlideDecoder {
             if (pid >= 0) group = next.group(pid);
         }
         if (dict != null) {
-            for (int i = 0, size = dict.size(); i < size; i++) {
-                int s = dict.start(i), e = dict.end(i);
-                int fk = keys.firstKey(dict.at(s));
-                if (fk < 0 || !startOk[fk]) continue;
-                int lk = keys.lastKey(dict.at(e - 1));
-                if (lk < 0 || !endOk[lk]) continue;
-                int kn = keys.keys(dict, i, seq);
-                if (kn < 2) continue;
-                consider(keys, kn, dict.score(i), null, i);
+            Index ix = index(dict, keys);
+            float lo = (gestureLength - 1.5f) / 1.6f, hi = gestureLength * 1.6f + 1.5f;
+            for (int k = 0; k < keys.size(); k++) {
+                if (!startOk[k]) continue;
+                for (int at = ix.from[k], to = ix.from[k + 1]; at < to; at++) {
+                    if (!endOk[ix.last[at]]) continue;
+                    float len = ix.len[at];
+                    if (len > hi || len < lo) continue;   // consider()의 길이 거르기를 키 차례를 만들기 전에
+                    int i = ix.word[at];
+                    int score = dict.score(i);
+                    float prior = priorWeight * (255 - score) + contextCost(i, score);
+                    // 빈도·문맥과 시작·끝 키 비용만으로도 지금 후보들보다 비싸면 키 차례를 만들지 않는다
+                    if (found == limit && prior + endsWeight * (startD[k] + endD[ix.last[at]]) >= bestCost[limit - 1]) continue;
+                    int kn = keys.keys(dict, i, seq);
+                    consider(keys, kn, len, prior, null, i);
+                }
             }
         }
         if (extra != null) {
@@ -200,13 +228,110 @@ public final class GlideDecoder {
                 if (fk < 0 || lk < 0 || !startOk[fk] || !endOk[lk]) continue;
                 int kn = keys.keys(w, seq);
                 if (kn < 2) continue;
-                consider(keys, kn, userScore, w, -1);
+                float len = 0;
+                for (int j = 1; j < kn; j++) len += dist(keys, seq[j - 1], seq[j]);
+                if (len > gestureLength * 1.6f + 1.5f || gestureLength > len * 1.6f + 1.5f) continue;
+                consider(keys, kn, len, priorWeight * (255 - userScore), w, -1);
             }
         }
         for (int i = 0; i < found; i++) {
             out.add(new Candidate(bestWord[i] != null ? bestWord[i] : dict.word(bestId[i]), bestCost[i]));
         }
         return out;
+    }
+
+    /**
+     * 사전 단어를 첫 키별로 모은 것 (자판·사전마다 한 번 만든다). 자취의 시작점 가까운 키로 시작하는 단어만 보고, 끝 키와 본보기
+     * 길이로 키 차례를 만들기 전에 거른다. 사전 팩(40만 단어)에서 단어마다 글자를 풀어 보던 것이 인식 시간의 대부분이었다.
+     */
+    static final class Index {
+        final WordDictionary dict;
+        final GlideKeys keys;
+        /** 첫 키 k로 시작하는 단어는 word[from[k] .. from[k+1]). */
+        final int[] from, word;
+        /** 같은 차례의 끝 키와 본보기 길이 (키 단위). */
+        final short[] last;
+        final float[] len;
+
+        Index(WordDictionary dict, GlideKeys keys) {
+            this.dict = dict;
+            this.keys = keys;
+            int n = dict.size(), kc = keys.size();
+            int[] seq = new int[MAX_KEYS];
+            int[] first = new int[n];
+            int[] count = new int[kc + 1];
+            for (int i = 0; i < n; i++) {
+                int kn = keys.keys(dict, i, seq);
+                first[i] = kn >= 2 ? seq[0] : -1;   // 키가 하나뿐이거나 그을 수 없는 말은 뺀다
+                if (first[i] >= 0) count[first[i] + 1]++;
+            }
+            from = new int[kc + 1];
+            for (int k = 0; k < kc; k++) from[k + 1] = from[k] + count[k + 1];
+            int total = from[kc];
+            word = new int[total];
+            last = new short[total];
+            len = new float[total];
+            int[] fill = Arrays.copyOf(from, kc);
+            // 묶음 안은 흔한 말부터 (좋은 후보를 일찍 찾아 뒤의 말을 빨리 거른다): 점수로 세어 나누기
+            int[] byScore = new int[257];
+            for (int i = 0; i < n; i++) byScore[256 - (dict.score(i) & 0xFF)]++;
+            for (int b = 1; b < 257; b++) byScore[b] += byScore[b - 1];
+            int[] order = new int[n];
+            for (int i = 0; i < n; i++) order[byScore[255 - (dict.score(i) & 0xFF)]++] = i;
+            for (int i : order) {
+                if (first[i] < 0) continue;
+                int kn = keys.keys(dict, i, seq);
+                int at = fill[first[i]]++;
+                word[at] = i;
+                last[at] = (short) seq[kn - 1];
+                float l = 0;
+                for (int j = 1; j < kn; j++) l += dist(keys, seq[j - 1], seq[j]);
+                len[at] = l;
+            }
+        }
+    }
+
+    /**
+     * 최근에 쓴 색인 (한국어·영어 자판을 오가도 다시 만들지 않게 몇 개 둔다). 사전 팩의 색인은 4MB쯤이고 만드는 데 휴대폰에서
+     * 수백 ms가 걸리므로, 키보드가 글자 키를 처음 누를 때 백그라운드에서 미리 만든다 ({@link #prepare}).
+     */
+    private static final List<Index> INDEXES = new ArrayList<>();
+    private static final int MAX_INDEXES = 3;
+
+    /** dict와 keys의 색인 (없으면 만든다). 다른 스레드가 만드는 중이면 기다린다. */
+    static Index index(WordDictionary dict, GlideKeys keys) {
+        synchronized (INDEXES) {
+            for (int i = 0; i < INDEXES.size(); i++) {
+                Index ix = INDEXES.get(i);
+                if (ix.dict == dict && ix.keys.sameAs(keys)) {
+                    if (i > 0) INDEXES.add(0, INDEXES.remove(i));   // 최근에 쓴 것을 앞에
+                    return ix;
+                }
+            }
+            Index ix = new Index(dict, keys);
+            INDEXES.add(0, ix);
+            while (INDEXES.size() > MAX_INDEXES) INDEXES.remove(INDEXES.size() - 1);
+            return ix;
+        }
+    }
+
+    /** 색인을 미리 만든다 (백그라운드 스레드에서 부른다). */
+    public static void prepare(WordDictionary dict, GlideKeys keys) {
+        if (dict != null && keys != null && keys.size() > 0) index(dict, keys);
+    }
+
+    /** a·b가 아닌 사전의 색인을 버린다 (사전 팩을 바꿨을 때 예전 사전을 붙들고 있지 않게). */
+    public static void keepIndexes(WordDictionary a, WordDictionary b) {
+        synchronized (INDEXES) {
+            INDEXES.removeIf(ix -> ix.dict != a && ix.dict != b);
+        }
+    }
+
+    /** 사전을 놓을 때 색인도 버린다. */
+    public static void forgetIndexes() {
+        synchronized (INDEXES) {
+            INDEXES.clear();
+        }
     }
 
     /** 앞 단어의 다음 단어 묶음 (없으면 -1). */
@@ -232,20 +357,14 @@ public final class GlideDecoder {
         return (float) (-Math.log(lift) * contextWeight);
     }
 
-    private static boolean near(GlideKeys keys, int k, float px, float py, float r) {
-        float dx = keys.x[k] - px, dy = keys.y[k] - py;
-        return dx * dx + dy * dy <= r * r;
-    }
-
-    private void consider(GlideKeys keys, int kn, int score, String word, int id) {
-        // 본보기 길이가 자취와 너무 다르면 보지 않는다 (모서리를 깎아 자취가 짧아지고, 떨림·지나침으로 길어지는 것은 봐준다).
-        float len = 0;
-        for (int j = 1; j < kn; j++) len += dist(keys, seq[j - 1], seq[j]);
-        if (len > gestureLength * 1.6f + 1.5f || gestureLength > len * 1.6f + 1.5f) return;
-        float prior = priorWeight * (255 - score) + contextCost(id, score);
+    /**
+     * 본보기 seq[0..kn) (길이 len, 빈도·문맥 비용 prior)의 비용을 재어 후보에 넣는다. 부르는 쪽이 본보기 길이가 자취와 너무 다른
+     * 말은 미리 거른다 (모서리를 깎아 자취가 짧아지고, 떨림·지나침으로 길어지는 것은 봐준다: ×1.6 + 1.5 키).
+     */
+    private void consider(GlideKeys keys, int kn, float len, float prior, String word, int id) {
         float bound = found == limit ? bestCost[limit - 1] - prior : Float.MAX_VALUE;
         if (bound <= 0) return;
-        float c = proportional(keys, kn, len);
+        float c = proportional(keys, kn, len, bound);
         if (c >= bound) return;
         c += align(keys, kn, bound - c);
         scored++;
@@ -328,7 +447,15 @@ public final class GlideDecoder {
     }
 
     /** 본보기를 자취처럼 길이로 고르게 M개 점으로 찍어, 같은 차례의 자취 점과의 거리 제곱 평균 × propWeight. */
-    private float proportional(GlideKeys keys, int kn, float len) {
+    private float proportional(GlideKeys keys, int kn, float len, float bound) {
+        float ends = 0;
+        if (endsWeight > 0) {
+            float ex = gx[0] - keys.x[seq[0]], ey = gy[0] - keys.y[seq[0]];
+            float fx = gx[M - 1] - keys.x[seq[kn - 1]], fy = gy[M - 1] - keys.y[seq[kn - 1]];
+            ends = endsWeight * (ex * ex + ey * ey + fx * fx + fy * fy);
+        }
+        // 무게중심을 맞춘 거리 제곱 합은 0보다 작지 않으므로, 더하는 도중 propWeight × 합만으로 bound를 넘으면 그만 잰다
+        float stop = propWeight > 0 ? (bound - ends) * M / propWeight : Float.MAX_VALUE;
         float step = len / (M - 1), sum = 0, sdx = 0, sdy = 0;
         int j = 0;
         float ax = keys.x[seq[0]], ay = keys.y[seq[0]];
@@ -346,16 +473,11 @@ public final class GlideDecoder {
             float px = ax + t * (keys.x[seq[j + 1]] - ax), py = ay + t * (keys.y[seq[j + 1]] - ay);
             float dx = gx[m] - px, dy = gy[m] - py;
             sum += dx * dx + dy * dy;
+            if (sum >= stop) return bound;
             sdx += dx;
             sdy += dy;
         }
         float centered = sum - (sdx * sdx + sdy * sdy) / M;
-        float ends = 0;
-        if (endsWeight > 0) {
-            float ex = gx[0] - keys.x[seq[0]], ey = gy[0] - keys.y[seq[0]];
-            float fx = gx[M - 1] - keys.x[seq[kn - 1]], fy = gy[M - 1] - keys.y[seq[kn - 1]];
-            ends = endsWeight * (ex * ex + ey * ey + fx * fx + fy * fy);
-        }
         return (propWeight * sum + shapeWeight * centered) / M + ends;
     }
 
