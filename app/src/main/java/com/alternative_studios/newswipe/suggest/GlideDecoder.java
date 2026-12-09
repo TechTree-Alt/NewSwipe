@@ -58,14 +58,15 @@ public final class GlideDecoder {
     /** 언어에 맞춘 계수를 쓴다 (dict/eval/GlideEval의 --tune으로 dev 문장에서 맞춘 값). */
     public void configure(boolean korean) {
         if (korean) {
-            vertexWeight = 0.507f;
-            pathWeight = 62f;
+            vertexWeight = 1.95f;
+            pathWeight = 86.8f;
             propWeight = 14.7f;
             shapeWeight = 0.196f;
-            endsWeight = 4.05f;
-            backWeight = 0f;
+            endsWeight = 5.67f;
+            backWeight = 10f;
             priorWeight = 0.049f;
-            contextWeight = 1f;
+            contextWeight = 1.4f;
+            // 반지름을 넓히면 (1.54, 1.82) dev에서는 조금 낫지만 test에서 맞음은 같고 인식 시간이 두 배라 좁게 둔다
             startRadius = 1.1f;
             endRadius = 1.3f;
         } else {
