@@ -5345,7 +5345,7 @@ public final class SettingsActivity extends Activity {
         }
         t = section(L.t("언어", "Languages"));
         t.addView(translateTargetsRow());
-        t.addView(note(L.t("번역할 글의 언어는 번역 엔진이 알아서 감지합니다. 번역 줄의 언어 버튼을 누를 때마다 여기서 고른 언어를 차례로 오갑니다.",
+        t.addView(note(L.t("번역할 글의 언어는 번역 엔진이 자동으로 감지합니다. 번역 줄의 언어 버튼을 누를 때마다 여기서 고른 언어를 차례로 오갑니다.",
                 "The engine detects the language of the text you translate. Each tap on the language button in the translation bar switches to the next language chosen here.")));
         t = section(L.t("선택한 글 번역", "Translating selected text"));
         t.addView(toggle(L.t("선택하면 번역 버튼 보이기", "Show translate button on selection"),
