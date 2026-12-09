@@ -870,6 +870,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         keyboard.setTheme(theme);
         content.addView(keyboard, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
+        // 그어 쓰기 자취는 자판 위에 겹친 뷰에 그린다 (긋는 동안 자판 전체를 다시 그리지 않게)
+        content.addView(keyboard.glideTrailView(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
         column.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         floatHandle = buildFloatHandle();

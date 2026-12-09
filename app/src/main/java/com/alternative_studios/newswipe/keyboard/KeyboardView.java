@@ -1134,7 +1134,7 @@ public final class KeyboardView extends View {
                 }
             }
         }
-        drawGlideTrail(c);
+        if (!trailViewShown()) drawGlideTrail(c);
         if (popupItems != null) drawPopup(c);
     }
 
@@ -2237,7 +2237,7 @@ public final class KeyboardView extends View {
         p.lastY = y;
         p.mode = NORMAL;
         if (glideAllowed() && k.type == Key.CHAR) {
-            p.addTrail(x, y);
+            startTrail(p, x, y);
             if (glideKeys == null && ensureGlideKeys() && listener != null) listener.onGlideKeys(glideKeys);
         }
         pointers.add(p);
@@ -2322,7 +2322,7 @@ public final class KeyboardView extends View {
         if (p.trailX != null) {
             p.addTrail(x, y);
             if (p.mode == GLIDE) {
-                if (glideTrail) invalidate();
+                if (glideTrail) invalidateTrail();
                 return;
             }
             if (startsGlide(p, x, y, false)) {
@@ -2966,6 +2966,60 @@ public final class KeyboardView extends View {
         }
         listener.onGlide(glideKeys, xs, ys, n);
         invalidate();
+        invalidateTrail();
+    }
+
+    // 자취를 모으는 배열: 글자 키를 누를 때마다 새로 만들지 않고, 마지막에 쓴 것을 아무 손가락도 쓰지 않으면 다시 쓴다.
+    private float[] spareTrailX, spareTrailY;
+
+    private void startTrail(Pointer p, float x, float y) {
+        boolean inUse = spareTrailX == null;
+        for (int i = 0; i < pointers.size() && !inUse; i++) inUse = pointers.get(i).trailX == spareTrailX;
+        if (!inUse) {
+            p.trailX = spareTrailX;
+            p.trailY = spareTrailY;
+            p.trailN = 0;
+        }
+        p.addTrail(x, y);
+        spareTrailX = p.trailX;
+        spareTrailY = p.trailY;
+    }
+
+    /**
+     * 그은 자취만 그리는 투명한 뷰. 자판 위에 겹쳐 두면(입력 뷰가 {@link #glideTrailView}를 자판 바로 위에 넣는다) 긋는 동안 손가락이
+     * 움직일 때마다 이 뷰만 다시 그린다. 자판에 바로 그리면 키(Neumorphism 그림자까지)를 화면 새로 고침마다 모두 다시 그린다.
+     */
+    private View trailView;
+
+    public View glideTrailView() {
+        if (trailView == null) {
+            trailView = new View(getContext()) {
+                @Override
+                protected void onDraw(Canvas c) {
+                    c.save();
+                    c.translate(KeyboardView.this.getX() - getX(), KeyboardView.this.getY() - getY());
+                    drawGlideTrail(c);
+                    c.restore();
+                }
+
+                @Override
+                public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+                    return false;   // 터치는 아래의 자판이 받는다
+                }
+            };
+            trailView.setWillNotDraw(false);
+            trailView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+        return trailView;
+    }
+
+    private boolean trailViewShown() {
+        return trailView != null && trailView.isAttachedToWindow() && trailView.getVisibility() == VISIBLE;
+    }
+
+    private void invalidateTrail() {
+        if (trailViewShown()) trailView.invalidate();
+        else invalidate();
     }
 
     /** 지금 키 배치로 그어 쓰기의 글자 자리를 만든다 (없으면). 글자 키가 없으면 false. */

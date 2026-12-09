@@ -432,11 +432,11 @@ public final class Prefs {
     /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어 입력 (기본 꺼짐), 그은 자취 보이기 (기본 켜짐). */
     public static final String GLIDE_TYPING = "glide_typing", GLIDE_TRAIL = "glide_trail";
     /**
-     * 그어 쓰기: 긋기 민감도 (%, 100~300, 기본 200). 높을수록 조금만 그어도 긋기로 본다: 긋기로 볼 거리는 글자 키
-     * (400 - 민감도) / 100칸 (100%면 세 칸, 200%면 두 칸, 300%면 한 칸). 낮추면 길게 밀어도 밀어서 입력으로 본다.
+     * 그어 쓰기: 긋기 민감도 (%, 50~200, 기본 100). 긋기로 볼 거리는 글자 키 두 칸 × 민감도 (50%면 한 칸, 100%면 두 칸,
+     * 150%면 세 칸). 값이 클수록 길게 밀어도 밀어서 입력으로 본다. (뜻이 두 번 바뀌어 저장 키는 glide_start)
      */
-    public static final String GLIDE_SENSITIVITY = "glide_sensitivity";
-    public static final int GLIDE_SENSITIVITY_MIN = 100, GLIDE_SENSITIVITY_MAX = 300, GLIDE_SENSITIVITY_DEFAULT = 200;
+    public static final String GLIDE_SENSITIVITY = "glide_start";
+    public static final int GLIDE_SENSITIVITY_MIN = 50, GLIDE_SENSITIVITY_MAX = 200, GLIDE_SENSITIVITY_DEFAULT = 100;
     /** 그어 쓰기를 영어 자판에서만 쓴다 (기본 꺼짐: 한글 자판에서도). */
     public static final String GLIDE_ENGLISH_ONLY = "glide_english_only";
     /** 그어 쓰기: 그은 단어 뒤에 글자를 치면 먼저 띄어 쓴다 (기본 꺼짐: 조사를 붙여 칠 수 있게). 다음 단어를 그으면 늘 띄운다. */
@@ -906,8 +906,8 @@ public final class Prefs {
         return clamp(sp.getInt(GLIDE_SENSITIVITY, GLIDE_SENSITIVITY_DEFAULT), GLIDE_SENSITIVITY_MIN, GLIDE_SENSITIVITY_MAX);
     }
 
-    /** 긋기로 볼 거리 (글자 키 한 칸의 %): 긋기 민감도를 뒤집은 값. */
-    public int glideDistancePct() { return 400 - glideSensitivity(); }
+    /** 긋기로 볼 거리 (글자 키 한 칸의 %): 두 칸 × 긋기 민감도. */
+    public int glideDistancePct() { return 2 * glideSensitivity(); }
     public boolean glideSpaceAfter() { return sp.getBoolean(GLIDE_SPACE_AFTER, false); }
     public boolean glideDeleteWord() { return sp.getBoolean(GLIDE_DELETE_WORD, true); }
     public boolean glideEnglishOnly() { return sp.getBoolean(GLIDE_ENGLISH_ONLY, false); }
