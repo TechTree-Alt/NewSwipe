@@ -73,7 +73,7 @@ public final class GlideDecoder {
             pathWeight = 22.6f;
             propWeight = 5.36f;
             shapeWeight = 0f;
-            endsWeight = 0.196f;
+            endsWeight = 0.753f;
             backWeight = 1.96f;
             priorWeight = 0.049f;
             contextWeight = 1f;
