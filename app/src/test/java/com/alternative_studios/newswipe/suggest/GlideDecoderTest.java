@@ -1,0 +1,196 @@
+package com.alternative_studios.newswipe.suggest;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
+
+/** 실험실 '그어 쓰기': 글자 → 키 차례({@link GlideKeys})와 자취 인식({@link GlideDecoder}). */
+public class GlideDecoderTest {
+    static final String[][] QWERTY = {
+            {"q", "w", "e", "r", "t", "y", "u", "i", "o", "p"},
+            {"a", "s", "d", "f", "g", "h", "j", "k", "l"},
+            {"z", "x", "c", "v", "b", "n", "m"},
+    };
+    static final float[] QWERTY_OFFSETS = {0f, 0.5f, 1.5f};
+    /** 8열 단모음 (셋째 줄 맨 앞은 Shift 자리). */
+    static final String[][] DAN8 = {
+            {"ㅂ", "ㅈ", "ㄷ", "ㄱ", "ㅅ", "ㅗ", "ㅐ", "ㅔ"},
+            {"ㅁ", "ㄴ", "ㅇ", "ㄹ", "ㅎ", "ㅓ", "ㅏ", "ㅣ"},
+            {"", "ㅋ", "ㅌ", "ㅊ", "ㅍ", "ㅜ", "ㅡ"},
+    };
+
+    static WordDictionary en, ko;
+    static NextWords koNext;
+
+    @BeforeClass
+    public static void load() throws IOException {
+        File dir = new File("src/main/assets");
+        if (!dir.isDirectory()) dir = new File("app/src/main/assets");
+        try (InputStream in = new FileInputStream(new File(dir, "dict_en.bin"))) {
+            en = WordDictionary.load(in);
+        }
+        try (InputStream in = new FileInputStream(new File(dir, "dict_ko.bin"))) {
+            ko = WordDictionary.load(in);
+        }
+        try (InputStream in = new FileInputStream(new File(dir, "dict_ko_next.bin"))) {
+            koNext = NextWords.load(in, ko.size());
+        }
+    }
+
+    private static int[] keys(GlideKeys k, String word) {
+        int[] out = new int[64];
+        int n = k.keys(word, out);
+        return n < 0 ? null : Arrays.copyOf(out, n);
+    }
+
+    private static int[] keysOf(GlideKeys k, String jamo) {
+        int[] out = new int[jamo.length()];
+        int n = 0;
+        for (int i = 0; i < jamo.length(); i++) {
+            int key = k.key(jamo.charAt(i));
+            if (n == 0 || out[n - 1] != key) out[n++] = key;
+        }
+        return Arrays.copyOf(out, n);
+    }
+
+    @Test
+    public void hangulSplitsCompoundsAndMergesRepeats() {
+        GlideKeys k = GlideKeys.grid(DAN8, null);
+        // 겹모음은 두 키로 (ㅙ = ㅗ ㅐ), 겹받침도 두 키로 (ㄶ = ㄴ ㅎ)
+        assertArrayEquals(keysOf(k, "ㄱㅗㅐㄴㅊㅏㄴㅎㅇㅏ"), keys(k, "괜찮아"));
+        // 같은 키가 잇달아 나오면 한 번만 지난다 (안녕의 ㄴㄴ), ㅕ는 ㅓ 키다 (아래로 밀어 넣는 글자)
+        assertArrayEquals(keysOf(k, "ㅇㅏㄴㅓㅇ"), keys(k, "안녕"));
+        // 된소리는 예사소리 키에서 (ㄲ → ㄱ), 겹받침 ㄺ = ㄹ ㄱ
+        assertArrayEquals(keysOf(k, "ㄱㅗㅊ"), keys(k, "꽃"));
+        assertArrayEquals(keysOf(k, "ㅇㅣㄹㄱㄷㅏ"), keys(k, "읽다"));
+        assertEquals(k.key('ㄱ'), k.key('ㄲ'));
+        assertEquals(k.key('ㅏ'), k.key('ㅑ'));
+        // 8열 단모음은 ㅋ이 따로 있다
+        assertFalse(k.key('ㄱ') == k.key('ㅋ'));
+    }
+
+    @Test
+    public void englishSkipsApostropheAndIgnoresCase() {
+        GlideKeys k = GlideKeys.grid(QWERTY, QWERTY_OFFSETS);
+        assertArrayEquals(keys(k, "dont"), keys(k, "don't"));
+        assertArrayEquals(keys(k, "hello"), keys(k, "Hello"));
+        assertArrayEquals(keysOf(k, "helo"), keys(k, "hello"));
+        assertEquals(null, keys(k, "café"));
+        assertFalse(k.typeable("안녕"));
+    }
+
+    @Test
+    public void tappedLetterWinsOverSwipedLetter() {
+        // ㄱ 키를 밀어 ㅋ을 넣지만 ㅋ 키도 따로 있으면 탭으로 넣는 ㅋ 키가 그 글자의 자리다
+        GlideKeys k = new GlideKeys.Builder()
+                .addKey(0.5f, 0.5f, new String[]{"ㄱ"}, new String[]{"ㄲ", "ㅋ"})
+                .addKey(3.5f, 0.5f, new String[]{"ㅋ"}, null)
+                .addKey(5.5f, 0.5f, new String[]{"ㅏ"}, null)
+                .build();
+        assertEquals(1, k.key('ㅋ'));
+        assertEquals(0, k.key('ㄲ'));
+        // 따로 넣지 않은 ㅑ는 ㅏ 키에서
+        assertEquals(2, k.key('ㅑ'));
+    }
+
+    /** 단어의 키 가운데를 잇는 자취 (점을 촘촘히 찍는다), 자취 전체를 (ox, oy)만큼 옮긴다. */
+    private static float[][] trace(GlideKeys k, String word, float ox, float oy) {
+        int[] seq = keys(k, word);
+        List<float[]> pts = new ArrayList<>();
+        for (int i = 0; i + 1 < seq.length; i++) {
+            for (int s = 0; s < 8; s++) {
+                float t = s / 8f;
+                pts.add(new float[]{k.keyX(seq[i]) + t * (k.keyX(seq[i + 1]) - k.keyX(seq[i])) + ox,
+                        k.keyY(seq[i]) + t * (k.keyY(seq[i + 1]) - k.keyY(seq[i])) + oy});
+            }
+        }
+        int last = seq[seq.length - 1];
+        pts.add(new float[]{k.keyX(last) + ox, k.keyY(last) + oy});
+        float[] xs = new float[pts.size()], ys = new float[pts.size()];
+        for (int i = 0; i < xs.length; i++) {
+            xs[i] = pts.get(i)[0];
+            ys[i] = pts.get(i)[1];
+        }
+        return new float[][]{xs, ys};
+    }
+
+    private static List<String> decode(GlideDecoder d, GlideKeys k, WordDictionary dict, float[][] g, String prev) {
+        List<String> out = new ArrayList<>();
+        for (GlideDecoder.Candidate c : d.decode(g[0], g[1], g[0].length, k, dict, null, prev, 3)) out.add(c.word);
+        return out;
+    }
+
+    @Test
+    public void exactEnglishTracesAreRecognized() {
+        GlideKeys k = GlideKeys.grid(QWERTY, QWERTY_OFFSETS);
+        GlideDecoder d = new GlideDecoder();
+        d.configure(false);
+        for (String w : new String[]{"hello", "there", "the", "keyboard", "people", "think", "about", "would"}) {
+            assertEquals(w, w, decode(d, k, en, trace(k, w, 0, 0), null).get(0));
+        }
+        // 조금 비껴 그어도 (키의 1/4) 찾는다
+        assertEquals("keyboard", decode(d, k, en, trace(k, "keyboard", 0.25f, -0.2f), null).get(0));
+    }
+
+    @Test
+    public void exactKoreanTracesAreRecognized() {
+        GlideKeys k = GlideKeys.grid(DAN8, null);
+        GlideDecoder d = new GlideDecoder();
+        d.configure(true);
+        d.setNextWords(koNext);
+        for (String w : new String[]{"안녕하세요", "감사합니다", "오늘", "사랑해", "괜찮아"}) {
+            assertTrue(w, decode(d, k, ko, trace(k, w, 0, 0), null).contains(w));
+        }
+    }
+
+    @Test
+    public void userWordsAreCandidates() {
+        GlideKeys k = GlideKeys.grid(QWERTY, QWERTY_OFFSETS);
+        GlideDecoder d = new GlideDecoder();
+        d.configure(false);
+        String mine = "newswipe";
+        assertFalse(en.contains(mine));
+        float[][] g = trace(k, mine, 0, 0);
+        List<String> out = new ArrayList<>();
+        for (GlideDecoder.Candidate c : d.decode(g[0], g[1], g[0].length, k, en, Arrays.asList(mine), null, 3)) out.add(c.word);
+        assertEquals(mine, out.get(0));
+    }
+
+    @Test
+    public void tooShortTraceFindsNothing() {
+        GlideKeys k = GlideKeys.grid(QWERTY, QWERTY_OFFSETS);
+        GlideDecoder d = new GlideDecoder();
+        assertTrue(d.decode(new float[]{1f, 1f}, new float[]{1f, 1f}, 2, k, en, null, null, 3).isEmpty());
+    }
+
+    @Test
+    public void commonWordsMostlyRecognizedWithNoise() {
+        // 흔한 영어 단어를 키 가운데에서 조금씩 벗어나게 그어도 대부분 첫 후보로 찾는다 (인식이 크게 나빠지지 않았는지 지킨다)
+        GlideKeys k = GlideKeys.grid(QWERTY, QWERTY_OFFSETS);
+        GlideDecoder d = new GlideDecoder();
+        d.configure(false);
+        String[] words = ("people would there their about which could other these first water after where right think "
+                + "three years place sound great again still every small found those never under might while house world "
+                + "below asked going large until along shall being often earth began since study night light above paper").split(" ");
+        Random rnd = new Random(3);
+        int ok = 0;
+        for (String w : words) {
+            float[][] g = trace(k, w, (float) rnd.nextGaussian() * 0.15f, (float) rnd.nextGaussian() * 0.15f);
+            if (w.equals(decode(d, k, en, g, null).get(0))) ok++;
+        }
+        assertTrue("recognized " + ok + "/" + words.length, ok >= words.length * 0.85);
+    }
+}

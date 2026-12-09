@@ -282,6 +282,26 @@ public final class UserDictionary {
         return out;
     }
 
+    /**
+     * 화면 스레드용: 그어 쓰기 후보로 쓸 아는 단어 (두 번 이상 입력). 한국어는 한글 음절로만, 영어는 영문자(와 ')로만 된 말.
+     * 읽지 않았으면 빈 목록.
+     */
+    public synchronized List<String> knownForGlideIfLoaded(boolean korean) {
+        List<String> out = new ArrayList<>();
+        if (!loaded) return out;
+        for (Map.Entry<String, Entry> me : words.entrySet()) {
+            if (me.getValue().count < KNOWN_COUNT) continue;
+            String w = me.getKey();
+            boolean ok = w.length() >= 1;
+            for (int i = 0; i < w.length() && ok; i++) {
+                char c = w.charAt(i);
+                ok = korean ? c >= 0xAC00 && c <= 0xD7A3 : (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c == '\'' && i > 0);
+            }
+            if (ok) out.add(w);
+        }
+        return out;
+    }
+
     public boolean isKnown(String word, boolean korean) {
         ensureLoaded();
         return isKnownIfLoaded(word, korean);
