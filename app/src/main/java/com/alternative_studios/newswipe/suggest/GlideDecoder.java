@@ -37,6 +37,11 @@ public final class GlideDecoder {
      * 둘을 함께 쓰면 치우침은 propWeight만, 모양은 propWeight + shapeWeight만큼 본다.
      */
     float shapeWeight = 0f;
+    /**
+     * 선분에 짝지은 자취가 선분 방향을 거슬러 간 길이(키 단위)에 곱하는 값. 거리만 보면 the의 h→e 선분 위에서 e→r→e로
+     * 갔다 오는 자취(there)도 싸다: 되돌아간 만큼 비싸게 해 둘을 가린다.
+     */
+    float backWeight = 0f;
     /** 첫 글자와 마지막 글자 키에서 벗어난 거리 제곱에 더 곱하는 값 (손가락을 대고 떼는 자리는 다른 글자보다 정확하다). */
     float endsWeight = 0f;
     /** 사전 점수 1점(0~254)당 깎는 비용. */
@@ -58,20 +63,22 @@ public final class GlideDecoder {
             propWeight = 14.7f;
             shapeWeight = 0.196f;
             endsWeight = 4.05f;
+            backWeight = 0f;
             priorWeight = 0.049f;
             contextWeight = 1f;
             startRadius = 1.1f;
             endRadius = 1.3f;
         } else {
-            vertexWeight = 0.71f;
+            vertexWeight = 1.39f;
             pathWeight = 22.6f;
-            propWeight = 7.5f;
+            propWeight = 5.36f;
             shapeWeight = 0f;
-            endsWeight = 0f;
+            endsWeight = 0.196f;
+            backWeight = 1.96f;
             priorWeight = 0.049f;
             contextWeight = 1f;
-            startRadius = 2.16f;
-            endRadius = 1.82f;
+            startRadius = 1.5f;
+            endRadius = 1.8f;
         }
     }
 
@@ -100,7 +107,7 @@ public final class GlideDecoder {
     private float gestureLength;
     // 계산용
     private final int[] seq = new int[MAX_KEYS];
-    private final float[] prev = new float[M], cur = new float[M], prefix = new float[M];
+    private final float[] prev = new float[M], cur = new float[M];
     private boolean[] startOk = new boolean[0], endOk = new boolean[0];
     // 가장 좋은 후보 (비용 오름차순)
     private int found, limit;
@@ -219,7 +226,7 @@ public final class GlideDecoder {
      * D[j][m] = 꼭짓점 j를 자취 점 m에 짝지었을 때까지의 비용 = 꼭짓점 비용 + 선분 j-1에 짝지은 점 (m'..m]의 비용 + D[j-1][m'].
      */
     private float align(GlideKeys keys, int kn, float bound) {
-        float w = pathWeight / M, a = vertexWeight;
+        float w = pathWeight / M, a = vertexWeight, bw = backWeight;
         // 첫 꼭짓점: 그 앞의 점은 첫 키에 짝짓는다
         float vx = keys.x[seq[0]], vy = keys.y[seq[0]];
         float pre = 0;
@@ -232,20 +239,26 @@ public final class GlideDecoder {
             float ax = keys.x[seq[j - 1]], ay = keys.y[seq[j - 1]];
             float bx = keys.x[seq[j]], by = keys.y[seq[j]];
             float sx = bx - ax, sy = by - ay, ss = sx * sx + sy * sy;
-            float p = 0, best = Float.MAX_VALUE, rowMin = Float.MAX_VALUE;
+            float inv = ss > 0 ? (float) (1 / Math.sqrt(ss)) : 0;
+            // p: 선분에서 벗어난 거리 제곱의 누적, back: 선분 방향을 거슬러 간 길이의 누적 (점 m-1 → m)
+            float p = 0, back = 0, along = 0, best = Float.MAX_VALUE, rowMin = Float.MAX_VALUE;
             for (int m = 0; m < M; m++) {
                 // 점 m과 선분 (a, b)의 거리 제곱
                 float px = gx[m] - ax, py = gy[m] - ay;
-                float t = ss > 0 ? (px * sx + py * sy) / ss : 0;
+                float dot = px * sx + py * sy;
+                float u = dot * inv;
+                if (m > 0 && u < along) back += along - u;
+                along = u;
+                float t = ss > 0 ? dot / ss : 0;
                 if (t < 0) t = 0;
                 else if (t > 1) t = 1;
                 float qx = px - t * sx, qy = py - t * sy;
                 p += qx * qx + qy * qy;
-                prefix[m] = p;
-                float cand = prev[m] - w * p;
+                float cost = w * p + bw * back;
+                float cand = prev[m] - cost;
                 if (cand < best) best = cand;
                 float dx = gx[m] - bx, dy = gy[m] - by;
-                float v = a * (dx * dx + dy * dy) + w * p + best;
+                float v = a * (dx * dx + dy * dy) + cost + best;
                 cur[m] = v;
                 if (v < rowMin) rowMin = v;
             }
