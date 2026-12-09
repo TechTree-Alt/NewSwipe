@@ -77,11 +77,11 @@ import com.alternative_studios.newswipe.suggest.TextMirror;
 import com.alternative_studios.newswipe.suggest.UsageHistory;
 import com.alternative_studios.newswipe.suggest.UserDictionary;
 import com.alternative_studios.newswipe.suggest.WordSuggester;
-import com.alternative_studios.newswipe.translate.TranslateDirection;
 import com.alternative_studios.newswipe.translate.TranslateEngines;
 import com.alternative_studios.newswipe.translate.TranslateKey;
 import com.alternative_studios.newswipe.translate.TranslateLanguages;
 import com.alternative_studios.newswipe.translate.TranslateSession;
+import com.alternative_studios.newswipe.translate.TranslateTargets;
 import com.alternative_studios.newswipe.translate.Translator;
 import com.alternative_studios.newswipe.ui.Ui;
 
@@ -6874,6 +6874,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private String[] translateUndo;
     private IconButton translateButton;
     private final TranslateSession translateSession = new TranslateSession();
+    /** 즐겨찾는 번역 언어 (번역 줄을 열 때 설정에서 읽는다). */
+    private java.util.List<String> translateFavorites = java.util.Collections.singletonList(TranslateLanguages.DEFAULT_THEIRS);
     /** 번역 줄을 열 때 정한 번역 엔진 (그 엔진의 API 키가 없거나 맞지 않는 형식이면 null). */
     private Translator translator;
     /** 번역 줄을 열 때 고른 엔진 ID (TranslateEngines). 바뀌면 지난 엔진의 결과 기억을 버린다. */
@@ -6999,7 +7001,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (!engine.equals(translateEngine)) translateSession.clearCache();
         translateEngine = engine;
         translator = online != null ? online.translator(this, engine, TranslateKey.get(this, engine), TranslateKey.region(this)) : null;
-        translateSession.configure(prefs.translateMine(), prefs.translateTheirs(), prefs.translateMode());
+        translateFavorites = prefs.translateTargets();
+        translateSession.configure(prefs.translateTarget());
         resetTranslateBuffer();
     }
 
@@ -7047,7 +7050,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             translateIo.execute(() -> {
                 if (r.seq != translateLatest) return;   // 그사이 글을 더 쳤다: 보내지 않는다 (한도를 아낀다)
                 try {
-                    Translator.Result res = t.translate(r.text, r.source, r.target);
+                    Translator.Result res = t.translate(r.text, null, r.target);   // 원문 언어는 엔진이 감지한다
                     main.post(() -> onTranslated(r, res));
                 } catch (Translator.Failure f) {
                     main.post(() -> onTranslateFailed(r, f));
@@ -7059,16 +7062,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     private void onTranslated(TranslateSession.Request r, Translator.Result res) {
-        TranslateSession.Outcome o = translateSession.accept(r, res);   // 지난 요청이어도 결과는 기억해 둔다
-        if (o == null || panel != PANEL_TRANSLATE) return;
-        if (o.retry != null) {   // 번역할 언어로 쓴 글이었다: 내 언어로 다시 옮긴다
-            Translator.Result hit = translateSession.cached(o.retry);
-            if (hit != null) onTranslated(o.retry, hit);
-            else sendTranslation(o.retry);
-            return;
-        }
+        String text = translateSession.accept(r, res);   // 지난 요청이어도 결과는 기억해 둔다
+        if (text == null || panel != PANEL_TRANSLATE) return;
         setTranslating(false);
-        insertTranslation(search + searchComposing, o.text);
+        insertTranslation(search + searchComposing, text);
     }
 
     /**
@@ -7162,13 +7159,26 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return true;
     }
 
-    /** 방향 버튼: 자동 → 내 언어에서 → 번역할 언어에서 → 자동. 고른 방향은 기억한다. */
-    private void cycleTranslateMode() {
-        int mode = TranslateDirection.next(translateSession.mode());
-        prefs.setTranslateMode(mode);
-        translateSession.configure(translateSession.mine(), translateSession.theirs(), mode);
-        translateDir.setText(TranslateDirection.label(translateSession.mine(), translateSession.theirs(), mode));
-        updateTranslate();
+    /** 언어 버튼: 설정에서 고른 즐겨찾는 언어를 차례로 오간다. 고른 언어는 기억한다. */
+    private void cycleTranslateTarget() {
+        java.util.List<String> favorites = translateFavorites;
+        if (favorites.size() < 2) {
+            translateNotice(L.t("설정의 번역에서 즐겨찾는 언어를 더 고르면 눌러서 바꿀 수 있습니다",
+                    "Choose more favorite languages in Translation settings to switch here"));
+            return;
+        }
+        String target = TranslateTargets.next(translateSession.target(), favorites);
+        prefs.setTranslateTarget(target);
+        translateSession.configure(target);
+        updateTranslate();   // 언어 버튼의 글도 고친다
+    }
+
+    /** 언어 버튼의 글 ("→ EN")과 읽어 주는 글 (언어 이름). */
+    private void showTranslateTarget() {
+        String target = translateSession.target();
+        translateDir.setText(TranslateTargets.label(target, translateFavorites));
+        translateDir.setContentDescription(L.t("번역할 언어: ", "Translate into: ") + TranslateLanguages.name(target)
+                + L.t(". 눌러서 바꾸기", ". Tap to change"));
     }
 
     private void showTranslateSource(String src) {
@@ -7183,7 +7193,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             translateText.setTextColor(translateFocus ? theme.text : theme.hint);
         }
         restartTranslateCaret();
-        translateDir.setText(TranslateDirection.label(translateSession.mine(), translateSession.theirs(), translateSession.mode()));
+        showTranslateTarget();
     }
 
     /** 오류·너무 긴 글 안내가 원문 아래에 떠 있는 시간. 그동안 칩은 잠시 사라진다. */
@@ -7362,10 +7372,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateDir.setTextColor(theme.accent);
         translateDir.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
         translateDir.setBackground(Ui.keyPress(theme.keyPressed, null, Ui.chipRadius(this)));
-        translateDir.setContentDescription(L.t("번역 방향 바꾸기", "Change translation direction"));
         translateDir.setOnClickListener(v -> {
             feedback.onToolbar();
-            cycleTranslateMode();
+            cycleTranslateTarget();
         });
         translatePill.addView(translateDir, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));

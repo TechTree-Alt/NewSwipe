@@ -13,7 +13,7 @@ public class TranslateSessionTest {
 
     private static TranslateSession session() {
         TranslateSession s = new TranslateSession();
-        s.configure("KO", "EN-US", TranslateDirection.AUTO);
+        s.configure("EN-US");
         return s;
     }
 
@@ -34,9 +34,7 @@ public class TranslateSessionTest {
         assertNotNull(s.cached(s.prepare("안녕")));   // 되돌렸다가 다시 번역하면 기억에서 꺼낸다
         TranslateSession.Request third = s.prepare("안녕하세요");
         assertEquals(second.target, third.target);
-        TranslateSession.Outcome o = s.accept(third, new Translator.Result("Hello", "KO"));
-        assertNull(o.retry);
-        assertEquals("Hello", o.text);
+        assertEquals("Hello", s.accept(third, new Translator.Result("Hello", "KO")));
     }
 
     @Test
@@ -49,25 +47,12 @@ public class TranslateSessionTest {
     }
 
     @Test
-    public void autoRetriesOnceWhenSourceWasTheTargetLanguage() {
-        TranslateSession s = new TranslateSession();
-        s.configure("DE", "EN-US", TranslateDirection.AUTO);
+    public void requestGoesToTheChosenTargetWithoutSource() {
+        TranslateSession s = session();
         TranslateSession.Request r = s.prepare("Good morning");
         assertEquals("EN-US", r.target);
-        TranslateSession.Outcome o = s.accept(r, new Translator.Result("Good morning", "EN"));
-        assertNotNull(o.retry);
-        assertEquals("DE", o.retry.target);
-        assertEquals("EN-US", o.retry.source);
-        assertTrue(o.retry.retry);
-        TranslateSession.Outcome done = s.accept(o.retry, new Translator.Result("Guten Morgen", "EN"));
-        assertNull(done.retry);   // 다시 보낸 요청은 또 다시 보내지 않는다
-        assertEquals("Guten Morgen", done.text);
-        // 같은 글을 다시 번역하면 두 결과 모두 기억에 있다
-        TranslateSession.Request again = s.prepare("Good morning ");
-        Translator.Result cached = s.cached(again);
-        assertNotNull(cached);
-        TranslateSession.Outcome o2 = s.accept(again, cached);
-        assertNotNull(s.cached(o2.retry));
+        // 대상 언어로 쓴 글이어도 다시 보내지 않는다 (엔진이 준 그대로 넣는다)
+        assertEquals("Good morning", s.accept(r, new Translator.Result("Good morning", "EN")));
     }
 
     @Test
@@ -75,7 +60,7 @@ public class TranslateSessionTest {
         TranslateSession s = session();
         TranslateSession.Request r = s.prepare("안녕");
         s.accept(r, new Translator.Result("Hi", "KO"));
-        s.configure("KO", "JA", TranslateDirection.AUTO);
+        s.configure("JA");
         TranslateSession.Request r2 = s.prepare("안녕");
         assertEquals("JA", r2.target);
         assertNull(s.cached(r2));
