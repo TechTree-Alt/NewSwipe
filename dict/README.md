@@ -52,6 +52,7 @@ dict/eval/run_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --layout
 dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/en_chat_test.txt --split test        # 영어 (QWERTY)
 dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_test.txt --layout ns7     # 한국어 (dan8·ns7·dubeolsik·balanced)
 dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --show 30         # 틀린 예 보기
+dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_test.txt --learn          # 앞 문장을 쓴 것으로 보고 배우며 잰다
 dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --tune backWeight,endsWeight   # 계수 맞추기 (dev로만)
 ```
 
@@ -68,6 +69,22 @@ dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --
 | 한국어 NewSwipe 단모음 | 94.2 / 89.2 / 66.3% | 93.9 / 89.5 / 77.6% |
 | 한국어 두벌식 | 94.2 / 82.0 / 48.2% | 95.0 / 91.8 / 72.9% |
 | 한국어 균형 배열 | 92.5 / 82.9 / 48.3% | 94.4 / 86.6 / 69.7% |
+
+**내 말버릇 (`--learn`)**: 키 차례가 같은 말(거·꺼, 넌·년, 개·걔)은 자취로는 가릴 수 없어 빈도로 고르는데, 기본 사전은 기사·웹 글로
+세어 대화에 흔한 짧은 말이 낮습니다 (거 104점 < 꺼 143점). 그래서 한국어는 추천과 같은 쓴 기록(UsageHistory)의 단어 비율을 사전
+확률에 섞습니다 (`mineMax`, 쓴 단어가 늘수록 0.5에 다가간다). `--learn`은 문장을 차례로 쓴 것으로 보고 배우며(쓴 횟수, 두 번 쓴 사전
+밖 단어는 그어 쓰기 후보) 잽니다. 평가 문장은 여러 사람의 글이라 한 사람의 말버릇과는 다르다는 점에 주의하세요.
+
+| test, 바로 맞음 normal / sloppy (곡선 · 직선 손 모형) | 배우지 않음 | 배움, 섞지 않음 | 배움, 섞음 |
+|---|---|---|---|
+| 8열 단모음 | 87.2 / 57.3 · 90.2 / 77.9% | 88.2 / 61.2 · 90.7 / 77.6% | 91.4 / 66.6 · 94.0 / 83.5% |
+| NewSwipe 단모음 | 89.2 / 66.3 · 89.5 / 77.6% | 89.9 / 67.6 · 89.2 / 78.7% | 93.3 / 73.2 · 92.6 / 83.6% |
+| 두벌식 | 82.0 / 48.0 · 91.8 / 72.9% | 85.0 / 48.0 · 88.6 / 74.2% | 89.6 / 52.7 · 91.9 / 76.6% |
+| 균형 배열 | 82.9 / 48.3 · 86.6 / 69.7% | 85.1 / 48.8 · 88.4 / 72.2% | 89.2 / 53.7 · 92.4 / 75.0% |
+
+배우면 사전 밖이어도 두 번 쓴 말을 그을 수 있어, 그을 수 있는 말이 76%에서 80%로 늘어납니다 (chat_q dev). 사용자마다 손이 정확한
+정도에 맞춰 빈도의 무게를 바꾸는 것도 재 봤지만 (careful은 0.7배, sloppy는 1.4배가 낫다) 얻는 것이 1%p 남짓이고 기기에서 정확도를
+어림하기 어려워 넣지 않았습니다.
 
 인식 시간은 PC에서 영어 평균 1ms, 한국어 평균 3ms(95%: 7ms)입니다. 한국어는 말의 26~29%(chat_q)가 기본 사전에 없어 그어서는
 쓸 수 없습니다. 그 말은 쳐서 쓰면 사용자 사전에 배워 다음부터 그을 수 있습니다. 사전 단어 + 조사·어미를 맞는 말 목록으로 걸러
