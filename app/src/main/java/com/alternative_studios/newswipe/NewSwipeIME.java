@@ -359,8 +359,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         getApplication().registerActivityLifecycleCallbacks(activities);
     }
 
-    /** 뒤로 간 채 오래 남은 설정 화면 등을 닫는다 (키보드 프로세스는 끝나지 않아 그 화면의 메모리가 계속 남는다). 닫은 뒤 메모리를 거둔다. */
-    private final BackgroundActivities activities = new BackgroundActivities(main, () -> runIo(NewSwipeIME::reclaimHeap));
+    /** 살아 있는 앱 화면 수를 센다 (메모리 기록에 남긴다). */
+    private final BackgroundActivities activities = new BackgroundActivities();
 
     private final Runnable applyPrefsRunnable = () -> {
         if (keyboard == null) return;
