@@ -27,8 +27,8 @@ import java.util.Map;
  * <ul>
  *   <li>위: 테마 이름(이미 가진 테마면 그렇다고 알린다), 제작자, 제작일, 설명, 그리고 '내 테마에 더하기'·'더하고 적용' 버튼
  *       (보관함에 똑같은 테마가 있으면 그 테마를 '적용'만 한다).</li>
- *   <li>아래: 이 테마를 지금 내 설정(크기·배열·키 모양 등)에 적용하면 보일 키보드. 키보드 사용자화처럼 한글·영어·기호 자판을
- *       연결된 버튼 그룹으로 오가며 본다. 색은 지금 화면 모드(라이트·다크)의 것이다.</li>
+ *   <li>아래: 이 테마를 지금 내 설정(크기·배열·키 모양 등)에 적용하면 보일 키보드. 라이트·다크 모드의 색을
+ *       연결된 버튼 그룹으로 오가며 본다 (처음에는 지금 화면 모드의 색). 자판은 앱 언어의 것(한글 또는 영어)이다.</li>
  * </ul>
  * 미리보기는 저장된 설정을 바꾸지 않는다 (지금 설정에 받은 테마 값만 얹은 보기: Prefs.detached). 더하거나 적용하면 닫는다.
  */
@@ -250,21 +250,21 @@ public final class ThemePreviewActivity extends Activity {
         return d;
     }
 
-    // ---------------------------------------------------------------- 아래: 자판 탭과 미리보기
+    // ---------------------------------------------------------------- 아래: 라이트·다크 탭과 미리보기
 
     private View buildPreview() {
         boolean dark = AppTheme.of(this).dark;
-        KeyboardTheme look = KeyboardTheme.custom(shared.theme.forMode(dark));
-        KeyboardPreview preview = KeyboardPreview.display(this, previewPrefs(), look);
-        int tab = L.ko() ? KeyboardPreview.TAB_KOREAN : KeyboardPreview.TAB_ENGLISH;
-        preview.setTab(tab);
+        Prefs shown = previewPrefs();
+        KeyboardPreview preview = KeyboardPreview.display(this, shown, look(dark));
+        preview.setTab(L.ko() ? KeyboardPreview.TAB_KOREAN : KeyboardPreview.TAB_ENGLISH);
         preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
 
         LinearLayout bottom = new LinearLayout(this);
         bottom.setOrientation(LinearLayout.VERTICAL);
         bottom.setBackgroundColor(colors.bg);
-        LinearLayout tabs = Ui.choiceRow(this, KeyboardPreview.tabNames(), tab, colors.accent, colors.onAccent,
-                colors.text, colors.hint, 0, preview::setTab);
+        LinearLayout tabs = Ui.choiceRow(this, new String[]{L.t("라이트 모드", "Light mode"), L.t("다크 모드", "Dark mode")},
+                dark ? 1 : 0, colors.accent, colors.onAccent, colors.text, colors.hint, 0,
+                i -> preview.setDisplay(shown, look(i == 1)));
         int pad = Metro.pagePad(this, 16);
         LinearLayout tabBox = new LinearLayout(this);
         tabBox.setOrientation(LinearLayout.VERTICAL);
@@ -274,6 +274,11 @@ public final class ThemePreviewActivity extends Activity {
         bottom.addView(tabBox, SettingsWidgets.matchWrap());
         bottom.addView(preview, SettingsWidgets.matchWrap());
         return bottom;
+    }
+
+    /** 받은 테마의 라이트 또는 다크 모드 색. */
+    private KeyboardTheme look(boolean dark) {
+        return KeyboardTheme.custom(shared.theme.forMode(dark));
     }
 
     /** 지금 설정에서 내 테마 값을 빼고 받은 테마 값을 얹은 보기. */
