@@ -42,7 +42,7 @@ import java.util.Map;
  *   <li>키 모양: 형태(사각형·스쿼클·알약·밑줄·키캡), 채우기(채움·채움+테두리·테두리만·글자만), 테두리 두께, 모서리 곡률,
  *       밑줄 두께·길이·둥근 끝, 그림자, 굵은 글자.</li>
  * </ol>
- * 저장하면 보관함({@link ThemeLibrary})에 남고 키보드에 바로 적용된다. 저장하지 않고 나가려 하면 묻는다.
+ * 저장하면 보관함({@link ThemeLibrary})에 남고 키보드에 바로 적용된다. 하나라도 고친 채 뒤로 가기로 나가려 하면 묻는다.
  * 미리보기는 저장된 설정을 바꾸지 않는다 (지금 설정에 고치는 테마만 얹은 보기: Prefs.detached).
  */
 public final class ThemeEditorActivity extends Activity {
@@ -213,6 +213,31 @@ public final class ThemeEditorActivity extends Activity {
         if (!SettingsFrame.metroBack(this)) super.onBackPressed();
     }
 
+    /** Android 13+의 뒤로 가기 콜백 (android.window.OnBackInvokedCallback). 고친 것이 있는 동안만 등록한다. */
+    private Object backCallback;
+
+    /**
+     * 고친 것이 있으면 뒤로 가기를 가로채 묻는다. 매니페스트가 enableOnBackInvokedCallback을 켜 두어 Android 13+에서는
+     * {@link #onBackPressed}가 불리지 않으므로, 그동안은 콜백으로 받는다 (고친 것이 없으면 풀어 평소처럼 나간다).
+     */
+    private void updateBackCallback() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return;
+        boolean needed = dirty();
+        android.window.OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
+        if (needed && backCallback == null) {
+            android.window.OnBackInvokedCallback cb = () -> {
+                if (SettingsFrame.consumeBack(this)) return;
+                if (dirty()) askLeave();
+                else if (!SettingsFrame.metroBack(this)) finish();
+            };
+            d.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
+            backCallback = cb;
+        } else if (!needed && backCallback != null) {
+            d.unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCallback);
+            backCallback = null;
+        }
+    }
+
     private boolean dirty() {
         return theme != null && (!theme.equals(saved) || !name.equals(savedName));
     }
@@ -225,6 +250,7 @@ public final class ThemeEditorActivity extends Activity {
                 .setNeutralButton(L.t("저장 안 함", "Discard"), (d, w) -> {
                     theme = saved;   // 되묻지 않고 나간다
                     name = savedName;
+                    updateBackCallback();
                     if (!SettingsFrame.metroBack(this)) finish();
                 })
                 .setNegativeButton(L.t("취소", "Cancel"), null)
@@ -311,6 +337,7 @@ public final class ThemeEditorActivity extends Activity {
     }
 
     private void updateUndoButton() {
+        updateBackCallback();
         if (undoButton == null) return;
         boolean any = undo.canUndo();
         undoButton.setEnabled(any);
