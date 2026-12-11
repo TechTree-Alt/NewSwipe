@@ -58,8 +58,12 @@ public final class ClipboardPanel extends LinearLayout {
 
         void onClipDelete(ClipboardHistory.Item item);
 
-        /** 고정 항목을 고정 항목 사이의 to번째 자리로 옮겼다 (화면은 이미 바뀌어 있으니 저장만 하면 된다). */
-        void onClipMovePinned(ClipboardHistory.Item item, int to);
+        /**
+         * 고정 항목을 after 바로 뒤(null이면 맨 앞)로 옮겼다. after가 그사이 사라졌으면 고정 항목 사이의 to번째로 옮긴다
+         * ({@link ClipboardHistory#movePinned(ClipboardHistory.Item, ClipboardHistory.Item, int)}).
+         * 화면은 이미 바뀌어 있으니 저장만 하면 된다.
+         */
+        void onClipMovePinned(ClipboardHistory.Item item, ClipboardHistory.Item after, int to);
 
         void onClipClear();
     }
@@ -829,6 +833,13 @@ public final class ClipboardPanel extends LinearLayout {
         headerWrap.setVisibility(VISIBLE);
     }
 
+    /** 키보드가 패널을 떼지 않고 숨기기만 해도(GONE) 끌기를 끝낸다. 안 그러면 그 뒤의 show()가 계속 미뤄진다. */
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (!isVisible) cancelDrag(false);
+    }
+
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
@@ -857,9 +868,10 @@ public final class ClipboardPanel extends LinearLayout {
         final ClipboardHistory.Item item;
         final LinearLayout host;
         final List<View> cards;
+        final List<ClipboardHistory.Item> items;
         final int from;
-        /** 각 카드 칸의 왼쪽 위와 크기 (끌기 시작할 때의 배치). */
-        final int[] left, top, width, height;
+        /** 각 카드 칸의 왼쪽 위와 크기 (끌기 시작할 때의 배치)와, 지금 각 카드가 가 있는 칸. */
+        final int[] left, top, width, height, slot;
         final int pointerId;
         /** 끌기 시작할 때 손가락의 자리 (host 좌표)와 마지막 손가락 자리 (패널 좌표). */
         final float downX, downY;
@@ -867,12 +879,13 @@ public final class ClipboardPanel extends LinearLayout {
         int to;
         boolean scrolling;
 
-        Drag(View card, ClipboardHistory.Item item, LinearLayout host, List<View> cards, int from, int pointerId,
-                float panelX, float panelY) {
+        Drag(View card, ClipboardHistory.Item item, LinearLayout host, List<View> cards, List<ClipboardHistory.Item> items,
+                int from, int pointerId, float panelX, float panelY) {
             this.card = card;
             this.item = item;
             this.host = host;
             this.cards = cards;
+            this.items = items;
             this.from = from;
             this.to = from;
             this.pointerId = pointerId;
@@ -881,7 +894,9 @@ public final class ClipboardPanel extends LinearLayout {
             top = new int[n];
             width = new int[n];
             height = new int[n];
+            slot = new int[n];
             for (int i = 0; i < n; i++) {
+                slot[i] = i;
                 View c = cards.get(i);
                 View row = (View) c.getParent();
                 left[i] = row.getLeft() + c.getLeft();
@@ -889,9 +904,9 @@ public final class ClipboardPanel extends LinearLayout {
                 width[i] = c.getWidth();
                 height[i] = c.getHeight();
             }
-            float[] h = toHost(host, panelX, panelY);
-            downX = h[0];
-            downY = h[1];
+            toHost(host, panelX, panelY);
+            downX = hostPoint[0];
+            downY = hostPoint[1];
             lastX = panelX;
             lastY = panelY;
         }
@@ -903,14 +918,25 @@ public final class ClipboardPanel extends LinearLayout {
             if (to < from && i >= to && i < from) return i + 1;
             return i;
         }
+
+        /** 놓은 자리의 바로 앞 항목 (맨 앞에 놓았으면 null). */
+        ClipboardHistory.Item after() {
+            if (to == 0) return null;
+            int before = to > from ? to : to - 1;   // 새 순서에서 to-1번째에 오는 원래 항목
+            return items.get(before);
+        }
     }
 
-    /** 패널 좌표를 host(고정 항목 목록) 안의 좌표로 바꾼다. 스크롤한 만큼도 반영된다. */
-    private float[] toHost(View host, float x, float y) {
-        int[] a = new int[2], b = new int[2];
-        getLocationInWindow(a);
-        host.getLocationInWindow(b);
-        return new float[]{x + a[0] - b[0], y + a[1] - b[1]};
+    /** 좌표 계산에 쓰는 배열 (손가락이 움직일 때마다 새로 만들지 않는다). */
+    private final int[] locA = new int[2], locB = new int[2];
+    private final float[] hostPoint = new float[2];
+
+    /** 패널 좌표를 host(고정 항목 목록) 안의 좌표로 바꿔 hostPoint에 둔다. 스크롤한 만큼도 반영된다. */
+    private void toHost(View host, float x, float y) {
+        getLocationInWindow(locA);
+        host.getLocationInWindow(locB);
+        hostPoint[0] = x + locA[0] - locB[0];
+        hostPoint[1] = y + locA[1] - locB[1];
     }
 
     @Override
@@ -947,7 +973,8 @@ public final class ClipboardPanel extends LinearLayout {
         }
         int action = lastTouch.getActionMasked();
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) return false;
-        drag = new Drag(card, item, pinnedHost, new java.util.ArrayList<>(pinnedCards), from,
+        drag = new Drag(card, item, pinnedHost, new java.util.ArrayList<>(pinnedCards),
+                new java.util.ArrayList<>(pinnedItems), from,
                 lastTouch.getPointerId(index), lastTouch.getX(index), lastTouch.getY(index));
         // 아래 뷰들(카드의 눌림 표시, 스크롤, 페이지 넘기기)의 손짓을 끝내고, 위쪽이 이 손짓을 가로채지 않게 한다.
         MotionEvent cancel = MotionEvent.obtain(lastTouch);
@@ -997,8 +1024,8 @@ public final class ClipboardPanel extends LinearLayout {
     /** 카드를 손가락 자리로 옮기고, 카드 가운데에 가장 가까운 칸이 바뀌었으면 다른 카드들을 비켜 준다. */
     private void follow() {
         Drag d = drag;
-        float[] h = toHost(d.host, d.lastX, d.lastY);
-        float tx = h[0] - d.downX, ty = h[1] - d.downY;
+        toHost(d.host, d.lastX, d.lastY);
+        float tx = hostPoint[0] - d.downX, ty = hostPoint[1] - d.downY;
         d.card.setTranslationX(tx);
         d.card.setTranslationY(ty);
         float cx = d.left[d.from] + d.width[d.from] / 2f + tx, cy = d.top[d.from] + d.height[d.from] / 2f + ty;
@@ -1017,6 +1044,8 @@ public final class ClipboardPanel extends LinearLayout {
         for (int i = 0; i < d.cards.size(); i++) {
             if (i == d.from) continue;
             int slot = d.slotOf(i);
+            if (slot == d.slot[i]) continue;   // 자리가 그대로인 카드는 움직임을 다시 시작하지 않는다
+            d.slot[i] = slot;
             View c = d.cards.get(i);
             c.animate().translationX(d.left[slot] - d.left[i]).translationY(d.top[slot] - d.top[i])
                     .setDuration(SHIFT_MS).setInterpolator(new DecelerateInterpolator()).start();
@@ -1032,10 +1061,9 @@ public final class ClipboardPanel extends LinearLayout {
             d.scrolling = false;
             if (!(d.host.getParent() instanceof ScrollView)) return;
             ScrollView sv = (ScrollView) d.host.getParent();
-            int[] a = new int[2], b = new int[2];
-            getLocationInWindow(a);
-            sv.getLocationInWindow(b);
-            float y = d.lastY + a[1] - b[1];
+            getLocationInWindow(locA);
+            sv.getLocationInWindow(locB);
+            float y = d.lastY + locA[1] - locB[1];
             int zone = Math.min(Ui.dp(getContext(), 48), sv.getHeight() / 4);
             int max = Ui.dp(getContext(), 14);
             int dy = 0;
@@ -1069,8 +1097,9 @@ public final class ClipboardPanel extends LinearLayout {
         String current = pendingShow ? pendingCurrent : shownCurrent;
         clearPending();
         animateNext = true;   // 카드들이 지금 보이는 자리에서 새 자리로 이어서 움직인다
-        show(ClipboardHistory.withPinnedMoved(base, d.item, d.to), enabled, current);
-        listener.onClipMovePinned(d.item, d.to);
+        ClipboardHistory.Item after = d.after();
+        show(ClipboardHistory.withPinnedMoved(base, d.item, after, d.to), enabled, current);
+        listener.onClipMovePinned(d.item, after, d.to);
     }
 
     /** 끌기를 그만두고 카드들을 제자리로 돌린다. 끄는 동안 미뤄 둔 show()가 있으면 그린다. */
@@ -1079,13 +1108,22 @@ public final class ClipboardPanel extends LinearLayout {
         if (d == null) return;
         removeCallbacks(scrollStep);
         drag = null;
-        ((View) d.card.getParent()).setTranslationZ(0f);
+        View row = (View) d.card.getParent();
         d.card.setAlpha(1f);
+        boolean animated = animate && d.card.isAttachedToWindow() && isShown();
+        if (row != null && !animated) row.setTranslationZ(0f);
         for (View c : d.cards) {
             c.animate().cancel();
-            if (animate && c.isAttachedToWindow()) {
-                c.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).translationZ(0f)
-                        .setDuration(SHIFT_MS).setInterpolator(new DecelerateInterpolator()).start();
+            if (animated) {
+                android.view.ViewPropertyAnimator a = c.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f)
+                        .translationZ(0f).setDuration(SHIFT_MS).setInterpolator(new DecelerateInterpolator());
+                if (c == d.card && row != null) {
+                    // 돌아가는 동안에도 다른 줄 위에 그려지게, 다 돌아간 뒤에 줄을 내린다 (그 줄에서 새로 끄는 중이면 두고).
+                    a.withEndAction(() -> {
+                        if (drag == null || drag.card.getParent() != row) row.setTranslationZ(0f);
+                    });
+                }
+                a.start();
             } else {
                 c.setTranslationX(0f);
                 c.setTranslationY(0f);

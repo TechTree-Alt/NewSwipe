@@ -43,6 +43,7 @@ import java.util.function.Consumer;
 @Config(qualifiers = "ko-rKR-w411dp-h891dp-xxhdpi")
 public class ClipboardScreenshotTest {
     private ClipboardHistory.Item moved;
+    private ClipboardHistory.Item movedAfter;
     private int movedTo = -1;
 
     @Test
@@ -58,8 +59,9 @@ public class ClipboardScreenshotTest {
             @Override public void onClipPin(ClipboardHistory.Item item, boolean pinned) {}
             @Override public void onClipDelete(ClipboardHistory.Item item) {}
             @Override public void onClipClear() {}
-            @Override public void onClipMovePinned(ClipboardHistory.Item item, int to) {
+            @Override public void onClipMovePinned(ClipboardHistory.Item item, ClipboardHistory.Item after, int to) {
                 moved = item;
+                movedAfter = after;
                 movedTo = to;
             }
         });
@@ -110,7 +112,8 @@ public class ClipboardScreenshotTest {
 
         assertEquals(items.get(0).text, moved.text);
         assertEquals(3, movedTo);
-        history.movePinned(moved, movedTo);
+        assertEquals(texts[4], movedAfter.text);   // 서명 뒤로
+        history.movePinned(moved, movedAfter, movedTo);
         List<ClipboardHistory.Item> after = history.items(10);
         assertEquals(texts[2], after.get(0).text);
         assertEquals(texts[1], after.get(3).text);

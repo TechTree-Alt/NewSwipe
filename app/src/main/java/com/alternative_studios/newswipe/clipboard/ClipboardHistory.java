@@ -52,7 +52,8 @@ public final class ClipboardHistory {
         /** 이미지의 형식 (예: image/png). 텍스트 항목이면 null. */
         public final String mime;
         public final long time;
-        public boolean pinned;
+        /** 바꾸지 않는다: 화면(메인 스레드)이 같은 객체를 들고 있으므로, 고정 여부가 바뀌면 새 객체로 바꿔 넣는다. */
+        public final boolean pinned;
 
         Item(String text, long time, boolean pinned) {
             this(text, null, time, pinned);
@@ -195,8 +196,7 @@ public final class ClipboardHistory {
             }
         }
         if (pinned) {
-            fresh.pinned = true;
-            items.add(at, fresh);
+            items.add(at, new Item(fresh.text, fresh.mime, fresh.time, true));
         } else {
             items.add(pinnedCount(), fresh);
         }
@@ -252,7 +252,7 @@ public final class ClipboardHistory {
         if (it == null || it.pinned == pinned) return true;
         if (pinned && pinnedCount() >= maxPinned) return false;
         items.remove(it);
-        it.pinned = pinned;
+        it = new Item(it.text, it.mime, it.time, pinned);
         if (pinned) {
             items.add(0, it);
         } else {
@@ -264,40 +264,62 @@ public final class ClipboardHistory {
         return true;
     }
 
-    /**
-     * 고정 항목을 고정 항목 사이의 to번째 자리(0이 맨 앞)로 옮긴다 (길게 눌러 끌어 순서 바꾸기).
-     * 범위를 벗어난 자리는 가장 가까운 자리로 한다. 옮겼으면 true, 항목이 없거나 고정돼 있지 않거나 이미 그 자리면 false.
-     */
+    /** {@link #movePinned(Item, Item, int)}에서 기준 항목 없이 자리 번호로만 옮긴다. */
     public synchronized boolean movePinned(Item item, int to) {
+        return movePinned(item, null, to);
+    }
+
+    /**
+     * 고정 항목을 옮긴다 (길게 눌러 끌어 순서 바꾸기). after가 고정 항목으로 있으면 그 바로 뒤로 옮기고, 아니면
+     * 고정 항목 사이의 to번째 자리(0이 맨 앞, 범위 밖은 가장 가까운 자리)로 옮긴다. 화면을 그린 뒤 다른 고정 항목이
+     * 더해지거나 빠져도 사용자가 놓은 자리(앞 항목의 바로 뒤)를 지키려고 앞 항목을 기준으로 삼는다.
+     * 옮겼으면 true, 항목이 없거나 고정돼 있지 않거나 이미 그 자리면 false.
+     */
+    public synchronized boolean movePinned(Item item, Item after, int to) {
         load();
-        Item it = find(item);
-        if (it == null || !it.pinned) return false;
-        int from = items.indexOf(it);
-        to = clamp(to, 0, pinnedCount() - 1);
-        if (from == to) return false;
-        items.remove(from);
-        items.add(to, it);
+        int from = indexOf(items, item);
+        if (from < 0 || !items.get(from).pinned) return false;
+        List<Item> moved = moved(items, from, after, to);
+        if (moved.equals(items)) return false;
+        items.clear();
+        items.addAll(moved);
         save();
         return true;
     }
 
     /**
-     * 화면에 보이는 목록(고정 항목 먼저)에서 고정 항목 item을 고정 항목 사이의 to번째로 옮긴 새 목록.
-     * {@link #movePinned}와 같은 결과를 저장을 기다리지 않고 바로 보여 줄 때 쓴다. 항목이 없으면 그대로 돌려준다.
+     * 화면에 보이는 목록(고정 항목 먼저)에 {@link #movePinned(Item, Item, int)}와 같은 옮기기를 한 새 목록.
+     * 저장을 기다리지 않고 바로 보여 줄 때 쓴다. 항목이 없거나 고정돼 있지 않으면 같은 내용의 목록을 돌려준다.
      */
-    public static List<Item> withPinnedMoved(List<Item> shown, Item item, int to) {
-        List<Item> out = new ArrayList<>(shown);
-        int from = -1, pinned = 0;
-        for (int i = 0; i < out.size(); i++) {
-            Item it = out.get(i);
-            if (!it.pinned) continue;
-            pinned++;
-            if (it.isImage() == item.isImage() && it.text.equals(item.text)) from = i;
+    public static List<Item> withPinnedMoved(List<Item> shown, Item item, Item after, int to) {
+        int from = indexOf(shown, item);
+        if (from < 0 || !shown.get(from).pinned) return new ArrayList<>(shown);
+        return moved(shown, from, after, to);
+    }
+
+    /** list(고정 항목이 앞에 모여 있다)의 from번째 고정 항목을 after 뒤(없으면 고정 항목 사이의 to번째)로 옮긴 새 목록. */
+    private static List<Item> moved(List<Item> list, int from, Item after, int to) {
+        List<Item> out = new ArrayList<>(list);
+        Item it = out.remove(from);
+        int pinned = 0;
+        while (pinned < out.size() && out.get(pinned).pinned) pinned++;
+        int at = -1;
+        if (after != null) {
+            int a = indexOf(out, after);
+            if (a >= 0 && a < pinned) at = a + 1;
         }
-        if (from < 0) return out;
-        // 고정 항목은 앞에 모여 있으므로 고정 항목 사이의 자리가 곧 목록의 자리다.
-        out.add(clamp(to, 0, pinned - 1), out.remove(from));
+        if (at < 0) at = clamp(to, 0, pinned);
+        out.add(at, it);
         return out;
+    }
+
+    /** 같은 항목(텍스트, 이미지는 이름)의 자리. 없으면 -1. */
+    private static int indexOf(List<Item> list, Item item) {
+        for (int i = 0; i < list.size(); i++) {
+            Item it = list.get(i);
+            if (it.isImage() == item.isImage() && it.text.equals(item.text)) return i;
+        }
+        return -1;
     }
 
     public synchronized void remove(Item item) {
@@ -364,10 +386,11 @@ public final class ClipboardHistory {
 
     /** 고정 항목을 (서로의 순서를 지키며) 앞으로 모은다. 이 순서를 지키기 전에 저장한 기록 파일도 이렇게 읽는다. */
     private void partition() {
-        List<Item> rest = new ArrayList<>();
-        for (int i = items.size() - 1; i >= 0; i--) {
-            if (!items.get(i).pinned) rest.add(0, items.remove(i));
-        }
+        List<Item> pinned = new ArrayList<>(), rest = new ArrayList<>();
+        for (Item i : items) (i.pinned ? pinned : rest).add(i);
+        if (rest.isEmpty() || pinned.isEmpty()) return;
+        items.clear();
+        items.addAll(pinned);
         items.addAll(rest);
     }
 

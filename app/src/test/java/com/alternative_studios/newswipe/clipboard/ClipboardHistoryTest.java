@@ -248,12 +248,44 @@ public class ClipboardHistoryTest {
     public void withPinnedMovedMatchesMovePinned() throws IOException {
         ClipboardHistory h = pinnedThree(tempFile());
         List<ClipboardHistory.Item> shown = h.items(5);
-        List<ClipboardHistory.Item> moved = ClipboardHistory.withPinnedMoved(shown, shown.get(0), 2);
+        List<ClipboardHistory.Item> moved = ClipboardHistory.withPinnedMoved(shown, shown.get(0), null, 2);
         assertEquals("c* d* b* a", texts(moved));
         assertEquals("b* c* d* a", texts(shown));           // 원래 목록은 그대로
         h.movePinned(shown.get(0), 2);
         assertEquals(texts(moved), texts(h.items(5)));
-        assertEquals("c* d* b* a", texts(ClipboardHistory.withPinnedMoved(moved, shown.get(3), 0)));   // 고정 안 된 항목은 그대로
+        assertEquals("c* d* b* a", texts(ClipboardHistory.withPinnedMoved(moved, shown.get(3), null, 0)));   // 고정 안 된 항목은 그대로
+    }
+
+    @Test
+    public void movePinnedFollowsItemBeforeEvenIfPinsChanged() throws IOException {
+        ClipboardHistory h = pinnedThree(tempFile());          // b c d a
+        List<ClipboardHistory.Item> shown = h.items(5);        // 화면이 그린 목록
+        // 화면을 그린 뒤 a가 고정되어 맨 앞에 들어왔다 (화면은 아직 모른다).
+        h.setPinned(item(h, "a"), true);                         // a b c d
+        // 화면에서 b를 c 뒤(고정 항목 사이 1번째)로 옮겼다.
+        assertTrue(h.movePinned(shown.get(0), shown.get(1), 1));
+        assertEquals("a* c* b* d*", texts(h.items(5)));          // 번호(1)가 아니라 c 바로 뒤
+        // 기준 항목이 사라졌으면 번호로 옮긴다.
+        h.remove(item(h, "c"));
+        assertTrue(h.movePinned(item(h, "d"), shown.get(1), 0));
+        assertEquals("d* a* b*", texts(h.items(5)));
+        // 기준 항목이 고정돼 있지 않아도 번호로 옮긴다.
+        h.add("e", 6);
+        assertTrue(h.movePinned(item(h, "b"), item(h, "e"), 0));
+        assertEquals("b* d* a* e", texts(h.items(7)));
+    }
+
+    @Test
+    public void pinningDoesNotChangeItemsTheScreenHolds() throws IOException {
+        ClipboardHistory h = pinnedThree(tempFile());
+        ClipboardHistory.Item a = item(h, "a");
+        ClipboardHistory.Item b = item(h, "b");
+        h.setPinned(a, true);
+        h.setPinned(b, false);
+        assertFalse(a.pinned);                                  // 화면의 객체는 그대로 (다른 스레드에서 바뀌지 않는다)
+        assertTrue(b.pinned);
+        assertTrue(item(h, "a").pinned);
+        assertFalse(item(h, "b").pinned);
     }
 
     @Test

@@ -8116,10 +8116,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     @Override
-    public void onClipMovePinned(ClipboardHistory.Item item, int to) {
+    public void onClipMovePinned(ClipboardHistory.Item item, ClipboardHistory.Item after, int to) {
         runIo(() -> {
             // 화면은 이미 새 순서다. 옮기지 못했으면(그사이 지워졌거나 고정이 풀림) 저장된 대로 다시 그린다.
-            if (!clipHistory.movePinned(item, to)) main.post(this::refreshClipboard);
+            if (!clipHistory.movePinned(item, after, to)) main.post(this::refreshClipboard);
         });
     }
 
