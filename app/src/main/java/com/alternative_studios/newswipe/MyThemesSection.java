@@ -33,7 +33,9 @@ import java.util.List;
  *   <li>카드를 누르면 그 테마를 키보드에 적용한다. 쓰고 있는 카드를 누르거나 길게 누르거나 ⋮를 누르면 할 일(편집·복제·이름 바꾸기·
  *       코드 복사·공유·삭제)을 고른다.</li>
  *   <li>'새 테마 만들기'는 지금 키보드 모양에서 시작하는 편집 화면({@link ThemeEditorActivity})을 연다.</li>
- *   <li>'테마 가져오기'는 받은 테마 코드({@link SharedTheme}, 붙여 넣기)를 미리보기 화면({@link ThemePreviewActivity})에서 보여 주고 더한다. 코드 복사·공유도 같은 코드다.</li>
+ *   <li>'AI로 테마 만들기'는 원하는 테마를 적게 하고 AI 채팅에 붙여 넣을 프롬프트({@link ThemePrompt})를 복사한다. AI가 준 테마 글은
+ *       '테마 가져오기'로 가져온다. 앱은 AI에 아무것도 보내지 않는다 (복사만 한다).</li>
+ *   <li>'테마 가져오기'는 받은 테마 코드나 AI가 만든 테마 글({@link SharedTheme}, 붙여 넣기)을 미리보기 화면({@link ThemePreviewActivity})에서 보여 주고 더한다. 코드 복사·공유도 같은 코드다.</li>
  *   <li>테마 갤러리({@link #buildGallery})는 다른 사람들이 올린 테마를 보여 주고(누르면 미리보기 화면), 내 테마를 GitHub 제출 양식으로 올리게 한다.</li>
  * </ul>
  * 테마를 바꾸면 changed를 불러 설정 화면을 새로 그리게 한다.
@@ -89,6 +91,7 @@ final class MyThemesSection {
             ((LinearLayout.LayoutParams) create.getLayoutParams()).topMargin = Ui.dp(a, 10);
         }
         box.addView(create);
+        box.addView(widgets.iconButton(L.t("AI로 테마 만들기", "Create a theme with AI"), Icons.COPY, v -> askAi()));
         box.addView(widgets.iconButton(L.t("테마 가져오기", "Import a theme"), Icons.IMPORT, v -> askPaste("")));
     }
 
@@ -361,6 +364,55 @@ final class MyThemesSection {
         }
     }
 
+    /** 'AI로 테마 만들기'에 적은 원하는 테마 (창을 다시 열면 그대로 둔다). UI 스레드에서만 읽고 쓴다. */
+    private static String aiRequest = "";
+
+    /**
+     * 'AI로 테마 만들기': 원하는 테마를 적고 프롬프트를 복사한다. AI가 준 답은 'AI 답 붙여 넣기'(테마 가져오기 창)로 가져온다.
+     */
+    private void askAi() {
+        Context dc = AppTheme.dialogContext(a);
+        LinearLayout box = new LinearLayout(dc);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(a, 20);
+        box.setPadding(pad, Ui.dp(a, 4), pad, 0);
+        EditText input = new EditText(dc);
+        input.setHint(L.t("원하는 테마 (예: 비 오는 밤의 네온사인)", "The theme you want (e.g. neon signs on a rainy night)"));
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        input.setMaxLines(4);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(ThemePrompt.MAX_REQUEST)});
+        input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        input.setText(aiRequest);
+        input.setSelection(input.getText().length());
+        box.addView(input, SettingsWidgets.matchWrap());
+        AppTheme.accentBuilder(dc)
+                .setTitle(L.t("AI로 테마 만들기", "Create a theme with AI"))
+                .setMessage(L.t("ChatGPT·Gemini·Claude 같은 AI 채팅에게 테마를 만들어 달라고 할 수 있습니다.\n"
+                                + "1. 원하는 주제나 분위기를 적고 '프롬프트 복사'를 누르세요. 비워 두면 AI가 먼저 물어봅니다.\n"
+                                + "2. AI 채팅에 붙여 넣어 보내세요.\n"
+                                + "3. AI가 준 답을 복사해 '테마 가져오기'(또는 이 창의 'AI 답 붙여 넣기')에 붙여 넣으세요.",
+                        "You can ask an AI chat such as ChatGPT, Gemini or Claude to make a theme for you.\n"
+                                + "1. Describe the theme or mood you want and tap 'Copy prompt'. Leave it empty and the AI will ask you first.\n"
+                                + "2. Paste it into the AI chat and send it.\n"
+                                + "3. Copy the AI's answer and paste it into 'Import a theme' (or 'Paste AI answer' here)."))
+                .setView(box)
+                .setPositiveButton(L.t("프롬프트 복사", "Copy prompt"), (d, w) -> {
+                    aiRequest = input.getText().toString().trim();
+                    ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm == null) return;
+                    cm.setPrimaryClip(ClipData.newPlainText(L.t("NewSwipe 테마 프롬프트", "NewSwipe theme prompt"),
+                            ThemePrompt.build(aiRequest)));
+                    Toast.makeText(a, L.t("프롬프트를 복사했습니다. AI 채팅에 붙여 넣고, 받은 답은 '테마 가져오기'에 붙여 넣으세요",
+                            "Prompt copied. Paste it into an AI chat, then paste the answer into 'Import a theme'"), Toast.LENGTH_LONG).show();
+                })
+                .setNeutralButton(L.t("AI 답 붙여 넣기", "Paste AI answer"), (d, w) -> {
+                    aiRequest = input.getText().toString().trim();
+                    askPaste("");
+                })
+                .setNegativeButton(L.t("취소", "Cancel"), (d, w) -> aiRequest = input.getText().toString().trim())
+                .show();
+    }
+
     /** 테마 코드를 붙여 넣는 창을 연다 (클립보드에 코드가 있어도 바로 가져오지 않는다). text는 처음에 채워 둘 글. */
     private void askPaste(String text) {
         Context dc = AppTheme.dialogContext(a);
@@ -370,17 +422,19 @@ final class MyThemesSection {
         box.setPadding(pad, Ui.dp(a, 4), pad, 0);
         EditText input = new EditText(dc);
         input.setHint(ThemeCode.PREFIX + "…");
-        // 코드는 한 줄 글이다: 입력창도 한 줄 (긴 코드는 옆으로 넘어간다)
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        input.setSingleLine(true);
+        // 코드는 한 줄 글이지만 AI가 만든 테마 글(SharedTheme.plainText)은 여러 줄이다: 줄바꿈을 지키고 몇 줄까지 보인다
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setMaxLines(5);
         input.setTypeface(Typeface.MONOSPACE);
         input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         input.setText(text);
         box.addView(input);
         AppTheme.accentBuilder(dc)
                 .setTitle(L.t("테마 가져오기", "Import a theme"))
-                .setMessage(L.t("받은 테마 코드(" + ThemeCode.PREFIX + "로 시작하는 글)를 붙여 넣으세요. 앞뒤에 다른 글이 있어도 됩니다.",
-                        "Paste the theme code you received (the text starting with " + ThemeCode.PREFIX + "). Other text around it is fine."))
+                .setMessage(L.t("받은 테마 코드(" + ThemeCode.PREFIX + "로 시작하는 글)나 AI가 만든 테마 글(" + SharedTheme.HEADER
+                                + "으로 시작하는 글)을 붙여 넣으세요. 앞뒤에 다른 글이 있어도 됩니다.",
+                        "Paste the theme code you received (the text starting with " + ThemeCode.PREFIX + ") or a theme made by AI "
+                                + "(the text starting with " + SharedTheme.HEADER + "). Other text around it is fine."))
                 .setView(box)
                 .setPositiveButton(L.t("가져오기", "Import"), (d, w) -> {
                     String t = input.getText().toString();

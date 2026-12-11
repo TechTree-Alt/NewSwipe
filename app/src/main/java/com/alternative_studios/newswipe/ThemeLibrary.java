@@ -247,13 +247,17 @@ final class ThemeLibrary {
     }
 
     /**
-     * {@link #appendValues}로 쓴 한 줄(이름 k, 값 v)을 values에 담는다. 테마 값이면 true (읽지 못하는 값은 버린다),
+     * {@link #appendValues}로 쓴 한 줄(이름 k, 값 v)을 values에 담는다. 색은 "#RRGGBB"로 써도 된다. 테마 값이면 true (읽지 못하는 값은 버린다),
      * 테마 값이 아니면 false (부르는 쪽이 다른 값으로 읽는다).
      */
     static boolean readValue(Map<String, Object> values, String k, String v) {
         if (!CustomTheme.isKey(k)) return false;
-        if ("true".equals(v) || "false".equals(v)) {
+        if ("true".equalsIgnoreCase(v) || "false".equalsIgnoreCase(v)) {
             values.put(k, Boolean.parseBoolean(v));
+        } else if (v.startsWith("#")) {
+            // 사람이나 AI가 쓴 색 ("#RRGGBB", SharedTheme.plainText). 앱이 쓰는 글은 정수다.
+            Integer c = CustomTheme.parseHex(v);
+            if (c != null) values.put(k, c);
         } else {
             try {
                 values.put(k, Integer.parseInt(v));

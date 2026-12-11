@@ -145,11 +145,75 @@ final class SharedTheme {
      */
     static SharedTheme fromCode(String text) {
         String inner = ThemeCode.decode(text);
+        if (inner == null) inner = plainText(text);
         if (inner == null) {
-            throw new IllegalArgumentException(L.t("테마 코드를 찾지 못했습니다. " + ThemeCode.PREFIX + "로 시작하는 글 전체를 붙여 넣어 주세요",
-                    "No theme code found. Paste the whole text starting with " + ThemeCode.PREFIX));
+            throw new IllegalArgumentException(L.t("테마 코드를 찾지 못했습니다. " + ThemeCode.PREFIX + "(또는 AI가 만든 테마는 " + HEADER
+                            + ")로 시작하는 글 전체를 붙여 넣어 주세요",
+                    "No theme code found. Paste the whole text starting with " + ThemeCode.PREFIX + " (or " + HEADER
+                            + " for a theme made by AI)"));
         }
         return parse(inner);
+    }
+
+    /** 평문 테마 글에서 줄이 붙어 버렸을 때 나눌 자리: 값 이름 앞의 띄어쓰기. */
+    private static final java.util.regex.Pattern PLAIN_SPLIT = java.util.regex.Pattern.compile(
+            "\\R|[ \\t]+(?=(?:theme_c_[A-Za-z0-9_]+|name|author|description|created|app_version)[ \\t]*=)");
+    /** 평문 테마 글의 줄 앞에 붙는 목록 기호·인용 표시. */
+    private static final java.util.regex.Pattern PLAIN_BULLET = java.util.regex.Pattern.compile("^(?:[-*•>]+\\s*)+");
+
+    /**
+     * 사람이나 AI가 쓴 평문 테마 글({@link #HEADER}로 시작하는 {@link #toText}의 꼴, 'AI로 테마 만들기' {@link ThemePrompt})을
+     * {@link #parse}가 읽는 글로 정리한다. 머리가 없으면 null (값이 없으면 {@link #parse}가 알린다).
+     * <ul>
+     *   <li>머리 앞의 글(AI의 설명)과 머리 뒤에 닫는 코드 블록(```) 뒤의 글은 버린다.</li>
+     *   <li>줄 앞뒤 띄어쓰기, 목록 기호(-·*), 값을 감싼 `·따옴표, "이름 = 값"의 띄어쓰기는 지운다.</li>
+     *   <li>테마 값은 첫 낱말만 쓴다 (값 뒤에 붙은 "# 바탕" 같은 주석을 버린다). 색은 "#RRGGBB"로 써도 된다 ({@link ThemeLibrary#readValue}).</li>
+     *   <li>메신저나 한 줄 입력창을 거치며 줄바꿈이 띄어쓰기로 바뀌어도 값 이름 앞에서 다시 나눈다.</li>
+     * </ul>
+     */
+    static String plainText(String text) {
+        if (text == null) return null;
+        // 머리가 여럿이면 (AI가 설명 글에서 머리를 말했으면) 테마 값이 뒤따르는 첫 머리
+        String first = null;
+        for (int at = text.indexOf(HEADER); at >= 0; at = text.indexOf(HEADER, at + HEADER.length())) {
+            String t = plainTextAt(text, at);
+            if (t.contains("\n" + CustomTheme.PREFIX)) return t;
+            if (first == null) first = t;
+        }
+        return first;
+    }
+
+    private static String plainTextAt(String text, int at) {
+        String body = text.substring(at + HEADER.length(), (int) Math.min(text.length(), at + HEADER.length() + (long) ThemeCode.MAX_TEXT));
+        StringBuilder b = new StringBuilder(HEADER).append('\n');
+        for (String raw : PLAIN_SPLIT.split(body)) {
+            String line = raw.trim();
+            if (line.startsWith("```")) break;   // 코드 블록이 끝났다
+            line = PLAIN_BULLET.matcher(line).replaceFirst("");
+            int eq = line.indexOf('=');
+            if (eq <= 0) continue;
+            String k = unquote(line.substring(0, eq).trim()), v = line.substring(eq + 1).trim();
+            if (CustomTheme.isKey(k.toLowerCase(java.util.Locale.ROOT))) {
+                k = k.toLowerCase(java.util.Locale.ROOT);
+                String[] words = v.split("[\\s,;]+", 2);
+                v = unquote(words.length == 0 ? "" : words[0]);
+            } else {
+                v = unquote(v);
+            }
+            if (k.isEmpty() || k.indexOf(' ') >= 0) continue;
+            b.append(k).append('=').append(v.replace("\n", " ")).append('\n');
+        }
+        return b.toString();
+    }
+
+    /** 앞뒤를 감싼 `·"·'를 벗긴다. */
+    private static String unquote(String s) {
+        while (s.length() >= 2) {
+            char f = s.charAt(0), l = s.charAt(s.length() - 1);
+            if (f == l && (f == '`' || f == '"' || f == '\'')) s = s.substring(1, s.length() - 1).trim();
+            else break;
+        }
+        return s;
     }
 
     // ---------------------------------------------------------------- 갤러리
