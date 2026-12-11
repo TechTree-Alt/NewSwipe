@@ -66,6 +66,8 @@ android {
             // 안드로이드 기본 규칙(proguard-android-optimize.txt)은 XML 레이아웃·onClick 속성을 위해 View의 set*/get*과
             // 액티비티의 (View) 메서드를 모두 남긴다. 이 앱은 XML 레이아웃도 리플렉션도 쓰지 않으므로 필요한 규칙만 proguard-rules.pro에 둔다.
             proguardFiles("proguard-rules.pro")
+            // APK·AAB에 빌드한 커밋 정보(META-INF/version-control-info.textproto)를 넣지 않는다.
+            vcsInfo.include = false
             signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
     }

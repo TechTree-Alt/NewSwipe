@@ -94,7 +94,7 @@ public class DictionaryPackTest {
         try {
             DictionaryPack.install(new ByteArrayInputStream(zip(pack)), files);
             fail("받아들이면 안 된다");
-        } catch (DictionaryPack.InvalidPackException expected) {
+        } catch (PackFiles.InvalidPackException expected) {
             // 사용자에게 보일 이유가 있어야 한다
             assertFalse(expected.getMessage().isEmpty());
         }
@@ -197,7 +197,7 @@ public class DictionaryPackTest {
         try {
             DictionaryPack.install(new ByteArrayInputStream("zip이 아니다".getBytes(StandardCharsets.UTF_8)), files);
             fail();
-        } catch (DictionaryPack.InvalidPackException expected) {
+        } catch (PackFiles.InvalidPackException expected) {
             // zip이 아닌 파일
         }
         // 실패한 가져오기는 지금 팩을 건드리지 않는다

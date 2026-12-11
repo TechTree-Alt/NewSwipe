@@ -2,7 +2,6 @@ package com.alternative_studios.newswipe;
 
 import android.app.Activity;
 import android.content.Context;
-import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -12,7 +11,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.alternative_studios.newswipe.cjk.CjkPack;
-import com.alternative_studios.newswipe.ui.NeuUi;
 import com.alternative_studios.newswipe.ui.ExpressiveSwitch;
 import com.alternative_studios.newswipe.ui.Metro;
 import com.alternative_studios.newswipe.ui.Ui;
@@ -31,6 +29,8 @@ final class LanguageOrderEditor {
     /** 이 편집기의 칸 (부모 목록 안). */
     private final LinearLayout list;
     private LinearLayout langList;
+    /** 줄을 끌어 순서를 바꾼다 (목록을 만들 때마다 새로). */
+    private DragReorder drag;
     private final int bg, card, textColor, hintColor, accentColor, onAccentColor;
 
     /** 설정 화면(SettingsActivity)이 품었는지: 그러면 부모 목록에 바로 채우고(Metro 피벗이 소제목마다 페이지로 나눈다),
@@ -89,20 +89,9 @@ final class LanguageOrderEditor {
         list.removeAllViews();
         SettingsWidgets widgets = new SettingsWidgets(a, AppTheme.of(a), null);
         widgets.sectionHeader(list, L.t("입력 언어", "Input languages"));
-        LinearLayout langs = new LinearLayout(a);
+        LinearLayout langs = DragReorder.card(list, card);
         langList = langs;
-        langs.setOrientation(LinearLayout.VERTICAL);
-        langs.setBackground(Ui.round(card, Ui.dp(a, 16)));
-        if (NeuUi.on) NeuUi.card(langs, Ui.dp(a, 16));   // Neumorphism: 솟아오른 카드
-        int inset = Ui.dp(a, 6);
-        langs.setPadding(inset, Ui.dp(a, 4), inset, Ui.dp(a, 4));
-        if (Metro.on) {   // Metro에는 카드가 없다: 언어 줄이 바탕 위에 바로 놓인다
-            langs.setBackground(null);
-            langs.setPadding(0, 0, 0, 0);
-        }
-        langs.setClipChildren(false);
-        langs.setClipToPadding(false);
-        list.setClipChildren(false);
+        drag = new DragReorder(langs, 0, this::saveOrder);
         if (list.getParent() instanceof ViewGroup) ((ViewGroup) list.getParent()).setClipChildren(false);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -215,43 +204,8 @@ final class LanguageOrderEditor {
         row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if ("ko".equals(id) || "en".equals(id)) row.addView(inputSwitch(id));
 
-        View handle = new DragHandle(a, hintColor);
-        handle.setContentDescription(L.t(name(id) + " 순서 바꾸기", "Reorder " + name(id)));
-        handle.setOnTouchListener((v, ev) -> onHandleTouch(row, ev));
-        // 끌 수 없는 화면 읽기(TalkBack) 사용자를 위해 '위로·아래로 옮기기' 동작도 둔다.
-        handle.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-            @Override
-            public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
-                        ACTION_MOVE_UP, L.t("위로 옮기기", "Move up")));
-                info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
-                        ACTION_MOVE_DOWN, L.t("아래로 옮기기", "Move down")));
-            }
-
-            @Override
-            public boolean performAccessibilityAction(View host, int action, Bundle args) {
-                if (action == ACTION_MOVE_UP) return moveBy(row, -1);
-                if (action == ACTION_MOVE_DOWN) return moveBy(row, 1);
-                return super.performAccessibilityAction(host, action, args);
-            }
-        });
-        row.addView(handle, new LinearLayout.LayoutParams(Ui.dp(a, 44), Ui.dp(a, 44)));
+        drag.addHandle(row, name(id), hintColor);
         return row;
-    }
-
-    // ---------------------------------------------------------------- 끌어서 순서 바꾸기
-
-    private static final int ACTION_MOVE_UP = 0x7E570011, ACTION_MOVE_DOWN = 0x7E570012;
-
-    private boolean moveBy(View row, int delta) {
-        if (dragging != null) return false;
-        int from = langList.indexOfChild(row), to = from + delta;
-        if (from < 0 || to < 0 || to >= langList.getChildCount()) return false;
-        langList.removeView(row);
-        langList.addView(row, to);
-        saveOrder();
-        return true;
     }
 
     /**
@@ -266,117 +220,5 @@ final class LanguageOrderEditor {
         int next = 0;
         for (int i = 0; i < old.length; i++) out[i] = shown.contains(old[i]) ? shown.get(next++) : old[i];
         prefs.setLanguageOrder(out);
-    }
-
-    private final List<View> dragRows = new ArrayList<>();
-    private View dragging;
-    private int dragFrom, dragTo;
-    private float dragDownY;
-
-    private boolean onHandleTouch(View row, android.view.MotionEvent ev) {
-        switch (ev.getActionMasked()) {
-            case android.view.MotionEvent.ACTION_DOWN:
-                if (dragging != null) return false;
-                dragging = row;
-                dragRows.clear();
-                for (int i = 0; i < langList.getChildCount(); i++) dragRows.add(langList.getChildAt(i));
-                dragFrom = dragTo = dragRows.indexOf(row);
-                dragDownY = ev.getRawY();
-                langList.getParent().requestDisallowInterceptTouchEvent(true);   // 끄는 동안 화면이 스크롤되지 않게
-                row.animate().translationZ(Metro.on ? 0 : Ui.dp(a, 8)).setDuration(120).start();   // Metro에는 그림자가 없다
-                row.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-                return true;
-            case android.view.MotionEvent.ACTION_MOVE: {
-                if (dragging != row) return false;
-                float dy = ev.getRawY() - dragDownY;
-                // 끌고 있는 줄의 가운데가 맨 위 줄의 가운데 조금 위부터 맨 아래 줄의 가운데 조금 아래까지 움직이게 한다.
-                // 줄의 위아래 끝으로 막으면 줄의 가운데가 맨 아래 줄의 가운데를 넘지 못해(같거나 낮은 높이일 때)
-                // 맨 아래 항목 아래로 옮길 수 없었다.
-                View first = dragRows.get(0), last = dragRows.get(dragRows.size() - 1);
-                float rowCenter = row.getTop() + row.getHeight() / 2f;
-                float minDy = first.getTop() + first.getHeight() / 2f - 1 - rowCenter;
-                float maxDy = last.getTop() + last.getHeight() / 2f + 1 - rowCenter;
-                dy = Math.max(minDy, Math.min(maxDy, dy));
-                row.setTranslationY(dy);
-                float center = row.getTop() + dy + row.getHeight() / 2f;
-                int to = 0;
-                for (View other : dragRows) {
-                    if (other == row) continue;
-                    if (center > other.getTop() + other.getHeight() / 2f) to++;
-                }
-                if (to != dragTo) {
-                    dragTo = to;
-                    if (android.os.Build.VERSION.SDK_INT >= 27) {
-                        row.performHapticFeedback(android.view.HapticFeedbackConstants.TEXT_HANDLE_MOVE);
-                    }
-                    layoutOthers();
-                }
-                return true;
-            }
-            case android.view.MotionEvent.ACTION_UP:
-            case android.view.MotionEvent.ACTION_CANCEL:
-                if (dragging != row) return false;
-                drop();
-                return true;
-            default:
-                return dragging == row;
-        }
-    }
-
-    private void layoutOthers() {
-        List<View> order = orderWithDrop();
-        float top = dragRows.get(0).getTop();
-        for (View v : order) {
-            if (v != dragging) v.animate().translationY(top - v.getTop()).setDuration(150).start();
-            top += v.getHeight();
-        }
-    }
-
-    private List<View> orderWithDrop() {
-        List<View> order = new ArrayList<>(dragRows);
-        order.remove(dragging);
-        order.add(dragTo, dragging);
-        return order;
-    }
-
-    private void drop() {
-        View row = dragging;
-        List<View> order = orderWithDrop();
-        float top = dragRows.get(0).getTop();
-        for (View v : order) {
-            if (v == row) break;
-            top += v.getHeight();
-        }
-        row.animate().translationY(top - row.getTop()).translationZ(0).setDuration(150)
-                .withEndAction(() -> {
-                    langList.removeAllViews();
-                    for (View v : order) {
-                        v.animate().cancel();
-                        v.setTranslationY(0);
-                        langList.addView(v);
-                    }
-                    if (dragTo != dragFrom) saveOrder();
-                    dragging = null;
-                })
-                .start();
-    }
-
-    /** 끌어서 옮기는 손잡이(≡): 가로줄 세 개. */
-    private static final class DragHandle extends View {
-        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-
-        DragHandle(Context context, int color) {
-            super(context);
-            paint.setColor(color);
-            paint.setStrokeWidth(Ui.dp(context, 2));
-            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-        }
-
-        @Override
-        protected void onDraw(android.graphics.Canvas c) {
-            float cx = getWidth() / 2f, cy = getHeight() / 2f;
-            float hw = Ui.dp(getContext(), 8), gap = Ui.dp(getContext(), 5);
-            for (int i = -1; i <= 1; i++) c.drawLine(cx - hw, cy + i * gap, cx + hw, cy + i * gap, paint);
-        }
     }
 }

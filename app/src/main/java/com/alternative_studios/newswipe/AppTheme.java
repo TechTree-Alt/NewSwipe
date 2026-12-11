@@ -189,14 +189,14 @@ public final class AppTheme {
         return target;
     }
 
-    private static int blend(int a, int b, float t) {
+    static int blend(int a, int b, float t) {
         int r = Math.round(((a >> 16) & 0xFF) * (1 - t) + ((b >> 16) & 0xFF) * t);
         int g = Math.round(((a >> 8) & 0xFF) * (1 - t) + ((b >> 8) & 0xFF) * t);
         int bl = Math.round((a & 0xFF) * (1 - t) + (b & 0xFF) * t);
         return 0xFF000000 | (r << 16) | (g << 8) | bl;
     }
 
-    /** WCAG 상대 휘도 (android.graphics.Color.luminance와 같은 식, JVM 테스트에서도 쓸 수 있게 직접 계산). */
+    /** WCAG 상대 휘도 (Color.luminance와 같은 식, JVM 테스트에서도 쓸 수 있게 직접 계산). */
     static double luminance(int c) {
         return 0.2126 * channel((c >> 16) & 0xFF) + 0.7152 * channel((c >> 8) & 0xFF) + 0.0722 * channel(c & 0xFF);
     }

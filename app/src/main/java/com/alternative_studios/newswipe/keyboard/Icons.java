@@ -665,26 +665,7 @@ public final class Icons {
                 break;
             case SELECT_ALL:
                 // 네 모서리와 각 변 가운데의 짧은 선으로 그린 점선 테두리, 그 안에 꽉 찬 네모.
-                path.moveTo(4, 7);
-                path.lineTo(4, 4);
-                path.lineTo(7, 4);
-                path.moveTo(17, 4);
-                path.lineTo(20, 4);
-                path.lineTo(20, 7);
-                path.moveTo(20, 17);
-                path.lineTo(20, 20);
-                path.lineTo(17, 20);
-                path.moveTo(7, 20);
-                path.lineTo(4, 20);
-                path.lineTo(4, 17);
-                path.moveTo(11, 4);
-                path.lineTo(13, 4);
-                path.moveTo(20, 11);
-                path.lineTo(20, 13);
-                path.moveTo(11, 20);
-                path.lineTo(13, 20);
-                path.moveTo(4, 11);
-                path.lineTo(4, 13);
+                dashedFrame(path);
                 c.drawPath(path, p);
                 oval.set(8.5f, 8.5f, 15.5f, 15.5f);
                 p.setStyle(Paint.Style.FILL_AND_STROKE);
@@ -752,5 +733,29 @@ public final class Icons {
         }
         p.setStyle(Paint.Style.FILL);
         c.restore();
+    }
+
+    /** 전체 선택 아이콘의 점선 테두리 (24 격자의 4~20 네모: 네 모서리와 각 변 가운데의 짧은 선). */
+    static void dashedFrame(Path path) {
+        path.moveTo(4, 7);
+        path.lineTo(4, 4);
+        path.lineTo(7, 4);
+        path.moveTo(17, 4);
+        path.lineTo(20, 4);
+        path.lineTo(20, 7);
+        path.moveTo(20, 17);
+        path.lineTo(20, 20);
+        path.lineTo(17, 20);
+        path.moveTo(7, 20);
+        path.lineTo(4, 20);
+        path.lineTo(4, 17);
+        path.moveTo(11, 4);
+        path.lineTo(13, 4);
+        path.moveTo(20, 11);
+        path.lineTo(20, 13);
+        path.moveTo(11, 20);
+        path.lineTo(13, 20);
+        path.moveTo(4, 11);
+        path.lineTo(4, 13);
     }
 }

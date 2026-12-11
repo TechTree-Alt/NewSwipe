@@ -531,11 +531,11 @@ public final class ExpressiveChoiceButton extends TextView {
         return a + (b - a) * t;
     }
 
-    private static int withAlpha(int color, int alpha) {
+    static int withAlpha(int color, int alpha) {
         return (color & 0x00FFFFFF) | (alpha << 24);
     }
 
-    private static int blend(int from, int to, float t) {
+    static int blend(int from, int to, float t) {
         int a = Math.round(((from >>> 24) * (1 - t)) + ((to >>> 24) * t));
         int r = Math.round((((from >> 16) & 0xFF) * (1 - t)) + (((to >> 16) & 0xFF) * t));
         int g = Math.round((((from >> 8) & 0xFF) * (1 - t)) + (((to >> 8) & 0xFF) * t));

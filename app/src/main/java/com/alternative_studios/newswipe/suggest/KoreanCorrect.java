@@ -1,6 +1,5 @@
 package com.alternative_studios.newswipe.suggest;
 
-
 /**
  * 한국어 자동 수정: 사전에 없는 말을 오타 비용(자판에서 가까운 키, 같은 키의 다른 동작 ...)과 앞 단어와의 관계로 고친다.
  * 사전에 없지만 한국어 낱말로 그럴듯한 말(활용형·구어체·사전 단어의 앞부분·명사 + 조사)은 고치지 않는다 ({@link #plausible}).
@@ -723,7 +722,6 @@ final class KoreanCorrect {
 
     /** 사전에 없는 word가 한국어 낱말로 그럴듯한지 (사전 단어의 앞부분, 용언 어간 + 어미, 명사 + 조사·서술격). */
     boolean plausible(String word) {
-        int n = word.length();
         if (prefixFreq(word) * 1e6 >= PLAUSIBLE_PREFIX_FREQ) return true;
         String[] sp = WordSuggester.splitParticle(word);   // 명사 + 조사·서술격 (고민이야, 사람인듯, 친구예요)
         if (sp != null && dict.contains(sp[0]) && morph.nounLike(sp[0])) return true;

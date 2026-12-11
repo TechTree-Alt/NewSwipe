@@ -87,10 +87,6 @@ public final class WordSuggester {
     private float[] keyOffsets;
     private boolean keyAspirate, keyIotized;
 
-    public UserDictionary user() {
-        return user;
-    }
-
     public void setUserEnabled(boolean enabled) {
         userEnabled = enabled;
     }
@@ -109,11 +105,6 @@ public final class WordSuggester {
 
     private boolean useUser() {
         return user != null && userEnabled;
-    }
-
-    /** 사용자가 입력한 단어를 기억한다 (파일을 읽을 수 있으니 백그라운드 스레드에서 부른다). */
-    public void learn(String word, boolean korean, boolean strong) {
-        learn(word, null, korean, strong);
     }
 
     /**
@@ -490,7 +481,7 @@ public final class WordSuggester {
         String alt = fix != null && r.correction >= 0 ? m.correctionAlternative(word) : null;
         if (alt != null && !java.util.Arrays.asList(words).contains(alt)) {
             // 자동 수정과 겨룬 다음 후보를 고친 단어 바로 뒤에 보인다: 골라 주면 CorrectionMemory가 다음부터 그것으로 고친다
-            java.util.List<String> out = new java.util.ArrayList<>(java.util.Arrays.asList(words));
+            List<String> out = new ArrayList<>(java.util.Arrays.asList(words));
             int at = Math.min(out.size(), r.correction + 1);
             out.add(at, alt);
             if (out.size() > MAX) out.remove(out.size() - 1);

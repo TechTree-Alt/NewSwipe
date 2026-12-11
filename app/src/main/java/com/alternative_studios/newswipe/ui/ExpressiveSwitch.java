@@ -174,7 +174,7 @@ public final class ExpressiveSwitch extends View {
         float cy = getHeight() / 2f;
         float t = Math.max(0f, Math.min(1f, progress));
         rect.set(0, cy - h / 2f, w, cy + h / 2f);
-        int groove = t <= 0f ? NeuUi.surface : blend(NeuUi.well(), accent, 0.9f * t);
+        int groove = t <= 0f ? NeuUi.surface : ExpressiveChoiceButton.blend(NeuUi.well(), accent, 0.9f * t);
         NeuUi.drawInset(getContext(), c, rect, h / 2f, groove, paint);
         float size = h - 8 * dp + 3 * dp * press;
         float travel = w - h;
@@ -193,12 +193,12 @@ public final class ExpressiveSwitch extends View {
         float t = Math.max(0f, Math.min(1f, progress));
         rect.set(0, cy - h / 2f, w, cy + h / 2f);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(blend(Nothing.borderVisible, Nothing.display, t));
+        paint.setColor(ExpressiveChoiceButton.blend(Nothing.borderVisible, Nothing.display, t));
         c.drawRoundRect(rect, h / 2f, h / 2f, paint);
         float inset = Ui.dp(getContext(), 4);
         float r = h / 2f - inset;
         float cx = h / 2f + (w - h) * t;
-        paint.setColor(blend(Nothing.disabled, Nothing.onDisplay(), t));
+        paint.setColor(ExpressiveChoiceButton.blend(Nothing.disabled, Nothing.onDisplay(), t));
         c.drawCircle(cx, cy, r, paint);
     }
 
@@ -223,12 +223,12 @@ public final class ExpressiveSwitch extends View {
         // 트랙: 꺼짐 = 표면색 + 테두리, 켜짐 = 강조색
         rect.set(left, top, right, bottom);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(blend(surface, accent, t));
+        paint.setColor(ExpressiveChoiceButton.blend(surface, accent, t));
         c.drawRoundRect(rect, h / 2f, h / 2f, paint);
         if (t < 1f) {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(border);
-            paint.setColor(withAlpha(outline, Math.round(255 * (1f - t))));
+            paint.setColor(ExpressiveChoiceButton.withAlpha(outline, Math.round(255 * (1f - t))));
             rect.inset(border / 2f, border / 2f);
             c.drawRoundRect(rect, h / 2f, h / 2f, paint);
         }
@@ -239,7 +239,7 @@ public final class ExpressiveSwitch extends View {
         float travel = (w - h);
         float cx = h / 2f + travel * progress;
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(blend(outline, onAccent, t));
+        paint.setColor(ExpressiveChoiceButton.blend(outline, onAccent, t));
         c.drawCircle(cx, cy, size / 2f, paint);
 
         // 체크 표시 (켜질수록 또렷하게)
@@ -254,7 +254,7 @@ public final class ExpressiveSwitch extends View {
             paint.setStrokeWidth(2f * dp);
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeJoin(Paint.Join.ROUND);
-            paint.setColor(withAlpha(accent, Math.round(255 * a)));
+            paint.setColor(ExpressiveChoiceButton.withAlpha(accent, Math.round(255 * a)));
             c.drawPath(check, paint);
         }
     }
@@ -296,17 +296,5 @@ public final class ExpressiveSwitch extends View {
         if (!isEnabled()) return false;
         toggle();
         return super.performClick();
-    }
-
-    private static int withAlpha(int color, int alpha) {
-        return (color & 0x00FFFFFF) | (alpha << 24);
-    }
-
-    private static int blend(int from, int to, float t) {
-        int a = Math.round(((from >>> 24) * (1 - t)) + ((to >>> 24) * t));
-        int r = Math.round((((from >> 16) & 0xFF) * (1 - t)) + (((to >> 16) & 0xFF) * t));
-        int g = Math.round((((from >> 8) & 0xFF) * (1 - t)) + (((to >> 8) & 0xFF) * t));
-        int b = Math.round(((from & 0xFF) * (1 - t)) + ((to & 0xFF) * t));
-        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 }

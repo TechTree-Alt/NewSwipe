@@ -258,14 +258,14 @@ public class ConverterTest {
             try {
                 CjkPack.install(new ByteArrayInputStream(ja), dir, CjkComposer.ZH);
                 fail();
-            } catch (CjkPack.InvalidPackException expected) {
+            } catch (com.alternative_studios.newswipe.suggest.PackFiles.InvalidPackException expected) {
                 assertTrue(expected.getMessage().contains("일본어"));
             }
             // 병음 음절이 너무 적은 중국어 팩은 받지 않는다
             try {
                 CjkPack.install(new ByteArrayInputStream(zip("zh", CjkTestData.bytes(CjkTestData.ZH))), dir, null);
                 fail();
-            } catch (CjkPack.InvalidPackException expected) {
+            } catch (com.alternative_studios.newswipe.suggest.PackFiles.InvalidPackException expected) {
                 // 음절 부족
             }
             assertTrue(CjkPack.load(dir, CjkComposer.JA) != null);

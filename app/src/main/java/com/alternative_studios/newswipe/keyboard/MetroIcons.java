@@ -427,26 +427,7 @@ final class MetroIcons {
                 break;
             case Icons.SELECT_ALL:
                 // 점선 테두리 (모서리와 각 변 가운데)와 꽉 찬 네모.
-                path.moveTo(4, 7);
-                path.lineTo(4, 4);
-                path.lineTo(7, 4);
-                path.moveTo(17, 4);
-                path.lineTo(20, 4);
-                path.lineTo(20, 7);
-                path.moveTo(20, 17);
-                path.lineTo(20, 20);
-                path.lineTo(17, 20);
-                path.moveTo(7, 20);
-                path.lineTo(4, 20);
-                path.lineTo(4, 17);
-                path.moveTo(11, 4);
-                path.lineTo(13, 4);
-                path.moveTo(20, 11);
-                path.lineTo(20, 13);
-                path.moveTo(11, 20);
-                path.lineTo(13, 20);
-                path.moveTo(4, 11);
-                path.lineTo(4, 13);
+                Icons.dashedFrame(path);
                 c.drawPath(path, p);
                 p.setStyle(Paint.Style.FILL);
                 c.drawRect(8, 8, 16, 16, p);

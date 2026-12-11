@@ -95,15 +95,7 @@ final class OneHandPreview extends FrameLayout {
         // 도구 막대는 refresh()가 키 높이 비율에 맞춰 만든다 (키보드와 같다).
         keys = new KeyboardView(c);
         keys.setTheme(theme);
-        keys.setKeyShadow(prefs.keyShadow(), prefs.keyShadowStrength());
-        keys.setKeyRadius(Ui.dp(c, prefs.keyRadiusDp()));
-        keys.setGridColors(prefs.gridColors());
-        keys.setPopupHints(!prefs.popupHintHidden(), prefs.popupHintPosition());
-        keys.setPopupHintStyle(prefs.popupHintKeyColor(), prefs.popupHintLarge());
-        keys.setDubeolsikHint(prefs.dubeolsikHintShown());
-        keys.setDubeolsikHintStyle(prefs.dubeolsikHintKeyColor(), prefs.dubeolsikHintLarge());
-        keys.setNumberHintHidden(prefs.numberHintHidden());
-        keys.setKeyGaps(Ui.dp(c, prefs.keyGapXDp()), Ui.dp(c, prefs.keyGapYDp()));
+        keys.applyLook(prefs);
         keys.setInsets(0, 0, 0, 0);   // 한 손 모드는 키보드 전체 여백을 쓰지 않는다
         keys.setOnTouchListener((v, ev) -> true);
         column.addView(keys, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

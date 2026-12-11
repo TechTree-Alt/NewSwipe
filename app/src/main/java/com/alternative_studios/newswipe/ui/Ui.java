@@ -340,6 +340,61 @@ public final class Ui {
         NeuUi.carveShadows(v, false);
     }
 
+    /**
+     * LinearLayout 맨 아래에 붙은 p를 화면 아래로 밀어 내거나(hide) 아래에서 올린다. 내리는 동안 아래 여백을 음수로 키워 위 목록이
+     * 함께 자라게 하고, 다 내리면 없앤다(GONE). 올릴 때는 없앴던 p를 화면 아래에 숨긴 채 되살려 올린다. 끝까지 움직이면 onEnd를
+     * 부른다 (취소되면 부르지 않는다). 돌려준 애니메이터는 부른 쪽이 받아 둔 뒤 시작한다 (애니메이션을 끈 기기에서는 start 안에서
+     * 바로 끝나 onEnd가 불린다). p가 LinearLayout 안에 있지 않으면 움직이지 않고 바로 보이거나 없앤 뒤 null을 돌려준다.
+     */
+    public static android.animation.ValueAnimator slideFromBottom(final android.view.View p, final boolean hide, final Runnable onEnd) {
+        if (!(p.getLayoutParams() instanceof android.widget.LinearLayout.LayoutParams)) {
+            p.setVisibility(hide ? android.view.View.GONE : android.view.View.VISIBLE);
+            return null;
+        }
+        final android.widget.LinearLayout.LayoutParams lp = (android.widget.LinearLayout.LayoutParams) p.getLayoutParams();
+        if (!hide && p.getVisibility() != android.view.View.VISIBLE) {
+            // 먼저 높이를 재어 그만큼 아래로 밀어 둔다.
+            p.setAlpha(0f);
+            p.setVisibility(android.view.View.VISIBLE);
+            p.measure(android.view.View.MeasureSpec.makeMeasureSpec(Math.max(1, ((android.view.View) p.getParent()).getWidth()),
+                            android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED));
+            lp.bottomMargin = -p.getMeasuredHeight();
+            p.setLayoutParams(lp);
+        }
+        int h = p.getVisibility() == android.view.View.VISIBLE && p.getHeight() > 0 ? p.getHeight() : p.getMeasuredHeight();
+        float from = h > 0 ? Math.min(1f, -lp.bottomMargin / (float) h) : (hide ? 0f : 1f);
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(from, hide ? 1f : 0f);
+        a.setDuration(hide ? 300 : 250);
+        a.setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f));
+        a.addUpdateListener(an -> {
+            float t = (float) an.getAnimatedValue();
+            int height = p.getHeight() > 0 ? p.getHeight() : p.getMeasuredHeight();
+            lp.bottomMargin = -Math.round(height * t);
+            p.setLayoutParams(lp);
+            p.setAlpha(1f - t);
+        });
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean cancelled;
+
+            @Override
+            public void onAnimationCancel(android.animation.Animator animation) {
+                cancelled = true;
+            }
+
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                if (cancelled) return;
+                if (hide) p.setVisibility(android.view.View.GONE);   // 목록이 화면 맨 아래까지 온전히 쓴다
+                lp.bottomMargin = 0;
+                p.setLayoutParams(lp);
+                p.setAlpha(1f);
+                onEnd.run();
+            }
+        });
+        return a;
+    }
+
     public static void setVisibleAnimated(final android.view.View v, final boolean show) {
         setVisibleAnimated(v, show, null);
     }

@@ -371,54 +371,9 @@ public final class ThemeEditorActivity extends Activity {
      * 미리보기를 화면 아래에 숨긴 채 되살려 위로 올린다.
      */
     private void slidePreview(boolean hide) {
-        View p = preview;
         if (previewHideAnim != null) previewHideAnim.cancel();
-        previewHideAnim = null;
-        if (!(p.getLayoutParams() instanceof LinearLayout.LayoutParams)) {
-            p.setVisibility(hide ? View.GONE : View.VISIBLE);
-            return;
-        }
-        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) p.getLayoutParams();
-        if (!hide && p.getVisibility() != View.VISIBLE) {
-            p.setAlpha(0f);
-            p.setVisibility(View.VISIBLE);
-            p.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, ((View) p.getParent()).getWidth()), View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-            lp.bottomMargin = -p.getMeasuredHeight();
-            p.setLayoutParams(lp);
-        }
-        int h = p.getVisibility() == View.VISIBLE && p.getHeight() > 0 ? p.getHeight() : p.getMeasuredHeight();
-        float from = h > 0 ? Math.min(1f, -lp.bottomMargin / (float) h) : (hide ? 0f : 1f);
-        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(from, hide ? 1f : 0f);
-        a.setDuration(hide ? 300 : 250);
-        a.setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f));
-        a.addUpdateListener(an -> {
-            float t = (float) an.getAnimatedValue();
-            int height = p.getHeight() > 0 ? p.getHeight() : p.getMeasuredHeight();
-            lp.bottomMargin = -Math.round(height * t);
-            p.setLayoutParams(lp);
-            p.setAlpha(1f - t);
-        });
-        a.addListener(new android.animation.AnimatorListenerAdapter() {
-            private boolean cancelled;
-
-            @Override
-            public void onAnimationCancel(android.animation.Animator animation) {
-                cancelled = true;
-            }
-
-            @Override
-            public void onAnimationEnd(android.animation.Animator animation) {
-                if (cancelled) return;
-                previewHideAnim = null;
-                if (hide) p.setVisibility(View.GONE);   // 목록이 화면 맨 아래까지 온전히 쓴다
-                lp.bottomMargin = 0;
-                p.setLayoutParams(lp);
-                p.setAlpha(1f);
-            }
-        });
-        previewHideAnim = a;
-        a.start();
+        previewHideAnim = Ui.slideFromBottom(preview, hide, () -> previewHideAnim = null);
+        if (previewHideAnim != null) previewHideAnim.start();
     }
 
     // ---------------------------------------------------------------- 목록

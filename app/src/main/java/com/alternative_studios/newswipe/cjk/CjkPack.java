@@ -1,16 +1,23 @@
 package com.alternative_studios.newswipe.cjk;
 
+import static com.alternative_studios.newswipe.suggest.PackFiles.check;
+import static com.alternative_studios.newswipe.suggest.PackFiles.copyLimited;
+import static com.alternative_studios.newswipe.suggest.PackFiles.deleteTree;
+import static com.alternative_studios.newswipe.suggest.PackFiles.parseInt;
+import static com.alternative_studios.newswipe.suggest.PackFiles.readProperties;
+import static com.alternative_studios.newswipe.suggest.PackFiles.readText;
+import static com.alternative_studios.newswipe.suggest.PackFiles.sha256;
+import static com.alternative_studios.newswipe.suggest.PackFiles.size;
+
 import com.alternative_studios.newswipe.L;
-import java.io.ByteArrayOutputStream;
+import com.alternative_studios.newswipe.suggest.PackFiles.InvalidPackException;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.Properties;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -30,12 +37,6 @@ public final class CjkPack {
     public static final int FORMAT = 1;
     static final String MANIFEST = "manifest.properties", DICT = "convert.bin", LICENSE = "LICENSE.txt";
     static final long MAX_DICT = 48L << 20, MAX_TEXT = 256L << 10;
-
-    public static class InvalidPackException extends IOException {
-        InvalidPackException(String message) {
-            super(message);
-        }
-    }
 
     /** 일본어·중국어가 아닌 언어의 팩 (lang은 팩에 적힌 언어, 예: 한국어 사전 팩이면 "ko"). */
     public static final class OtherLanguageException extends InvalidPackException {
@@ -142,7 +143,7 @@ public final class CjkPack {
             throw new InvalidPackException(L.t("언어 팩(zip) 파일이 아닙니다", "Not a language pack (zip) file"));
         }
         if (!manifest) throw new InvalidPackException(L.t("언어 팩 정보(" + MANIFEST + ")가 없습니다", "Missing pack info (" + MANIFEST + ")"));
-        Properties p = readProperties(new File(into, MANIFEST));
+        Properties p = readProperties(new File(into, MANIFEST), "언어 팩");
         // 언어를 먼저 본다: 다른 언어의 팩(한국어 사전 팩 등)은 담긴 파일이 달라, 부른 쪽이 알맞게 안내할 수 있게 언어를 알린다.
         String lang = p.getProperty("lang", "").trim();
         if (!supported(lang)) {
@@ -190,7 +191,7 @@ public final class CjkPack {
         if (!m.isFile() || !new File(dir, DICT).isFile()) return null;
         try {
             File lic = new File(dir, LICENSE);
-            Info info = new Info(readProperties(m), lic.isFile() ? readText(lic) : "", size(dir));
+            Info info = new Info(readProperties(m, "언어 팩"), lic.isFile() ? readText(lic) : "", size(dir));
             return lang.equals(info.lang) ? info : null;
         } catch (IOException e) {
             return null;
@@ -215,75 +216,5 @@ public final class CjkPack {
                 return null;
             }
         }
-    }
-
-    private static boolean check(boolean seen, String name) throws InvalidPackException {
-        if (seen) throw new InvalidPackException(L.t(name + "이(가) 두 번 들어 있습니다", name + " appears twice"));
-        return true;
-    }
-
-    private static void copyLimited(InputStream in, File to, long max) throws IOException {
-        byte[] buf = new byte[16 * 1024];
-        long total = 0;
-        try (OutputStream out = new FileOutputStream(to)) {
-            for (int n; (n = in.read(buf)) > 0; ) {
-                total += n;
-                if (total > max) throw new InvalidPackException(L.t(to.getName() + "이(가) 너무 큽니다", to.getName() + " is too large"));
-                out.write(buf, 0, n);
-            }
-        }
-    }
-
-    static String sha256(File f) throws IOException {
-        try (InputStream in = new FileInputStream(f)) {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] buf = new byte[16 * 1024];
-            for (int n; (n = in.read(buf)) > 0; ) md.update(buf, 0, n);
-            StringBuilder sb = new StringBuilder();
-            for (byte b : md.digest()) sb.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
-            return sb.toString();
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IOException(e);
-        }
-    }
-
-    private static Properties readProperties(File f) throws IOException {
-        Properties p = new Properties();
-        try (InputStreamReader r = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8)) {
-            p.load(r);
-        } catch (IllegalArgumentException e) {
-            throw new InvalidPackException(L.t("언어 팩 정보(" + MANIFEST + ")를 읽지 못했습니다", "Couldn't read the pack info (" + MANIFEST + ")"));
-        }
-        return p;
-    }
-
-    private static String readText(File f) throws IOException {
-        ByteArrayOutputStream b = new ByteArrayOutputStream();
-        try (InputStream in = new FileInputStream(f)) {
-            byte[] buf = new byte[8192];
-            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
-        }
-        return new String(b.toByteArray(), StandardCharsets.UTF_8);
-    }
-
-    private static int parseInt(String s) {
-        try {
-            return s == null ? 0 : Integer.parseInt(s.trim());
-        } catch (NumberFormatException e) {
-            return 0;
-        }
-    }
-
-    private static long size(File dir) {
-        long n = 0;
-        File[] fs = dir.listFiles();
-        if (fs != null) for (File f : fs) n += f.length();
-        return n;
-    }
-
-    private static void deleteTree(File f) {
-        File[] fs = f.listFiles();
-        if (fs != null) for (File c : fs) deleteTree(c);
-        f.delete();
     }
 }

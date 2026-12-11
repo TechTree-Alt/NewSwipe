@@ -31,7 +31,7 @@ import java.util.List;
  * 받는 파일은 부른 쪽이 정한 앱 캐시 폴더 안의 파일에 쓴다 (크기 제한이 있는 Binder로 내용을 넘기지 않는다).
  */
 public final class NetService extends Service {
-    static final String DESCRIPTOR = "com.alternative_studios.newswipe.online.NetService";
+    static final String DESCRIPTOR = "NetService";
     /** 번역. 요청: 엔진·키·지역·원문·원문 언어(null 가능)·대상 언어. 응답: 번역문, 감지한 언어. */
     static final int TRANSLATE = IBinder.FIRST_CALL_TRANSACTION;
     /** 번역 엔진 키 확인. 요청: 엔진·키·지역. 응답: 사용량이 있는지(1/0), 쓴 양, 한도. */

@@ -1835,11 +1835,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         keyboard.setLongPressSwipes(com.alternative_studios.newswipe.keyboard.LongPressActions.LONG_SWIPES.table(prefs));
         keyboard.setFnLongSwipes(com.alternative_studios.newswipe.keyboard.FnKeyActions.LONG_SWIPES.table(prefs)
                 [com.alternative_studios.newswipe.keyboard.FnKeyActions.PRESS]);
-        keyboard.setPopupHints(!prefs.popupHintHidden(), prefs.popupHintPosition());
-        keyboard.setPopupHintStyle(prefs.popupHintKeyColor(), prefs.popupHintLarge());
-        keyboard.setDubeolsikHint(prefs.dubeolsikHintShown());
-        keyboard.setDubeolsikHintStyle(prefs.dubeolsikHintKeyColor(), prefs.dubeolsikHintLarge());
-        keyboard.setNumberHintHidden(prefs.numberHintHidden());
+        keyboard.applyHints(prefs);
         keyboard.setRepeatChars(prefs.repeatChars());
         keyboard.setVowelSwipeHold(prefs.swipeDownVowel());   // ㅜ↓에서 멈추면 ㅠㅠㅠ
         applySuggestLead();
@@ -3870,7 +3866,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             return;
         }
         if (korean && letters && s.length() == 1 && HangulComposer.isJamo(s.charAt(0))) {
-            composer.input(s.charAt(0), tap, android.os.SystemClock.uptimeMillis());
+            composer.input(s.charAt(0), tap, SystemClock.uptimeMillis());
             syncComposer();
         } else {
             commitComposing();
@@ -4229,7 +4225,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         String now = currentLanguage();
         int nowAt = java.util.Arrays.asList(LANGUAGE_IDS).indexOf(now);
         keyboard.setSpaceLabel(prefs.spaceLangLabel() ? SPACE_NAMES[nowAt] : null);
-        java.util.List<String> names = new java.util.ArrayList<>();
+        List<String> names = new java.util.ArrayList<>();
         int selected = 0;
         for (String id : prefs.languageOrder()) {
             int i = java.util.Arrays.asList(LANGUAGE_IDS).indexOf(id);
@@ -4478,7 +4474,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (cjkLang != null) ensureCandidateBar();
         if (candidateBar == null) return;
         CjkComposer c = cjkComposer();
-        java.util.List<String> texts = new java.util.ArrayList<>();
+        List<String> texts = new java.util.ArrayList<>();
         int highlight = -1;
         if (c != null && !c.isEmpty() && panel == PANEL_KEYBOARD) {
             for (Candidate x : c.candidates()) texts.add(x.text);
@@ -4565,7 +4561,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             if (open) {
                 if (cjkLang != null) candidateGrid.setLanguage(cjkLang);
                 CjkComposer c = cjkComposer();
-                java.util.List<String> texts = new java.util.ArrayList<>();
+                List<String> texts = new java.util.ArrayList<>();
                 if (c != null) for (Candidate x : c.candidates()) texts.add(x.text);
                 candidateGrid.setCandidates(texts, c == null ? -1 : c.highlight());
             }
@@ -6726,7 +6722,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         ImageSearch s = imageSearch;
         if (s == null || imagePanel == null) return;
         // Android 9는 사진 폴더에 쓰려면 저장소 권한이 필요한데, 키보드에서는 권한을 물을 수 없다: 길게 눌러도 저장하지 않는다.
-        if (save && android.os.Build.VERSION.SDK_INT < 29) return;
+        if (save && Build.VERSION.SDK_INT < 29) return;
         final EditorInfo ei = getCurrentInputEditorInfo();
         final int seq = ++imagePickSeq;
         imagePanel.setBusy(r, save);
