@@ -9,6 +9,7 @@ import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -33,7 +34,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
-/** 클립보드 기록 화면. 항목을 누르면 붙여넣고, 오른쪽 버튼으로 고정·삭제할 수 있다. 이미지는 미리보기로 보인다. */
+/**
+ * 클립보드 기록 화면. 항목을 누르면 붙여넣고, 오른쪽 버튼으로 고정·삭제할 수 있다. 이미지는 미리보기로 보인다.
+ * 고정 항목은 길게 누른 채 끌어 순서를 바꾼다 ({@link Drag}).
+ */
 @SuppressLint("ViewConstructor")
 public final class ClipboardPanel extends LinearLayout {
 
@@ -53,6 +57,9 @@ public final class ClipboardPanel extends LinearLayout {
         void onClipPin(ClipboardHistory.Item item, boolean pinned);
 
         void onClipDelete(ClipboardHistory.Item item);
+
+        /** 고정 항목을 고정 항목 사이의 to번째 자리로 옮겼다 (화면은 이미 바뀌어 있으니 저장만 하면 된다). */
+        void onClipMovePinned(ClipboardHistory.Item item, int to);
 
         void onClipClear();
     }
@@ -89,6 +96,25 @@ public final class ClipboardPanel extends LinearLayout {
     private static final int CELL_DP = 190;
     /** 읽어 둔 이미지 미리보기 (이미지 이름 → 그림). 패널을 놓으면 함께 사라지고, 기록에서 빠진 이미지는 show()에서 버린다. */
     private final Map<String, Bitmap> thumbs = new HashMap<>();
+
+    /** 지금 보이는 목록과 그 인자 (끌어 옮긴 뒤 저장을 기다리지 않고 새 순서로 다시 그릴 때 쓴다). */
+    private List<ClipboardHistory.Item> shownItems = java.util.Collections.emptyList();
+    private boolean shownEnabled;
+    private String shownCurrent;
+    /** 고정 항목 카드와 그 항목(같은 순서), 카드들이 들어 있는 목록. 고정 항목이 없으면 비어 있다. */
+    private final List<View> pinnedCards = new java.util.ArrayList<>();
+    private final List<ClipboardHistory.Item> pinnedItems = new java.util.ArrayList<>();
+    private LinearLayout pinnedHost;
+    /** 끄는 중인 고정 항목. 없으면 null. */
+    private Drag drag;
+    /** 끄는 동안 들어온 show()는 미뤄 두었다가 놓을 때 그린다. */
+    private boolean pendingShow;
+    private List<ClipboardHistory.Item> pendingItems;
+    private boolean pendingEnabled;
+    private String pendingCurrent;
+    /** 길게 누르기가 시작될 때 손가락 자리를 알기 위한 마지막 터치 이벤트 (패널 좌표). */
+    private MotionEvent lastTouch;
+    private static final long SHIFT_MS = 150;
 
     public ClipboardPanel(Context context, KeyboardTheme theme, int topBarHeight, Listener listener) {
         super(context);
@@ -202,6 +228,7 @@ public final class ClipboardPanel extends LinearLayout {
     private LinearLayout newList(Context context) {
         LinearLayout l = new LinearLayout(context);
         l.setOrientation(VERTICAL);
+        l.setClipChildren(false);   // 끌거나 자리를 옮기는 카드가 줄 밖으로 나가도 잘리지 않게
         int p = Ui.dp(context, 8);
         l.setPadding(p, 0, p, p);
         return l;
@@ -467,9 +494,28 @@ public final class ClipboardPanel extends LinearLayout {
      * @param current 지금 클립보드에 있는 텍스트 (기록을 끈 경우에도 보여 준다)
      */
     public void show(List<ClipboardHistory.Item> items, boolean enabled, String current) {
+        if (drag != null) {   // 끄는 중에는 카드를 바꾸지 않고, 놓은 뒤에 그린다
+            pendingShow = true;
+            pendingItems = items;
+            pendingEnabled = enabled;
+            pendingCurrent = current;
+            return;
+        }
+        shownItems = items;
+        shownEnabled = enabled;
+        shownCurrent = current;
+        pinnedCards.clear();
+        pinnedItems.clear();
+        pinnedHost = null;
         Map<String, int[]> before = new HashMap<>();
         if (animateNext) {
-            for (View card : cards()) before.put((String) card.getTag(), position(card));
+            for (View card : cards()) {
+                int[] at = position(card);
+                // 아직 움직이는 중인 카드(방금 끌어 놓은 것 등)는 보이는 자리에서 이어 간다.
+                at[0] += Math.round(card.getTranslationX());
+                at[1] += Math.round(card.getTranslationY());
+                before.put((String) card.getTag(), at);
+            }
         }
         animateNext = false;
         boolean split = splitPinned && enabled && !items.isEmpty();
@@ -500,19 +546,31 @@ public final class ClipboardPanel extends LinearLayout {
         if (split) {
             addGrid(list, normal);
             if (normal.isEmpty()) list.addView(note(L.t("고정하지 않은 항목이 없습니다.", "No unpinned items.")));
-            addGrid(pinList, pinned);
+            pinnedCards.addAll(addGrid(pinList, pinned));
+            pinnedHost = pinList;
             if (pinned.isEmpty()) pinList.addView(note(L.t("고정한 항목이 여기에 모입니다.\n항목의 핀 버튼으로 고정할 수 있습니다.", "Pinned items are collected here.\nTap an item's pin button to pin it.")));
         } else {
             // 고정 항목을 위에 모으고, 분리선으로 일반 항목과 구분한다.
-            addGrid(list, pinned);
+            pinnedCards.addAll(addGrid(list, pinned));
+            pinnedHost = list;
             if (!pinned.isEmpty() && !normal.isEmpty()) list.addView(divider());
             addGrid(list, normal);
         }
+        pinnedItems.addAll(pinned);
+        if (pinned.size() >= 2) {
+            for (int i = 0; i < pinnedCards.size(); i++) {
+                View card = pinnedCards.get(i);
+                ClipboardHistory.Item item = pinned.get(i);
+                card.setOnLongClickListener(v -> startDrag(card, item));
+            }
+        }
         if (!before.isEmpty()) animateMoves(before);
         String footer = L.t("클립보드 항목은 최대 " + maxItems + "개(이미지는 " + maxImages
-                + "개)이며, " + expireHours + "시간 후 삭제됩니다. 핀 버튼으로 최대 " + maxPinned + "개까지 고정할 수 있습니다.",
+                + "개)이며, " + expireHours + "시간 후 삭제됩니다. 핀 버튼으로 최대 " + maxPinned
+                + "개까지 고정할 수 있고, 고정 항목을 길게 눌러 끌면 순서를 바꿀 수 있습니다.",
                 "The clipboard keeps up to " + maxItems + " items (" + maxImages
-                + " images), deleted after " + expireHours + (expireHours == 1 ? " hour" : " hours") + ". Pin up to " + maxPinned + " items with the pin button.");
+                + " images), deleted after " + expireHours + (expireHours == 1 ? " hour" : " hours") + ". Pin up to " + maxPinned
+                + " items with the pin button, and long-press and drag a pinned item to reorder it.");
         list.addView(note(footer));
         if (split) pinList.addView(note(footer));
     }
@@ -535,16 +593,24 @@ public final class ClipboardPanel extends LinearLayout {
         }
     }
 
-    /** 항목들을 한 줄에 columns() 칸씩 놓는다. 한 줄의 항목은 높이를 맞춘다. */
-    private void addGrid(LinearLayout target, List<ClipboardHistory.Item> items) {
+    /** 항목들을 한 줄에 columns() 칸씩 놓는다. 한 줄의 항목은 높이를 맞춘다. 만든 카드를 항목 순서대로 돌려준다. */
+    private List<View> addGrid(LinearLayout target, List<ClipboardHistory.Item> items) {
         Context c = getContext();
         int gap = Ui.dp(c, GAP_DP);
         int cols = columns();
+        List<View> cards = new java.util.ArrayList<>(items.size());
         for (int i = 0; i < items.size(); i += cols) {
             LinearLayout row = new LinearLayout(c);
             row.setBaselineAligned(false);
+            row.setClipChildren(false);
             for (int k = i; k < i + cols; k++) {
-                View card = k < items.size() ? itemView(items.get(k).text, items.get(k)) : new View(c);
+                View card;
+                if (k < items.size()) {
+                    card = itemView(items.get(k).text, items.get(k));
+                    cards.add(card);
+                } else {
+                    card = new View(c);
+                }
                 LayoutParams lp = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
                 if (k > i) lp.leftMargin = gap;
                 row.addView(card, lp);
@@ -553,6 +619,7 @@ public final class ClipboardPanel extends LinearLayout {
             lp.topMargin = gap;
             target.addView(row, lp);
         }
+        return cards;
     }
 
     /** 고정 항목과 일반 항목 사이의 분리선. */
@@ -766,11 +833,279 @@ public final class ClipboardPanel extends LinearLayout {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         dismissDialog();
+        cancelDrag(false);
+        if (lastTouch != null) {
+            lastTouch.recycle();
+            lastTouch = null;
+        }
     }
 
     /** 지우기 전에 맨 위 줄을 확인 줄로 바꾼다. */
     private void confirmClear() {
         headerWrap.setVisibility(GONE);
         confirmRow.setVisibility(VISIBLE);
+    }
+
+    // ---------------------------------------------------------------- 고정 항목 끌어 옮기기
+
+    /**
+     * 끄는 중의 상태. 끌기를 시작할 때 고정 카드들의 자리(칸)를 재어 두고, 끄는 카드의 가운데에서 가장 가까운 칸을
+     * 새 자리로 삼는다. 다른 카드는 그 순서에 맞는 칸으로 미끄러져 비켜 준다. 좌표는 모두 pinnedHost 안의 좌표다.
+     */
+    private final class Drag {
+        final View card;
+        final ClipboardHistory.Item item;
+        final LinearLayout host;
+        final List<View> cards;
+        final int from;
+        /** 각 카드 칸의 왼쪽 위와 크기 (끌기 시작할 때의 배치). */
+        final int[] left, top, width, height;
+        final int pointerId;
+        /** 끌기 시작할 때 손가락의 자리 (host 좌표)와 마지막 손가락 자리 (패널 좌표). */
+        final float downX, downY;
+        float lastX, lastY;
+        int to;
+        boolean scrolling;
+
+        Drag(View card, ClipboardHistory.Item item, LinearLayout host, List<View> cards, int from, int pointerId,
+                float panelX, float panelY) {
+            this.card = card;
+            this.item = item;
+            this.host = host;
+            this.cards = cards;
+            this.from = from;
+            this.to = from;
+            this.pointerId = pointerId;
+            int n = cards.size();
+            left = new int[n];
+            top = new int[n];
+            width = new int[n];
+            height = new int[n];
+            for (int i = 0; i < n; i++) {
+                View c = cards.get(i);
+                View row = (View) c.getParent();
+                left[i] = row.getLeft() + c.getLeft();
+                top[i] = row.getTop() + c.getTop();
+                width[i] = c.getWidth();
+                height[i] = c.getHeight();
+            }
+            float[] h = toHost(host, panelX, panelY);
+            downX = h[0];
+            downY = h[1];
+            lastX = panelX;
+            lastY = panelY;
+        }
+
+        /** 끄는 동안 i번째 카드가 들어갈 칸. */
+        int slotOf(int i) {
+            if (i == from) return to;
+            if (from < to && i > from && i <= to) return i - 1;
+            if (to < from && i >= to && i < from) return i + 1;
+            return i;
+        }
+    }
+
+    /** 패널 좌표를 host(고정 항목 목록) 안의 좌표로 바꾼다. 스크롤한 만큼도 반영된다. */
+    private float[] toHost(View host, float x, float y) {
+        int[] a = new int[2], b = new int[2];
+        getLocationInWindow(a);
+        host.getLocationInWindow(b);
+        return new float[]{x + a[0] - b[0], y + a[1] - b[1]};
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && drag != null) cancelDrag(true);   // 놓친 끝 (드물다)
+        if (drag != null) {
+            onDragTouch(ev);
+            return true;
+        }
+        if (lastTouch != null) {
+            lastTouch.recycle();
+            lastTouch = null;
+        }
+        if (pinnedCards.size() >= 2) lastTouch = MotionEvent.obtain(ev);   // 끌 수 있는 고정 항목이 있을 때만 기억한다
+        return super.dispatchTouchEvent(ev);
+    }
+
+    /** 고정 카드를 길게 눌렀다: 카드를 들어 올리고, 이 손짓의 나머지 이벤트는 패널이 직접 받아 끈다. */
+    private boolean startDrag(View card, ClipboardHistory.Item item) {
+        if (drag != null || lastTouch == null || pinnedHost == null || !card.isAttachedToWindow()) return false;
+        int from = pinnedCards.indexOf(card);
+        if (from < 0 || pinnedCards.size() < 2 || card.getWidth() == 0) return false;
+        // 카드 위에 있는 손가락을 찾는다 (여러 손가락이면 그 카드를 누른 손가락).
+        int[] a = new int[2], b = new int[2];
+        getLocationInWindow(a);
+        card.getLocationInWindow(b);
+        int index = 0;
+        for (int i = 0; i < lastTouch.getPointerCount(); i++) {
+            float x = lastTouch.getX(i) + a[0] - b[0], y = lastTouch.getY(i) + a[1] - b[1];
+            if (x >= 0 && y >= 0 && x < card.getWidth() && y < card.getHeight()) {
+                index = i;
+                break;
+            }
+        }
+        int action = lastTouch.getActionMasked();
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) return false;
+        drag = new Drag(card, item, pinnedHost, new java.util.ArrayList<>(pinnedCards), from,
+                lastTouch.getPointerId(index), lastTouch.getX(index), lastTouch.getY(index));
+        // 아래 뷰들(카드의 눌림 표시, 스크롤, 페이지 넘기기)의 손짓을 끝내고, 위쪽이 이 손짓을 가로채지 않게 한다.
+        MotionEvent cancel = MotionEvent.obtain(lastTouch);
+        cancel.setAction(MotionEvent.ACTION_CANCEL);
+        super.dispatchTouchEvent(cancel);
+        cancel.recycle();
+        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+        // 들어 올린 카드가 다른 줄의 카드보다 위에 그려지게 줄과 카드를 함께 띄운다.
+        float z = Ui.dp(getContext(), 8);
+        ((View) card.getParent()).setTranslationZ(z);
+        card.animate().cancel();
+        card.animate().scaleX(1.05f).scaleY(1.05f).translationZ(z).setDuration(SHIFT_MS).start();
+        card.setAlpha(0.95f);
+        return true;   // 시스템이 길게 누르기 진동을 낸다
+    }
+
+    private void onDragTouch(MotionEvent ev) {
+        Drag d = drag;
+        int index = ev.findPointerIndex(d.pointerId);
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_MOVE:
+                if (index < 0) return;
+                d.lastX = ev.getX(index);
+                d.lastY = ev.getY(index);
+                follow();
+                autoScroll();
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
+                if (ev.getPointerId(ev.getActionIndex()) == d.pointerId) drop();
+                break;
+            case MotionEvent.ACTION_UP:
+                if (index >= 0) {
+                    d.lastX = ev.getX(index);
+                    d.lastY = ev.getY(index);
+                    follow();
+                }
+                drop();
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                cancelDrag(true);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** 카드를 손가락 자리로 옮기고, 카드 가운데에 가장 가까운 칸이 바뀌었으면 다른 카드들을 비켜 준다. */
+    private void follow() {
+        Drag d = drag;
+        float[] h = toHost(d.host, d.lastX, d.lastY);
+        float tx = h[0] - d.downX, ty = h[1] - d.downY;
+        d.card.setTranslationX(tx);
+        d.card.setTranslationY(ty);
+        float cx = d.left[d.from] + d.width[d.from] / 2f + tx, cy = d.top[d.from] + d.height[d.from] / 2f + ty;
+        int best = d.to;
+        float bestDist = Float.MAX_VALUE;
+        for (int i = 0; i < d.cards.size(); i++) {
+            float dx = d.left[i] + d.width[i] / 2f - cx, dy = d.top[i] + d.height[i] / 2f - cy;
+            float dist = dx * dx + dy * dy;
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = i;
+            }
+        }
+        if (best == d.to) return;
+        d.to = best;
+        for (int i = 0; i < d.cards.size(); i++) {
+            if (i == d.from) continue;
+            int slot = d.slotOf(i);
+            View c = d.cards.get(i);
+            c.animate().translationX(d.left[slot] - d.left[i]).translationY(d.top[slot] - d.top[i])
+                    .setDuration(SHIFT_MS).setInterpolator(new DecelerateInterpolator()).start();
+        }
+    }
+
+    /** 손가락이 목록 위·아래 가장자리에 있으면 그쪽으로 스크롤한다 (고정 항목이 화면보다 많을 때). */
+    private final Runnable scrollStep = new Runnable() {
+        @Override
+        public void run() {
+            Drag d = drag;
+            if (d == null) return;
+            d.scrolling = false;
+            if (!(d.host.getParent() instanceof ScrollView)) return;
+            ScrollView sv = (ScrollView) d.host.getParent();
+            int[] a = new int[2], b = new int[2];
+            getLocationInWindow(a);
+            sv.getLocationInWindow(b);
+            float y = d.lastY + a[1] - b[1];
+            int zone = Math.min(Ui.dp(getContext(), 48), sv.getHeight() / 4);
+            int max = Ui.dp(getContext(), 14);
+            int dy = 0;
+            if (y < zone) dy = -Math.round(max * Math.min(1f, (zone - y) / zone));
+            else if (y > sv.getHeight() - zone) dy = Math.round(max * Math.min(1f, (y - sv.getHeight() + zone) / zone));
+            if (dy == 0 || !sv.canScrollVertically(dy)) return;
+            sv.scrollBy(0, dy);
+            follow();
+            d.scrolling = true;
+            postOnAnimation(this);
+        }
+    };
+
+    private void autoScroll() {
+        if (drag != null && !drag.scrolling) scrollStep.run();
+    }
+
+    /** 놓았다: 자리가 바뀌었으면 새 순서로 바로 다시 그리고 저장을 맡긴다. */
+    private void drop() {
+        Drag d = drag;
+        if (d == null) return;
+        if (d.to == d.from) {
+            cancelDrag(true);
+            return;
+        }
+        removeCallbacks(scrollStep);
+        drag = null;
+        // 끄는 동안 새 목록이 왔으면 그 목록에 같은 옮기기를 한다 (저장할 때도 같은 결과가 된다).
+        List<ClipboardHistory.Item> base = pendingShow ? pendingItems : shownItems;
+        boolean enabled = pendingShow ? pendingEnabled : shownEnabled;
+        String current = pendingShow ? pendingCurrent : shownCurrent;
+        clearPending();
+        animateNext = true;   // 카드들이 지금 보이는 자리에서 새 자리로 이어서 움직인다
+        show(ClipboardHistory.withPinnedMoved(base, d.item, d.to), enabled, current);
+        listener.onClipMovePinned(d.item, d.to);
+    }
+
+    /** 끌기를 그만두고 카드들을 제자리로 돌린다. 끄는 동안 미뤄 둔 show()가 있으면 그린다. */
+    private void cancelDrag(boolean animate) {
+        Drag d = drag;
+        if (d == null) return;
+        removeCallbacks(scrollStep);
+        drag = null;
+        ((View) d.card.getParent()).setTranslationZ(0f);
+        d.card.setAlpha(1f);
+        for (View c : d.cards) {
+            c.animate().cancel();
+            if (animate && c.isAttachedToWindow()) {
+                c.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).translationZ(0f)
+                        .setDuration(SHIFT_MS).setInterpolator(new DecelerateInterpolator()).start();
+            } else {
+                c.setTranslationX(0f);
+                c.setTranslationY(0f);
+                c.setScaleX(1f);
+                c.setScaleY(1f);
+                c.setTranslationZ(0f);
+            }
+        }
+        if (pendingShow) {
+            List<ClipboardHistory.Item> items = pendingItems;
+            boolean enabled = pendingEnabled;
+            String current = pendingCurrent;
+            clearPending();
+            show(items, enabled, current);
+        }
+    }
+
+    private void clearPending() {
+        pendingShow = false;
+        pendingItems = null;
+        pendingCurrent = null;
     }
 }

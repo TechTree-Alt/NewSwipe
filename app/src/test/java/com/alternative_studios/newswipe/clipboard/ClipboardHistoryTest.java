@@ -150,6 +150,112 @@ public class ClipboardHistoryTest {
         assertEquals("b", h.items(5).get(0).text);
     }
 
+    private static String texts(List<ClipboardHistory.Item> items) {
+        StringBuilder b = new StringBuilder();
+        for (ClipboardHistory.Item i : items) b.append(i.text).append(i.pinned ? "*" : "").append(' ');
+        return b.toString().trim();
+    }
+
+    /** a, b, c, d를 복사하고 d, c, b를 차례로 고정한다 → 고정 순서 b, c, d. */
+    private static ClipboardHistory pinnedThree(File f) {
+        ClipboardHistory h = new ClipboardHistory(f);
+        h.add("a", 1);
+        h.add("b", 2);
+        h.add("c", 3);
+        h.add("d", 4);
+        for (String t : new String[]{"d", "c", "b"}) {
+            for (ClipboardHistory.Item i : h.items(5)) if (i.text.equals(t)) h.setPinned(i, true);
+        }
+        return h;
+    }
+
+    private static ClipboardHistory.Item item(ClipboardHistory h, String text) {
+        for (ClipboardHistory.Item i : h.items(5)) if (i.text.equals(text)) return i;
+        throw new AssertionError(text);
+    }
+
+    @Test
+    public void movePinnedReordersAndPersists() throws IOException {
+        File f = tempFile();
+        ClipboardHistory h = pinnedThree(f);
+        assertEquals("b* c* d* a", texts(h.items(5)));
+        assertTrue(h.movePinned(item(h, "b"), 2));
+        assertEquals("c* d* b* a", texts(h.items(5)));
+        assertTrue(h.movePinned(item(h, "b"), 0));
+        assertEquals("b* c* d* a", texts(h.items(5)));
+        assertTrue(h.movePinned(item(h, "c"), 99));        // 범위 밖은 끝으로
+        assertEquals("b* d* c* a", texts(h.items(5)));
+        assertEquals("b", h.firstPinned(5).text);
+        assertFalse(h.movePinned(item(h, "c"), 2));        // 이미 그 자리
+        assertFalse(h.movePinned(item(h, "a"), 0));        // 고정하지 않은 항목은 옮기지 않는다
+        assertEquals("b* d* c* a", texts(new ClipboardHistory(f).items(5)));   // 다시 읽어도 같다
+    }
+
+    @Test
+    public void movePinnedWorksAfterReload() throws IOException {
+        ClipboardHistory h = pinnedThree(tempFile());
+        ClipboardHistory.Item shown = item(h, "d");
+        h.release();
+        assertTrue(h.movePinned(shown, 0));
+        assertEquals("d* b* c* a", texts(h.items(5)));
+    }
+
+    @Test
+    public void copyingPinnedItemAgainKeepsItsPlace() throws IOException {
+        ClipboardHistory h = pinnedThree(tempFile());
+        h.movePinned(item(h, "d"), 0);                      // d b c
+        h.add("c", 10);
+        h.add("e", 11);
+        assertEquals("d* b* c* e a", texts(h.items(12)));
+        assertEquals(10, item(h, "c").time);                // 시각은 새로 한다
+    }
+
+    @Test
+    public void unpinnedItemGoesBackByTime() throws IOException {
+        ClipboardHistory h = pinnedThree(tempFile());
+        h.add("e", 5);
+        h.setPinned(item(h, "c"), false);
+        assertEquals("b* d* e c a", texts(h.items(6)));
+        h.setPinned(item(h, "a"), true);                    // 새로 고정한 것은 맨 앞
+        assertEquals("a* b* d* e c", texts(h.items(6)));
+    }
+
+    @Test
+    public void oldFileWithMixedOrderIsReadPinnedFirst() throws IOException {
+        File f = tempFile();
+        try (java.io.Writer w = new java.io.OutputStreamWriter(new java.io.FileOutputStream(f),
+                java.nio.charset.StandardCharsets.UTF_8)) {
+            w.write("0\t4\tx\n1\t3\tp\n0\t2\ty\n1\t1\tq\n");
+        }
+        ClipboardHistory h = new ClipboardHistory(f);
+        assertEquals("p* q* x y", texts(h.items(5)));
+        assertTrue(h.movePinned(item(h, "q"), 0));
+        h.add("z", 6);
+        assertEquals("q* p* z x y", texts(new ClipboardHistory(f).items(7)));
+    }
+
+    @Test
+    public void replaceAllKeepsPinnedOrder() throws IOException {
+        ClipboardHistory h = pinnedThree(tempFile());
+        h.movePinned(item(h, "d"), 0);                      // d b c
+        ClipboardHistory other = new ClipboardHistory(tempFile());
+        other.add("old", 9);
+        other.replaceAll(h.snapshot(5), 5);
+        assertEquals("d* b* c* a", texts(other.items(5)));
+    }
+
+    @Test
+    public void withPinnedMovedMatchesMovePinned() throws IOException {
+        ClipboardHistory h = pinnedThree(tempFile());
+        List<ClipboardHistory.Item> shown = h.items(5);
+        List<ClipboardHistory.Item> moved = ClipboardHistory.withPinnedMoved(shown, shown.get(0), 2);
+        assertEquals("c* d* b* a", texts(moved));
+        assertEquals("b* c* d* a", texts(shown));           // 원래 목록은 그대로
+        h.movePinned(shown.get(0), 2);
+        assertEquals(texts(moved), texts(h.items(5)));
+        assertEquals("c* d* b* a", texts(ClipboardHistory.withPinnedMoved(moved, shown.get(3), 0)));   // 고정 안 된 항목은 그대로
+    }
+
     @Test
     public void snapshotAndReplaceAllKeepPinnedAndTabs() throws IOException {
         ClipboardHistory h = new ClipboardHistory(tempFile());

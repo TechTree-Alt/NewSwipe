@@ -18,6 +18,9 @@ import java.util.List;
  * 고정하지 않은 항목은 정한 시간(기본 24시간)이 지나면 지운다. 개수·시간은 {@link #setLimits}로 바꾼다.
  * 이미지는 원본 파일과 작은 미리보기 파일을 {@link #IMAGE_DIR}에 두고, 항목이 사라지면 파일도 함께 지운다.
  * 안드로이드 의존성이 없어 단위 테스트할 수 있다 (파일 복사와 미리보기 만들기는 {@link ClipImages}).
+ * <p>
+ * 목록은 늘 고정 항목(사용자가 정한 순서, {@link #movePinned}) 다음에 고정하지 않은 항목(최신순)이 오게 둔다.
+ * 파일도 이 순서로 저장하므로 고정 항목의 순서가 그대로 남는다.
  */
 public final class ClipboardHistory {
     /** 보관할 항목 수의 기본값. 설정에서 ITEMS_LIMIT까지 늘릴 수 있다. */
@@ -80,7 +83,7 @@ public final class ClipboardHistory {
 
     private final File file;
     private final File imageDir;
-    private final List<Item> items = new ArrayList<>();   // 최신 항목이 앞
+    private final List<Item> items = new ArrayList<>();   // 고정 항목(정한 순서) 다음에 나머지(최신 항목이 앞)
     private boolean loaded;
     private long knownStamp;
     private int maxItems = MAX_ITEMS, maxImages = MAX_IMAGES, maxPinned = MAX_PINNED;
@@ -155,15 +158,7 @@ public final class ClipboardHistory {
         load();
         if (text == null || text.trim().isEmpty()) return;
         if (text.length() > MAX_LENGTH) text = text.substring(0, MAX_LENGTH);
-        boolean pinned = false;
-        for (int i = items.size() - 1; i >= 0; i--) {
-            Item it = items.get(i);
-            if (!it.isImage() && it.text.equals(text)) {
-                pinned = it.pinned;
-                items.remove(i);
-            }
-        }
-        items.add(0, new Item(text, now, pinned));
+        putFront(new Item(text, now, false));
         trim(now);
         save();
     }
@@ -176,30 +171,45 @@ public final class ClipboardHistory {
         load();
         mime = cleanMime(mime);
         if (!isImageId(id) || mime == null) return;
-        boolean pinned = false;
-        for (int i = items.size() - 1; i >= 0; i--) {
-            Item it = items.get(i);
-            if (it.isImage() && it.text.equals(id)) {
-                pinned = it.pinned;
-                items.remove(i);
-            }
-        }
-        items.add(0, new Item(id, mime, now, pinned));
+        putFront(new Item(id, mime, now, false));
         trim(now);
         save();
     }
 
-    /** 현재 항목 (고정 항목 먼저, 그다음 최신순). */
+    /**
+     * 새로 복사한 항목을 넣는다. 같은 항목이 고정돼 있으면 고정 순서의 제자리에서 시각만 새로 하고,
+     * 아니면 고정하지 않은 항목의 맨 앞(가장 최근)에 둔다.
+     */
+    private void putFront(Item fresh) {
+        int at = -1;
+        boolean pinned = false;
+        for (int i = items.size() - 1; i >= 0; i--) {
+            Item it = items.get(i);
+            if (it.isImage() == fresh.isImage() && it.text.equals(fresh.text)) {
+                if (it.pinned && !pinned) {
+                    pinned = true;
+                    at = i;
+                }
+                items.remove(i);
+                if (at > i) at--;
+            }
+        }
+        if (pinned) {
+            fresh.pinned = true;
+            items.add(at, fresh);
+        } else {
+            items.add(pinnedCount(), fresh);
+        }
+    }
+
+    /** 현재 항목 (고정 항목을 정한 순서대로 먼저, 그다음 최신순). */
     public synchronized List<Item> items(long now) {
         load();
         if (trim(now)) save();
-        List<Item> out = new ArrayList<>(items.size());
-        for (Item i : items) if (i.pinned) out.add(i);
-        for (Item i : items) if (!i.pinned) out.add(i);
-        return Collections.unmodifiableList(out);
+        return Collections.unmodifiableList(new ArrayList<>(items));
     }
 
-    /** 클립보드 창 맨 위에 보이는 고정 항목(고정한 것 중 가장 최근에 복사한 것). 없으면 null. */
+    /** 클립보드 창 맨 위에 보이는 고정 항목(고정 순서의 첫째). 없으면 null. */
     public synchronized Item firstPinned(long now) {
         load();
         if (trim(now)) save();
@@ -233,6 +243,7 @@ public final class ClipboardHistory {
     /**
      * 고정하거나 고정을 푼다. 화면이 들고 있던 항목은 그사이 파일을 다시 읽었으면 다른 객체일 수 있어
      * 텍스트(이미지는 이름)로 찾는다 (같은 텍스트는 add에서 하나로 합치므로 텍스트가 곧 항목이다).
+     * 새로 고정한 항목은 고정 항목의 맨 앞에, 고정을 푼 항목은 고정하지 않은 항목 사이의 시각 순서 자리에 놓는다.
      * 이미 고정 한도만큼 고정했으면 고정하지 않고 false를 돌려준다.
      */
     public synchronized boolean setPinned(Item item, boolean pinned) {
@@ -240,9 +251,53 @@ public final class ClipboardHistory {
         Item it = find(item);
         if (it == null || it.pinned == pinned) return true;
         if (pinned && pinnedCount() >= maxPinned) return false;
+        items.remove(it);
         it.pinned = pinned;
+        if (pinned) {
+            items.add(0, it);
+        } else {
+            int at = pinnedCount();
+            while (at < items.size() && items.get(at).time >= it.time) at++;
+            items.add(at, it);
+        }
         save();
         return true;
+    }
+
+    /**
+     * 고정 항목을 고정 항목 사이의 to번째 자리(0이 맨 앞)로 옮긴다 (길게 눌러 끌어 순서 바꾸기).
+     * 범위를 벗어난 자리는 가장 가까운 자리로 한다. 옮겼으면 true, 항목이 없거나 고정돼 있지 않거나 이미 그 자리면 false.
+     */
+    public synchronized boolean movePinned(Item item, int to) {
+        load();
+        Item it = find(item);
+        if (it == null || !it.pinned) return false;
+        int from = items.indexOf(it);
+        to = clamp(to, 0, pinnedCount() - 1);
+        if (from == to) return false;
+        items.remove(from);
+        items.add(to, it);
+        save();
+        return true;
+    }
+
+    /**
+     * 화면에 보이는 목록(고정 항목 먼저)에서 고정 항목 item을 고정 항목 사이의 to번째로 옮긴 새 목록.
+     * {@link #movePinned}와 같은 결과를 저장을 기다리지 않고 바로 보여 줄 때 쓴다. 항목이 없으면 그대로 돌려준다.
+     */
+    public static List<Item> withPinnedMoved(List<Item> shown, Item item, int to) {
+        List<Item> out = new ArrayList<>(shown);
+        int from = -1, pinned = 0;
+        for (int i = 0; i < out.size(); i++) {
+            Item it = out.get(i);
+            if (!it.pinned) continue;
+            pinned++;
+            if (it.isImage() == item.isImage() && it.text.equals(item.text)) from = i;
+        }
+        if (from < 0) return out;
+        // 고정 항목은 앞에 모여 있으므로 고정 항목 사이의 자리가 곧 목록의 자리다.
+        out.add(clamp(to, 0, pinned - 1), out.remove(from));
+        return out;
     }
 
     public synchronized void remove(Item item) {
@@ -286,8 +341,15 @@ public final class ClipboardHistory {
                 // 깨진 항목은 건너뛴다.
             }
         }
-        // 남겨 둔 이미지와 가져온 텍스트를 최신순으로 합친다 (sort는 안정 정렬이라 같은 시각은 순서를 지킨다).
-        items.sort((a, b) -> Long.compare(b.time, a.time));
+        // 고정 항목은 백업 순서(정한 순서) 그대로 앞에 두고, 나머지는 남겨 둔 이미지와 함께 최신순으로 합친다
+        // (sort는 안정 정렬이라 같은 시각은 순서를 지킨다). 고정한 이미지는 가져온 고정 텍스트 뒤에 둔다.
+        List<Item> pinnedImages = new ArrayList<>();
+        for (Item i : items) if (i.pinned && i.isImage()) pinnedImages.add(i);
+        items.removeAll(pinnedImages);
+        items.addAll(pinnedImages);
+        partition();
+        int p = pinnedCount();
+        items.subList(p, items.size()).sort((a, b) -> Long.compare(b.time, a.time));
         trim(now);
         save();
         return items.size();
@@ -298,6 +360,15 @@ public final class ClipboardHistory {
             if (i.isImage() == item.isImage() && i.text.equals(item.text)) return i;
         }
         return null;
+    }
+
+    /** 고정 항목을 (서로의 순서를 지키며) 앞으로 모은다. 이 순서를 지키기 전에 저장한 기록 파일도 이렇게 읽는다. */
+    private void partition() {
+        List<Item> rest = new ArrayList<>();
+        for (int i = items.size() - 1; i >= 0; i--) {
+            if (!items.get(i).pinned) rest.add(0, items.remove(i));
+        }
+        items.addAll(rest);
     }
 
     private int pinnedCount() {
@@ -419,6 +490,7 @@ public final class ClipboardHistory {
         } catch (IOException ignored) {
             // 읽을 수 없으면 빈 기록으로 시작한다.
         }
+        partition();
     }
 
     private void save() {
