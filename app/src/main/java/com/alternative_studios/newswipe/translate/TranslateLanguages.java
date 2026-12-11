@@ -9,13 +9,13 @@ import java.util.Locale;
  * 그 엔진의 구현이 바꿔 보낸다).
  *
  * <p>대상 언어 코드는 영어·포르투갈어·중국어처럼 지역이나 글자 체계가 붙을 수 있다 (EN-US, PT-BR, ZH-HANS).
- * 원문 언어로 보낼 때와 DeepL이 감지한 원문 언어를 견줄 때는 앞부분만 쓴다 ({@link #base}).
+ * 원문 언어로 보낼 때와 번역 줄의 짧은 이름에는 앞부분만 쓴다 ({@link #base}).
  */
 public final class TranslateLanguages {
     private TranslateLanguages() {
     }
 
-    /** 기본 '내 언어'와 '번역할 언어'. */
+    /** 기본 즐겨찾는 언어 (번역할 언어 → 내 언어 차례, {@link TranslateTargets}). 예전 판의 '내 언어'·'번역할 언어' 기본값이기도 하다. */
     public static final String DEFAULT_MINE = "KO", DEFAULT_THEIRS = "EN-US";
 
     /** {코드, 한국어 이름, 영어 이름}. 목록에 보이는 차례다 (자주 쓰는 언어를 앞에). */
@@ -80,7 +80,7 @@ public final class TranslateLanguages {
         return isKnown(code) ? code : fallback;
     }
 
-    /** 지역·글자 체계를 뗀 대문자 언어 코드 (EN-US → EN, ZH-HANS → ZH, zh-Hans → ZH). 엔진이 감지한 언어와 견줄 때 쓴다. */
+    /** 지역·글자 체계를 뗀 대문자 언어 코드 (EN-US → EN, ZH-HANS → ZH, zh-Hans → ZH). */
     public static String base(String code) {
         if (code == null) return "";
         int dash = code.indexOf('-');

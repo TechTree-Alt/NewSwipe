@@ -848,6 +848,35 @@ public final class CustomTheme {
                 // 도구 막대는 짙은 주황 테두리의 주황 칩에 크림색 아이콘
                 .withColor(SLOT_NUMBER, 0xFFD3C2A1).withColor(SLOT_TOOLBAR, 0xFFD2603A)
                 .withColor(SLOT_TOOLBAR_TEXT, 0xFFF7F0E1).withColor(SLOT_TOOLBAR_BORDER, 0xFF9C4127)));
+        // 레트로와 같은 키 모양(굵은 글자, 1.5dp 테두리, 작은 곡률)에 이름난 기계식 키보드 키캡 색을 입힌 두 가지.
+        // 차콜: 짙은 회색 글자 키·한 단계 더 짙은 기능키에 흰 각인, 빨간 엔터 (Dolch 계열 키캡). 바탕이 어두워 다크 모드도 같다.
+        s.add(new Starter("차콜", "Charcoal", new CustomTheme(0xFF1F2023, 0xFF4B4E54, 0xFF35373B, 0xFFEEEAE2, 0xFFC8282E,
+                0xFF17181A, true, 2, 4, 0, true).withBorderQ(6)
+                // 엔터·도구 막대는 짙은 빨강 테두리의 빨간 칩에 흰 글자·아이콘
+                .withColor(SLOT_ACCENT_TEXT, 0xFFF6F2EA).withColor(SLOT_ACCENT_BORDER, 0xFF8A1A1F)
+                .withColor(SLOT_TOOLBAR, 0xFFC8282E).withColor(SLOT_TOOLBAR_TEXT, 0xFFF6F2EA)
+                .withColor(SLOT_TOOLBAR_BORDER, 0xFF8A1A1F)));
+        // 로즈: 미색 글자 키·분홍 기능키에 검정 각인, 검정 엔터에 분홍 각인 (Olivia 계열 키캡). 다크 모드는 검정 키에 분홍 각인,
+        // 분홍 엔터로 그 키캡의 다크 판을 따른다.
+        s.add(new Starter("로즈", "Rose", new CustomTheme(0xFFECE5DF, 0xFFF6F1EC, 0xFFE8B4AE, 0xFF2A2A2C, 0xFF2A2A2C,
+                0xFFAE8E88, true, 2, 4, 0, true).withBorderQ(6)
+                .withColor(SLOT_ACCENT_TEXT, 0xFFE8B4AE).withColor(SLOT_ACCENT_BORDER, 0xFF111112)
+                // 도구 막대는 검정 칩에 분홍 아이콘
+                .withColor(SLOT_TOOLBAR, 0xFF2A2A2C).withColor(SLOT_TOOLBAR_TEXT, 0xFFE8B4AE)
+                .withColor(SLOT_TOOLBAR_BORDER, 0xFF111112)
+                .withDarkColor(SLOT_BACKGROUND, 0xFF141415).withDarkColor(SLOT_KEY, 0xFF2A2A2C)
+                .withDarkColor(SLOT_FUNCTION, 0xFF1E1E20).withDarkColor(SLOT_TEXT, 0xFFE8B4AE)
+                .withDarkColor(SLOT_ACCENT, 0xFFE8B4AE).withDarkColor(SLOT_BORDER, 0xFF0A0A0B)
+                .withDarkColor(SLOT_ACCENT_TEXT, 0xFF2A2A2C).withDarkColor(SLOT_ACCENT_BORDER, 0xFFA87E78)
+                .withDarkColor(SLOT_TOOLBAR, 0xFFE8B4AE).withDarkColor(SLOT_TOOLBAR_TEXT, 0xFF2A2A2C)
+                .withDarkColor(SLOT_TOOLBAR_BORDER, 0xFFA87E78)));
+        // 민트 크림: 크림색 글자 키·따뜻한 회색 기능키에 짙은 회색 각인, 민트 엔터와 연어색 도구 막대 (9009 계열 키캡).
+        s.add(new Starter("민트 크림", "Mint cream", new CustomTheme(0xFFD9D4C6, 0xFFEFEADC, 0xFFB5B2A7, 0xFF3A3936,
+                0xFF8FCAB8, 0xFF8E8A7D, true, 2, 4, 0, true).withBorderQ(6)
+                .withColor(SLOT_ACCENT_TEXT, 0xFF24453B).withColor(SLOT_ACCENT_BORDER, 0xFF5D9584)
+                // 도구 막대는 짙은 연어색 테두리의 연어색 칩에 짙은 갈색 아이콘
+                .withColor(SLOT_TOOLBAR, 0xFFE59C90).withColor(SLOT_TOOLBAR_TEXT, 0xFF3E2824)
+                .withColor(SLOT_TOOLBAR_BORDER, 0xFFB46A5E)));
         s.add(new Starter("네온", "Neon", new CustomTheme(0xFF0A0A0F, 0xFF0A0A0F, 0xFF0A0A0F, 0xFF39FF88, 0xFFFF2E9A,
                 0xFF39FF88, false, 1, 6, 0, true)
                 // 숫자는 청록 네온, 도구 막대·엔터는 분홍 네온 (글자와 테두리를 같은 빛으로)

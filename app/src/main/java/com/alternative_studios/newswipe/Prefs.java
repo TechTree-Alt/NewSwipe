@@ -228,10 +228,15 @@ public final class Prefs {
     public static final String TOOL_IMAGE_SEARCH = "tool_image_search";
     /** 번역 (온라인 기능): 번역 엔진 (TranslateEngines: Microsoft Translator 기본, DeepL). 키는 엔진마다 TranslateKey에 둔다. */
     public static final String TRANSLATE_ENGINE = "translate_engine";
-    /** 번역 (온라인 기능): 내 언어·번역할 언어 (TranslateLanguages의 코드). */
-    public static final String TRANSLATE_MINE = "translate_mine", TRANSLATE_THEIRS = "translate_theirs";
-    /** 번역 줄의 방향 (TranslateDirection.AUTO·FORWARD·REVERSE). 번역 줄에서 마지막으로 고른 것을 기억한다. */
-    public static final String TRANSLATE_MODE = "translate_mode";
+    /** 번역 (온라인 기능): 즐겨찾는 번역 언어 (TranslateLanguages의 코드를 쉼표로 이은 것, TranslateTargets). */
+    public static final String TRANSLATE_TARGETS = "translate_targets";
+    /** 번역 줄에서 지금 옮기는 언어. 번역 줄의 언어 버튼으로 마지막에 고른 것을 기억한다. */
+    public static final String TRANSLATE_TARGET = "translate_target";
+    /**
+     * 예전 판의 번역 설정: 내 언어·번역할 언어와 번역 줄의 방향 (0 자동, 1 내 언어에서, 2 번역할 언어에서).
+     * 새 설정(TRANSLATE_TARGETS·TRANSLATE_TARGET)이 없을 때 옮겨 담는 데만 읽는다.
+     */
+    static final String TRANSLATE_MINE = "translate_mine", TRANSLATE_THEIRS = "translate_theirs", TRANSLATE_MODE = "translate_mode";
     /** 번역 (온라인 기능): 글자를 선택하면 도구 막대에 '선택한 내용 번역' 칩을 띄운다 ('선택하면 편집 버튼 보이기'가 켜져 있으면 편집 칩 옆에 '번역' 칩). */
     public static final String TRANSLATE_SELECTION_CHIP = "translate_selection_chip";
     /** 떠 있는 키보드의 자리: 손잡이로 옮길 때마다 저장한다. 프로필(세로·가로·폴더블 내부 화면)마다 따로 둔다. */
@@ -945,7 +950,8 @@ public final class Prefs {
                 CLIPBOARD_MAX_ITEMS, CLIPBOARD_MAX_IMAGES, CLIPBOARD_EXPIRE_HOURS, CLIPBOARD_MAX_PINNED,
                 SELECTION_CHIPS, EMOJI_SIZE, EMOJI_SUGGEST));
         // 번역 (온라인 기능): 메인 화면의 따로 된 메뉴. API 키는 설정 파일 밖(TranslateKey)이라 되돌리지 않는다.
-        MENU_KEYS.put("translate", keys(TRANSLATE_ENGINE, TRANSLATE_MINE, TRANSLATE_THEIRS, TRANSLATE_MODE, TRANSLATE_SELECTION_CHIP));
+        MENU_KEYS.put("translate", keys(TRANSLATE_ENGINE, TRANSLATE_TARGETS, TRANSLATE_TARGET,
+                TRANSLATE_MINE, TRANSLATE_THEIRS, TRANSLATE_MODE, TRANSLATE_SELECTION_CHIP));
         MENU_KEYS.put("words", keys(SHORTCUTS_ENABLED, SUGGEST_WORDS, SUGGEST_FULL_BAR, SUGGEST_SPACE, PREDICT_NEXT, AUTO_CORRECT, LEARN_WORDS,
                 CONFIRM_LEARNED_DELETE, AUTOFILL_INLINE));
         // 실험실: 폴더블 내부 화면 별도 키보드(large_)와 판정 기준은 키보드 사용자화의 '폴더블 설정'으로 옮겼다.
@@ -2409,23 +2415,24 @@ public final class Prefs {
         return !sp.contains(TOOL_TRANSLATE);
     }
 
-    /** 번역의 내 언어·번역할 언어 (모르는 값이면 기본값). */
-    public String translateMine() {
-        return com.alternative_studios.newswipe.translate.TranslateLanguages.orDefault(sp.getString(TRANSLATE_MINE, null),
-                com.alternative_studios.newswipe.translate.TranslateLanguages.DEFAULT_MINE);
+    /** 즐겨찾는 번역 언어 (늘 하나 이상). 고른 적이 없으면 예전 판의 번역할 언어·내 언어. */
+    public java.util.List<String> translateTargets() {
+        return com.alternative_studios.newswipe.translate.TranslateTargets.parse(sp.getString(TRANSLATE_TARGETS, null),
+                sp.getString(TRANSLATE_MINE, null), sp.getString(TRANSLATE_THEIRS, null));
     }
 
-    public String translateTheirs() {
-        return com.alternative_studios.newswipe.translate.TranslateLanguages.orDefault(sp.getString(TRANSLATE_THEIRS, null),
-                com.alternative_studios.newswipe.translate.TranslateLanguages.DEFAULT_THEIRS);
+    public void setTranslateTargets(java.util.List<String> favorites) {
+        sp.edit().putString(TRANSLATE_TARGETS, com.alternative_studios.newswipe.translate.TranslateTargets.join(favorites)).apply();
     }
 
-    public int translateMode() {
-        int m = sp.getInt(TRANSLATE_MODE, com.alternative_studios.newswipe.translate.TranslateDirection.AUTO);
-        return m >= 0 && m <= 2 ? m : com.alternative_studios.newswipe.translate.TranslateDirection.AUTO;
+    /** 번역 줄에서 지금 옮기는 언어 (즐겨찾는 언어 가운데 하나). 예전 판에서 방향을 '번역할 언어에서'로 두었으면 내 언어. */
+    public String translateTarget() {
+        String stored = sp.getString(TRANSLATE_TARGET, null);
+        if (stored == null && sp.getInt(TRANSLATE_MODE, 0) == 2) stored = sp.getString(TRANSLATE_MINE, null);
+        return com.alternative_studios.newswipe.translate.TranslateTargets.current(stored, translateTargets());
     }
 
-    public void setTranslateMode(int mode) { sp.edit().putInt(TRANSLATE_MODE, mode).apply(); }
+    public void setTranslateTarget(String code) { sp.edit().putString(TRANSLATE_TARGET, code).apply(); }
 
     public void setToolShown(String id, boolean shown) { sp.edit().putBoolean(toolShownKey(id), shown).apply(); }
 
