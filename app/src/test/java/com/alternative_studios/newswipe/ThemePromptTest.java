@@ -61,46 +61,49 @@ public class ThemePromptTest {
             SharedTheme s = SharedTheme.fromCode(example);
             assertEquals("AI", s.author);
             CustomTheme t = s.theme;
-            assertEquals(0xFFFFF3B0, t.background);
-            assertEquals(0xFFFFC928, t.accent);
-            assertEquals(0xFF3D2E00, t.accentText);
-            assertEquals(0xFF0E8A75, t.toolbarText);
-            assertEquals(KeyShape.PILL, t.shape);
-            assertEquals(4, t.borderQ);
+            assertEquals(0xFFD5E0BC, t.background);
+            assertEquals(0xFF55782A, t.accent);
+            assertEquals(0xFFFFFFFF, t.accentText);
+            assertEquals(0xFF4A6B22, t.toolbarText);
+            assertEquals(KeyShape.SQUIRCLE, t.shape);
+            assertEquals(12, t.radiusDp);
             assertEquals(20, t.shadow);
             assertTrue(t.filled);
-            assertTrue(t.bold);
             CustomTheme dark = t.forMode(true);
-            assertEquals(0xFF0E2624, dark.background);
-            assertEquals(0xFFFFD23F, dark.accent);
-            assertEquals(0xFFFFE36E, dark.numberText);
+            assertEquals(0xFF12170D, dark.background);
+            assertEquals(0xFFA3C46A, dark.accent);
             // 예시는 프롬프트의 기준을 지키는 테마여야 한다 (AI가 그대로 따라 한다)
             for (CustomTheme m : new CustomTheme[]{t, dark}) {
                 assertTrue(CustomTheme.contrast(m.text, m.key) >= 4.5);
                 assertTrue(CustomTheme.contrast(m.fnText, m.function) >= 4.5);
                 assertTrue(CustomTheme.contrast(m.accentText, m.accent) >= 4.5);
-                assertTrue(CustomTheme.contrast(m.numberText, m.number) >= 3);
                 assertTrue(CustomTheme.contrast(m.toolbarText, m.toolbar) >= 3);
-                // 기능키는 글자 키와 한눈에 구분된다 (색상이 다르다)
-                assertTrue(Math.abs(CustomTheme.toHsv(m.key)[0] - CustomTheme.toHsv(m.function)[0]) > 60);
+                // 바탕·기능키·엔터는 한 색상(주색)이고 밝기만 다르다 (산만하지 않게)
+                float h = CustomTheme.toHsv(m.background)[0];
+                for (int c : new int[]{m.function, m.accent, m.text}) {
+                    float d = Math.abs(CustomTheme.toHsv(c)[0] - h);
+                    assertTrue(Integer.toHexString(c), Math.min(d, 360 - d) < 25);
+                }
+                // 기능키는 글자 키와 밝기로 구분된다
+                assertTrue(CustomTheme.contrast(m.key, m.function) >= 1.2);
             }
-            // 선택 칸을 고루 쓴다 (기본값에만 기대는 밋밋한 테마를 따라 하지 않게)
-            int optional = 0;
-            for (String k : new String[]{"fn_text", "num", "num_text", "toolbar", "toolbar_text", "fn_border", "accent_border"}) {
-                if (example.contains("\ntheme_c_" + k + "=") && example.contains("\ntheme_c_dark_" + k + "=")) optional++;
-            }
-            assertEquals(7, optional);
+            // 바탕·기능키에 주색이 느껴진다 (밋밋하지 않게)
+            assertTrue(CustomTheme.toHsv(t.background)[1] > 0.1f);
+            assertTrue(CustomTheme.toHsv(t.function)[1] > 0.2f);
         }
-        assertEquals("레몬 소다", SharedTheme.fromCode(ThemePrompt.EXAMPLE_KO).name);
-        assertEquals("Lemon soda", SharedTheme.fromCode(ThemePrompt.EXAMPLE_EN).name);
+        assertEquals("말차 라테", SharedTheme.fromCode(ThemePrompt.EXAMPLE_KO).name);
+        assertEquals("Matcha latte", SharedTheme.fromCode(ThemePrompt.EXAMPLE_EN).name);
     }
 
-    /** 프롬프트는 형식만이 아니라 디자인 순서와 점검표를 알린다 (밋밋한 테마가 나오지 않게). */
+    /** 프롬프트는 형식만이 아니라 색 짜는 법과 점검을 알린다 (밋밋하지도 산만하지도 않게). */
     @Test
     public void promptGuidesDesign() {
         String ko = ThemePrompt.build("바다", true), en = ThemePrompt.build("ocean", false);
-        for (String w : new String[]{"디자인 순서", "상징색", "60·30·10", "밤 버전", "점검", "디자인 메모"}) assertTrue(w, ko.contains(w));
-        for (String w : new String[]{"Design process", "signature", "60·30·10", "night version", "Check and fix", "Design notes"}) {
+        for (String w : new String[]{"밋밋함", "산만함", "색상은 둘까지", "넓은 면에 주색", "포인트는 아껴", "출력 전 점검", "디자인 메모"}) {
+            assertTrue(w, ko.contains(w));
+        }
+        for (String w : new String[]{"Bland", "Chaotic", "Two hues at most", "main color on the large areas", "accent sparingly",
+                "Check before answering", "Design notes"}) {
             assertTrue(w, en.contains(w));
         }
     }
