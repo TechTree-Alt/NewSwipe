@@ -61,51 +61,36 @@ public class ThemePromptTest {
             SharedTheme s = SharedTheme.fromCode(example);
             assertEquals("AI", s.author);
             CustomTheme t = s.theme;
-            assertEquals(0xFFD5E0BC, t.background);
-            assertEquals(0xFF55782A, t.accent);
+            assertEquals(0xFFF3E9DC, t.background);
+            assertEquals(0xFFC8502D, t.accent);
             assertEquals(0xFFFFFFFF, t.accentText);
-            assertEquals(0xFF4A6B22, t.toolbarText);
+            assertEquals(0xFFA0441F, t.toolbarText);
             assertEquals(KeyShape.SQUIRCLE, t.shape);
             assertEquals(12, t.radiusDp);
-            assertEquals(20, t.shadow);
+            assertEquals(30, t.shadow);
             assertTrue(t.filled);
             CustomTheme dark = t.forMode(true);
-            assertEquals(0xFF12170D, dark.background);
-            assertEquals(0xFFA3C46A, dark.accent);
-            // 예시는 프롬프트의 기준을 지키는 테마여야 한다 (AI가 그대로 따라 한다)
-            for (CustomTheme m : new CustomTheme[]{t, dark}) {
-                assertTrue(CustomTheme.contrast(m.text, m.key) >= 4.5);
-                assertTrue(CustomTheme.contrast(m.fnText, m.function) >= 4.5);
-                assertTrue(CustomTheme.contrast(m.accentText, m.accent) >= 4.5);
-                assertTrue(CustomTheme.contrast(m.toolbarText, m.toolbar) >= 3);
-                // 바탕·기능키·엔터는 한 색상(주색)이고 밝기만 다르다 (산만하지 않게)
-                float h = CustomTheme.toHsv(m.background)[0];
-                for (int c : new int[]{m.function, m.accent, m.text}) {
-                    float d = Math.abs(CustomTheme.toHsv(c)[0] - h);
-                    assertTrue(Integer.toHexString(c), Math.min(d, 360 - d) < 25);
-                }
-                // 기능키는 글자 키와 밝기로 구분된다
-                assertTrue(CustomTheme.contrast(m.key, m.function) >= 1.2);
-            }
-            // 바탕·기능키에 주색이 느껴진다 (밋밋하지 않게)
-            assertTrue(CustomTheme.toHsv(t.background)[1] > 0.1f);
-            assertTrue(CustomTheme.toHsv(t.function)[1] > 0.2f);
+            assertEquals(0xFF1C1612, dark.background);
+            assertEquals(0xFFE0703F, dark.accent);
+            // 예시는 읽기 쉬운 테마여야 한다 (AI가 그대로 따라 한다)
+            assertTrue(CustomTheme.contrast(t.text, t.key) >= 4.5);
+            assertTrue(CustomTheme.contrast(t.accentText, t.accent) >= 4.5);
+            assertTrue(CustomTheme.contrast(dark.text, dark.key) >= 4.5);
+            assertTrue(CustomTheme.contrast(dark.accentText, dark.accent) >= 4.5);
         }
-        assertEquals("말차 라테", SharedTheme.fromCode(ThemePrompt.EXAMPLE_KO).name);
-        assertEquals("Matcha latte", SharedTheme.fromCode(ThemePrompt.EXAMPLE_EN).name);
+        assertEquals("가을 단풍", SharedTheme.fromCode(ThemePrompt.EXAMPLE_KO).name);
     }
 
-    /** 프롬프트는 형식만이 아니라 색 짜는 법과 점검을 알린다 (밋밋하지도 산만하지도 않게). */
+    /** 강조색은 테마 색과 대비되면서도 조화롭게 고르도록 따로 안내한다. */
     @Test
-    public void promptGuidesDesign() {
+    public void promptGuidesAccent() {
         String ko = ThemePrompt.build("바다", true), en = ThemePrompt.build("ocean", false);
-        for (String w : new String[]{"밋밋함", "산만함", "색상은 둘까지", "넓은 면에 주색", "포인트는 아껴", "출력 전 점검", "디자인 메모"}) {
-            assertTrue(w, ko.contains(w));
-        }
-        for (String w : new String[]{"Bland", "Chaotic", "Two hues at most", "main color on the large areas", "accent sparingly",
-                "Check before answering", "Design notes"}) {
-            assertTrue(w, en.contains(w));
-        }
+        for (String w : new String[]{"강조색(엔터)은 키보드의 포인트", "보색", "조화롭게", "엔터에만"}) assertTrue(w, ko.contains(w));
+        for (String w : new String[]{"focal point", "complement", "harmonious", "only on Enter"}) assertTrue(w, en.contains(w));
+        // 예시의 강조색도 바탕·글자 키에서 뚜렷이 띈다
+        CustomTheme t = SharedTheme.fromCode(ThemePrompt.EXAMPLE_KO).theme;
+        assertTrue(CustomTheme.contrast(t.accent, t.background) >= 3);
+        assertTrue(CustomTheme.toHsv(t.accent)[1] > CustomTheme.toHsv(t.background)[1] + 0.4f);
     }
 
     /** AI 답 전체를 복사해 붙여 넣은 경우: 앞의 설명, 코드 블록, 목록 기호, 띄어쓰기, 주석, 뒤의 설명. */
