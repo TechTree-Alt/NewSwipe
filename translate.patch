@@ -1,6 +1,6 @@
 diff --git a/app/src/internet/java/com/alternative_studios/newswipe/online/GoogleTranslator.java b/app/src/internet/java/com/alternative_studios/newswipe/online/GoogleTranslator.java
 new file mode 100644
-index 0000000..b995cad
+index 00000000..b995cad2
 --- /dev/null
 +++ b/app/src/internet/java/com/alternative_studios/newswipe/online/GoogleTranslator.java
 @@ -0,0 +1,121 @@
@@ -126,7 +126,7 @@ index 0000000..b995cad
 +    }
 +}
 diff --git a/app/src/internet/java/com/alternative_studios/newswipe/online/NetOnline.java b/app/src/internet/java/com/alternative_studios/newswipe/online/NetOnline.java
-index d659267..bc02712 100644
+index d6592672..bc027120 100644
 --- a/app/src/internet/java/com/alternative_studios/newswipe/online/NetOnline.java
 +++ b/app/src/internet/java/com/alternative_studios/newswipe/online/NetOnline.java
 @@ -45,6 +45,7 @@ public abstract class NetOnline implements Online {
@@ -138,10 +138,10 @@ index d659267..bc02712 100644
              String key = DeepLRequests.clean(apiKey);
              return DeepLRequests.isValidKey(key) ? new DeepL(key) : null;
 diff --git a/app/src/main/java/com/alternative_studios/newswipe/NewSwipeIME.java b/app/src/main/java/com/alternative_studios/newswipe/NewSwipeIME.java
-index 57719d5..541fab7 100644
+index 25bc30f0..3f79c44a 100644
 --- a/app/src/main/java/com/alternative_studios/newswipe/NewSwipeIME.java
 +++ b/app/src/main/java/com/alternative_studios/newswipe/NewSwipeIME.java
-@@ -4083,6 +4083,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
+@@ -4079,6 +4079,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
          }
          if (barInput()) {   // 검색창·번역 원문 칸: 그 안의 글자만 지운다 (비었으면 입력란은 건드리지 않는다)
              if (search.length() > 0) search.setLength(search.offsetByCodePoints(search.length(), -1));
@@ -149,7 +149,7 @@ index 57719d5..541fab7 100644
              updateBar();
              return;
          }
-@@ -6950,6 +6951,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
+@@ -6946,6 +6947,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
       */
      private void setTranslateFocus(boolean on) {
          if (panel != PANEL_TRANSLATE || translateFocus == on) return;
@@ -157,7 +157,57 @@ index 57719d5..541fab7 100644
          if (!composer.isEmpty() || hadComposing) commitComposing();   // 지금 자리에 확정
          composer.reset();
          hadComposing = false;
-@@ -7008,6 +7010,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
+@@ -6978,7 +6980,48 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
+             notice(L.t("여기서는 번역할 수 없습니다", "Can't translate here"));
+             return;
+         }
+-        showPanel(PANEL_TRANSLATE);
++        showPanel(PANEL_TRANSLATE);   // 입력란에서 조합 중이던 글자는 여기서 확정된다
++        if (prefs.translateButtonField()) translateWholeField();
++    }
++
++    /** 입력란 글을 읽을 때의 길이 상한 (번역 한도보다 넉넉하게: 넘으면 translateEnter가 너무 길다고 알린다). */
++    private static final int FIELD_TRANSLATE_READ_MAX = 20_000;
++
++    /**
++     * '입력란에 쓴 글 번역' 방식의 번역 버튼: 입력란에 쓴 글을 통째로 (선택한 글이 있으면 그 글만) 번역해 그 자리를 바꾼다.
++     * 번역문은 선택 영역을 바꿔 들어가므로 되돌리기 칩으로 원래 글을 돌려받을 수 있다. 입력란이 비었으면 번역 줄만 열어 둔다.
++     */
++    private void translateWholeField() {
++        if (panel != PANEL_TRANSLATE) return;
++        InputConnection ic = getCurrentInputConnection();
++        if (ic == null) return;
++        CharSequence sel = ic.getSelectedText(0);
++        if (sel != null && sel.length() > 0) {
++            translateFrom(sel.toString(), true);
++            return;
++        }
++        int start, end;
++        String all;
++        android.view.inputmethod.ExtractedTextRequest req = new android.view.inputmethod.ExtractedTextRequest();
++        req.hintMaxChars = FIELD_TRANSLATE_READ_MAX;
++        android.view.inputmethod.ExtractedText et = ic.getExtractedText(req, 0);
++        if (et != null && et.text != null && et.text.length() < FIELD_TRANSLATE_READ_MAX) {
++            all = et.text.toString();
++            start = et.startOffset;
++            end = start + all.length();
++        } else {
++            // 전체 글을 주지 않는 입력란: 커서 앞뒤 글을 이어 붙인다.
++            CharSequence before = ic.getTextBeforeCursor(FIELD_TRANSLATE_READ_MAX, 0);
++            CharSequence after = ic.getTextAfterCursor(FIELD_TRANSLATE_READ_MAX, 0);
++            if (before == null || after == null || selStart < 0) return;
++            all = before.toString() + after;
++            start = selStart - before.length();
++            end = selStart + after.length();
++        }
++        if (all.strip().isEmpty() || start < 0) return;   // 쓴 글이 없다: 번역 줄에서 원문을 입력한다
++        markBarEdit();   // 키보드가 선택을 바꾼 것이니 사용자가 커서를 옮긴 것으로 보지 않는다
++        ic.setSelection(start, end);   // 번역문이 이 자리를 바꾼다 (insertTranslation의 commitText)
++        translateFrom(all, true);
+     }
+ 
+     /** 번역을 쓸 수 있는 입력란인지: 글자 입력란이고 비밀번호 칸이 아니다 (비밀번호를 밖으로 보내지 않는다). */
+@@ -7004,6 +7047,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
  
      /** 번역 줄을 닫는다 (다른 창으로 가거나 키보드가 내려갈 때): 원문은 버리고, 아직 오지 않은 번역은 기다리지 않는다. */
      private void closeTranslate() {
@@ -165,7 +215,7 @@ index 57719d5..541fab7 100644
          // 입력란에 입력하던 중이면 그 조합 글자를 먼저 입력란에 확정한다 (원문 조합은 아래에서 버린다).
          if (!translateFocus && (hadComposing || !composer.isEmpty())) commitComposing();
          translateFocus = true;
-@@ -7019,6 +7022,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
+@@ -7015,6 +7059,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
  
      /** 원문과 진행 중인 요청을 버린다 (입력란의 글자는 건드리지 않는다). */
      private void resetTranslateBuffer() {
@@ -175,7 +225,7 @@ index 57719d5..541fab7 100644
          composer.reset();
          search.setLength(0);
          searchComposing = "";
-@@ -7039,6 +7045,123 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
+@@ -7035,6 +7082,123 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
          translateSession.cancel();
          translateLatest = 0;
          setTranslating(false);
@@ -299,7 +349,7 @@ index 57719d5..541fab7 100644
      }
  
      /** 번역 엔진에 요청을 맡긴다. 그사이 글이 바뀌었으면 보내지 않는다. */
-@@ -7078,6 +7201,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
+@@ -7074,6 +7238,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
          if (ic == null) return;
          // 번역을 기다리는 동안 입력란에서 한글을 조합하기 시작했으면 그 글자를 먼저 확정한다 (번역문이 조합 글자를 덮지 않게).
          if (!translateFocus && (hadComposing || !composer.isEmpty())) commitComposing();
@@ -307,7 +357,7 @@ index 57719d5..541fab7 100644
          String output = TranslateSession.output(src, translated);
          CharSequence replaced = ic.getSelectedText(0);
          ic.commitText(output, 1);
-@@ -7123,6 +7247,24 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
+@@ -7119,6 +7284,24 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
          applyTranslateStrip();
      }
  
@@ -332,7 +382,7 @@ index 57719d5..541fab7 100644
      private void onTranslateFailed(TranslateSession.Request r, Translator.Failure f) {
          if (panel != PANEL_TRANSLATE || !translateSession.isCurrent(r)) return;
          setTranslating(false);
-@@ -7248,10 +7390,12 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
+@@ -7244,10 +7427,12 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
          if (translateChips == null) return;
          boolean noKey = translator == null;
          String message = noKey ? noKeyText() : translateBusy ? L.t("번역 중…", "Translating…") : translateNoticeText;
@@ -346,7 +396,7 @@ index 57719d5..541fab7 100644
          }
          translateNote.setVisibility(note ? View.VISIBLE : View.GONE);
          translateNote.setClickable(noKey);
-@@ -7279,6 +7423,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
+@@ -7275,6 +7460,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      private void updateTranslateChips() {
          if (translateChips == null) return;
          String clip = translator != null ? clipboardText() : null;
@@ -357,7 +407,7 @@ index 57719d5..541fab7 100644
          translateClipText = clip;
          if (clip != null) {
              String preview = clip.replaceAll("\\s+", " ").trim();
-@@ -7290,6 +7438,22 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
+@@ -7286,6 +7475,22 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
          applyTranslateStrip();   // 안내가 떠 있으면 칩은 그동안 감춘다
      }
  
@@ -380,7 +430,7 @@ index 57719d5..541fab7 100644
      /** 클립보드의 가장 최근 글. 없거나, 이미지이거나, 민감한 정보로 표시된 복사(비밀번호 등)면 null. 아주 긴 글은 앞부분만. */
      private String clipboardText() {
          if (clipboard == null) return null;
-@@ -7392,7 +7556,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
+@@ -7388,7 +7593,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
          if (theme.metro) translateClipChip.setPressedInk(theme.onAccent);
          translateClipChip.setOnClickListener(v -> {
              feedback.onToolbar();
@@ -393,11 +443,42 @@ index 57719d5..541fab7 100644
          });
          translateSelChip = new EditChip(this, Icons.TRANSLATE, L.t("선택 내용 번역", "Translate selection"),
                  theme.text, theme.key, theme.keyPressed);
+diff --git a/app/src/main/java/com/alternative_studios/newswipe/Prefs.java b/app/src/main/java/com/alternative_studios/newswipe/Prefs.java
+index 30f1f05f..5c3a0a84 100644
+--- a/app/src/main/java/com/alternative_studios/newswipe/Prefs.java
++++ b/app/src/main/java/com/alternative_studios/newswipe/Prefs.java
+@@ -239,6 +239,8 @@ public final class Prefs {
+     static final String TRANSLATE_MINE = "translate_mine", TRANSLATE_THEIRS = "translate_theirs", TRANSLATE_MODE = "translate_mode";
+     /** 번역 (온라인 기능): 글자를 선택하면 도구 막대에 '선택한 내용 번역' 칩을 띄운다 ('선택하면 편집 버튼 보이기'가 켜져 있으면 편집 칩 옆에 '번역' 칩). */
+     public static final String TRANSLATE_SELECTION_CHIP = "translate_selection_chip";
++    /** 번역 버튼을 누르면: false = 번역 줄을 열어 원문을 따로 입력 (기본), true = 입력란에 쓴 글을 바로 번역. */
++    public static final String TRANSLATE_BUTTON_FIELD = "translate_button_field";
+     /** 떠 있는 키보드의 자리: 손잡이로 옮길 때마다 저장한다. 프로필(세로·가로·폴더블 내부 화면)마다 따로 둔다. */
+     public static final String FLOAT_POS_PREFIX = "float_pos_";
+     /** 가로 자리: 좌우 빈 곳 가운데 왼쪽에 둔 몫 (‰, 0 = 왼쪽 끝, 1000 = 오른쪽 끝). */
+@@ -951,7 +953,7 @@ public final class Prefs {
+                 SELECTION_CHIPS, EMOJI_SIZE, EMOJI_SUGGEST));
+         // 번역 (온라인 기능): 메인 화면의 따로 된 메뉴. API 키는 설정 파일 밖(TranslateKey)이라 되돌리지 않는다.
+         MENU_KEYS.put("translate", keys(TRANSLATE_ENGINE, TRANSLATE_TARGETS, TRANSLATE_TARGET,
+-                TRANSLATE_MINE, TRANSLATE_THEIRS, TRANSLATE_MODE, TRANSLATE_SELECTION_CHIP));
++                TRANSLATE_MINE, TRANSLATE_THEIRS, TRANSLATE_MODE, TRANSLATE_SELECTION_CHIP, TRANSLATE_BUTTON_FIELD));
+         MENU_KEYS.put("words", keys(SHORTCUTS_ENABLED, SUGGEST_WORDS, SUGGEST_FULL_BAR, SUGGEST_SPACE, PREDICT_NEXT, AUTO_CORRECT, LEARN_WORDS,
+                 CONFIRM_LEARNED_DELETE, AUTOFILL_INLINE));
+         // 실험실: 폴더블 내부 화면 별도 키보드(large_)와 판정 기준은 키보드 사용자화의 '폴더블 설정'으로 옮겼다.
+@@ -1717,6 +1719,8 @@ public final class Prefs {
+     }
+     public boolean selectionChips() { return sp.getBoolean(SELECTION_CHIPS, true); }
+     public boolean translateSelectionChip() { return sp.getBoolean(TRANSLATE_SELECTION_CHIP, false); }
++    /** 번역 버튼으로 입력란에 쓴 글을 바로 번역하는지 (끄면 번역 줄을 열어 원문을 따로 입력한다). */
++    public boolean translateButtonField() { return sp.getBoolean(TRANSLATE_BUTTON_FIELD, false); }
+     /** 위로 밀어서 추천 단어 입력 (PICK_*). 예전 토글을 켜 두었으면 글자 키 위로 밀기. */
+     public int swipePickMode() {
+         if (sp.contains(SWIPE_PICK_MODE)) return clamp(sp.getInt(SWIPE_PICK_MODE, PICK_NONE), PICK_NONE, PICK_SPACE);
 diff --git a/app/src/main/java/com/alternative_studios/newswipe/SettingsActivity.java b/app/src/main/java/com/alternative_studios/newswipe/SettingsActivity.java
-index cc8e18b..ccf28b0 100644
+index 8b747f18..677d7f2b 100644
 --- a/app/src/main/java/com/alternative_studios/newswipe/SettingsActivity.java
 +++ b/app/src/main/java/com/alternative_studios/newswipe/SettingsActivity.java
-@@ -5334,11 +5334,13 @@ public final class SettingsActivity extends Activity {
+@@ -5283,11 +5283,13 @@ public final class SettingsActivity extends Activity {
                          })).view);
          // 요금제(무료로 쓸 수 있는 양)와, 보낸 글을 저장하거나 학습에 쓰는지.
          t.addView(note(TranslateEngines.freeNote(engine) + " " + privacyNote(engine)));
@@ -411,7 +492,30 @@ index cc8e18b..ccf28b0 100644
          // DeepL은 남은 양을 알려 준다 (Microsoft는 사용량 API가 없고, 키는 저장할 때 바로 확인한다).
          if (TranslateEngines.DEEPL.equals(engine)) {
              t.addView(button(L.t("사용량 확인", "Check usage"), v -> checkTranslateUsage(online, engine)));
-@@ -5365,6 +5367,10 @@ public final class SettingsActivity extends Activity {
+@@ -5296,6 +5298,22 @@ public final class SettingsActivity extends Activity {
+         t.addView(translateTargetsRow());
+         t.addView(note(L.t("번역할 글의 언어는 번역 엔진이 자동으로 감지합니다. 번역 줄의 언어 버튼을 누를 때마다 여기서 고른 언어를 차례로 오갑니다.",
+                 "The engine detects the language of the text you translate. Each tap on the language button in the translation bar switches to the next language chosen here.")));
++        t = section(L.t("번역 버튼", "Translate button"));
++        String[] buttonModes = {L.t("번역 줄에 원문 입력", "Type the source in the translation bar"),
++                L.t("입력란에 쓴 글 번역", "Translate what's in the text field")};
++        int buttonMode = prefs.translateButtonField() ? 1 : 0;
++        t.addView(widgets.dropdownRow(L.t("번역 버튼을 누르면", "When you tap the translate button"), buttonModes[buttonMode], v ->
++                DropdownMenu.of(v, buttonModes, buttonMode)
++                        .defaultIndex(0)
++                        .show(i -> {
++                            if (i == buttonMode) return;
++                            prefs.raw().edit().putBoolean(Prefs.TRANSLATE_BUTTON_FIELD, i == 1).apply();
++                            recreateQuietly(false);
++                        })).view);
++        t.addView(note(L.t("'번역 줄에 원문 입력': 번역 버튼을 먼저 누르고 번역 줄에 원문을 쓴 뒤 엔터를 누르면 번역문이 입력란에 들어갑니다. "
++                        + "'입력란에 쓴 글 번역': 입력란에 글을 다 쓴 뒤 번역 버튼을 누르면 입력란의 글(선택한 글이 있으면 그 글)을 번역문으로 바꿉니다. 되돌리기 칩으로 원래 글로 돌릴 수 있고, 입력란이 비어 있으면 번역 줄만 열립니다.",
++                "'Type the source in the translation bar': tap the translate button first, type the source in the translation bar and press Enter to put the translation in the text field. "
++                        + "'Translate what's in the text field': write in the text field first, then tap the translate button to replace the field's text (or the selected text) with its translation. The undo chip brings the original back, and if the field is empty only the translation bar opens.")));
+         t = section(L.t("선택한 글 번역", "Translating selected text"));
+         t.addView(toggle(L.t("선택하면 번역 버튼 보이기", "Show translate button on selection"),
+                 L.t("글자를 선택하면 도구 막대에 '선택한 내용 번역' 버튼이 뜹니다. 누르면 번역 줄이 열리고 선택한 글을 바로 번역합니다. '선택하면 편집 버튼 보이기'가 켜져 있으면 편집 버튼 옆에 '번역' 버튼으로 뜹니다.",
+@@ -5314,6 +5332,10 @@ public final class SettingsActivity extends Activity {
  
      /** 엔진이 보낸 글을 어떻게 다루는지 (개인정보 처리방침과 같은 내용). */
      private static String privacyNote(String engine) {
@@ -423,7 +527,7 @@ index cc8e18b..ccf28b0 100644
              return L.t("DeepL 무료 요금제로 보낸 글은 DeepL이 서비스 개선에 쓸 수 있으니 민감한 내용은 번역하지 마세요.",
                      "DeepL may use text sent with its free plan to improve its service, so don't translate sensitive content.");
 diff --git a/app/src/main/java/com/alternative_studios/newswipe/translate/TranslateEngines.java b/app/src/main/java/com/alternative_studios/newswipe/translate/TranslateEngines.java
-index 4ff3c82..db1df84 100644
+index 4ff3c82f..db1df840 100644
 --- a/app/src/main/java/com/alternative_studios/newswipe/translate/TranslateEngines.java
 +++ b/app/src/main/java/com/alternative_studios/newswipe/translate/TranslateEngines.java
 @@ -15,12 +15,15 @@ public final class TranslateEngines {
@@ -468,7 +572,7 @@ index 4ff3c82..db1df84 100644
              return L.t("DeepL API의 무료 요금제(Developer)는 100만 자를 한 번만 주고 다시 채우지 않습니다. 다 쓰면 유료 요금제가 필요합니다.",
                      "DeepL API's free plan (Developer) gives 1,000,000 characters once and doesn't refill them. After that you need a paid plan.");
 diff --git a/app/src/main/java/com/alternative_studios/newswipe/translate/TranslateSession.java b/app/src/main/java/com/alternative_studios/newswipe/translate/TranslateSession.java
-index f2db88d..0061ce8 100644
+index f2db88d0..0061ce89 100644
 --- a/app/src/main/java/com/alternative_studios/newswipe/translate/TranslateSession.java
 +++ b/app/src/main/java/com/alternative_studios/newswipe/translate/TranslateSession.java
 @@ -60,6 +60,12 @@ public final class TranslateSession {
