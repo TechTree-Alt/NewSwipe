@@ -2682,7 +2682,10 @@ public final class SettingsActivity extends Activity {
                 LinearLayout swipe = section(L.t("밀기", "Swipe"));
                 swipe.addView(swipeDistanceSlider());
                 addKeyboardSwipe(swipe);
-                swipe.addView(swipeHintToggle());
+                // Metro에는 카드가 없어 밀기 칸 카드 아래에 여백이 없다: 다른 항목 사이만큼 띄운다 (테마 화면의 타일 토글과 같다).
+                LinearLayout.LayoutParams hlp = matchWrap();
+                if (Metro.on) hlp.topMargin = Ui.dp(this, SettingsWidgets.METRO_TOGGLE_GAP_DP - 9);
+                swipe.addView(swipeHintToggle(), hlp);
                 addKeyPageNote(KeyboardPreview.areaName(areaId, letterTab), "키를");
                 buildPad(areaId);
                 break;
