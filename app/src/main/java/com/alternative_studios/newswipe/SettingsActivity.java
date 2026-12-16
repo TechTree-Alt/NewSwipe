@@ -898,10 +898,12 @@ public final class SettingsActivity extends Activity {
             {KEYBOARD, L.t("숫자 줄 높이", "Number row height"), L.t("숫자 행 크기", "number row size")},
             {KEYBOARD, L.t("기능키 높이", "Function key height"), L.t("맨 아래 줄 스페이스바 줄 높이 크기", "bottom row space bar row height size")},
             {KEYBOARD, L.t("키 누름 미리보기", "Key press popup"), L.t("말풍선 팝업 확대", "popup bubble enlarge preview")},
-            {KEYBOARD, L.t("글자 키 힌트 표시", "Show letter key hints"), L.t("힌트 숨기기 없애기 보이기 길게 눌러 입력할 문자", "hint hide show long press characters")},
-            {KEYBOARD, L.t("글자 키 색과 동일하게", "Same color as key text"), L.t("글자 키 힌트 두벌식 자모 힌트 색 진하게 글자 색", "letter key hint dubeolsik hint color darker text color")},
-            {KEYBOARD, L.t("더 크게", "Larger"), L.t("글자 키 힌트 두벌식 자모 힌트 크기 크게 키우기", "letter key hint dubeolsik hint size bigger larger")},
-            {KEYBOARD, L.t("힌트 위치", "Hint position"), L.t("글자 키 힌트 자리 왼쪽 위 오른쪽 위 가운데 아래 중간", "letter key hint position top left top right center bottom middle")},
+            {KEYBOARD, L.t("길게 누르기 힌트 표시", "Show long-press hints"), L.t("글자 키 힌트 숨기기 없애기 보이기 길게 눌러 입력할 문자 롱프레스", "letter key hint hide show long press characters")},
+            {KEYBOARD, L.t("밀기 힌트 표시", "Show swipe hints"), L.t("글자 키 힌트 스와이프 밀어서 입력할 문자 상하좌우 위 아래 왼쪽 오른쪽 쌍자음 겹받침 이중모음",
+                    "letter key hint swipe characters up down left right flick")},
+            {KEYBOARD, L.t("글자 키 색과 동일하게", "Same color as key text"), L.t("길게 누르기 힌트 밀기 힌트 두벌식 자모 힌트 색 진하게 글자 색", "long press hint swipe hint dubeolsik hint color darker text color")},
+            {KEYBOARD, L.t("더 크게", "Larger"), L.t("길게 누르기 힌트 밀기 힌트 두벌식 자모 힌트 크기 크게 키우기", "long press hint swipe hint dubeolsik hint size bigger larger")},
+            {KEYBOARD, L.t("힌트 위치", "Hint position"), L.t("길게 누르기 힌트 자리 왼쪽 위 오른쪽 위 가운데 아래 중간 꼭짓점", "long press hint position top left top right center bottom middle corner")},
             {KEYBOARD, L.t("숫자 키 힌트 없애기", "Hide number key hints"), L.t("힌트 숨기기", "hint hide")},
             {KEYBOARD, L.t("스페이스바에 언어 이름 보이기", "Show language name on space bar"), L.t("스페이스 띄어쓰기 언어 표시 한국어 영어 일본어 중국어", "space label language korean english japanese chinese")},
             {KEYBOARD, L.t("왼쪽 여백", "Left padding"), L.t("패딩 간격", "padding margin spacing")},
@@ -2680,6 +2682,7 @@ public final class SettingsActivity extends Activity {
                 LinearLayout swipe = section(L.t("밀기", "Swipe"));
                 swipe.addView(swipeDistanceSlider());
                 addKeyboardSwipe(swipe);
+                swipe.addView(swipeHintToggle());
                 addKeyPageNote(KeyboardPreview.areaName(areaId, letterTab), "키를");
                 buildPad(areaId);
                 break;
@@ -2841,21 +2844,32 @@ public final class SettingsActivity extends Activity {
                 Prefs.KEY_PREVIEW, prefs.keyPreview()));
     }
 
-    /** '글자 키 힌트 표시' 스위치와, 켜져 있을 때만 보이는 '힌트 위치'·'글자 키 색과 동일하게'·'더 크게' 줄. 저장은 예전처럼 '없애기'(POPUP_HINT_HIDDEN)로 뒤집어 한다. */
+    /** 글자 키 창의 '길게 누르기 힌트'의 '힌트 위치' 줄 (다른 창이면 null). 밀기 힌트를 켜고 끄면 실제 자리가 바뀔 수 있어 다시 쓴다. */
+    private SettingsWidgets.ValueRow popupHintRow;
+
+    private void updatePopupHintRow() {
+        if (popupHintRow != null) popupHintRow.set(Prefs.hintPositionNames()[prefs.popupHintPosition()]);
+    }
+
+    /**
+     * '길게 누르기 힌트 표시' 스위치와, 켜져 있을 때만 보이는 '힌트 위치'·'글자 키 색과 동일하게'·'더 크게' 줄.
+     * 저장은 예전처럼 '없애기'(POPUP_HINT_HIDDEN)로 뒤집어 한다.
+     */
     private View popupHintToggle() {
         SettingsWidgets.ValueRow[] pos = new SettingsWidgets.ValueRow[1];
         pos[0] = widgets.valueRow(L.t("힌트 위치", "Hint position"), Prefs.hintPositionNames()[prefs.popupHintPosition()], v ->
                 pickHintPosition(p -> {
                     android.content.SharedPreferences.Editor e = prefs.raw().edit().putInt(Prefs.POPUP_HINT_POSITION, p);
                     // 두벌식 자모 힌트가 그 자리에 있으면 서로 자리를 바꾼다 (두 힌트가 겹치지 않게).
-                    if (prefs.dubeolsikHintPositionRaw() == p) {
+                    if (prefs.dubeolsikHintPositionBase() == p) {
                         e.putInt(Prefs.DUBEOLSIK_HINT_POSITION, prefs.popupHintPosition());
                     }
                     e.apply();
-                    pos[0].set(Prefs.hintPositionNames()[p]);
+                    updatePopupHintRow();
                     updateDubeolsikRow();
                     refreshLayoutPreview();
                 }));
+        popupHintRow = pos[0];
         View keyColor = toggle(L.t("글자 키 색과 동일하게", "Same color as key text"), L.t("힌트를 흐린 색 대신 키 글자와 같은 색으로 표시합니다.", "Draws hints in the same color as the key text instead of a faded color."),
                 prefs.popupHintKeyColor(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.POPUP_HINT_KEY_COLOR, on).apply();
@@ -2871,7 +2885,7 @@ public final class SettingsActivity extends Activity {
         position.setVisibility(shown ? View.VISIBLE : View.GONE);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.addView(toggle(L.t("글자 키 힌트 표시", "Show letter key hints"), L.t("글자 키에 길게 눌러 입력할 문자 힌트를 작게 표시합니다.", "Shows a small hint on letter keys for the characters you can type by long press."), shown, on -> {
+        box.addView(toggle(L.t("길게 누르기 힌트 표시", "Show long-press hints"), L.t("글자 키에 길게 눌러 입력할 문자 힌트를 작게 표시합니다.", "Shows a small hint on letter keys for the characters you can type by long press."), shown, on -> {
             prefs.raw().edit().putBoolean(Prefs.POPUP_HINT_HIDDEN, !on).apply();
             Ui.setVisibleAnimated(position, on);
             updateDubeolsikRow();
@@ -2881,7 +2895,59 @@ public final class SettingsActivity extends Activity {
         return box;
     }
 
-    /** 영어 글자 키 창의 '두벌식 자모 힌트 위치' 줄 (다른 창이면 null). 글자 키 힌트를 바꾸면 실제 자리가 바뀔 수 있어 다시 쓴다. */
+    /**
+     * '밀기 힌트 표시' 스위치와, 켜져 있을 때만 보이는 '글자 키 색과 동일하게'·'더 크게' 줄 (글자 키 창의 '밀기' 섹션 맨 아래).
+     * 밀기 힌트는 키의 네 변 가운데를 쓰므로, 켜면 길게 누르기·두벌식 자모 힌트는 꼭짓점으로 옮겨 그린다 (Prefs).
+     */
+    private View swipeHintToggle() {
+        View keyColor = toggle(L.t("글자 키 색과 동일하게", "Same color as key text"), L.t("밀기 힌트를 흐린 색 대신 키 글자와 같은 색으로 표시합니다.", "Draws swipe hints in the same color as the key text instead of a faded color."),
+                prefs.swipeHintKeyColor(), on -> {
+                    prefs.raw().edit().putBoolean(Prefs.SWIPE_HINT_KEY_COLOR, on).apply();
+                    refreshLayoutPreview();
+                });
+        View large = toggle(L.t("더 크게", "Larger"), L.t("밀기 힌트를 더 크게 표시합니다.", "Draws swipe hints larger."),
+                prefs.swipeHintLarge(), on -> {
+                    prefs.raw().edit().putBoolean(Prefs.SWIPE_HINT_LARGE, on).apply();
+                    refreshLayoutPreview();
+                });
+        View sub = subGroup(keyColor, large);
+        boolean shown = prefs.swipeHint();
+        sub.setVisibility(shown ? View.VISIBLE : View.GONE);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(toggle(L.t("밀기 힌트 표시", "Show swipe hints"),
+                L.t("글자 키를 위·아래·왼쪽·오른쪽으로 밀었을 때 입력되는 문자를 키의 그쪽 가장자리에 작게 표시합니다. "
+                        + "켜 두는 동안 길게 누르기 힌트는 키의 꼭짓점에만 둘 수 있습니다.",
+                        "Shows the characters you type by swiping a letter key up, down, left, or right small on that edge of the key. "
+                        + "While this is on, the long-press hint can only go in a corner of the key."), shown, on -> {
+            prefs.raw().edit().putBoolean(Prefs.SWIPE_HINT, on).apply();
+            Ui.setVisibleAnimated(sub, on);
+            updatePopupHintRow();
+            updateDubeolsikRow();
+            refreshLayoutPreview();
+        }), matchWrap());
+        box.addView(sub, matchWrap());
+        return box;
+    }
+
+    /**
+     * 힌트 자리 고르는 창에서 다른 힌트가 쓰는 자리 (HintPositionPicker의 blocked): 밀기 힌트가 켜져 있으면 네 변 가운데에
+     * 이 키(label)를 그 방향으로 밀어 입력할 글자를 흐리게 보이고 막는다.
+     */
+    private String[] swipeHintBlocked(boolean korean, String label) {
+        String[] blocked = new String[8];
+        if (!prefs.swipeHint()) return blocked;
+        int[] dirs = {com.alternative_studios.newswipe.keyboard.Key.SWIPE_UP, com.alternative_studios.newswipe.keyboard.Key.SWIPE_RIGHT,
+                com.alternative_studios.newswipe.keyboard.Key.SWIPE_DOWN, com.alternative_studios.newswipe.keyboard.Key.SWIPE_LEFT};   // 위·오른쪽·아래·왼쪽 가운데 (1·3·5·7)
+        for (int i = 0; i < 4; i++) {
+            String t = com.alternative_studios.newswipe.keyboard.SwipeCustom.get(prefs, korean, label, dirs[i]);
+            if (t != null && t.codePointCount(0, t.length()) > 1) t = t.substring(0, t.offsetByCodePoints(0, 1));
+            blocked[i * 2 + 1] = t != null ? t : "";
+        }
+        return blocked;
+    }
+
+    /** 영어 글자 키 창의 '두벌식 자모 힌트 위치' 줄 (다른 창이면 null). 길게 누르기·밀기 힌트를 바꾸면 실제 자리가 바뀔 수 있어 다시 쓴다. */
     private SettingsWidgets.ValueRow dubeolsikRow;
 
     private void updateDubeolsikRow() {
@@ -2924,14 +2990,19 @@ public final class SettingsActivity extends Activity {
         return box;
     }
 
-    /** 두벌식 자모 힌트의 자리를 고르는 창. 글자 키 힌트가 보이면 그 자리는 막아 두고 그 힌트 글자를 흐리게 보여 준다. */
+    /**
+     * 두벌식 자모 힌트의 자리를 고르는 창. 길게 누르기 힌트가 보이면 그 자리는 막아 두고 그 힌트 글자를 흐리게 보여 준다.
+     * 밀기 힌트가 켜져 있으면 네 변 가운데도 막는다.
+     */
     private void pickDubeolsikHintPosition(java.util.function.IntConsumer onPick) {
         int current = prefs.dubeolsikHintPosition();
-        int blocked = prefs.popupHintHidden() ? -1 : prefs.popupHintPosition();
+        String[] blocked = swipeHintBlocked(false, "r");
+        boolean popupBlocked = !prefs.popupHintHidden();
+        if (popupBlocked) blocked[prefs.popupHintPosition()] = "4";
         AppDialog[] dialog = new AppDialog[1];
         HintPositionPicker picker = new HintPositionPicker(this,
                 KeyboardTheme.of(this), accentColor, onAccentColor,
-                "r", "ㄱ", L.t("두벌식 자모 힌트 위치", "Dubeolsik hint position"), current, blocked, "4", p -> {
+                "r", "ㄱ", L.t("두벌식 자모 힌트 위치", "Dubeolsik hint position"), current, blocked, p -> {
                     if (dialog[0] != null) dialog[0].dismiss();
                     if (p != current) onPick.accept(p);
                 });
@@ -2942,11 +3013,14 @@ public final class SettingsActivity extends Activity {
         box.addView(picker, matchWrap());
         dialog[0] = AppTheme.dialogBuilder(this)
                 .setTitle(L.t("두벌식 자모 힌트 위치", "Dubeolsik hint position"))
-                .setMessage(blocked < 0 ? L.t("힌트를 표시할 자리를 누르세요.", "Tap where to show the hint.")
+                .setMessage(prefs.swipeHint()
+                        ? L.t("힌트를 표시할 자리를 누르세요. 밀기 힌트를 표시하는 동안에는 꼭짓점에만 둘 수 있고, 길게 누르기 힌트가 있는 자리는 고를 수 없습니다.",
+                                "Tap where to show the hint. While swipe hints are shown, it can only go in a corner, and the spot with the long-press hint can't be chosen.")
+                        : !popupBlocked ? L.t("힌트를 표시할 자리를 누르세요.", "Tap where to show the hint.")
                         : L.t("힌트를 표시할 자리를 누르세요. 길게 눌러 입력할 문자 힌트가 있는 자리는 고를 수 없습니다.", "Tap where to show the hint. Spots with a long-press character hint can't be chosen."))
                 .setView(box)
                 .setNeutralButton(L.t("기본값", "Default"), (d, w) -> {
-                    // 기본 자리(왼쪽 아래)가 글자 키 힌트 자리면 Prefs가 맞은편(오른쪽 위)에 그린다.
+                    // 기본 자리(왼쪽 아래)가 길게 누르기 힌트 자리면 Prefs가 맞은편(오른쪽 위)에 그린다.
                     prefs.raw().edit().putInt(Prefs.DUBEOLSIK_HINT_POSITION, Prefs.HINT_POS_BOTTOM_LEFT).apply();
                     updateDubeolsikRow();
                     refreshLayoutPreview();
@@ -2955,12 +3029,16 @@ public final class SettingsActivity extends Activity {
                 .show();
     }
 
-    /** 글자 키 힌트의 자리를 고르는 창: 키 그림에서 여덟 곳 가운데 하나를 누르면 바로 정하고 닫는다. */
+    /**
+     * 길게 누르기 힌트의 자리를 고르는 창: 키 그림에서 여덟 곳 가운데 하나를 누르면 바로 정하고 닫는다.
+     * 밀기 힌트가 켜져 있으면 네 변 가운데는 막고 꼭짓점 네 곳에서만 고른다.
+     */
     private void pickHintPosition(java.util.function.IntConsumer onPick) {
         int current = prefs.popupHintPosition();
         AppDialog[] dialog = new AppDialog[1];
         HintPositionPicker picker = new HintPositionPicker(this,
-                KeyboardTheme.of(this), accentColor, onAccentColor, current, p -> {
+                KeyboardTheme.of(this), accentColor, onAccentColor, "ㄱ", "ㄲ",
+                L.t("길게 누르기 힌트 위치", "Long-press hint position"), current, swipeHintBlocked(true, "ㄱ"), p -> {
                     if (dialog[0] != null) dialog[0].dismiss();
                     if (p != current) onPick.accept(p);
                 });
@@ -2971,7 +3049,10 @@ public final class SettingsActivity extends Activity {
         box.addView(picker, matchWrap());
         dialog[0] = AppTheme.dialogBuilder(this)
                 .setTitle(L.t("힌트 위치", "Hint position"))
-                .setMessage(L.t("힌트를 표시할 자리를 누르세요.", "Tap where to show the hint."))
+                .setMessage(prefs.swipeHint()
+                        ? L.t("힌트를 표시할 자리를 누르세요. 밀기 힌트를 표시하는 동안에는 꼭짓점에만 둘 수 있습니다.",
+                                "Tap where to show the hint. While swipe hints are shown, it can only go in a corner.")
+                        : L.t("힌트를 표시할 자리를 누르세요.", "Tap where to show the hint."))
                 .setView(box)
                 .setNeutralButton(L.t("기본값", "Default"), (d, w) -> {
                     if (current != Prefs.HINT_POS_TOP_RIGHT) onPick.accept(Prefs.HINT_POS_TOP_RIGHT);

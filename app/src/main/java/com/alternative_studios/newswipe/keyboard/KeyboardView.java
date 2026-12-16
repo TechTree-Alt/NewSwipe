@@ -197,16 +197,20 @@ public final class KeyboardView extends View {
     private float fnSwipeThreshold;
     private boolean showPreview = true;
     private boolean showHints = true;
-    /** 글자 키 힌트의 자리 (Prefs.HINT_POS_*: 왼쪽 위부터 시계 방향, 기본 오른쪽 위). */
+    /** 길게 누르기 힌트의 자리 (Prefs.HINT_POS_*: 왼쪽 위부터 시계 방향, 기본 오른쪽 위). */
     private int hintPosition = 2;
-    /** 글자 키 힌트를 키 글자 색으로 그리는지 (아니면 흐린 힌트 색). */
+    /** 길게 누르기 힌트를 키 글자 색으로 그리는지 (아니면 흐린 힌트 색). */
     private boolean hintKeyColor;
-    /** 글자 키 힌트를 더 크게 그리는지. */
+    /** 길게 누르기 힌트를 더 크게 그리는지. */
     private boolean hintLarge;
     /** 영어 글자 키에 그리는 두벌식 자모 힌트의 자리 (Prefs.HINT_POS_*). -1이면 그리지 않는다. */
     private int dubeolsikHintPosition = -1;
-    /** 두벌식 자모 힌트를 키 글자 색으로·더 크게 그리는지 (글자 키 힌트와 따로). */
+    /** 두벌식 자모 힌트를 키 글자 색으로·더 크게 그리는지 (길게 누르기 힌트와 따로). */
     private boolean dubeolsikKeyColor, dubeolsikLarge;
+    /** 글자 키를 네 방향으로 밀었을 때 입력되는 글자를 키의 네 변 가운데에 그리는지 (밀기 힌트). */
+    private boolean swipeHints;
+    /** 밀기 힌트를 키 글자 색으로·더 크게 그리는지 (길게 누르기 힌트와 따로). */
+    private boolean swipeHintKeyColor, swipeHintLarge;
     /** 숫자 키(1~0)의 힌트만 숨긴다. */
     private boolean numberHintHidden;
     /** 키를 길게 눌러 문자를 입력하는 기능. 끄면 팝업도, 키 위의 작은 글자도 없다. */
@@ -733,6 +737,21 @@ public final class KeyboardView extends View {
         }
     }
 
+    /**
+     * 밀기 힌트: 글자 키를 위·아래·왼쪽·오른쪽으로 밀었을 때 입력되는 글자를 키의 네 변 가운데에 작게 그린다.
+     * 켜면 길게 누르기·두벌식 자모 힌트의 자리는 꼭짓점이어야 한다 (Prefs가 맞춰 넘긴다).
+     * @param keyColor 흐린 힌트 색 대신 그 키의 글자 색으로 그린다.
+     * @param large 보통보다 크게 그린다.
+     */
+    public void setSwipeHints(boolean on, boolean keyColor, boolean large) {
+        if (swipeHints != on || swipeHintKeyColor != keyColor || swipeHintLarge != large) {
+            swipeHints = on;
+            swipeHintKeyColor = keyColor;
+            swipeHintLarge = large;
+            invalidate();
+        }
+    }
+
     /** 기능키 길게 누르기: 칸(LongPressActions.SHIFT~VOICE)마다 기능 ID. null이면(미리보기 등) 길게 누르기가 없다. */
     private String[] longPressActions;
 
@@ -918,9 +937,10 @@ public final class KeyboardView extends View {
         return null;
     }
 
-    /** 설정의 글자 키 힌트(길게 누르기 힌트, 두벌식 자모 힌트, 숫자 힌트)를 따른다. */
+    /** 설정의 글자 키 힌트(길게 누르기 힌트, 밀기 힌트, 두벌식 자모 힌트, 숫자 힌트)를 따른다. */
     public void applyHints(com.alternative_studios.newswipe.Prefs prefs) {
         setPopupHints(!prefs.popupHintHidden(), prefs.popupHintPosition());
+        setSwipeHints(prefs.swipeHint(), prefs.swipeHintKeyColor(), prefs.swipeHintLarge());
         setPopupHintStyle(prefs.popupHintKeyColor(), prefs.popupHintLarge());
         setDubeolsikHint(prefs.dubeolsikHintShown());
         setDubeolsikHintStyle(prefs.dubeolsikHintKeyColor(), prefs.dubeolsikHintLarge());
@@ -1844,6 +1864,15 @@ public final class KeyboardView extends View {
             drawFlickHints(c, k, r, cx, cy);
             return;
         }
+        if (swipeHints && k.type == Key.CHAR && layout.kind != KeyboardLayout.NUMBER) {
+            text.setColor(swipeHintKeyColor ? fg : theme.hint);
+            text.setTypeface(monoFace());
+            text.setTextSize(swipeHintLarge ? Math.min(spHint * 1.35f, r.width() * 0.3f) : spHint);
+            drawSwipeHint(c, k.swipeUp, 1, r, cx, cy - hintDy, hintDy);
+            drawSwipeHint(c, k.swipeRight, 3, r, cx, cy - hintDy, hintDy);
+            drawSwipeHint(c, k.swipeDown, 5, r, cx, cy - hintDy, hintDy);
+            drawSwipeHint(c, k.swipeLeft, 7, r, cx, cy - hintDy, hintDy);
+        }
         String hint = shiftState != 0 && upperCaseLayout() ? k.hintUpper() : k.hint();
         if (hint != null && layout.kind != KeyboardLayout.NUMBER && !isRepeatChar(k)
                 && !(!showHints && isLetterKey(k))
@@ -1890,6 +1919,13 @@ public final class KeyboardView extends View {
             y += ty * f;
         }
         c.drawText(s, x, y + dy, text);
+    }
+
+    /** 밀기 힌트 하나: 그 방향에 밀어서 입력할 글자가 있으면 네 변 가운데 자리(pos)에 그린다. 여러 글자면 첫 글자만 보인다. */
+    private void drawSwipeHint(Canvas c, String s, int pos, RectF r, float cx, float cy, float dy) {
+        if (s == null || s.isEmpty()) return;
+        if (s.length() > 1 && s.codePointCount(0, s.length()) > 1) s = s.substring(0, s.offsetByCodePoints(0, 1));
+        drawHintAt(c, s, pos, r, cx, cy, dy);
     }
 
     /** 영어 자판의 a~z 키에 그릴 두벌식 자모 (Shift를 누르면 쌍자음·ㅒㅖ). 그리지 않으면 null. */
