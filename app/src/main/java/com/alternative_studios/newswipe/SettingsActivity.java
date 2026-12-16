@@ -3534,13 +3534,13 @@ public final class SettingsActivity extends Activity {
         }
         if (prefs.koreanSebeolMerged()) {
             return L.t("그어 쓰기를 위한 작은 배열입니다. 왼쪽 세 칸은 자음(초성·받침 함께), 오른쪽은 단모음 자판과 같은 모음입니다. "
-                            + "ㅋ·ㅌ·ㅊ·ㅍ·ㅎ·ㅆ은 키를 오른쪽으로, 된소리는 왼쪽으로 밀어 넣고, 그어 쓸 때는 사전이 알아서 고릅니다. "
+                            + "ㅋ·ㅌ·ㅊ·ㅍ·ㅎ·ㅆ은 자음 키를 위로, 된소리는 아래로 밀어 넣고 (오른쪽은 긋는 방향이라 비웠습니다), 그어 쓸 때는 사전이 알아서 고릅니다. "
                             + "탭은 두벌식처럼 조합됩니다. 실험실의 그어 쓰기를 켜지 않아도 쓸 수 있고, "
                             + "상세 배열(자·모음 균형 배열·분리 키보드)은 이 배열에 쓰지 않습니다.\n\n"
                             + sebeolMergedOrderNote(prefs.sebeolOrder(), true),
                     "A compact layout made for glide typing: consonants (initial and final alike) in the left three columns, "
-                            + "vowels as on the Danmoeum keyboard on the right. Swipe a key right for ㅋ·ㅌ·ㅊ·ㅍ·ㅎ·ㅆ and left for tense "
-                            + "consonants; when gliding, the dictionary picks them. Taps compose like Dubeolsik. "
+                            + "vowels as on the Danmoeum keyboard on the right. Swipe a consonant up for ㅋ·ㅌ·ㅊ·ㅍ·ㅎ·ㅆ and down for tense "
+                            + "consonants (right is the glide direction); when gliding, the dictionary picks them. Taps compose like Dubeolsik. "
                             + "Works without turning on glide typing in Labs; the advanced layouts (balanced, split) don't apply to it.\n\n"
                             + sebeolMergedOrderNote(prefs.sebeolOrder(), false));
         }

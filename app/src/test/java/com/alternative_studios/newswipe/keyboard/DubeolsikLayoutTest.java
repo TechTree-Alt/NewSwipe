@@ -162,10 +162,16 @@ public class DubeolsikLayoutTest {
                 KeyboardLayout.Row third = l.rows[first + 2];
                 assertEquals(what, Key.DELETE, third.keys[third.keys.length - 1].type);
                 assertEquals(what, 1, count(l, Key.DELETE));
-                // 밀기: 오른쪽 = 거센소리·ㅎ·ㅆ, 왼쪽 = 된소리
-                assertEquals(what, "ㅋ", SwipeCustom.defaultFor(p, true, "ㄱ", Key.SWIPE_RIGHT));
-                assertEquals(what, "ㅎ", SwipeCustom.defaultFor(p, true, "ㅇ", Key.SWIPE_RIGHT));
-                assertEquals(what, "ㄲ", SwipeCustom.defaultFor(p, true, "ㄱ", Key.SWIPE_LEFT));
+                // 자음 밀기: 위 = 거센소리·ㅎ·ㅆ, 아래 = 된소리 (오른쪽은 긋는 방향이라 비운다). 모음 밀기는 그대로
+                assertEquals(what, "ㅋ", SwipeCustom.defaultFor(p, true, "ㄱ", Key.SWIPE_UP));
+                assertEquals(what, "ㅎ", SwipeCustom.defaultFor(p, true, "ㅇ", Key.SWIPE_UP));
+                assertEquals(what, "ㅆ", SwipeCustom.defaultFor(p, true, "ㅅ", Key.SWIPE_UP));
+                assertEquals(what, "ㄲ", SwipeCustom.defaultFor(p, true, "ㄱ", Key.SWIPE_DOWN));
+                assertNull(what, SwipeCustom.defaultFor(p, true, "ㄱ", Key.SWIPE_RIGHT));
+                assertNull(what, SwipeCustom.defaultFor(p, true, "ㄱ", Key.SWIPE_LEFT));
+                for (int dir = 0; dir < 4; dir++) {
+                    assertEquals(what, SwipeCustom.defaultFor(true, false, true, "ㅏ", dir), SwipeCustom.defaultFor(p, true, "ㅏ", dir));
+                }
                 assertTrue(what, KeyboardLayout.koreanAspirateSwipe(p));
                 assertArrayEquals(what, com.alternative_studios.newswipe.hangul.Sebeol.row(rows[1]), KeyboardLayout.koreanLetterRows(p)[1]);
             }

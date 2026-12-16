@@ -292,7 +292,7 @@ public final class KeyboardLayout {
      */
     public static boolean koreanAspirateSwipe(Prefs prefs) {
         if (!newSwipe(prefs) && !sebeol(prefs)) return false;
-        int dir = sebeolBlocks(prefs) ? Key.SWIPE_UP : Key.SWIPE_RIGHT;   // 세 묶음 배열은 위로 밀어 거센소리
+        int dir = sebeolBlocks(prefs) || sebeolMerged(prefs) ? Key.SWIPE_UP : Key.SWIPE_RIGHT;   // 두 묶음·세 묶음 배열은 위로 밀어 거센소리
         for (int i = 0; i < NS_RIGHT_FROM.length(); i++) {
             String from = String.valueOf(NS_RIGHT_FROM.charAt(i));
             if (!nsRight(from).equals(SwipeCustom.get(prefs, true, from, dir))) return false;
