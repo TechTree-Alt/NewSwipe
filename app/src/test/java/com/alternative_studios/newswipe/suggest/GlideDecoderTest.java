@@ -205,6 +205,34 @@ public class GlideDecoderTest {
     }
 
     @Test
+    public void foldsCountLettersSwipedOntoAKey() {
+        GlideKeys k = sebeol();
+        assertEquals(0, k.folds("거"));
+        assertEquals(1, k.folds("꺼"));
+        assertEquals(2, k.folds("켜"));   // ㅋ(ㄱ 키), ㅕ(ㅓ 키)
+        assertEquals(0, k.folds("안"));
+        assertEquals(1, k.folds("한"));
+        assertEquals(2, k.folds("했어"));   // ㅎ, 받침 ㅆ(받침 ㅅ 키)
+        assertEquals(0, k.folds("hello"));
+        // 8열 단모음은 ㅋ·ㅎ이 따로 있다
+        GlideKeys d8 = GlideKeys.grid(DAN8, null);
+        assertEquals(0, d8.folds("커"));
+        assertEquals(1, d8.folds("꺼"));
+        assertEquals(1, d8.folds("켜"));
+    }
+
+    @Test
+    public void foldedTiesPreferTheLetterOnTheKey() {
+        // 거·꺼·커·켜는 자취가 같다: 기본 사전은 꺼·커(활용형 목록)를 거보다 높게 보지만, 키에 적힌 글자 쪽을 고른다
+        GlideKeys k = sebeol();
+        GlideDecoder d = new GlideDecoder();
+        d.configure(k, true);
+        d.setNextWords(koNext);
+        assertEquals("거", decode(d, k, ko, trace(k, "거", 0, 0), null).get(0));
+        assertEquals("안", decode(d, k, ko, trace(k, "안", 0, 0), null).get(0));
+    }
+
+    @Test
     public void sebeolBlocksSpellAeAndEWithTwoKeys() {
         GlideKeys k = sebeolBlocks(com.alternative_studios.newswipe.hangul.Sebeol.ORDERS[0]);
         assertTrue(k.composedAeE());
@@ -356,13 +384,13 @@ public class GlideDecoderTest {
         d.configure(true);
         d.setNextWords(koNext);
         float[][] g = trace(k, "거", 0, 0);
-        assertEquals("꺼", decode(d, k, ko, g, null).get(0));
-        int id = ko.indexOf("거");
-        d.setMine(new int[]{id}, new int[]{20}, 1, 400);
+        // 쓴 기록이 없으면 키에 적힌 글자 쪽 (기본 사전은 꺼를 더 높게 보지만 접은 글자 비용이 있다)
         assertEquals("거", decode(d, k, ko, g, null).get(0));
-        // 쓴 기록이 없으면 전과 같다
-        d.setMine(new int[0], new int[0], 0, 0);
+        int id = ko.indexOf("꺼");
+        d.setMine(new int[]{id}, new int[]{20}, 1, 400);
         assertEquals("꺼", decode(d, k, ko, g, null).get(0));
+        d.setMine(new int[0], new int[0], 0, 0);
+        assertEquals("거", decode(d, k, ko, g, null).get(0));
     }
 
     /** 자판을 다시 그려 새로 만든 글자 자리도 같으면 같은 색인을 쓴다 (한·영 자판을 오갈 때 다시 만들지 않는다). */

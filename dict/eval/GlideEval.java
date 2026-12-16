@@ -58,6 +58,7 @@ import java.util.Random;
  *   --set NAME=VAL         인식기 계수를 바꿔 본다 (GlideDecoder의 필드: vertexWeight, pathWeight, priorWeight ...).
  *                          기본은 앱과 같은 계수 (GlideDecoder.configure)
  *   --show N               틀린 예를 N개 찍는다
+ *   --show-ties            키 차례가 같은 말(거·꺼처럼 접은 글자만 다른 말)에 1위를 내준 단어를 모두 찍는다
  *   --no-context           앞 단어(다음 단어 사전)를 쓰지 않는다
  *   --learn                앞 문장을 사용자가 쓴 글로 보고 배운다 (쓴 단어 횟수, 두 번 쓴 사전 밖 단어를 그어 쓰기 후보로).
  *                          사전 밖이어도 배운 말은 맞음 비율에 넣는다
@@ -247,6 +248,7 @@ public final class GlideEval {
                 case "--show": show = Integer.parseInt(args[++i]); break;
                 case "--no-context": context = false; break;
                 case "--learn": learn = true; break;
+                case "--show-ties": showTies = true; break;
                 case "--set": sets.add(args[++i].split("=", 2)); break;
                 case "--tune": tune = args[++i].split(","); break;
                 case "--sim": curveSim = !args[++i].equals("line"); break;
@@ -328,6 +330,9 @@ public final class GlideEval {
             run(dec, keys, dict, words, u, keyW, keyH, new Random(seed), show, korean);
         }
     }
+
+    /** --show-ties: 키 차례가 같은 말에 1위를 내준 단어를 모두 찍는다 (탭으로 나눈 줄: 단어, 1위, 앞 단어, 후보). */
+    static boolean showTies;
 
     /** --learn: 앞 문장들을 사용자가 쓴 것으로 보고 배운다. */
     static boolean learn;
@@ -485,8 +490,9 @@ public final class GlideEval {
     static void run(GlideDecoder dec, GlideKeys keys, WordDictionary dict, List<String[]> words, User u, float keyW, float keyH,
                     Random rnd, int show, boolean korean) {
         int total = 0, oov = 0, single = 0, top1 = 0, top3 = 0;
-        double fixCost = 0, pathMm = 0;
-        int syllables = 0;
+        double fixCost = 0, pathMm = 0, strokeMs = 0;
+        int syllables = 0, tied = 0;
+        int[] seq2 = new int[64];
         long[] times = new long[words.size()];
         int nt = 0;
         long scored = 0;
@@ -520,7 +526,9 @@ public final class GlideEval {
                 continue;
             }
             for (int i = 1; i < kn; i++) {
-                pathMm += Math.hypot((keys.keyX(seq[i]) - keys.keyX(seq[i - 1])) * keyW, (keys.keyY(seq[i]) - keys.keyY(seq[i - 1])) * keyH);
+                double segMm = Math.hypot((keys.keyX(seq[i]) - keys.keyX(seq[i - 1])) * keyW, (keys.keyY(seq[i]) - keys.keyY(seq[i - 1])) * keyH);
+                pathMm += segMm;
+                strokeMs += 30 + 16 * Math.sqrt(segMm);   // 곡선 손 모형의 구간 시간 (보통 빠르기)
             }
             syllables += w.length();
             float[][] g = gesture(keys, seq, kn, u, keyW, keyH, rnd);
@@ -542,6 +550,13 @@ public final class GlideEval {
                 fixCost += REDO_S;
             }
             if (rank >= 0) top3++;
+            if (rank != 0 && !r.isEmpty()) {   // 1위가 키 차례까지 같은 말이면 자취로는 가를 수 없다 (접은 글자: 거·꺼·커)
+                int kn2 = keys.keys(r.get(0).word, seq2);
+                if (kn2 == kn && Arrays.equals(seq, 0, kn, seq2, 0, kn)) {
+                    tied++;
+                    if (showTies) System.out.println("  같은 키\t" + w + "\t" + r.get(0).word + "\t" + wp[1] + "\t" + r);
+                }
+            }
             if (rank != 0 && fails.size() < show) fails.add(w + (wp[1] != null ? " (앞: " + wp[1] + ")" : "") + " → " + r);
         }
         int n = total - oov - single;
@@ -556,6 +571,8 @@ public final class GlideEval {
                 fixCost / Math.max(1, n));
         System.out.printf(Locale.ROOT, "  그을 길이(키 가운데를 이은 선) 단어당 %.1fmm, 글자당 %.1fmm%n", pathMm / Math.max(1, n),
                 pathMm / Math.max(1, syllables));
+        System.out.printf(Locale.ROOT, "  긋는 시간(곡선 손 모형, 보통 빠르기) 단어당 %.0fms, 키 차례가 같은 말에 1위를 내줌 %.1f%%%n",
+                strokeMs / Math.max(1, n), 100.0 * tied / Math.max(1, n));
         System.out.printf(Locale.ROOT, "  인식 시간 평균 %.1fms  95%% %.1fms  최대 %.1fms  (비용을 잰 단어 평균 %d)%n", avg,
                 nt == 0 ? 0 : times[(int) (nt * 0.95)] / 1e6, nt == 0 ? 0 : times[nt - 1] / 1e6, nt == 0 ? 0 : scored / nt);
         StringBuilder sb = new StringBuilder("  키 수별 바로 맞음:");
