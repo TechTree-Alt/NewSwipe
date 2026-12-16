@@ -3282,18 +3282,14 @@ public final class SettingsActivity extends Activity {
     /** 한글 자판 배열: 배열 고르기와 설명, 상세 배열 (사용 안 함·자·모음 균형 배열·분리 키보드)과 그 하위 항목. */
     private void buildKoreanLayoutSection() {
         LinearLayout korean = section(L.t("한글 자판 배열", "Korean layout"));
-        String[] koreanLayouts = {Prefs.KOREAN_LAYOUT_DUBEOLSIK, Prefs.KOREAN_LAYOUT_8, Prefs.KOREAN_LAYOUT_D7,
-                Prefs.KOREAN_LAYOUT_SEBEOL};
-        int selected = prefs.koreanDubeolsik() ? 0 : prefs.koreanD7() ? 2 : prefs.koreanSebeol() ? 3 : 1;
+        String[] koreanLayouts = {Prefs.KOREAN_LAYOUT_DUBEOLSIK, Prefs.KOREAN_LAYOUT_8, Prefs.KOREAN_LAYOUT_D7};
+        int selected = prefs.koreanDubeolsik() ? 0 : prefs.koreanD7() ? 2 : 1;
         // 배열을 고르면 화면을 다시 만들지 않고 안내문·토글·미리보기를 그 자리에서 바꾼다 (선택 버튼의 스프링이 끊기지 않게).
         TextView layoutNote = note(layoutNoteText());
-        View sebeolOrder = sebeolOrderRow(layoutNote);
-        LinearLayout choices = choiceRowNow(new String[]{L.t("두벌식", "Dubeolsik"), L.t("단모음", "Danmoeum"), L.t("NewSwipe 단모음", "NewSwipe Danmoeum"),
-                        L.t("그어 쓰기", "Glide")}, selected,
+        LinearLayout choices = choiceRowNow(new String[]{L.t("두벌식", "Dubeolsik"), L.t("단모음", "Danmoeum"), L.t("NewSwipe 단모음", "NewSwipe Danmoeum")}, selected,
                 i -> {
                     prefs.setKoreanLayout(koreanLayouts[i]);
                     layoutNote.setText(layoutNoteText());
-                    Ui.setVisibleAnimated(sebeolOrder, prefs.koreanSebeol());
                     if (detailRefresh != null) detailRefresh.run();
                     // 균형 배열·분리 키보드의 묶음 폭·위치는 배열마다 따로 저장하므로 고른 배열의 것으로 다시 채운다.
                     if (detailLayout() == Prefs.DETAIL_BALANCED) fillBalancedHolder();
@@ -3302,48 +3298,7 @@ public final class SettingsActivity extends Activity {
                 });
         korean.addView(choices);
         korean.addView(layoutNote);
-        sebeolOrder.setVisibility(prefs.koreanSebeol() ? View.VISIBLE : View.GONE);
-        korean.addView(sebeolOrder);
         addDetailLayout(korean);
-    }
-
-    /**
-     * 세벌 그어 쓰기 자판의 '키 모양' (세 줄·세 묶음)과 '키 차례' (자판 자리·가장 짧게·가나다, {@link com.alternative_studios.newswipe.hangul.Sebeol#ORDERS}).
-     * 그어 쓰기 배열을 골랐을 때만 보인다. 고르면 배열 설명과 미리보기를 그 자리에서 바꾼다.
-     */
-    private View sebeolOrderRow(TextView layoutNote) {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
-        TextView t = new TextView(this);
-        t.setText(L.t("키 모양", "Key shape"));
-        t.setTextColor(textColor);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        markItem(t, box);
-        box.addView(t);
-        String[] shapes = com.alternative_studios.newswipe.hangul.Sebeol.SHAPES;
-        box.addView(choiceRowNow(new String[]{L.t("두 묶음", "Two blocks"), L.t("세 줄 (위→아래)", "Rows (top→down)"),
-                        L.t("세 묶음 (왼→오)", "Blocks (left→right)")},
-                indexOf(shapes, prefs.sebeolShape()), i -> {
-                    prefs.raw().edit().putString(Prefs.KOREAN_SEBEOL_SHAPE, shapes[i]).apply();
-                    layoutNote.setText(layoutNoteText());
-                    refreshLayoutPreview();
-                }));
-        TextView orderTitle = new TextView(this);
-        orderTitle.setText(L.t("키 차례", "Key order"));
-        orderTitle.setTextColor(textColor);
-        orderTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        orderTitle.setPadding(0, Ui.dp(this, 12), 0, 0);
-        markItem(orderTitle, box);
-        box.addView(orderTitle);
-        String[] orders = com.alternative_studios.newswipe.hangul.Sebeol.ORDERS;
-        box.addView(choiceRowNow(new String[]{L.t("자판 자리", "Keyboard"), L.t("가장 짧게", "Shortest"), L.t("가나다", "Alphabetical")},
-                indexOf(orders, prefs.sebeolOrder()), i -> {
-                    prefs.raw().edit().putString(Prefs.KOREAN_SEBEOL_ORDER, orders[i]).apply();
-                    layoutNote.setText(layoutNoteText());
-                    refreshLayoutPreview();
-                }));
-        return box;
     }
 
     /** 영어 글자 키 창의 '영어 자판 배열' 섹션: 한글 자판과 따로 정하는 상세 배열 (한글 자판 따라가기·사용 안 함·균형 배열·분리 키보드). */
@@ -3532,108 +3487,10 @@ public final class SettingsActivity extends Activity {
         if (prefs.koreanDubeolsik()) {
             return L.t("컴퓨터 키보드와 같은 표준 한글 배열입니다.", "The standard Korean layout, the same as on computer keyboards.");
         }
-        if (prefs.koreanSebeolMerged()) {
-            return L.t("그어 쓰기를 위한 작은 배열입니다. 왼쪽 세 칸은 자음(초성·받침 함께), 오른쪽은 단모음 자판과 같은 모음입니다. "
-                            + "ㅋ·ㅌ·ㅊ·ㅍ·ㅎ·ㅆ은 자음 키를 위로, 된소리는 아래로 밀어 넣고 (오른쪽은 긋는 방향이라 비웠습니다), 그어 쓸 때는 사전이 알아서 고릅니다. "
-                            + "탭은 두벌식처럼 조합됩니다. 실험실의 그어 쓰기를 켜지 않아도 쓸 수 있고, "
-                            + "상세 배열(자·모음 균형 배열·분리 키보드)은 이 배열에 쓰지 않습니다.\n\n"
-                            + sebeolMergedOrderNote(prefs.sebeolOrder(), true),
-                    "A compact layout made for glide typing: consonants (initial and final alike) in the left three columns, "
-                            + "vowels as on the Danmoeum keyboard on the right. Swipe a consonant up for ㅋ·ㅌ·ㅊ·ㅍ·ㅎ·ㅆ and down for tense "
-                            + "consonants (right is the glide direction); when gliding, the dictionary picks them. Taps compose like Dubeolsik. "
-                            + "Works without turning on glide typing in Labs; the advanced layouts (balanced, split) don't apply to it.\n\n"
-                            + sebeolMergedOrderNote(prefs.sebeolOrder(), false));
-        }
-        if (prefs.koreanSebeolBlocks()) {
-            return L.t("그어 쓰기를 위한 세벌식 배열을 옆으로 돌린 모양입니다. 왼쪽 세 칸은 초성, 가운데 두 칸은 모음, 오른쪽 세 칸은 받침이라 "
-                            + "글자마다 왼쪽에서 오른쪽으로 긋고, 손을 떼지 않고 이어 그으면 단어가 들어갑니다. "
-                            + "ㅋ·ㅌ·ㅊ·ㅍ·ㅎ·ㅆ은 키를 위로, 된소리는 아래로 밀어 넣고, 그어 쓸 때는 사전이 알아서 고릅니다. "
-                            + "ㅐ는 ㅏ 다음에 ㅣ, ㅔ는 ㅓ 다음에 ㅣ를 지나거나 칩니다. ⌫는 스페이스바 오른쪽에 있습니다. "
-                            + "실험실의 그어 쓰기를 켜지 않아도 쓸 수 있고, 상세 배열(자·모음 균형 배열·분리 키보드)은 이 배열에 쓰지 않습니다.\n\n"
-                            + sebeolOrderNote(prefs.sebeolOrder(), true, true),
-                    "The glide layout turned sideways: initial consonants in the left three columns, vowels in the middle two, "
-                            + "final consonants in the right three. Swipe left to right through each syllable and keep going to type a word. "
-                            + "Swipe a key up for ㅋ·ㅌ·ㅊ·ㅍ·ㅎ·ㅆ and down for tense consonants; when gliding, the dictionary picks them. "
-                            + "For ㅐ pass ㅏ then ㅣ, for ㅔ pass ㅓ then ㅣ. Backspace is right of the space bar. "
-                            + "Works without turning on glide typing in Labs; the advanced layouts (balanced, split) don't apply to it.\n\n"
-                            + sebeolOrderNote(prefs.sebeolOrder(), false, true));
-        }
-        if (prefs.koreanSebeol()) {
-            return L.t("그어 쓰기를 위한 세벌식 배열입니다. 맨 윗줄은 초성, 가운데 줄은 모음, 맨 아랫줄은 받침이라 "
-                            + "글자마다 위에서 아래로 긋고, 손을 떼지 않고 이어 그으면 단어가 들어갑니다. "
-                            + "ㅋ·ㅌ·ㅊ·ㅍ·ㅎ·ㅆ은 키를 오른쪽으로, 된소리는 왼쪽으로 밀어 넣고, 그어 쓸 때는 사전이 알아서 고릅니다. "
-                            + "겹모음(ㅘ)·겹받침(ㄺ)은 두 키를 차례로 지납니다. 실험실의 그어 쓰기를 켜지 않아도 쓸 수 있고, "
-                            + "상세 배열(자·모음 균형 배열·분리 키보드)은 이 배열에 쓰지 않습니다.\n\n"
-                            + sebeolOrderNote(prefs.sebeolOrder(), true, false),
-                    "A three-row layout made for glide typing: initial consonants on top, vowels in the middle, final consonants "
-                            + "at the bottom. Swipe down through each syllable and keep going to type a word. "
-                            + "Swipe a key right for ㅋ·ㅌ·ㅊ·ㅍ·ㅎ·ㅆ and left for tense consonants; when gliding, the dictionary picks them. "
-                            + "Pass through two keys for compound vowels (ㅘ) and finals (ㄺ). Works without turning on glide typing in Labs; "
-                            + "the advanced layouts (balanced, split) don't apply to it.\n\n"
-                            + sebeolOrderNote(prefs.sebeolOrder(), false, false));
-        }
         return prefs.koreanD7()
                 ? L.t("거센소리 일부(ㅊ, ㅌ)를 빼 한 줄을 7칸으로 줄인 배열입니다. "
                         + "ㅊ·ㅌ은 ㅈ·ㄷ을 오른쪽으로 밀어 입력합니다.", "Drops some aspirated consonants (ㅊ, ㅌ) to fit 7 keys per row. Type ㅊ and ㅌ by swiping ㅈ and ㄷ to the right.")
                 : L.t("두벌식 키보드에서 ㅣ계 이중모음(ㅑ·ㅕ·ㅛ·ㅠ)을 빼 한 줄을 8칸으로 줄인 배열입니다.", "Drops the Y-vowels (ㅑ·ㅕ·ㅛ·ㅠ) from Dubeolsik to fit 8 keys per row.");
-    }
-
-    /** 세벌 그어 쓰기의 키 차례 설명 (korean이면 한국어, blocks면 세 묶음 배열). */
-    private static String sebeolOrderNote(String order, boolean korean, boolean blocks) {
-        if (blocks) return sebeolBlocksOrderNote(order, korean);
-        switch (order) {
-            case com.alternative_studios.newswipe.hangul.Sebeol.ORDER_SHORTEST:
-                return korean ? "키 차례 '가장 짧게': 그을 길이가 가장 짧도록 찾은 차례입니다. 외워야 하지만 손이 익으면 가장 빠릅니다."
-                        : "Key order 'Shortest': arranged for the shortest glide paths. It takes memorizing, but is the fastest once learned.";
-            case com.alternative_studios.newswipe.hangul.Sebeol.ORDER_ALPHABET:
-                return korean ? "키 차례 '가나다': 자음은 ㄱㄴㄷㄹㅁㅂㅅㅇㅈ, 모음은 ㅏㅓㅗㅜㅡㅣㅐㅔ 차례라 외울 것이 없습니다. "
-                        + "'가장 짧게'보다 긋는 길이가 30%쯤 깁니다."
-                        : "Key order 'Alphabetical': consonants ㄱㄴㄷㄹㅁㅂㅅㅇㅈ, vowels ㅏㅓㅗㅜㅡㅣㅐㅔ, nothing to memorize. "
-                        + "Glide paths are about 30% longer than 'Shortest'.";
-            default:
-                return korean ? "키 차례 '자판 자리': 단모음 자판의 열을 왼쪽부터 위에서 아래로 읽은 차례입니다 "
-                        + "(ㅂ ㅁ | ㅈ ㄴ | ㄷ ㅇ | ㄱ ㄹ | ㅅ, ㅗ ㅓ ㅜ | ㅐ ㅏ ㅡ | ㅔ ㅣ). 자음은 두벌식과도 좌우 자리가 같습니다. "
-                        + "'가장 짧게'와 인식률은 비슷하고 긋는 시간이 4%쯤 깁니다."
-                        : "Key order 'Keyboard': the Danmoeum keyboard's columns read left to right, top to bottom "
-                        + "(ㅂ ㅁ | ㅈ ㄴ | ㄷ ㅇ | ㄱ ㄹ | ㅅ, ㅗ ㅓ ㅜ | ㅐ ㅏ ㅡ | ㅔ ㅣ). Consonants keep their Dubeolsik left-right places too. "
-                        + "Recognition is about the same as 'Shortest'; gliding takes about 4% longer.";
-        }
-    }
-
-    /** 두 묶음 배열의 키 차례 설명 (자음 묶음만 차례를 따르고, 모음은 늘 단모음 자판 그대로다). */
-    private static String sebeolMergedOrderNote(String order, boolean korean) {
-        String c = com.alternative_studios.newswipe.hangul.Sebeol.blockInitials(order);
-        String keys = c.substring(0, 3) + "/" + c.substring(3, 6) + "/" + c.substring(6);
-        switch (order) {
-            case com.alternative_studios.newswipe.hangul.Sebeol.ORDER_SHORTEST:
-                return korean ? "키 차례 '가장 짧게': 자음 " + keys + "." : "Key order 'Shortest': consonants " + keys + ".";
-            case com.alternative_studios.newswipe.hangul.Sebeol.ORDER_ALPHABET:
-                return korean ? "키 차례 '가나다': 자음 " + keys + "." : "Key order 'Alphabetical': consonants " + keys + ".";
-            default:
-                return korean ? "키 차례 '자판 자리': 자음 " + keys + " (단모음 자판 왼쪽 세 열에 ㄱㄹㅅ을 더함)."
-                        : "Key order 'Keyboard': consonants " + keys + " (the Danmoeum keyboard's left three columns plus ㄱㄹㅅ).";
-        }
-    }
-
-    /** 세 묶음 배열의 키 차례 설명. 묶음은 줄 차례로 '/'를 넣어 적는다. */
-    private static String sebeolBlocksOrderNote(String order, boolean korean) {
-        String c = com.alternative_studios.newswipe.hangul.Sebeol.blockInitials(order);
-        String v = com.alternative_studios.newswipe.hangul.Sebeol.blockVowels(order);
-        String keys = c.substring(0, 3) + "/" + c.substring(3, 6) + "/" + c.substring(6) + ", "
-                + v.substring(0, 2) + "/" + v.substring(2, 4) + "/" + v.substring(4);
-        switch (order) {
-            case com.alternative_studios.newswipe.hangul.Sebeol.ORDER_SHORTEST:
-                return korean ? "키 차례 '가장 짧게' (" + keys + "): 그을 길이가 가장 짧도록 찾은 차례입니다."
-                        : "Key order 'Shortest' (" + keys + "): arranged for the shortest glide paths.";
-            case com.alternative_studios.newswipe.hangul.Sebeol.ORDER_ALPHABET:
-                return korean ? "키 차례 '가나다' (" + keys + "): 외울 것이 없습니다."
-                        : "Key order 'Alphabetical' (" + keys + "): nothing to memorize.";
-            default:
-                return korean ? "키 차례 '자판 자리' (" + keys + "): 자음은 단모음 자판의 왼쪽 세 열(ㅂㅈㄷ, ㅁㄴㅇ)에 ㄱㄹㅅ을 더했고, "
-                        + "모음은 단모음 자판의 모음 열(ㅗ ㅓ ㅜ, ㅏ ㅡ)을 좌우만 바꿨습니다."
-                        : "Key order 'Keyboard' (" + keys + "): consonants follow the Danmoeum keyboard's left three columns "
-                        + "(ㅂㅈㄷ, ㅁㄴㅇ) plus ㄱㄹㅅ; vowels follow its vowel columns (ㅗ ㅓ ㅜ, ㅏ ㅡ), swapped left and right.";
-        }
     }
 
     private static String gridDesc() {

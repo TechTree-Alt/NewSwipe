@@ -18,10 +18,6 @@ package com.alternative_studios.newswipe.hangul;
  * <p>자음 연속 탭(ㄱ+ㄱ → ㄲ)은 설정에서 켰을 때만 쓴다. 이때는 두 탭 사이가 정해진 시간보다
  * 짧을 때만 쌍자음으로 보아, 보통 속도로 친 "학교"(ㄱ 받침 + ㄱ 초성)는 그대로 두 자음이 된다.
  *
- * <p>세벌 그어 쓰기 자판은 초성 줄과 받침 줄이 따로 있어, 자음을 넣을 때 그 자리를 함께 준다 ({@link #ROLE_INITIAL},
- * {@link #ROLE_FINAL}). 초성 줄의 자음은 늘 새 글자의 첫소리가 되고(받침이 되지 않는다), 받침 줄의 자음은 늘 받침이 된다
- * (뒤에 모음이 와도 다음 글자로 넘어가지 않는다: 각 + ㅏ → 각ㅏ). 받침이 들어갈 수 없는 자리의 받침 자음은 낱자로 들어간다.
- *
  * <p>안드로이드 의존성이 없는 순수 자바 클래스라 단위 테스트로 검증한다.
  */
 public final class HangulComposer {
@@ -36,8 +32,6 @@ public final class HangulComposer {
             "ㅗㅏㅘ", "ㅗㅐㅙ", "ㅗㅣㅚ", "ㅜㅓㅝ", "ㅜㅔㅞ", "ㅜㅣㅟ", "ㅡㅣㅢ",
             "ㅘㅣㅙ", "ㅝㅣㅞ",
     };
-    /** ㅐ·ㅔ 키가 없는 자판(그어 쓰기의 세 묶음 배열)에서 모음 뒤에 ㅣ를 쳐 만드는 모음: 앞 모음, 뒤 모음, 결과. */
-    private static final String[] I_JOIN_PAIRS = {"ㅏㅣㅐ", "ㅑㅣㅒ", "ㅓㅣㅔ", "ㅕㅣㅖ"};
     /** 겹받침: 앞 자음, 뒤 자음, 결과. */
     private static final String[] FINAL_PAIRS = {
             "ㄱㅅㄳ", "ㄴㅈㄵ", "ㄴㅎㄶ", "ㄹㄱㄺ", "ㄹㅁㄻ", "ㄹㅂㄼ",
@@ -50,14 +44,7 @@ public final class HangulComposer {
     private static final String DOUBLE_CONSONANT_FROM = "ㄱㄷㅂㅅㅈ";
     private static final String DOUBLE_CONSONANT_TO = "ㄲㄸㅃㅆㅉ";
 
-    /** 자음의 자리: 보통(두벌식처럼 앞뒤를 보고 정한다), 초성(새 글자의 첫소리), 받침. */
-    public static final int ROLE_ANY = 0, ROLE_INITIAL = 1, ROLE_FINAL = 2;
-
     private char cho, jung, jong;
-    /** 받침을 받침 줄 키로 넣었다: 뒤에 모음이 와도 다음 글자 초성으로 옮기지 않는다. */
-    private boolean jongFixed;
-    /** ㅏ·ㅑ·ㅓ·ㅕ 뒤에 ㅣ를 치면 ㅐ·ㅒ·ㅔ·ㅖ로 합치는지 ({@link #setVowelIJoin}). */
-    private boolean vowelIJoin;
     /** 현재 음절 안에서의 이전 상태들 (백스페이스로 한 자모씩 되돌리기). */
     private long[] history = new long[8];
     private int historySize;
@@ -148,14 +135,6 @@ public final class HangulComposer {
      * @param timeMs 탭한 시각(ms, 단조 증가하는 시계). 자음 연속 탭 판단에 쓴다. 모르면 -1.
      */
     public void input(char c, boolean tap, long timeMs) {
-        input(c, tap, timeMs, ROLE_ANY);
-    }
-
-    /**
-     * 자모 하나를 입력한다. role은 자음의 자리 ({@link #ROLE_ANY}, 세벌 그어 쓰기 자판의 초성 줄 {@link #ROLE_INITIAL},
-     * 받침 줄 {@link #ROLE_FINAL}). 모음에는 쓰지 않는다.
-     */
-    public void input(char c, boolean tap, long timeMs, int role) {
         if (!isConsonant(c)) lastTapConsonant = 0;
         if (isVowel(c)) {
             if (tap && doubleTapVowel && c == lastTapVowel && jung == c && jong == 0
@@ -185,10 +164,10 @@ public final class HangulComposer {
                 // 직전 자음이 받침이었으면 쌍자음도 받침(ㄲ ㅆ)으로, 받침이 될 수 없으면(ㄸ ㅃ ㅉ) 다음 글자 초성으로 간다.
                 restore(pop());
                 lastTapConsonant = 0;
-                consonant(doubled(c), role);
+                inputConsonant(doubled(c));
                 return;
             }
-            consonant(c, role);
+            inputConsonant(c);
             lastTapConsonant = tap && !isCompoundFinal(c) ? c : 0;
             lastTapConsonantTime = timeMs;
         } else {
@@ -212,46 +191,6 @@ public final class HangulComposer {
         commit.append(c);
     }
 
-    private void consonant(char c, int role) {
-        if (role == ROLE_INITIAL && !isCompoundFinal(c)) inputInitial(c);
-        else if (role == ROLE_FINAL) inputFinal(c);
-        else inputConsonant(c);
-    }
-
-    /** 초성 줄의 자음: 조합 중인 글자를 끝내고 새 글자를 이 자음으로 시작한다. */
-    private void inputInitial(char c) {
-        if (isEmpty()) {
-            push();
-            cho = c;
-        } else {
-            startNew(c, (char) 0);
-        }
-    }
-
-    /**
-     * 받침 줄의 자음: 초성+중성 뒤면 받침으로, 홑받침 뒤면 겹받침으로 넣는다 (ㄹ + ㄱ → ㄺ). 받침이 될 수 없는 자리면
-     * 조합 중인 글자를 끝내고 낱자로 넣는다.
-     */
-    private void inputFinal(char c) {
-        if (cho != 0 && jung != 0) {
-            if (jong == 0 && JONG.indexOf(c) > 0) {
-                push();
-                jong = c;
-                jongFixed = true;
-                return;
-            }
-            char pair = jong == 0 ? 0 : combine(FINAL_PAIRS, jong, c);
-            if (pair != 0) {
-                push();
-                jong = pair;
-                jongFixed = true;
-                return;
-            }
-        }
-        flush();
-        commit.append(c);
-    }
-
     private void inputConsonant(char c) {
         if (isCompoundFinal(c)) {
             inputCompoundFinal(c);
@@ -268,7 +207,6 @@ public final class HangulComposer {
             if (JONG.indexOf(c) > 0) {
                 push();
                 jong = c;
-                jongFixed = false;
             } else {
                 startNew(c, (char) 0);
             }
@@ -292,7 +230,6 @@ public final class HangulComposer {
             jung = v;
         } else if (jong == 0) {                 // 겹모음 시도
             char pair = combine(VOWEL_PAIRS, jung, v);
-            if (pair == 0 && vowelIJoin) pair = combine(I_JOIN_PAIRS, jung, v);
             if (pair != 0) {
                 push();
                 jung = pair;
@@ -301,10 +238,6 @@ public final class HangulComposer {
                 push();
                 jung = v;
             }
-        } else if (jongFixed) {                 // 받침 줄로 넣은 받침은 그대로 두고 모음만 새 글자로
-            commitCurrent();
-            push();
-            jung = v;
         } else {                                // 받침이 다음 글자 초성으로 넘어감
             char moved;
             int split = splitFinal(jong);
@@ -342,7 +275,6 @@ public final class HangulComposer {
             restore(pop());
         } else {
             cho = jung = jong = 0;
-            jongFixed = false;
         }
         return true;
     }
@@ -357,7 +289,6 @@ public final class HangulComposer {
     /** 조합 상태를 버린다 (커서 이동 등). 확정 버퍼도 비운다. */
     public void reset() {
         cho = jung = jong = 0;
-        jongFixed = false;
         historySize = 0;
         lastTapVowel = 0;
         lastTapConsonant = 0;
@@ -390,16 +321,7 @@ public final class HangulComposer {
     private void commitCurrent() {
         commit.append(getComposing());
         cho = jung = jong = 0;
-        jongFixed = false;
         historySize = 0;
-    }
-
-    /**
-     * ㅐ·ㅔ 키가 없는 자판(그어 쓰기의 세 묶음 배열)이면 켠다: ㅏ·ㅑ·ㅓ·ㅕ 뒤에 ㅣ를 치면 ㅐ·ㅒ·ㅔ·ㅖ가 된다
-     * (ㅘ·ㅝ 뒤의 ㅣ가 ㅙ·ㅞ가 되는 것과 같다). 다른 자판에서는 '아이'처럼 끊긴다.
-     */
-    public void setVowelIJoin(boolean on) {
-        vowelIJoin = on;
     }
 
     private static char combine(String[] table, char a, char b) {
@@ -431,7 +353,7 @@ public final class HangulComposer {
             System.arraycopy(history, 0, n, 0, historySize);
             history = n;
         }
-        history[historySize++] = (jongFixed ? 1L << 48 : 0) | ((long) cho << 32) | ((long) jung << 16) | jong;
+        history[historySize++] = ((long) cho << 32) | ((long) jung << 16) | jong;
     }
 
     private long pop() {
@@ -442,6 +364,5 @@ public final class HangulComposer {
         cho = (char) ((s >> 32) & 0xFFFF);
         jung = (char) ((s >> 16) & 0xFFFF);
         jong = (char) (s & 0xFFFF);
-        jongFixed = (s >> 48 & 1) != 0;
     }
 }

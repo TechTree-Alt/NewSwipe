@@ -41,56 +41,12 @@ public final class SwipeCustom {
      * newSwipe면 NewSwipe 배열(ㅂ·ㅈ·ㄷ·ㄱ 오른쪽 = ㅍ·ㅊ·ㅌ·ㅋ). 모음은 모든 배열이 같다.
      */
     public static String defaultFor(boolean korean, boolean newSwipe, String label, int dir) {
-        return defaultFor(korean, newSwipe, false, label, dir);
-    }
-
-    /** 세벌 그어 쓰기 자판에서 오른쪽으로 밀어 넣는 자음 (획을 더한다): ㅂ→ㅍ, ㅈ→ㅊ, ㄷ→ㅌ, ㄱ→ㅋ, ㅇ→ㅎ, ㅅ→ㅆ. 왼쪽은 된소리. */
-    private static final String SEBEOL_RIGHT_FROM = "ㅂㅈㄷㄱㅇㅅ", SEBEOL_RIGHT_TO = "ㅍㅊㅌㅋㅎㅆ";
-
-    /** prefs가 고른 한글 배열의 기본 밀기 글자 ({@link #defaultFor(boolean, boolean, boolean, String, int)}). */
-    public static String defaultFor(Prefs prefs, boolean korean, String label, int dir) {
-        // 두 묶음·세 묶음 배열은 자음에서 오른쪽으로 그어 나가므로 자음은 위아래로 민다
-        if (prefs != null && (prefs.koreanSebeolBlocks() || prefs.koreanSebeolMerged())) return defaultForBlocks(korean, label, dir);
-        return defaultFor(korean, prefs != null && prefs.koreanNewSwipe(), prefs != null && prefs.koreanSebeol(), label, dir);
-    }
-
-    /**
-     * 그어 쓰기 두 묶음·세 묶음 배열의 기본 밀기: 자음에서 오른쪽 모음 쪽으로 그어 나가므로 자음은 위아래로 민다
-     * (위 = 거센소리·ㅎ·ㅆ, 아래 = 된소리). 모음은 다른 배열과 같다.
-     */
-    private static String defaultForBlocks(boolean korean, String label, int dir) {
-        if (!korean || label == null || label.length() != 1 || HangulComposer.isVowel(label.charAt(0))
-                || !KeyboardLayout.GROUP_KO.equals(KeyboardLayout.groupOf(true, label))) {
-            return defaultFor(korean, false, true, label, dir);   // 모음·온점 등은 세 줄 배열과 같다
-        }
-        int asDir = dir == Key.SWIPE_UP ? Key.SWIPE_RIGHT : dir == Key.SWIPE_DOWN ? Key.SWIPE_LEFT : -1;
-        return asDir < 0 ? null : defaultFor(true, false, true, label, asDir);
-    }
-
-    /**
-     * 고치지 않았을 때의 글자. 없으면 null. newSwipe면 NewSwipe 배열(ㅂ·ㅈ·ㄷ·ㄱ 오른쪽 = ㅍ·ㅊ·ㅌ·ㅋ).
-     * sebeol이면 세벌 그어 쓰기 자판: 키에 없는 자음을 좌우로 민다 (오른쪽 = 거센소리·ㅎ·ㅆ, 왼쪽 = 된소리), 위아래는 없다.
-     * 초성 키를 아래로 밀면 모음 줄로 들어가 그어 쓰기가 되고, 겹받침은 받침 줄의 두 키로 친다. 모음은 모든 배열이 같다.
-     */
-    public static String defaultFor(boolean korean, boolean newSwipe, boolean sebeol, String label, int dir) {
         if (".".equals(label) && dir == Key.SWIPE_UP) return ",";   // 온점 키를 위로 밀어 쉼표
         if (!korean || label.length() != 1 || !KeyboardLayout.GROUP_KO.equals(KeyboardLayout.groupOf(true, label))) {
             return null;
         }
         char c = label.charAt(0);
         if (HangulComposer.isVowel(c)) return VowelSwipes.defaultFor(c, dir);   // 밀어서 이중모음
-        if (sebeol) {
-            // 겹받침은 받침 줄의 두 키를 차례로 치고, 초성 키를 아래로 밀면 그어 쓰기가 되므로 좌우만 쓴다.
-            if (dir == Key.SWIPE_RIGHT) {
-                int i = SEBEOL_RIGHT_FROM.indexOf(c);
-                return i < 0 ? null : String.valueOf(SEBEOL_RIGHT_TO.charAt(i));
-            }
-            if (dir == Key.SWIPE_LEFT) {
-                char d = HangulComposer.doubled(c);
-                return d == 0 ? null : String.valueOf(d);
-            }
-            return null;
-        }
         switch (dir) {
             case Key.SWIPE_DOWN: {
                 char d = HangulComposer.doubled(c);
@@ -121,19 +77,19 @@ public final class SwipeCustom {
                 || !KeyboardLayout.GROUP_KO.equals(KeyboardLayout.groupOf(true, label))) return false;
         boolean vowel = HangulComposer.isVowel(label.charAt(0));
         if (!(vowel ? prefs.swipeDownVowel() : prefs.swipeDownConsonant())) return false;
-        return defaultFor(prefs, true, label, dir) != null;
+        return defaultFor(true, prefs.koreanNewSwipe(), label, dir) != null;
     }
 
     /** 사용자가 정한 값이 있으면 그것을, 없으면 기본값을 돌려준다. "없음"이면 null. */
     public static String get(Prefs prefs, boolean korean, String label, int dir) {
         if (englishUpperSwipe(prefs, korean, label, dir)) return label.toUpperCase(java.util.Locale.ROOT);
         if (hangulDownLocked(prefs, korean, label, dir)) {   // 쌍자음·이중모음을 아래로 밀기로 입력하면 기본 배치로 고정
-            return defaultFor(prefs, true, label, dir);
+            return defaultFor(true, prefs.koreanNewSwipe(), label, dir);
         }
         String v = prefs == null ? null
                 : prefs.swipeCustomOverride(KeyboardLayout.groupOf(korean, label), label, NAMES[dir]);
         if (v == null) {
-            String def = defaultFor(prefs, korean, label, dir);
+            String def = defaultFor(korean, prefs != null && prefs.koreanNewSwipe(), label, dir);
             // 쌍자음·이중모음 입력 방식에서 '연속 탭'만 골랐으면 기본 배치의 아래로 밀기(쌍자음·ㅣ계 이중모음)는 쓰지 않는다.
             // (밀기를 쓰는 방식이면 위에서 이미 기본 배치로 고정했다.)
             if (def != null && prefs != null && korean && dir == Key.SWIPE_DOWN && label.length() == 1

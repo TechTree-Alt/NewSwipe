@@ -14,8 +14,6 @@ import java.util.Arrays;
  *   <li>된소리·거센소리·ㅑ계 모음처럼 키에 따로 없는 자모는 그것을 밀거나 Shift로 넣는 키의 자리로 본다
  *       ({@link Builder#addKey}의 variants, 없으면 기본 짝 ㄲ→ㄱ, ㅋ→ㄱ, ㅑ→ㅏ ...). 어느 것인지는 사전이 고른다.</li>
  *   <li>같은 키가 잇달아 나오면(안녕의 ㄴㄴ, ㄱ과 ㄲ) 한 번만 지나간다.</li>
- *   <li>받침 키가 따로 있는 자판(세벌 그어 쓰기: 초성 줄·모음 줄·받침 줄)에서는 받침 자모를 받침 키로 본다
- *       ({@link Builder#addKey(float, float, String[], String[], boolean)}). 낱자(ㅋㅋ)는 초성 키로 본다.</li>
  * </ul>
  */
 public final class GlideKeys {
@@ -24,36 +22,15 @@ public final class GlideKeys {
     final int count;
     /** 글자 → 키 번호 (-1: 없음). 'a'..'z', 호환 자모 ㄱ(0x3131)..ㅣ(0x3163). */
     private final int[] latin, jamo;
-    /** 받침 자모 → 받침 키 번호 (받침 키가 따로 없는 자판은 null: 받침도 jamo로 본다). */
-    private final int[] fin;
-    /**
-     * 자모가 키에 적힌 글자가 아니라 그 키를 밀어 넣는 글자인지 (ㅋ·ㄲ이 ㄱ 키를, ㅕ가 ㅓ 키를 지난다). fold는 jamo, finFold는 fin에
-     * 맞춘다 (fin이 null이면 null). 자취로는 접은 글자와 키의 글자를 가를 수 없어 인식기가 빈도와 함께 본다.
-     */
-    private final boolean[] fold, finFold;
-    private final char[][] jungParts;
-    /** ㅐ·ㅔ를 두 키(ㅏ ㅣ, ㅓ ㅣ)로 지나는 자판인지 (그어 쓰기의 세 묶음 배열). */
-    private final boolean composedAeE;
     /** 줄 수 (평가·그리기에 쓴다). */
     public final float width, height;
 
-    private GlideKeys(float[] x, float[] y, int count, int[] latin, int[] jamo, int[] fin, boolean[] fold, boolean[] finFold) {
+    private GlideKeys(float[] x, float[] y, int count, int[] latin, int[] jamo) {
         this.x = x;
         this.y = y;
         this.count = count;
         this.latin = latin;
         this.jamo = jamo;
-        this.fin = fin;
-        this.fold = fold;
-        this.finFold = finFold;
-        // ㅐ·ㅔ 키가 없는 자판 (그어 쓰기의 세 묶음 배열): ㅐ = ㅏ ㅣ, ㅔ = ㅓ ㅣ로 두 키를 지난다
-        char[][] jp = JUNG_PARTS.clone();
-        if (jamo['ㅐ' - JAMO_BASE] < 0 && jamo['ㅏ' - JAMO_BASE] >= 0 && jamo['ㅣ' - JAMO_BASE] >= 0) {
-            String[] alt = {"ㅐ:ㅏㅣ", "ㅒ:ㅑㅣ", "ㅔ:ㅓㅣ", "ㅖ:ㅕㅣ", "ㅙ:ㅗㅏㅣ", "ㅞ:ㅜㅓㅣ"};
-            for (String a : alt) jp[JUNG.indexOf(a.charAt(0))] = a.substring(2).toCharArray();
-        }
-        jungParts = jp;
-        composedAeE = jp[JUNG.indexOf('ㅐ')].length == 2;
         float w = 0, h = 0;
         for (int i = 0; i < count; i++) {
             w = Math.max(w, x[i] + 0.5f);
@@ -63,11 +40,6 @@ public final class GlideKeys {
         height = h;
     }
 
-    /** ㅐ·ㅔ 키가 없어 ㅏ ㅣ, ㅓ ㅣ 두 키로 지나는 자판인지 (그어 쓰기의 세 묶음 배열). */
-    public boolean composedAeE() {
-        return composedAeE;
-    }
-
     public int size() {
         return count;
     }
@@ -75,8 +47,7 @@ public final class GlideKeys {
     /** 같은 자판인지 (키 자리와 글자 → 키가 같다). 자판을 다시 그려 새로 만든 글자 자리도 같으면 색인을 그대로 쓴다. */
     public boolean sameAs(GlideKeys o) {
         if (o == this) return true;
-        if (o == null || o.count != count || !Arrays.equals(o.latin, latin) || !Arrays.equals(o.jamo, jamo)
-                || !Arrays.equals(o.fin, fin) || !Arrays.equals(o.fold, fold) || !Arrays.equals(o.finFold, finFold)) return false;
+        if (o == null || o.count != count || !Arrays.equals(o.latin, latin) || !Arrays.equals(o.jamo, jamo)) return false;
         for (int i = 0; i < count; i++) {
             if (Math.abs(o.x[i] - x[i]) > 1e-3f || Math.abs(o.y[i] - y[i]) > 1e-3f) return false;
         }
@@ -99,17 +70,6 @@ public final class GlideKeys {
         if (c >= 'a' && c <= 'z') return latin[c - 'a'];
         if (c >= JAMO_BASE && c < JAMO_END) return jamo[c - JAMO_BASE];
         return -1;
-    }
-
-    /** 받침 자모 c(홑자모)를 넣는 키 번호: 받침 키가 따로 있으면 그 키, 없으면 {@link #key}와 같다. */
-    public int finalKey(char c) {
-        if (fin != null && c >= JAMO_BASE && c < JAMO_END && fin[c - JAMO_BASE] >= 0) return fin[c - JAMO_BASE];
-        return key(c);
-    }
-
-    /** 받침 키가 따로 있는 자판인지 (세벌 그어 쓰기). */
-    public boolean hasFinalKeys() {
-        return fin != null;
     }
 
     /** 건너뛰는 글자 (영어의 아포스트로피·붙임표). */
@@ -153,8 +113,7 @@ public final class GlideKeys {
     int lastKey(char c) {
         if (c >= 0xAC00 && c <= 0xD7A3) {
             int s = c - 0xAC00, t = s % 28;
-            if (t != 0) return finalKey(JONG_PARTS[t][JONG_PARTS[t].length - 1]);
-            char[] p = jungParts[(s / 28) % 21];
+            char[] p = t != 0 ? JONG_PARTS[t] : JUNG_PARTS[(s / 28) % 21];
             return jamo[p[p.length - 1] - JAMO_BASE];
         }
         return key(c);
@@ -187,9 +146,9 @@ public final class GlideKeys {
         if (c >= 0xAC00 && c <= 0xD7A3) {
             int s = c - 0xAC00;
             n = push(jamo[CHO.charAt(s / 588) - JAMO_BASE], out, n);
-            for (char p : jungParts[(s / 28) % 21]) n = push(jamo[p - JAMO_BASE], out, n);
+            for (char p : JUNG_PARTS[(s / 28) % 21]) n = push(jamo[p - JAMO_BASE], out, n);
             int t = s % 28;
-            if (t != 0) for (char p : JONG_PARTS[t]) n = push(finalKey(p), out, n);
+            if (t != 0) for (char p : JONG_PARTS[t]) n = push(jamo[p - JAMO_BASE], out, n);
             return n;
         }
         if (c >= JAMO_BASE && c < JAMO_END) {
@@ -198,38 +157,6 @@ public final class GlideKeys {
         }
         if (skipped(c)) return n;
         return push(key(c), out, n);
-    }
-
-    /**
-     * 단어를 그을 때 접은 글자(키를 밀어 넣는 글자: 된소리·거센소리·ㅎ·ㅑ계 모음 등)를 몇 번 지나는지. 키에 적힌 글자만으로 된
-     * 말은 0. 한글 음절이 아닌 글자는 세지 않는다.
-     */
-    public int folds(CharSequence word) {
-        int n = 0;
-        for (int i = 0; i < word.length(); i++) n += folds(word.charAt(i));
-        return n;
-    }
-
-    /** 사전 단어 i의 {@link #folds(CharSequence)}. */
-    int folds(WordDictionary d, int i) {
-        int n = 0;
-        for (int k = d.start(i), e = d.end(i); k < e; k++) n += folds(d.at(k));
-        return n;
-    }
-
-    private int folds(char c) {
-        if (c < 0xAC00 || c > 0xD7A3) return 0;
-        int s = c - 0xAC00, n = 0;
-        if (fold[CHO.charAt(s / 588) - JAMO_BASE]) n++;
-        for (char p : jungParts[(s / 28) % 21]) if (fold[p - JAMO_BASE]) n++;
-        int t = s % 28;
-        if (t != 0) {
-            for (char p : JONG_PARTS[t]) {
-                int i = p - JAMO_BASE;
-                if (finFold != null && fin[i] >= 0 ? finFold[i] : fold[i]) n++;
-            }
-        }
-        return n;
     }
 
     private static int push(int k, int[] out, int n) {
@@ -256,15 +183,10 @@ public final class GlideKeys {
         private final int[] latin = new int[26], jamo = new int[JAMO_END - JAMO_BASE];
         /** 글자가 키를 탭해 넣는 글자인지 (밀기·Shift로 넣는 글자보다 먼저다). */
         private final boolean[] latinTap = new boolean[26], jamoTap = new boolean[JAMO_END - JAMO_BASE];
-        /** 받침 키의 자모 (받침 키를 하나라도 더하면 쓴다). */
-        private final int[] fin = new int[JAMO_END - JAMO_BASE];
-        private final boolean[] finTap = new boolean[JAMO_END - JAMO_BASE];
-        private boolean hasFinal;
 
         public Builder() {
             Arrays.fill(latin, -1);
             Arrays.fill(jamo, -1);
-            Arrays.fill(fin, -1);
         }
 
         /**
@@ -272,28 +194,14 @@ public final class GlideKeys {
          * 겹모음·겹받침, 두 글자 넘는 문자열은 무시한다.
          */
         public Builder addKey(float cx, float cy, String[] outputs, String[] variants) {
-            return addKey(cx, cy, outputs, variants, false);
-        }
-
-        /**
-         * {@link #addKey(float, float, String[], String[])}와 같되, finalKey면 받침 키다 (세벌 그어 쓰기의 받침 줄):
-         * 그 자모가 받침일 때만 이 키를 지나간다. 받침 키는 자음만 받는다.
-         */
-        public Builder addKey(float cx, float cy, String[] outputs, String[] variants, boolean finalKey) {
             if (count == x.length) {
                 x = Arrays.copyOf(x, count * 2);
                 y = Arrays.copyOf(y, count * 2);
             }
             int k = count;
             boolean used = false;
-            if (finalKey) {
-                if (outputs != null) for (String s : outputs) used |= assignFinal(s, k, true);
-                if (variants != null) for (String s : variants) used |= assignFinal(s, k, false);
-                hasFinal |= used;
-            } else {
-                if (outputs != null) for (String s : outputs) used |= assign(s, k, true);
-                if (variants != null) for (String s : variants) used |= assign(s, k, false);
-            }
+            if (outputs != null) for (String s : outputs) used |= assign(s, k, true);
+            if (variants != null) for (String s : variants) used |= assign(s, k, false);
             if (!used) return this;
             x[k] = cx;
             y[k] = cy;
@@ -330,33 +238,13 @@ public final class GlideKeys {
             return true;
         }
 
-        /** 받침 키에 자음 s를 매긴다 (모음·겹받침은 받지 않는다). */
-        private boolean assignFinal(String s, int k, boolean tap) {
-            if (s == null || s.length() != 1) return false;
-            char c = s.charAt(0);
-            if (c < 'ㄱ' || c > 'ㅎ' || parts(c).length > 1) return false;
-            int i = c - JAMO_BASE;
-            if (fin[i] >= 0 && (finTap[i] || !tap)) return false;
-            fin[i] = k;
-            finTap[i] = tap;
-            return true;
-        }
-
         public GlideKeys build() {
             int[] j = jamo.clone();
-            int[] f = hasFinal ? fin.clone() : null;
             for (int i = 0; i < VARIANT.length(); i++) {
                 int v = VARIANT.charAt(i) - JAMO_BASE, b = VARIANT_BASE.charAt(i) - JAMO_BASE;
                 if (j[v] < 0) j[v] = j[b];
-                if (f != null && f[v] < 0) f[v] = f[b];
             }
-            // 탭으로 넣는 글자가 아닌 것(밀기로 넣거나 위에서 기본 키에 묶은 것)은 접은 글자다
-            boolean[] fo = new boolean[j.length], ffo = f == null ? null : new boolean[f.length];
-            for (int i = 0; i < j.length; i++) {
-                fo[i] = j[i] >= 0 && !(jamo[i] >= 0 && jamoTap[i]);
-                if (f != null) ffo[i] = f[i] >= 0 && !(fin[i] >= 0 && finTap[i]);
-            }
-            return new GlideKeys(Arrays.copyOf(x, count), Arrays.copyOf(y, count), count, latin.clone(), j, f, fo, ffo);
+            return new GlideKeys(Arrays.copyOf(x, count), Arrays.copyOf(y, count), count, latin.clone(), j);
         }
     }
 

@@ -110,7 +110,7 @@ public final class BottomKeysEditorActivity extends EditorActivity {
         View fnGroup = subGroup(16, fnToggle);   // 카드 안 줄의 왼쪽 여백(10dp) + 설정 화면의 들여쓰기(6dp)
         // NewSwipe 단모음에는 Shift 자리가 없어, 꺼진 채 흐리게 두고 바꿀 수 없게 한다 (저장된 값은 건드리지 않는다).
         // 두벌식은 쌍자음·ㅒ·ㅖ에 Shift를 쓰므로 기본으로 보이고, 다른 배열과 따로 켜고 끈다.
-        boolean noShiftSlot = prefs.koreanNewSwipe() || prefs.koreanSebeol();   // 세벌 그어 쓰기에도 Shift 자리가 없다
+        boolean noShiftSlot = prefs.koreanNewSwipe();
         String shiftKey = prefs.koreanDubeolsik() ? Prefs.DUBEOLSIK_SHIFT_HIDDEN : Prefs.KOREAN_SHIFT_HIDDEN;
         View shiftRow = fixedRow(L.t("Shift 키 (⇧)", "Shift key (⇧)"),
                 noShiftSlot ? L.t("이 레이아웃에서는 사용할 수 없습니다.", "Not available in this layout.")

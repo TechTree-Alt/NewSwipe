@@ -83,16 +83,6 @@ public final class Key {
     boolean joystick;
     /** 조이스틱의 반지름: 줄 높이에 대한 비율 (조이스틱일 때만). */
     float joystickRadius;
-    /**
-     * 세벌 그어 쓰기 자판의 자음 키가 맡는 자리 (HangulComposer.ROLE_INITIAL = 초성 줄, ROLE_FINAL = 받침 줄).
-     * 다른 자판의 키는 ROLE_ANY(0)다.
-     */
-    int jamoRole;
-
-    /** 자음의 자리 (HangulComposer.ROLE_*): 세벌 그어 쓰기 자판의 초성 줄·받침 줄 키만 0이 아니다. */
-    public int jamoRole() {
-        return jamoRole;
-    }
 
     /** 그리지 않는 키인지 (분리 키보드의 빈 자리에 둔 g, v). */
     /** 분리 키보드의 가운데 빈 자리인지 (두 묶음을 가르는 곳). */

@@ -47,15 +47,6 @@ public final class GlideDecoder {
     float endsWeight = 0f;
     /** 사전 점수 1점(0~254)당 깎는 비용. */
     float priorWeight = 0.035f;
-    /**
-     * 접은 글자(키를 밀어 넣는 글자: ㄱ 키의 ㅋ·ㄲ, ㅇ 키의 ㅎ, ㅓ 키의 ㅕ 등) 하나마다 더하는 비용. 접은 글자끼리는 자취가 똑같아
-     * 사전 빈도만으로 고르는데, 기본 사전은 기사·웹 글로 세고 활용형 목록으로 채운 빈도라 대화에 흔한 키 글자 쪽(거·안)보다
-     * 접은 쪽(꺼·커·한)을 높게 볼 때가 많다. 내 말버릇(mineMax)을 배울수록 빈도가 대화에 맞아 가므로 그만큼 줄인다
-     * (쓴 단어가 {@link #MINE_HALF}개면 절반).
-     */
-    float foldWeight = 0f;
-    /** 이번 인식에서 접은 글자 하나의 비용 (foldWeight를 쓴 기록만큼 줄인 값). */
-    private float foldNow;
     /** 시작·끝 점에서 첫·끝 글자 키까지 허락하는 거리 (키 단위). */
     float startRadius = 1.1f, endRadius = 1.3f;
     /** 사용자 사전 단어의 점수 (사전 점수와 같은 잣대). */
@@ -89,9 +80,6 @@ public final class GlideDecoder {
             priorWeight = 0.049f;
             contextWeight = 1.4f;
             mineMax = 0.5f;
-            // 거(점수 104)가 꺼·커(143)를 이기는 값(점수 39 × 0.049 = 1.91)보다 조금 크게: chat_q_dev에서 모든 한국어 자판의
-            // 체감 수정 시간이 줄었다 (세벌 가장 짧게 0.275 → 0.245초, NewSwipe 단모음 0.227 → 0.217초, dict/README.md)
-            foldWeight = 2.1f;
             // 반지름을 넓히면 (1.54, 1.82) dev에서는 조금 낫지만 test에서 맞음은 같고 인식 시간이 두 배라 좁게 둔다
             startRadius = 1.1f;
             endRadius = 1.3f;
@@ -105,56 +93,8 @@ public final class GlideDecoder {
             priorWeight = 0.049f;
             contextWeight = 1f;
             mineMax = 0f;   // 영어는 쓴 기록을 남기지 않는다
-            foldWeight = 0f;
             startRadius = 1.5f;
             endRadius = 1.8f;
-        }
-    }
-
-    /**
-     * 자판에 맞춘 계수를 쓴다: 언어별 계수({@link #configure(boolean)})에서, 세벌 그어 쓰기 자판(받침 키가 따로 있다)이면
-     * 그 자판으로 맞춘 값으로 바꾼다 (chat_q_dev 2,000단어에서 두 손 모형 × 세 사용자의 체감 수정 시간 평균으로 맞췄다, dict/README.md).
-     * 그 자판의 자취는 글자마다 위아래로 오가므로, 선분을 거슬러 간 길이(backWeight)를 훨씬 무겁게 본다.
-     * 세 묶음 배열(ㅐ·ㅔ 키가 없다)은 따로 맞춘 값이다.
-     */
-    public void configure(GlideKeys keys, boolean korean) {
-        configure(korean);
-        if (!korean || keys == null) return;
-        if (!keys.hasFinalKeys()) {
-            // 그어 쓰기의 두 묶음 배열 (ㅋ·ㅎ을 ㄱ·ㅇ 키가 맡는다, 받침 키는 따로 없다): 세 줄 계수가 조금 낫다 (dict/README.md)
-            int g = keys.key('ㄱ'), o = keys.key('ㅇ');
-            if (g >= 0 && o >= 0 && keys.key('ㅋ') == g && keys.key('ㅎ') == o) SEBEOL_TUNED.apply(this);
-            return;
-        }
-        (keys.composedAeE() ? SEBEOL_BLOCKS_TUNED : SEBEOL_TUNED).apply(this);
-    }
-
-    /** 세벌 그어 쓰기 자판(세 줄)의 계수. */
-    private static final Tuning SEBEOL_TUNED = new Tuning(3.82f, 62f, 10.5f, 0.752f, 2.9f, 75.3f, 0.049f);
-    /** 세벌 그어 쓰기 세 묶음 배열(왼→오, ㅐ·ㅔ는 두 키)의 계수: 세 줄의 계수에서 같은 방법으로 다시 맞췄다. */
-    private static final Tuning SEBEOL_BLOCKS_TUNED = new Tuning(3.82f, 62f, 7.5f, 1.474f, 7.958f, 75.3f, 0.049f);
-
-    private static final class Tuning {
-        final float vertex, path, prop, shape, ends, back, prior;
-
-        Tuning(float vertex, float path, float prop, float shape, float ends, float back, float prior) {
-            this.vertex = vertex;
-            this.path = path;
-            this.prop = prop;
-            this.shape = shape;
-            this.ends = ends;
-            this.back = back;
-            this.prior = prior;
-        }
-
-        void apply(GlideDecoder d) {
-            d.vertexWeight = vertex;
-            d.pathWeight = path;
-            d.propWeight = prop;
-            d.shapeWeight = shape;
-            d.endsWeight = ends;
-            d.backWeight = back;
-            d.priorWeight = prior;
         }
     }
 
@@ -258,7 +198,6 @@ public final class GlideDecoder {
         }
         group = -1;
         mineShare = next != null && mineN > 0 && mineTotal > 0 ? mineMax * mineTotal / (mineTotal + MINE_HALF) : 0;
-        foldNow = mineMax > 0 ? (float) (foldWeight * (1 - mineShare / mineMax)) : foldWeight;
         if (next != null && dict != null && prev != null) {
             int pid = dict.indexOf(prev);
             if (pid >= 0) group = next.group(pid);
@@ -277,7 +216,7 @@ public final class GlideDecoder {
                     if (lq > hiQ || lq < loQ) continue;   // 키 차례를 만들기 전에 거른다
                     int i = ix.word[at];
                     int score = dict.score(i);
-                    float prior = priorWeight * (255 - score) + foldNow * (ix.folds[at] & 0xFF) + contextCost(i, score);
+                    float prior = priorWeight * (255 - score) + contextCost(i, score);
                     // 빈도·문맥과 시작·끝 키 비용만으로도 지금 후보들보다 비싸면 키 차례를 만들지 않는다
                     if (found == limit && prior + endsWeight * (startD[k] + endD[lk]) >= bestCost[limit - 1]) continue;
                     int kn = keys.keys(dict, i, seq);
@@ -298,7 +237,7 @@ public final class GlideDecoder {
                 float len = 0;
                 for (int j = 1; j < kn; j++) len += dist(keys, seq[j - 1], seq[j]);
                 if (len > gestureLength * 1.6f + 1.5f || gestureLength > len * 1.6f + 1.5f) continue;
-                consider(keys, kn, len, priorWeight * (255 - userScore) + foldNow * keys.folds(w), w, -1);
+                consider(keys, kn, len, priorWeight * (255 - userScore), w, -1);
             }
         }
         for (int i = 0; i < found; i++) {
@@ -319,8 +258,6 @@ public final class GlideDecoder {
         /** 같은 차례의 끝 키 (자판의 키는 77개를 넘지 않는다: 영문자 26 + 자모 51)와 본보기 길이 (키 단위 × 64, 거르기에만 쓴다). */
         final byte[] last;
         final char[] len;
-        /** 단어가 지나는 접은 글자 수 ({@link GlideKeys#folds}, 255까지). */
-        final byte[] folds;
         static final float LEN_SCALE = 64f;
 
         Index(WordDictionary dict, GlideKeys keys) {
@@ -342,7 +279,6 @@ public final class GlideDecoder {
             word = new int[total];
             last = new byte[total];
             len = new char[total];
-            folds = new byte[total];
             int[] fill = Arrays.copyOf(from, kc);
             // 묶음 안은 흔한 말부터 (좋은 후보를 일찍 찾아 뒤의 말을 빨리 거른다): 점수로 세어 나누기
             int[] byScore = new int[257];
@@ -359,7 +295,6 @@ public final class GlideDecoder {
                 float l = 0;
                 for (int j = 1; j < kn; j++) l += dist(keys, seq[j - 1], seq[j]);
                 len[at] = (char) Math.min(Character.MAX_VALUE, Math.round(l * LEN_SCALE));
-                folds[at] = (byte) Math.min(255, keys.folds(dict, i));
             }
         }
     }

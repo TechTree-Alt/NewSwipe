@@ -1901,7 +1901,6 @@ public final class KeyboardView extends View {
                 : (longLabel && !theme.metro) || theme.bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         text.setTextSize(longLabel ? spLabel : layout.kind == KeyboardLayout.NUMBER ? spNumber : spChar);
         drawCentered(c, label, cx, cy);
-        if (k.jamoRole == com.alternative_studios.newswipe.hangul.HangulComposer.ROLE_FINAL) drawFinalMark(c, cx, cy);
 
         if (k.flick) {
             drawFlickHints(c, k, r, cx, cy);
@@ -1936,23 +1935,6 @@ public final class KeyboardView extends View {
             if (showHints && pos == hintPosition) pos = (pos + 4) % 8;   // 길게 누르기 힌트와 겹치지 않게
             drawHintAt(c, jamo, pos, r, cx, cy - hintDy, hintDy);
         }
-    }
-
-    /**
-     * 세벌 그어 쓰기 자판의 받침 키 표시: 글자 아래의 짧은 밑줄 (초성 줄과 글자가 같아 받침 줄임을 알린다), 세 묶음 배열은
-     * 글자 왼쪽의 점. 힌트 색으로 그린다.
-     */
-    private void drawFinalMark(Canvas c, float cx, float cy) {
-        int color = text.getColor();
-        text.setColor(theme.hint);
-        if (layout.syllableGlideAcross) {
-            // 세 묶음 배열은 받침 키를 아래로 밀어 된소리를 넣어 그 힌트가 글자 아래에 온다: 밑줄 대신 글자 왼쪽에 점
-            c.drawCircle(cx - spChar * 0.62f, cy - spChar * 0.08f, Math.max(1.5f, spChar * 0.07f), text);
-        } else {
-            float w = spChar * 0.5f, h = Math.max(1.5f, spChar * 0.07f), top = cy + spChar * 0.52f;
-            c.drawRect(cx - w / 2, top, cx + w / 2, top + h, text);
-        }
-        text.setColor(color);
     }
 
     /**
@@ -2992,14 +2974,10 @@ public final class KeyboardView extends View {
     /** 그어 쓰기를 영어 자판에서만 받는다 (한글 자판은 밀어서 입력만). */
     private boolean glideEnglishOnly;
 
-    /**
-     * 지금 자판에서 그어 쓰기를 받는지 (영어 글자 자판, 영어만이 아니면 한글 자판도). 세벌 그어 쓰기 자판은 그어 쓰기를 위한
-     * 배열이라 실험실 '그어 쓰기'를 켜지 않아도 받는다.
-     */
+    /** 지금 자판에서 그어 쓰기를 받는지 (영어 글자 자판, 영어만이 아니면 한글 자판도). */
     private boolean glideAllowed() {
-        if (listener == null || layout == null) return false;
-        if (layout.syllableGlide || layout.glideAlways) return true;
-        return glideEnabled && (layout.kind == KeyboardLayout.ENGLISH || (layout.kind == KeyboardLayout.KOREAN && !glideEnglishOnly));
+        return glideEnabled && listener != null && layout != null
+                && (layout.kind == KeyboardLayout.ENGLISH || (layout.kind == KeyboardLayout.KOREAN && !glideEnglishOnly));
     }
 
     /** 긋기로 들어가는 거리 (글자 키 한 칸 단위, 설정 '긋기로 볼 거리'). 글자를 밀어 넣는 거리(보통 키 반 칸쯤)보다 넉넉히 길다. */
@@ -3017,7 +2995,6 @@ public final class KeyboardView extends View {
         if (!glideAllowed() || p.key.type != Key.CHAR || pointers.size() != 1 || deferred != null) return false;
         if (p.mode != NORMAL && p.mode != SWIPED && p.mode != FN_SWIPE && p.mode != PICK_SWIPE) return false;
         if (!ensureGlideKeys()) return false;
-        if (layout.syllableGlide) return startsSyllableGlide(p, x, y);
         float nx = (x - p.downX) / glideUnitX, ny = (y - p.downY) / (glideUnitY * 1.1f);
         float d = (float) Math.hypot(nx, ny);
         if (d < (atRelease ? GLIDE_RELEASE : glideStart)) return false;
@@ -3025,21 +3002,6 @@ public final class KeyboardView extends View {
         if (k == null || k == p.key || k.type != Key.CHAR || k.hidden) return false;
         if (!atRelease) return true;
         return Math.abs(x - k.rect.centerX()) < k.rect.width() * 0.4f && Math.abs(y - k.rect.centerY()) < k.rect.height() * 0.4f;
-    }
-
-    /**
-     * 세벌 그어 쓰기 자판: 초성 줄 키를 누른 손가락이 반 칸 넘게 내려와 모음 줄·받침 줄의 글자 키 위에 오면 곧바로 긋기다
-     * (세 묶음 배열은 초성 묶음에서 오른쪽으로 반 칸 넘게 움직여 모음·받침 묶음의 키 위에 오면).
-     * 글자는 늘 초성에서 모음으로 내려가며 시작하므로 '가'처럼 한 칸만 그어도 된다. 초성 키의 좌우 밀기(거센소리·된소리)는
-     * 같은 줄 안이라 긋기와 겹치지 않는다. 모음 줄·받침 줄에서 누른 손가락은 긋기가 아니다 (그 줄의 밀기를 쓴다).
-     */
-    private boolean startsSyllableGlide(Pointer p, float x, float y) {
-        if (p.key.jamoRole != com.alternative_studios.newswipe.hangul.HangulComposer.ROLE_INITIAL) return false;
-        // 세 묶음 배열은 오른쪽(모음 묶음 쪽)으로 반 칸, 세 줄 배열은 아래로 반 칸
-        if (layout.syllableGlideAcross ? x - p.downX < p.key.rect.width() * 0.5f : y - p.downY < p.key.rect.height() * 0.5f) return false;
-        Key k = keyAt(x, y);
-        return k != null && k.type == Key.CHAR && !k.hidden
-                && k.jamoRole != com.alternative_studios.newswipe.hangul.HangulComposer.ROLE_INITIAL;
     }
 
     private void beginGlide(Pointer p) {
@@ -3141,8 +3103,7 @@ public final class KeyboardView extends View {
         com.alternative_studios.newswipe.suggest.GlideKeys.Builder b = new com.alternative_studios.newswipe.suggest.GlideKeys.Builder();
         for (Key k : chars) {
             b.addKey(k.rect.centerX() / glideUnitX, k.rect.centerY() / glideUnitY, new String[]{k.output, k.label},
-                    new String[]{k.shifted, k.swipeDown, k.swipeUp, k.swipeLeft, k.swipeRight},
-                    k.jamoRole == com.alternative_studios.newswipe.hangul.HangulComposer.ROLE_FINAL);
+                    new String[]{k.shifted, k.swipeDown, k.swipeUp, k.swipeLeft, k.swipeRight});
         }
         glideKeys = b.build();
         return true;
