@@ -27,26 +27,23 @@ public class SwipeHintPrefsTest {
     }
 
     @Test
-    public void onByDefaultForNewUsers() {
-        Prefs p = prefs();
-        p.migrateSwipeHint();
-        assertTrue(p.swipeHint());
-        assertFalse(p.raw().contains(Prefs.SWIPE_HINT));   // 값을 적지 않아 기본값(켜짐)을 따른다
+    public void onByDefaultForEveryone() {
+        assertTrue(prefs().swipeHint());
+        Prefs existing = prefs(Prefs.SETUP_DONE, true, Prefs.ONBOARDING_DONE, true);
+        existing.migrateSwipeHint();
+        assertTrue(existing.swipeHint());
     }
 
     @Test
-    public void existingUsersKeepItOffOnce() {
-        Prefs p = prefs(Prefs.SETUP_DONE, true);
-        p.migrateSwipeHint();
-        assertFalse(p.swipeHint());
-        // 옮긴 뒤 기본값으로 되돌리면(값을 지우면) 켜진다: 다시 옮기지 않는다
-        p.raw().edit().remove(Prefs.SWIPE_HINT).apply();
+    public void undoesOffWrittenByEarlierBuildOnce() {
+        Prefs p = prefs(Prefs.SETUP_DONE, true, Prefs.SWIPE_HINT, false, Prefs.SWIPE_HINT_DEFAULT_DONE, true);
         p.migrateSwipeHint();
         assertTrue(p.swipeHint());
-        // 이미 켜 둔 사람은 그대로
-        Prefs on = prefs(Prefs.SETUP_DONE, true, Prefs.SWIPE_HINT, true);
-        on.migrateSwipeHint();
-        assertTrue(on.swipeHint());
+        assertFalse(p.raw().contains(Prefs.SWIPE_HINT_DEFAULT_DONE));
+        // 그 뒤에 직접 끈 값은 그대로
+        p.raw().edit().putBoolean(Prefs.SWIPE_HINT, false).apply();
+        p.migrateSwipeHint();
+        assertFalse(p.swipeHint());
     }
 
     @Test

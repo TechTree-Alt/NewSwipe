@@ -325,7 +325,7 @@ public final class Prefs {
     public static final String POPUP_HINT_KEY_COLOR = "popup_hint_key_color";
     /** 길게 누르기 힌트를 더 크게 그린다. */
     public static final String POPUP_HINT_LARGE = "popup_hint_large";
-    /** 글자 키를 위·아래·왼쪽·오른쪽으로 밀었을 때 입력되는 글자를 키의 네 변 가운데에 작게 그린다 (새 사용자는 기본 켜짐, migrateSwipeHint). 켜면 다른 힌트는 꼭짓점에만 둔다. */
+    /** 글자 키를 위·아래·왼쪽·오른쪽으로 밀었을 때 입력되는 글자를 키의 네 변 가운데에 작게 그린다 (기본 켜짐). 켜면 다른 힌트는 꼭짓점에만 둔다. */
     public static final String SWIPE_HINT = "swipe_hint";
     /** 밀기 힌트를 흐린 힌트 색 대신 그 키의 글자 색으로 그린다 (길게 누르기 힌트의 같은 설정과 따로). */
     public static final String SWIPE_HINT_KEY_COLOR = "swipe_hint_key_color";
@@ -482,18 +482,16 @@ public final class Prefs {
         migrateSwipeHint();
     }
 
-    /** 밀기 힌트의 기본값을 정했다는 표시 (기존 사용자는 꺼 둔 채로 한 번 옮긴다). */
+    /** 잠시 쓰였던 표시: 이 표시를 남긴 빌드는 기존 사용자의 밀기 힌트를 꺼 두었다 (migrateSwipeHint가 되돌린다). */
     static final String SWIPE_HINT_DEFAULT_DONE = "swipe_hint_default_v1";
 
     /**
-     * 밀기 힌트는 새 사용자에게 켜져 있는 것이 기본이다. 밀기 힌트가 생기기 전부터 쓰던 사람(시작하기나 첫 시작 가이드를 이미 지남)은
-     * 업데이트 뒤 자판이 갑자기 바뀌지 않게 꺼 둔 것으로 한 번 적어 둔다. 표시를 남겨, 나중에 기본값으로 되돌리면 켜진다.
+     * 밀기 힌트는 모든 사용자에게 기본으로 켜져 있다. 한때 기존 사용자의 밀기 힌트를 꺼 두던 빌드가 있었으므로,
+     * 그 빌드가 남긴 표시가 있으면 적어 둔 값을 지워 기본값(켜짐)을 따르게 한다 (한 번만).
      */
     void migrateSwipeHint() {
-        if (sp.getBoolean(SWIPE_HINT_DEFAULT_DONE, false)) return;
-        SharedPreferences.Editor e = sp.edit();
-        if (!sp.contains(SWIPE_HINT) && (setupDone() || sp.contains(ONBOARDING_DONE))) e.putBoolean(SWIPE_HINT, false);
-        e.putBoolean(SWIPE_HINT_DEFAULT_DONE, true).apply();
+        if (!sp.contains(SWIPE_HINT_DEFAULT_DONE)) return;
+        sp.edit().remove(SWIPE_HINT_DEFAULT_DONE).remove(SWIPE_HINT).apply();
     }
 
     /** 폴더블 내부 화면 세로·가로를 나누고, 한 손 모드가 가로 모드 값을 따르지 않게 바꾼 것을 옮겼다는 표시. */
