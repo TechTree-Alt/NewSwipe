@@ -84,8 +84,13 @@ public class GlideDecoderTest {
 
     /** 세벌 그어 쓰기 자판 (앱의 KeyboardLayout처럼 받침 줄 키는 받침 키, 키를 밀어 넣는 자모는 그 키가 맡는다). */
     static GlideKeys sebeol() {
+        return sebeol(com.alternative_studios.newswipe.hangul.Sebeol.ORDERS[0]);
+    }
+
+    /** 키 차례 order의 세벌 그어 쓰기 자판. */
+    static GlideKeys sebeol(String order) {
         GlideKeys.Builder b = new GlideKeys.Builder();
-        String[] rows = com.alternative_studios.newswipe.hangul.Sebeol.ROWS;
+        String[] rows = com.alternative_studios.newswipe.hangul.Sebeol.rows(order);
         for (int r = 0; r < rows.length; r++) {
             for (int c = 0; c < rows[r].length(); c++) {
                 char ch = rows[r].charAt(c);
@@ -126,24 +131,50 @@ public class GlideDecoderTest {
         // 낱자는 초성 키
         assertArrayEquals(new int[]{choG}, keys(k, "ㅋㅋ"));
         // 받침 줄이 있는 자판은 없는 자판과 다르다 (색인을 따로 쓴다)
+        String[] rows = com.alternative_studios.newswipe.hangul.Sebeol.rows(com.alternative_studios.newswipe.hangul.Sebeol.ORDERS[0]);
         assertFalse(k.sameAs(GlideKeys.grid(new String[][]{
-                com.alternative_studios.newswipe.hangul.Sebeol.row(com.alternative_studios.newswipe.hangul.Sebeol.INITIALS),
-                com.alternative_studios.newswipe.hangul.Sebeol.row(com.alternative_studios.newswipe.hangul.Sebeol.VOWELS),
-                com.alternative_studios.newswipe.hangul.Sebeol.row(com.alternative_studios.newswipe.hangul.Sebeol.FINALS)}, null)));
+                com.alternative_studios.newswipe.hangul.Sebeol.row(rows[0]),
+                com.alternative_studios.newswipe.hangul.Sebeol.row(rows[1]),
+                com.alternative_studios.newswipe.hangul.Sebeol.row(rows[2])}, null)));
         assertTrue(k.sameAs(sebeol()));
+        // 키 차례가 다르면 다른 자판이다
+        assertFalse(k.sameAs(sebeol(com.alternative_studios.newswipe.hangul.Sebeol.ORDER_SHORTEST)));
     }
 
     @Test
     public void exactSebeolTracesAreRecognized() {
-        GlideKeys k = sebeol();
-        GlideDecoder d = new GlideDecoder();
-        d.configure(k, true);
-        d.setNextWords(koNext);
-        for (String w : new String[]{"안녕하세요", "감사합니다", "오늘", "사랑해", "괜찮아", "읽다", "같이", "학교", "없어"}) {
-            assertTrue(w, decode(d, k, ko, trace(k, w, 0, 0), null).contains(w));
+        for (String order : com.alternative_studios.newswipe.hangul.Sebeol.ORDERS) {
+            GlideKeys k = sebeol(order);
+            GlideDecoder d = new GlideDecoder();
+            d.configure(k, true);
+            d.setNextWords(koNext);
+            for (String w : new String[]{"안녕하세요", "감사합니다", "오늘", "사랑해", "괜찮아", "읽다", "같이", "학교", "없어"}) {
+                assertTrue(order + " " + w, decode(d, k, ko, trace(k, w, 0, 0), null).contains(w));
+            }
+            // 키의 1/4쯤 비껴 그어도 찾는다
+            assertTrue(order, decode(d, k, ko, trace(k, "키보드", 0.2f, 0.15f), null).contains("키보드"));
         }
-        // 키의 1/4쯤 비껴 그어도 찾는다
-        assertTrue(decode(d, k, ko, trace(k, "키보드", 0.2f, 0.15f), null).contains("키보드"));
+    }
+
+    @Test
+    public void sebeolOrdersHoldTheSameKeys() {
+        // 어느 키 차례든 초성·받침 줄은 같은 차례의 같은 9자음, 모음 줄은 같은 8모음이다
+        String[] base = com.alternative_studios.newswipe.hangul.Sebeol.rows(com.alternative_studios.newswipe.hangul.Sebeol.ORDERS[0]);
+        for (String order : com.alternative_studios.newswipe.hangul.Sebeol.ORDERS) {
+            String[] rows = com.alternative_studios.newswipe.hangul.Sebeol.rows(order);
+            assertEquals(order, rows[0], rows[2]);
+            assertEquals(order, sorted(base[0]), sorted(rows[0]));
+            assertEquals(order, sorted(base[1]), sorted(rows[1]));
+        }
+        // 모르는 값은 기본 차례
+        assertEquals(base[0], com.alternative_studios.newswipe.hangul.Sebeol.initials(null));
+        assertEquals(base[0], com.alternative_studios.newswipe.hangul.Sebeol.initials("?"));
+    }
+
+    private static String sorted(String s) {
+        char[] c = s.toCharArray();
+        java.util.Arrays.sort(c);
+        return new String(c);
     }
 
     @Test

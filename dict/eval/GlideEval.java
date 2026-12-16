@@ -41,7 +41,8 @@ import java.util.Random;
  * <p>사용법: java ... GlideEval DICT_DIR TEST_FILE [옵션]
  *   --lang ko|en           언어 (기본: 파일에 한글이 있으면 ko)
  *   --layout NAME          자판: qwerty(영어), dan8(8열 단모음, 기본), ns7(NewSwipe 단모음), dubeolsik(두벌식), balanced(균형 배열),
- *                          sebeol(세벌 그어 쓰기: 초성·모음·받침 줄), 또는 직접 적은 줄 (아래)
+ *                          sebeol(세벌 그어 쓰기: 초성·모음·받침 줄, 기본 키 차례 '자판 자리'),
+ *                          sebeol-keyboard / sebeol-shortest / sebeol-alphabet (키 차례를 골라), 또는 직접 적은 줄 (아래)
  *                          s3:초성줄/모음줄/받침줄  초성·모음·받침 세 줄 (받침 줄 키는 받침만 받는다). '.'은 빈 칸
  *                          c2:자음줄/모음줄        자음 한 줄(초성·받침 함께)과 모음 한 줄
  *                          줄마다 묶음 자모(ㅂ=ㅃㅍ, ㅈ=ㅉㅊ, ㄷ=ㄸㅌ, ㄱ=ㄲㅋ, ㅅ=ㅆ, ㅇ=ㅎ, ㅏ=ㅑ ...)를 같은 키로 본다
@@ -131,11 +132,19 @@ public final class GlideEval {
         return b.build();
     }
 
-    /** 세벌 그어 쓰기 자판 (앱의 KeyboardLayout과 같은 배치). */
-    static final String SEBEOL = "s3:" + String.join("/", com.alternative_studios.newswipe.hangul.Sebeol.ROWS);
+    /** 세벌 그어 쓰기 자판 (앱의 KeyboardLayout과 같은 배치): "sebeol"은 기본 키 차례, "sebeol-차례"는 그 차례. 아니면 name 그대로. */
+    static String sebeol(String name) {
+        if (name.equals("sebeol")) name = "sebeol-" + com.alternative_studios.newswipe.hangul.Sebeol.ORDERS[0];
+        if (!name.startsWith("sebeol-")) return name;
+        String order = name.substring("sebeol-".length());
+        if (!java.util.Arrays.asList(com.alternative_studios.newswipe.hangul.Sebeol.ORDERS).contains(order)) {
+            throw new IllegalArgumentException("layout " + name);
+        }
+        return "s3:" + String.join("/", com.alternative_studios.newswipe.hangul.Sebeol.rows(order));
+    }
 
     static GlideKeys layout(String name) {
-        if (name.equals("sebeol")) name = SEBEOL;
+        name = sebeol(name);
         if (name.startsWith("s3:") || name.startsWith("c2:")) {
             String[] rows = name.substring(3).split("/");
             int cols = 0;
@@ -155,7 +164,7 @@ public final class GlideEval {
     }
 
     static int columns(String name) {
-        if (name.equals("sebeol")) name = SEBEOL;
+        name = sebeol(name);
         if (name.startsWith("s3:") || name.startsWith("c2:")) {
             int cols = 0;
             for (String r : name.substring(3).split("/")) cols = Math.max(cols, r.length());

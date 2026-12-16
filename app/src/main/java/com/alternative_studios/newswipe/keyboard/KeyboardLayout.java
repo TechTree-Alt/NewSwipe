@@ -155,8 +155,22 @@ public final class KeyboardLayout {
         return prefs != null && prefs.koreanSebeol();
     }
 
-    /** 세벌 그어 쓰기 자판의 글자 줄 (편집 화면·자동 수정용): 초성 줄과 모음 줄. 받침 줄은 초성 줄과 같은 글자라 넣지 않는다. */
-    private static final String[][] SEBEOL_ROWS = {Sebeol.row(Sebeol.INITIALS), Sebeol.row(Sebeol.VOWELS)};
+    /**
+     * 세벌 그어 쓰기 자판의 글자 줄 (편집 화면·자동 수정용), 키 차례({@link Sebeol#ORDERS})마다: 초성 줄과 모음 줄.
+     * 받침 줄은 초성 줄과 같은 글자라 넣지 않는다.
+     */
+    private static final String[][][] SEBEOL_ROWS = new String[Sebeol.ORDERS.length][][];
+
+    static {
+        for (int i = 0; i < Sebeol.ORDERS.length; i++) {
+            SEBEOL_ROWS[i] = new String[][]{Sebeol.row(Sebeol.initials(Sebeol.ORDERS[i])), Sebeol.row(Sebeol.vowels(Sebeol.ORDERS[i]))};
+        }
+    }
+
+    /** 설정한 키 차례의 세벌 그어 쓰기 글자 줄 (고치지 않는다). */
+    private static String[][] sebeolRows(Prefs prefs) {
+        return SEBEOL_ROWS[Sebeol.orderIndex(prefs != null ? prefs.sebeolOrder() : null)];
+    }
     /** 세벌 그어 쓰기 자판의 길게 누르기 기본값: 초성 줄은 1~9, 모음 줄은 0과 기호 (받침 줄은 같은 자음의 초성 키와 같다). */
     private static final String[][][] SEBEOL_POPUPS = {
             {{"1"}, {"2"}, {"3"}, {"4"}, {"5"}, {"6"}, {"7"}, {"8"}, {"9"}},
@@ -166,7 +180,7 @@ public final class KeyboardLayout {
 
     /** 설정한 한글 배열의 글자 줄 (Shift·⌫ 자리는 빼고, 글자만). */
     private static String[][] koreanRows(Prefs prefs) {
-        if (sebeol(prefs)) return SEBEOL_ROWS;
+        if (sebeol(prefs)) return sebeolRows(prefs);
         return dubeolsik(prefs) ? DUBEOLSIK_ROWS : newSwipe(prefs) ? D7_ROWS : KOREAN_ROWS;
     }
 
@@ -187,7 +201,7 @@ public final class KeyboardLayout {
      * 고치지 않는다.
      */
     public static String[][] koreanLetterRows(Prefs prefs) {
-        if (sebeol(prefs)) return SEBEOL_ROWS;   // 받침 줄은 초성 줄과 글자가 같아 넣지 않는다 (이웃은 초성 줄로 잰다)
+        if (sebeol(prefs)) return sebeolRows(prefs);   // 받침 줄은 초성 줄과 글자가 같아 넣지 않는다 (이웃은 초성 줄로 잰다)
         return dubeolsik(prefs) ? DUBEOLSIK_ROWS : newSwipe(prefs) ? D7_ROWS : KOREAN_GRID;
     }
 
@@ -622,13 +636,14 @@ public final class KeyboardLayout {
     private static KeyboardLayout sebeolLayout(Prefs prefs) {
         List<Row> rows = new ArrayList<>();
         if (prefs != null && prefs.numberRow()) rows.add(numberRow(prefs));
-        Key[] initials = letterKeys(SEBEOL_ROWS[0], SEBEOL_POPUPS[0], true, prefs);
+        String[][] letters = sebeolRows(prefs);
+        Key[] initials = letterKeys(letters[0], SEBEOL_POPUPS[0], true, prefs);
         for (Key k : initials) k.jamoRole = com.alternative_studios.newswipe.hangul.HangulComposer.ROLE_INITIAL;
         rows.add(new Row(1f, initials));
-        List<Key> middle = new ArrayList<>(java.util.Arrays.asList(letterKeys(SEBEOL_ROWS[1], SEBEOL_POPUPS[1], true, prefs)));
+        List<Key> middle = new ArrayList<>(java.util.Arrays.asList(letterKeys(letters[1], SEBEOL_POPUPS[1], true, prefs)));
         middle.add(fn(deleteKey(prefs) ? Key.DELETE : Key.SPACER, "", 1f));
         rows.add(new Row(1f, middle.toArray(new Key[0])));
-        String[] finalLabels = Sebeol.row(Sebeol.FINALS);
+        String[] finalLabels = letters[0];   // 받침 줄은 초성 줄과 같은 차례
         Key[] finals = letterKeys(finalLabels, new String[finalLabels.length][], true, prefs);
         for (Key k : finals) {
             k.jamoRole = com.alternative_studios.newswipe.hangul.HangulComposer.ROLE_FINAL;
