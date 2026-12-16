@@ -98,6 +98,44 @@ public final class GlideDecoder {
         }
     }
 
+    /**
+     * 자판에 맞춘 계수를 쓴다: 언어별 계수({@link #configure(boolean)})에서, 세벌 그어 쓰기 자판(받침 키가 따로 있다)이면
+     * 그 자판으로 맞춘 값으로 바꾼다 (chat_q_dev 2,000단어에서 두 손 모형 × 세 사용자의 체감 수정 시간 평균으로 맞췄다, dict/README.md).
+     * 그 자판의 자취는 글자마다 위아래로 오가므로, 선분을 거슬러 간 길이(backWeight)를 훨씬 무겁게 본다.
+     */
+    public void configure(GlideKeys keys, boolean korean) {
+        configure(korean);
+        if (!korean || keys == null || !keys.hasFinalKeys()) return;
+        SEBEOL_TUNED.apply(this);
+    }
+
+    /** 세벌 그어 쓰기 자판의 계수. */
+    private static final Tuning SEBEOL_TUNED = new Tuning(3.82f, 62f, 10.5f, 0.752f, 2.9f, 75.3f, 0.049f);
+
+    private static final class Tuning {
+        final float vertex, path, prop, shape, ends, back, prior;
+
+        Tuning(float vertex, float path, float prop, float shape, float ends, float back, float prior) {
+            this.vertex = vertex;
+            this.path = path;
+            this.prop = prop;
+            this.shape = shape;
+            this.ends = ends;
+            this.back = back;
+            this.prior = prior;
+        }
+
+        void apply(GlideDecoder d) {
+            d.vertexWeight = vertex;
+            d.pathWeight = path;
+            d.propWeight = prop;
+            d.shapeWeight = shape;
+            d.endsWeight = ends;
+            d.backWeight = back;
+            d.priorWeight = prior;
+        }
+    }
+
     /** 앞 단어를 볼 다음 단어 사전 (사전과 같은 빌드). null이면 보지 않는다. */
     public void setNextWords(NextWords next) {
         this.next = next;

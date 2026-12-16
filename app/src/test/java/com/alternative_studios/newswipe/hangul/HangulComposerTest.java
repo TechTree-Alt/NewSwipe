@@ -328,4 +328,65 @@ public class HangulComposerTest {
         assertEquals("고", h.takeCommit());
         assertEquals("ㅙ", h.getComposing());
     }
+
+    /**
+     * 세벌 그어 쓰기 자판의 탭을 흉내 낸다: '^' 다음 자음은 초성 줄, '_' 다음 자음은 받침 줄, 그 밖의 자모는 모음 줄
+     * (자음이면 보통 자리). '<'는 백스페이스.
+     */
+    private static String sebeol(HangulComposer h, String keys) {
+        StringBuilder out = new StringBuilder();
+        int role = HangulComposer.ROLE_ANY;
+        for (char c : keys.toCharArray()) {
+            if (c == '^' || c == '_') {
+                role = c == '^' ? HangulComposer.ROLE_INITIAL : HangulComposer.ROLE_FINAL;
+                continue;
+            }
+            if (c == '<') {
+                out.append(h.takeCommit());
+                if (!h.backspace() && out.length() > 0) out.setLength(out.length() - 1);
+            } else {
+                h.input(c, true, -1, role);
+            }
+            role = HangulComposer.ROLE_ANY;
+            out.append(h.takeCommit());
+        }
+        return out + h.getComposing();
+    }
+
+    private static String sebeol(String keys) {
+        return sebeol(new HangulComposer(), keys);
+    }
+
+    @Test
+    public void sebeolInitialRowAlwaysStartsSyllable() {
+        // 초성 줄의 자음은 받침이 되지 않는다: 가 + ㄱ(초성) → 가ㄱ, 이어서 ㅏ → 가가
+        assertEquals("가ㄱ", sebeol("^ㄱㅏ^ㄱ"));
+        assertEquals("가가", sebeol("^ㄱㅏ^ㄱㅏ"));
+        assertEquals("ㄱㄴ", sebeol("^ㄱ^ㄴ"));
+        assertEquals("학교", sebeol("^ㅎㅏ_ㄱ^ㄱㅛ"));
+    }
+
+    @Test
+    public void sebeolFinalRowStaysFinal() {
+        assertEquals("각", sebeol("^ㄱㅏ_ㄱ"));
+        // 받침 줄로 넣은 받침은 모음이 와도 다음 글자로 넘어가지 않는다
+        assertEquals("각ㅏ", sebeol("^ㄱㅏ_ㄱㅏ"));
+        // 보통 자리(두벌식)로 넣은 받침은 넘어간다
+        assertEquals("가가", sebeol("^ㄱㅏㄱㅏ"));
+        // 받침 둘은 겹받침
+        assertEquals("읽", sebeol("^ㅇㅣ_ㄹ_ㄱ"));
+        assertEquals("없다", sebeol("^ㅇㅓ_ㅂ_ㅅ^ㄷㅏ"));
+        // 받침이 들어갈 수 없는 자리면 낱자로
+        assertEquals("ㅋ", sebeol("_ㅋ"));
+        assertEquals("각ㄷ", sebeol("^ㄱㅏ_ㄱ_ㄷ"));
+        assertEquals("ㄱㄴ", sebeol("^ㄱ_ㄴ"));
+    }
+
+    @Test
+    public void sebeolBackspaceKeepsFinalRole() {
+        // 받침을 지웠다가 다시 넣어도, 겹받침의 뒤 자음을 지워도 받침 줄 받침은 그대로 받침이다
+        assertEquals("가", sebeol("^ㄱㅏ_ㄱ<"));
+        assertEquals("알ㅏ", sebeol("^ㅇㅏ_ㄹ_ㄱ<ㅏ"));
+        assertEquals("각", sebeol("^ㄱㅏ_ㄱ<_ㄱ"));
+    }
 }

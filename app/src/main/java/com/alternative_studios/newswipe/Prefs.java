@@ -157,6 +157,7 @@ public final class Prefs {
     public static final String KOREAN_LAYOUT_DUBEOLSIK = "dubeolsik"; // 표준 두벌식 (10열, Shift 있음)
     public static final String KOREAN_LAYOUT_8 = "danmoeum8";       // 단모음 (8열)
     public static final String KOREAN_LAYOUT_D7 = "danmoeum7";      // NewSwipe 단모음 (7열)
+    public static final String KOREAN_LAYOUT_SEBEOL = "sebeol_glide"; // 세벌 그어 쓰기 (초성·모음·받침 세 줄, 9열)
     /**
      * 예전 실험실 '두벌식 자판' 스위치. 켜 두었으면 한글 배열을 두벌식으로 옮기고 지운다 ({@link #migrateLabDubeolsik}).
      * 옮기기 전(예: 예전 백업을 가져온 직후)에도 켜져 있으면 두벌식으로 본다.
@@ -1957,9 +1958,10 @@ public final class Prefs {
     /** 영어·기호 자판의 묶음 폭·위치 키에 붙는 말. */
     private static String blockIdOf(int b) { return b == BOARD_ENGLISH ? ENGLISH_BLOCKS : SYMBOLS_BLOCKS; }
 
-    /** 지금 한글 배열의 이름 ("dubeolsik", "danmoeum8", "danmoeum7"). 배열별 값의 키에 붙는다. */
+    /** 지금 한글 배열의 이름 ("dubeolsik", "danmoeum8", "danmoeum7", "sebeol_glide"). 배열별 값의 키에 붙는다. */
     public String koreanLayoutId() {
         if (koreanDubeolsik()) return KOREAN_LAYOUT_DUBEOLSIK;
+        if (koreanSebeol()) return KOREAN_LAYOUT_SEBEOL;
         return koreanD7() ? KOREAN_LAYOUT_D7 : KOREAN_LAYOUT_8;
     }
 
@@ -2267,6 +2269,11 @@ public final class Prefs {
     public boolean koreanNewSwipe() { return koreanD7(); }
     /** 한글 자판이 표준 두벌식(ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ …, Shift 있음)인지. */
     public boolean koreanDubeolsik() { return KOREAN_LAYOUT_DUBEOLSIK.equals(koreanLayoutValue()); }
+    /**
+     * 한글 자판이 세벌 그어 쓰기(맨 윗줄 초성, 가운데 줄 모음, 맨 아랫줄 받침)인지. 이 배열은 그어 쓰기를 위한 것이라
+     * 실험실 '그어 쓰기'를 켜지 않아도 한글 자판에서 그어 쓸 수 있다.
+     */
+    public boolean koreanSebeol() { return KOREAN_LAYOUT_SEBEOL.equals(koreanLayoutValue()); }
     public boolean enterKeyHidden() { return sp.getBoolean(ENTER_KEY_HIDDEN, false); }
     public boolean modeKeyHidden() { return sp.getBoolean(MODE_KEY_HIDDEN, false); }
     public boolean languageKeyHidden() { return sp.getBoolean(LANGUAGE_KEY_HIDDEN, false); }

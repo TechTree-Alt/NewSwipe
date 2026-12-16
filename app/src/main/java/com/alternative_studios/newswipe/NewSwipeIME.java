@@ -1792,7 +1792,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         cfgShortcuts = prefs.shortcutsEnabled();
         shortcuts = cfgShortcuts ? Shortcuts.of(prefs.shortcuts()) : Shortcuts.of(null);
         cfgAutoCorrect = prefs.autoCorrect();   // 단어 추천과 따로 켜고 끈다
-        cfgGlide = prefs.glideTyping();
+        cfgGlide = prefs.glideTyping() || prefs.koreanSebeol();   // 세벌 그어 쓰기 자판은 실험실 스위치 없이도 그어 쓴다
         cfgGlideSpace = prefs.glideSpaceAfter();
         cfgGlideDeleteWord = prefs.glideDeleteWord();
         if (!cfgGlide) clearGlide();
@@ -1845,7 +1845,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         keyboard.applyHints(prefs);
         keyboard.setRepeatChars(prefs.repeatChars());
         keyboard.setVowelSwipeHold(prefs.swipeDownVowel());   // ㅜ↓에서 멈추면 ㅠㅠㅠ
-        keyboard.setGlide(cfgGlide, prefs.glideTrail(), prefs.glideDistancePct(), prefs.glideEnglishOnly());
+        // 세벌 그어 쓰기 자판은 자판 쪽에서 늘 그어 쓰기를 받는다 (KeyboardLayout.syllableGlide): 여기서는 실험실 스위치만 넘긴다.
+        keyboard.setGlide(prefs.glideTyping(), prefs.glideTrail(), prefs.glideDistancePct(), prefs.glideEnglishOnly());
         applySuggestLead();
         keyboard.setHitShrink(prefs.deleteHitShrink() ? prefs.deleteHitShrinkPct() / 100f : 0f,
                 prefs.spaceHitShrink() ? prefs.spaceHitShrinkPct() / 100f : 0f,
@@ -3424,7 +3425,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         feedback.onRepeat(key.type);
         lastWasSpace = false;
         // 탭이 아니라 길게 눌러 입력하는 것이라 연속 탭(쌍자음·이중모음) 판단에서 빠진다.
-        typeText(shiftState != 0 && lettersLayout() ? key.shifted : key.output, false);
+        typeText(shiftState != 0 && lettersLayout() ? key.shifted : key.output, false, key.jamoRole());
     }
 
     @Override
@@ -3433,9 +3434,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         switch (key.type) {
             case Key.CHAR:
                 if (shiftState != 0 && lettersLayout()) {
-                    typeText(key.shifted, false);
+                    typeText(key.shifted, false, key.jamoRole());
                 } else {
-                    typeText(key.output, true);
+                    typeText(key.output, true, key.jamoRole());
                 }
                 break;
             case Key.SPACE:
@@ -3496,7 +3497,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     @Override
     public void onKeySwipe(Key key, String text) {
         lastWasSpace = false;
-        typeText(text, false);
+        typeText(text, false, key.jamoRole());
     }
 
     // ---------------------------------------------------------------- 그어 쓰기 (실험실)
@@ -3531,8 +3532,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return Character.isLetterOrDigit(c) || ".,!?;:)]}…~".indexOf(c) >= 0;
     }
 
-    /** 지금 자판에서 그어 쓰기를 받는지 (영어 자판, '영어 자판에서만 쓰기'를 껐으면 한글 자판도). */
+    /**
+     * 지금 자판에서 그어 쓰기를 받는지 (영어 자판, '영어 자판에서만 쓰기'를 껐으면 한글 자판도). 세벌 그어 쓰기 자판은
+     * 실험실 '그어 쓰기'와 상관없이 늘 받는다.
+     */
     private boolean glideLayout() {
+        if (layoutKind == KeyboardLayout.KOREAN && prefs.koreanSebeol()) return true;
+        if (!prefs.glideTyping()) return false;
         return layoutKind == KeyboardLayout.ENGLISH || (layoutKind == KeyboardLayout.KOREAN && !prefs.glideEnglishOnly());
     }
 
@@ -4017,6 +4023,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     /** 글자 하나(또는 문자열)를 입력한다. tap = 그냥 탭했는지 (모음·자음 연속 탭 판단용). */
     private void typeText(String s, boolean tap) {
+        typeText(s, tap, HangulComposer.ROLE_ANY);
+    }
+
+    /**
+     * 글자 하나(또는 문자열)를 입력한다. role = 한글 자음의 자리 (세벌 그어 쓰기 자판의 초성 줄·받침 줄 키, 아니면 ROLE_ANY).
+     */
+    private void typeText(String s, boolean tap, int role) {
         if (s == null || s.isEmpty()) return;
         if (glideSpacePending) spaceAfterGlide(s);
         markTyped();
@@ -4028,7 +4041,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             return;
         }
         if (korean && letters && s.length() == 1 && HangulComposer.isJamo(s.charAt(0))) {
-            composer.input(s.charAt(0), tap, SystemClock.uptimeMillis());
+            composer.input(s.charAt(0), tap, SystemClock.uptimeMillis(), role);
             syncComposer();
         } else {
             commitComposing();

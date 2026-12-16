@@ -342,7 +342,7 @@ final class KeyEditPanel {
     /** 글자 칸 아래에 놓는 빠른 선택: 이 키에 흔히 두는 글자 (쌍자음·거센소리·겹받침·이중모음, 온점 키는 쉼표, 기호 키는 길게 누르기 문자). */
     private java.util.List<String> suggestions(int dir) {
         java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
-        String def = SwipeCustom.defaultFor(korean, prefs.koreanNewSwipe(), slot(), dir);
+        String def = SwipeCustom.defaultFor(prefs, korean, slot(), dir);
         if (def != null) out.add(def);
         if (".".equals(slot())) out.add(",");
         if (",".equals(slot())) out.add(".");

@@ -1,6 +1,7 @@
 package com.alternative_studios.newswipe.keyboard;
 
 import com.alternative_studios.newswipe.Prefs;
+import com.alternative_studios.newswipe.hangul.Sebeol;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.Locale;
  * 획을 더하는 방향이라 자연스러워 키에 ㅊ·ㅌ을 함께 적지는 않는다.
  * 겹받침의 앞 자음(ㄱ ㄴ ㄹ ㅂ)은 위·왼쪽·오른쪽으로 스와이프해 겹받침을 입력한다 ({@link FinalSwipes}).
  * 표준 두벌식(10열, 영어 자판과 같은 모양)도 고를 수 있다.
+ * 세벌 그어 쓰기(9열: 초성 줄·모음 줄·받침 줄)는 글자마다 위에서 아래로 그어 쓰도록 만든 배열이다 ({@link Sebeol}).
  */
 public final class KeyboardLayout {
     public static final int KOREAN = 0;
@@ -59,6 +61,11 @@ public final class KeyboardLayout {
      * 여백을 둔다. 숫자 줄을 끈 기호 자판의 1~0 줄은 글자 키 영역이다.
      */
     public boolean numberRowOnTop;
+    /**
+     * 세벌 그어 쓰기 자판인지: 초성 줄 키에서 손가락을 아래(모음 줄·받침 줄)로 옮기면 곧바로 그어 쓰기로 들어간다
+     * (다른 자판처럼 키 두 칸을 벗어날 때까지 기다리지 않는다). 초성은 맨 윗줄에만 있으므로 단어는 늘 맨 윗줄에서 시작한다.
+     */
+    public boolean syllableGlide;
 
     private KeyboardLayout(int kind, int columns, List<Row> rows) {
         this.kind = kind;
@@ -140,12 +147,31 @@ public final class KeyboardLayout {
      */
     private static final float[] DUBEOLSIK_OFFSETS = {0f, 0.5f, 1.5f};
 
+    /**
+     * 세벌 그어 쓰기 자판인지: 맨 윗줄은 초성 9개, 가운데 줄은 모음 8개와 ⌫, 맨 아랫줄은 받침 9개 (초성 줄과 같은 차례).
+     * 거센소리·된소리·ㅎ, ㅣ계 이중모음은 키를 밀어 넣는다 (그어 쓸 때는 사전이 고른다). 배치는 {@link Sebeol}.
+     */
+    public static boolean sebeol(Prefs prefs) {
+        return prefs != null && prefs.koreanSebeol();
+    }
+
+    /** 세벌 그어 쓰기 자판의 글자 줄 (편집 화면·자동 수정용): 초성 줄과 모음 줄. 받침 줄은 초성 줄과 같은 글자라 넣지 않는다. */
+    private static final String[][] SEBEOL_ROWS = {Sebeol.row(Sebeol.INITIALS), Sebeol.row(Sebeol.VOWELS)};
+    /** 세벌 그어 쓰기 자판의 길게 누르기 기본값: 초성 줄은 1~9, 모음 줄은 0과 기호 (받침 줄은 같은 자음의 초성 키와 같다). */
+    private static final String[][][] SEBEOL_POPUPS = {
+            {{"1"}, {"2"}, {"3"}, {"4"}, {"5"}, {"6"}, {"7"}, {"8"}, {"9"}},
+            {{"0"}, {"@", "*", "★", "☆", "※"}, {"#", "&"}, {"₩", "$", "€", "£", "¥"}, {"%", "‰"},
+                    {"-", "–", "—", "·"}, {"(", "[", "{", "<", "「", "『"}, {")", "]", "}", ">", "」", "』"}},
+    };
+
     /** 설정한 한글 배열의 글자 줄 (Shift·⌫ 자리는 빼고, 글자만). */
     private static String[][] koreanRows(Prefs prefs) {
+        if (sebeol(prefs)) return SEBEOL_ROWS;
         return dubeolsik(prefs) ? DUBEOLSIK_ROWS : newSwipe(prefs) ? D7_ROWS : KOREAN_ROWS;
     }
 
     private static String[][][] koreanPopups(Prefs prefs) {
+        if (sebeol(prefs)) return SEBEOL_POPUPS;
         return dubeolsik(prefs) ? DUBEOLSIK_POPUPS : newSwipe(prefs) ? D7_POPUPS : KOREAN_POPUPS;
     }
 
@@ -161,6 +187,7 @@ public final class KeyboardLayout {
      * 고치지 않는다.
      */
     public static String[][] koreanLetterRows(Prefs prefs) {
+        if (sebeol(prefs)) return SEBEOL_ROWS;   // 받침 줄은 초성 줄과 글자가 같아 넣지 않는다 (이웃은 초성 줄로 잰다)
         return dubeolsik(prefs) ? DUBEOLSIK_ROWS : newSwipe(prefs) ? D7_ROWS : KOREAN_GRID;
     }
 
@@ -185,7 +212,7 @@ public final class KeyboardLayout {
      * NewSwipe 단모음이고, 네 키의 오른쪽 밀기를 다른 글자로 바꾸지 않았을 때.
      */
     public static boolean koreanAspirateSwipe(Prefs prefs) {
-        if (!newSwipe(prefs)) return false;
+        if (!newSwipe(prefs) && !sebeol(prefs)) return false;
         for (int i = 0; i < NS_RIGHT_FROM.length(); i++) {
             String from = String.valueOf(NS_RIGHT_FROM.charAt(i));
             if (!nsRight(from).equals(SwipeCustom.get(prefs, true, from, Key.SWIPE_RIGHT))) return false;
@@ -193,9 +220,10 @@ public final class KeyboardLayout {
         return true;
     }
 
-    /** 한글 자판 한 줄의 칸 수: NewSwipe 단모음은 7, 8열 단모음은 8, 두벌식은 10. */
+    /** 한글 자판 한 줄의 칸 수: NewSwipe 단모음은 7, 8열 단모음은 8, 세벌 그어 쓰기는 9, 두벌식은 10. */
     public static int koreanColumns(Prefs prefs) {
         if (dubeolsik(prefs)) return 10;
+        if (sebeol(prefs)) return Sebeol.COLUMNS;
         return newSwipe(prefs) ? 7 : 8;
     }
 
@@ -315,6 +343,7 @@ public final class KeyboardLayout {
 
     public static KeyboardLayout korean(Prefs prefs) {
         if (prefs != null) prefs = prefs.koreanView();   // 한글 자판의 상세 배열 (영어 자판과 따로 정한다)
+        if (sebeol(prefs)) return sebeolLayout(prefs);   // 상세 배열(균형 배열·분리 키보드)은 쓰지 않는다: 세 줄의 위아래 짝이 배열의 뼈대다
         if (balanced(prefs)) return balancedLayout(prefs, prefs.numberRow());
         // 두벌식은 쿼티 모양 (분리 키보드에서는 영어 자판처럼 가운데에서 나눈다: Prefs.balancedLayout은 거기서 늘 false).
         if (dubeolsik(prefs)) return qwertyLayout(KOREAN, DUBEOLSIK_ROWS, DUBEOLSIK_POPUPS, true, prefs);
@@ -585,6 +614,34 @@ public final class KeyboardLayout {
      * NewSwipe 배열 (NewSwipe 단모음 7열): Shift 키 없음 (쌍자음은 아래로 밀기).
      * 셋째 줄 끝에 ⌫가 오고, ⌫를 없애면 그 자리는 빈 칸으로 남는다.
      */
+    /**
+     * 세벌 그어 쓰기 자판 (9열): 초성 9 · 모음 8 + ⌫ · 받침 9. 받침 키는 초성 키와 같은 글자를 같은 차례로 둔다 (같은 열).
+     * 받침 키의 밀기는 같은 자음의 초성 키와 같다 (설정은 글자로 저장한다). 길게 누르기 문자(숫자)는 초성 줄에만 두고,
+     * 받침 줄은 '길게 눌러 쌍자음'을 쓸 때만 길게 누를 수 있다.
+     */
+    private static KeyboardLayout sebeolLayout(Prefs prefs) {
+        List<Row> rows = new ArrayList<>();
+        if (prefs != null && prefs.numberRow()) rows.add(numberRow(prefs));
+        Key[] initials = letterKeys(SEBEOL_ROWS[0], SEBEOL_POPUPS[0], true, prefs);
+        for (Key k : initials) k.jamoRole = com.alternative_studios.newswipe.hangul.HangulComposer.ROLE_INITIAL;
+        rows.add(new Row(1f, initials));
+        List<Key> middle = new ArrayList<>(java.util.Arrays.asList(letterKeys(SEBEOL_ROWS[1], SEBEOL_POPUPS[1], true, prefs)));
+        middle.add(fn(deleteKey(prefs) ? Key.DELETE : Key.SPACER, "", 1f));
+        rows.add(new Row(1f, middle.toArray(new Key[0])));
+        String[] finalLabels = Sebeol.row(Sebeol.FINALS);
+        Key[] finals = letterKeys(finalLabels, new String[finalLabels.length][], true, prefs);
+        for (Key k : finals) {
+            k.jamoRole = com.alternative_studios.newswipe.hangul.HangulComposer.ROLE_FINAL;
+            String doubled = prefs != null ? prefs.longPressDoubled(k.label) : null;
+            k.popup = doubled != null ? new String[]{doubled} : null;
+        }
+        rows.add(new Row(1f, finals));
+        rows.add(spaceRow(Key.TO_SYMBOLS, "?123", prefs));
+        KeyboardLayout layout = new KeyboardLayout(KOREAN, Sebeol.COLUMNS, rows);
+        layout.syllableGlide = true;
+        return layout;
+    }
+
     private static KeyboardLayout nsLayout(Prefs prefs, boolean numberRow) {
         List<Row> rows = new ArrayList<>();
         if (numberRow) rows.add(numberRow(prefs));

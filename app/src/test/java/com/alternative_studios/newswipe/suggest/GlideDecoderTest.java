@@ -82,6 +82,70 @@ public class GlideDecoderTest {
         assertFalse(k.key('ㄱ') == k.key('ㅋ'));
     }
 
+    /** 세벌 그어 쓰기 자판 (앱의 KeyboardLayout처럼 받침 줄 키는 받침 키, 키를 밀어 넣는 자모는 그 키가 맡는다). */
+    static GlideKeys sebeol() {
+        GlideKeys.Builder b = new GlideKeys.Builder();
+        String[] rows = com.alternative_studios.newswipe.hangul.Sebeol.ROWS;
+        for (int r = 0; r < rows.length; r++) {
+            for (int c = 0; c < rows[r].length(); c++) {
+                char ch = rows[r].charAt(c);
+                b.addKey(c + 0.5f, r + 0.5f, new String[]{String.valueOf(ch)},
+                        com.alternative_studios.newswipe.hangul.Sebeol.row(com.alternative_studios.newswipe.hangul.Sebeol.variants(ch)), r == 2);
+            }
+        }
+        return b.build();
+    }
+
+    @Test
+    public void sebeolFinalsUseTheFinalRow() {
+        GlideKeys k = sebeol();
+        assertTrue(k.hasFinalKeys());
+        assertFalse(GlideKeys.grid(DAN8, null).hasFinalKeys());
+        int choG = k.key('ㄱ'), finG = k.finalKey('ㄱ'), a = k.key('ㅏ');
+        assertTrue(choG != finG);
+        assertEquals(0.5f, k.keyY(choG), 1e-6f);
+        assertEquals(2.5f, k.keyY(finG), 1e-6f);
+        // 받침은 받침 줄, 다음 글자의 첫소리는 초성 줄: 각 ≠ 가가
+        assertArrayEquals(new int[]{choG, a, finG}, keys(k, "각"));
+        assertArrayEquals(new int[]{choG, a, choG, a}, keys(k, "가가"));
+        // 받침 ㄴ과 다음 초성 ㄴ은 다른 키라 둘 다 지난다 (두벌식 자판에서는 한 번만 지난다)
+        int choN = k.key('ㄴ'), finN = k.finalKey('ㄴ'), choO = k.key('ㅇ'), finO = k.finalKey('ㅇ'), eo = k.key('ㅓ');
+        assertArrayEquals(new int[]{choO, a, finN, choN, eo, finO}, keys(k, "안녕"));
+        // 묶음: ㅎ은 ㅇ 키, ㅍ은 ㅂ 키, ㅛ는 ㅗ 키 (받침 ㅎ은 받침 줄 ㅇ 키)
+        assertEquals(choO, k.key('ㅎ'));
+        assertEquals(finO, k.finalKey('ㅎ'));
+        assertEquals(k.key('ㅂ'), k.key('ㅍ'));
+        assertEquals(k.key('ㅗ'), k.key('ㅛ'));
+        assertArrayEquals(new int[]{k.key('ㅈ'), k.key('ㅗ'), finO, choO, a}, keys(k, "좋아"));
+        // 겹받침은 받침 줄의 두 키 (ㄺ = ㄹ ㄱ), 겹모음은 모음 줄의 두 키
+        assertArrayEquals(new int[]{choO, k.key('ㅣ'), k.finalKey('ㄹ'), finG, k.key('ㄷ'), a}, keys(k, "읽다"));
+        assertArrayEquals(new int[]{choG, k.key('ㅗ'), a}, keys(k, "과"));
+        // 끝 글자의 마지막 키: 받침이 있으면 받침 키
+        assertEquals(finG, k.lastKey('각'));
+        assertEquals(a, k.lastKey('가'));
+        // 낱자는 초성 키
+        assertArrayEquals(new int[]{choG}, keys(k, "ㅋㅋ"));
+        // 받침 줄이 있는 자판은 없는 자판과 다르다 (색인을 따로 쓴다)
+        assertFalse(k.sameAs(GlideKeys.grid(new String[][]{
+                com.alternative_studios.newswipe.hangul.Sebeol.row(com.alternative_studios.newswipe.hangul.Sebeol.INITIALS),
+                com.alternative_studios.newswipe.hangul.Sebeol.row(com.alternative_studios.newswipe.hangul.Sebeol.VOWELS),
+                com.alternative_studios.newswipe.hangul.Sebeol.row(com.alternative_studios.newswipe.hangul.Sebeol.FINALS)}, null)));
+        assertTrue(k.sameAs(sebeol()));
+    }
+
+    @Test
+    public void exactSebeolTracesAreRecognized() {
+        GlideKeys k = sebeol();
+        GlideDecoder d = new GlideDecoder();
+        d.configure(k, true);
+        d.setNextWords(koNext);
+        for (String w : new String[]{"안녕하세요", "감사합니다", "오늘", "사랑해", "괜찮아", "읽다", "같이", "학교", "없어"}) {
+            assertTrue(w, decode(d, k, ko, trace(k, w, 0, 0), null).contains(w));
+        }
+        // 키의 1/4쯤 비껴 그어도 찾는다
+        assertTrue(decode(d, k, ko, trace(k, "키보드", 0.2f, 0.15f), null).contains("키보드"));
+    }
+
     @Test
     public void englishSkipsApostropheAndIgnoresCase() {
         GlideKeys k = GlideKeys.grid(QWERTY, QWERTY_OFFSETS);

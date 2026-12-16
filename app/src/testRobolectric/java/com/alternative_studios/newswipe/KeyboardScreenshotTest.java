@@ -60,6 +60,19 @@ public class KeyboardScreenshotTest {
         shootSwipeHints(KeyboardPreview.TAB_ENGLISH, "keyboard_swipe_hints_english", true);
     }
 
+    /** 세벌 그어 쓰기 자판 (초성 줄·모음 줄·받침 줄)과 그 밀기 힌트 (좌우로 밀어 거센소리·된소리·ㅎ). */
+    @Test
+    public void sebeol() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putString(Prefs.KOREAN_LAYOUT, Prefs.KOREAN_LAYOUT_SEBEOL).commit();
+        try {
+            shoot(KeyboardPreview.TAB_KOREAN, "keyboard_sebeol");
+            shootSwipeHints(KeyboardPreview.TAB_KOREAN, "keyboard_sebeol_swipe_hints", false);
+        } finally {
+            new Prefs(context).raw().edit().remove(Prefs.KOREAN_LAYOUT).commit();
+        }
+    }
+
     private static void shootSwipeHints(int tab, String name, boolean styled) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         new Prefs(context).raw().edit().putBoolean(Prefs.SWIPE_HINT, true).putBoolean(Prefs.SWIPE_HINT_KEY_COLOR, styled)

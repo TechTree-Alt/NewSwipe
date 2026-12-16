@@ -3282,11 +3282,13 @@ public final class SettingsActivity extends Activity {
     /** 한글 자판 배열: 배열 고르기와 설명, 상세 배열 (사용 안 함·자·모음 균형 배열·분리 키보드)과 그 하위 항목. */
     private void buildKoreanLayoutSection() {
         LinearLayout korean = section(L.t("한글 자판 배열", "Korean layout"));
-        String[] koreanLayouts = {Prefs.KOREAN_LAYOUT_DUBEOLSIK, Prefs.KOREAN_LAYOUT_8, Prefs.KOREAN_LAYOUT_D7};
-        int selected = prefs.koreanDubeolsik() ? 0 : prefs.koreanD7() ? 2 : 1;
+        String[] koreanLayouts = {Prefs.KOREAN_LAYOUT_DUBEOLSIK, Prefs.KOREAN_LAYOUT_8, Prefs.KOREAN_LAYOUT_D7,
+                Prefs.KOREAN_LAYOUT_SEBEOL};
+        int selected = prefs.koreanDubeolsik() ? 0 : prefs.koreanD7() ? 2 : prefs.koreanSebeol() ? 3 : 1;
         // 배열을 고르면 화면을 다시 만들지 않고 안내문·토글·미리보기를 그 자리에서 바꾼다 (선택 버튼의 스프링이 끊기지 않게).
         TextView layoutNote = note(layoutNoteText());
-        LinearLayout choices = choiceRowNow(new String[]{L.t("두벌식", "Dubeolsik"), L.t("단모음", "Danmoeum"), L.t("NewSwipe 단모음", "NewSwipe Danmoeum")}, selected,
+        LinearLayout choices = choiceRowNow(new String[]{L.t("두벌식", "Dubeolsik"), L.t("단모음", "Danmoeum"), L.t("NewSwipe 단모음", "NewSwipe Danmoeum"),
+                        L.t("그어 쓰기", "Glide")}, selected,
                 i -> {
                     prefs.setKoreanLayout(koreanLayouts[i]);
                     layoutNote.setText(layoutNoteText());
@@ -3486,6 +3488,18 @@ public final class SettingsActivity extends Activity {
     static String koreanLayoutNote(Prefs prefs) {
         if (prefs.koreanDubeolsik()) {
             return L.t("컴퓨터 키보드와 같은 표준 한글 배열입니다.", "The standard Korean layout, the same as on computer keyboards.");
+        }
+        if (prefs.koreanSebeol()) {
+            return L.t("그어 쓰기를 위한 세벌식 배열입니다. 맨 윗줄은 초성, 가운데 줄은 모음, 맨 아랫줄은 받침이라 "
+                            + "글자마다 위에서 아래로 긋고, 손을 떼지 않고 이어 그으면 단어가 들어갑니다. "
+                            + "ㅋ·ㅌ·ㅊ·ㅍ·ㅎ·ㅆ은 키를 오른쪽으로, 된소리는 왼쪽으로 밀어 넣고, 그어 쓸 때는 사전이 알아서 고릅니다. "
+                            + "겹모음(ㅘ)·겹받침(ㄺ)은 두 키를 차례로 지납니다. 실험실의 그어 쓰기를 켜지 않아도 쓸 수 있고, "
+                            + "상세 배열(자·모음 균형 배열·분리 키보드)은 이 배열에 쓰지 않습니다.",
+                    "A three-row layout made for glide typing: initial consonants on top, vowels in the middle, final consonants "
+                            + "at the bottom. Swipe down through each syllable and keep going to type a word. "
+                            + "Swipe a key right for ㅋ·ㅌ·ㅊ·ㅍ·ㅎ·ㅆ and left for tense consonants; when gliding, the dictionary picks them. "
+                            + "Pass through two keys for compound vowels (ㅘ) and finals (ㄺ). Works without turning on glide typing in Labs; "
+                            + "the advanced layouts (balanced, split) don't apply to it.");
         }
         return prefs.koreanD7()
                 ? L.t("거센소리 일부(ㅊ, ㅌ)를 빼 한 줄을 7칸으로 줄인 배열입니다. "

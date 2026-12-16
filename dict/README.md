@@ -50,7 +50,8 @@ dict/eval/run_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --layout
 
 ```bash
 dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/en_chat_test.txt --split test        # 영어 (QWERTY)
-dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_test.txt --layout ns7     # 한국어 (dan8·ns7·dubeolsik·balanced)
+dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_test.txt --layout ns7     # 한국어 (dan8·ns7·dubeolsik·balanced·sebeol)
+dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_test.txt --layout 's3:ㅂㅈㄷㄱㅁㄴㅇㄹㅅ/ㅏㅓㅗㅜㅡㅣㅐㅔ/ㅂㅈㄷㄱㅁㄴㅇㄹㅅ'   # 세 줄 배치를 직접 적어 견준다
 dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --show 30         # 틀린 예 보기
 dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_test.txt --learn          # 앞 문장을 쓴 것으로 보고 배우며 잰다
 dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --tune backWeight,endsWeight   # 계수 맞추기 (dev로만)
@@ -60,7 +61,9 @@ dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --
   sloppy(빠르고 대충). 손 떨림 σ, 자취 전체의 치우침, 긋는 속도, 모서리 깎기가 다릅니다.
 - 손 모형도 둘입니다. `--sim curve`(기본)는 겨눈 점을 곡선으로 잇고 다듬은 것, `--sim line`은 글자 사이를 곧게 긋되 모서리에서
   머뭇거리고 세로로 더 흔들리며 손을 떼기 전에 조금 지나치는 다른 모형입니다. 계수가 한 흉내 방식에만 맞춰지지 않았는지 봅니다.
-- 계수(`GlideDecoder.configure`)는 dev 문장에서 두 손 모형 × 세 사용자의 체감 수정 시간 평균으로 맞췄습니다.
+- 계수(`GlideDecoder.configure`)는 dev 문장에서 두 손 모형 × 세 사용자의 체감 수정 시간 평균으로 맞췄습니다. 세벌 그어 쓰기
+  자판은 자취 모양이 달라 따로 맞춘 계수를 씁니다 (`configure(GlideKeys, boolean)`).
+- 결과에 그을 길이(키 가운데를 이은 선, 단어당·글자당 mm)도 찍습니다. 같은 단어를 얼마나 짧게 긋는지, 자판의 효율을 봅니다.
 
 | test, 바로 맞음 (careful / normal / sloppy) | 곡선 손 모형 | 직선 손 모형 |
 |---|---|---|
@@ -69,6 +72,10 @@ dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --
 | 한국어 NewSwipe 단모음 | 94.2 / 89.2 / 66.3% | 93.9 / 89.5 / 77.6% |
 | 한국어 두벌식 | 94.2 / 82.0 / 48.2% | 95.0 / 91.8 / 72.9% |
 | 한국어 균형 배열 | 92.5 / 82.9 / 48.3% | 94.4 / 86.6 / 69.7% |
+| 한국어 세벌 그어 쓰기 (`sebeol`) | 93.1 / 87.8 / 60.7% | 93.6 / 90.1 / 76.8% |
+
+세벌 그어 쓰기 자판은 같은 단어를 가장 짧게 긋습니다 (`chat_q_test` 3,000단어, 단어당 키 가운데를 이은 길이):
+8열 단모음 151mm, 두벌식 153mm, NewSwipe 단모음 142mm, 세벌 그어 쓰기 103mm. 배치를 정한 과정은 [docs/sebeol-glide.md](../docs/sebeol-glide.md).
 
 **내 말버릇 (`--learn`)**: 키 차례가 같은 말(거·꺼, 넌·년, 개·걔)은 자취로는 가릴 수 없어 빈도로 고르는데, 기본 사전은 기사·웹 글로
 세어 대화에 흔한 짧은 말이 낮습니다 (거 104점 < 꺼 143점). 그래서 한국어는 추천과 같은 쓴 기록(UsageHistory)의 단어 비율을 사전

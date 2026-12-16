@@ -521,7 +521,7 @@ public final class WordSuggester {
         WordDictionary d = korean ? ko : en;
         if (d == null) return new String[0];
         KoreanSuggest m = korean ? koModel : null;
-        glideDecoder.configure(korean);
+        glideDecoder.configure(keys, korean);
         glideDecoder.setNextWords(m != null ? m.next() : null);
         GlideUser g = null;
         if (useUser()) {

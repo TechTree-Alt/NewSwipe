@@ -40,7 +40,11 @@ import java.util.Random;
  *
  * <p>사용법: java ... GlideEval DICT_DIR TEST_FILE [옵션]
  *   --lang ko|en           언어 (기본: 파일에 한글이 있으면 ko)
- *   --layout NAME          자판: qwerty(영어), dan8(8열 단모음, 기본), ns7(NewSwipe 단모음), dubeolsik(두벌식), balanced(균형 배열)
+ *   --layout NAME          자판: qwerty(영어), dan8(8열 단모음, 기본), ns7(NewSwipe 단모음), dubeolsik(두벌식), balanced(균형 배열),
+ *                          sebeol(세벌 그어 쓰기: 초성·모음·받침 줄), 또는 직접 적은 줄 (아래)
+ *                          s3:초성줄/모음줄/받침줄  초성·모음·받침 세 줄 (받침 줄 키는 받침만 받는다). '.'은 빈 칸
+ *                          c2:자음줄/모음줄        자음 한 줄(초성·받침 함께)과 모음 한 줄
+ *                          줄마다 묶음 자모(ㅂ=ㅃㅍ, ㅈ=ㅉㅊ, ㄷ=ㄸㅌ, ㄱ=ㄲㅋ, ㅅ=ㅆ, ㅇ=ㅎ, ㅏ=ㅑ ...)를 같은 키로 본다
  *   --user NAME            careful | normal | sloppy | all (기본 all)
  *   --max N                단어 수 (기본 3000, 문장에서 앞에서부터 고르게)
  *   --split dev|test|all   문장을 번갈아 dev(홀수 줄)·test(짝수 줄)로 나눠 쓴다 (기본 all). 계수는 dev로만 맞춘다
@@ -108,7 +112,38 @@ public final class GlideEval {
             {"", "ㅋ", "ㅌ", "ㅊ", "ㅍ", "", "ㅜ", "ㅡ"},
     };
 
+    /** 세벌 그어 쓰기 자판에서 키 하나가 함께 맡는 자모 (밀기로 넣는 글자, {@link com.alternative_studios.newswipe.hangul.Sebeol#variants}). */
+    static String[] folded(char c) {
+        return com.alternative_studios.newswipe.hangul.Sebeol.row(com.alternative_studios.newswipe.hangul.Sebeol.variants(c));
+    }
+
+    /** 줄 글자열들로 자판을 만든다. finalRow번째 줄의 키는 받침 키 (-1이면 없음). 키 자리는 (칸 + 0.5 + 줄 들여쓰기, 줄 + 0.5). */
+    static GlideKeys rowsLayout(String[] rows, int finalRow, float[] offsets) {
+        GlideKeys.Builder b = new GlideKeys.Builder();
+        for (int r = 0; r < rows.length; r++) {
+            for (int c = 0; c < rows[r].length(); c++) {
+                char ch = rows[r].charAt(c);
+                if (ch == '.') continue;
+                float off = offsets == null ? 0 : offsets[r];
+                b.addKey(off + c + 0.5f, r + 0.5f, new String[]{String.valueOf(ch)}, folded(ch), r == finalRow);
+            }
+        }
+        return b.build();
+    }
+
+    /** 세벌 그어 쓰기 자판 (앱의 KeyboardLayout과 같은 배치). */
+    static final String SEBEOL = "s3:" + String.join("/", com.alternative_studios.newswipe.hangul.Sebeol.ROWS);
+
     static GlideKeys layout(String name) {
+        if (name.equals("sebeol")) name = SEBEOL;
+        if (name.startsWith("s3:") || name.startsWith("c2:")) {
+            String[] rows = name.substring(3).split("/");
+            int cols = 0;
+            for (String r : rows) cols = Math.max(cols, r.length());
+            float[] off = new float[rows.length];
+            for (int r = 0; r < rows.length; r++) off[r] = (cols - rows[r].length()) / 2f;   // 짧은 줄은 가운데에
+            return rowsLayout(rows, name.startsWith("s3:") ? 2 : -1, off);
+        }
         switch (name) {
             case "qwerty": return GlideKeys.grid(QWERTY, QWERTY_OFFSETS);
             case "dan8": return GlideKeys.grid(DAN8, null);
@@ -120,6 +155,12 @@ public final class GlideEval {
     }
 
     static int columns(String name) {
+        if (name.equals("sebeol")) name = SEBEOL;
+        if (name.startsWith("s3:") || name.startsWith("c2:")) {
+            int cols = 0;
+            for (String r : name.substring(3).split("/")) cols = Math.max(cols, r.length());
+            return Math.max(cols, name.startsWith("s3:") ? 9 : 0);
+        }
         switch (name) {
             case "dan8": return 8;
             case "ns7": return 7;
@@ -206,7 +247,7 @@ public final class GlideEval {
         }
         GlideKeys keys = layout(layoutName);
         GlideDecoder dec = new GlideDecoder();
-        dec.configure(korean);   // 앱과 같은 계수에서 시작하고, --set으로 바꾼다
+        dec.configure(keys, korean);   // 앱과 같은 계수(자판에 맞춘 값)에서 시작하고, --set으로 바꾼다
         for (String[] s : sets) {
             java.lang.reflect.Field f = GlideDecoder.class.getDeclaredField(s[0]);
             f.setAccessible(true);
@@ -383,7 +424,8 @@ public final class GlideEval {
     static void run(GlideDecoder dec, GlideKeys keys, WordDictionary dict, List<String[]> words, User u, float keyW, float keyH,
                     Random rnd, int show, boolean korean) {
         int total = 0, oov = 0, single = 0, top1 = 0, top3 = 0;
-        double fixCost = 0;
+        double fixCost = 0, pathMm = 0;
+        int syllables = 0;
         long[] times = new long[words.size()];
         int nt = 0;
         long scored = 0;
@@ -416,6 +458,10 @@ public final class GlideEval {
                 oov++;
                 continue;
             }
+            for (int i = 1; i < kn; i++) {
+                pathMm += Math.hypot((keys.keyX(seq[i]) - keys.keyX(seq[i - 1])) * keyW, (keys.keyY(seq[i]) - keys.keyY(seq[i - 1])) * keyH);
+            }
+            syllables += w.length();
             float[][] g = gesture(keys, seq, kn, u, keyW, keyH, rnd);
             long t0 = System.nanoTime();
             List<GlideDecoder.Candidate> r = dec.decode(g[0], g[1], g[0].length, keys, dict, extra, wp[1], 3);
@@ -447,6 +493,8 @@ public final class GlideEval {
         System.out.printf(Locale.ROOT, "  바로 맞음 %.1f%%  세 칸 안 %.1f%%  다시 써야 함 %.1f%%  체감 수정 시간 %.2f초/단어%n",
                 100.0 * top1 / Math.max(1, n), 100.0 * top3 / Math.max(1, n), 100.0 * (n - top3) / Math.max(1, n),
                 fixCost / Math.max(1, n));
+        System.out.printf(Locale.ROOT, "  그을 길이(키 가운데를 이은 선) 단어당 %.1fmm, 글자당 %.1fmm%n", pathMm / Math.max(1, n),
+                pathMm / Math.max(1, syllables));
         System.out.printf(Locale.ROOT, "  인식 시간 평균 %.1fms  95%% %.1fms  최대 %.1fms  (비용을 잰 단어 평균 %d)%n", avg,
                 nt == 0 ? 0 : times[(int) (nt * 0.95)] / 1e6, nt == 0 ? 0 : times[nt - 1] / 1e6, nt == 0 ? 0 : scored / nt);
         StringBuilder sb = new StringBuilder("  키 수별 바로 맞음:");
