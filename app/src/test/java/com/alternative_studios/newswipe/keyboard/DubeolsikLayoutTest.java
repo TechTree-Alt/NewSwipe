@@ -183,6 +183,30 @@ public class DubeolsikLayoutTest {
         Prefs p = portrait(sp);
         assertFalse(p.koreanSebeolBlocks());
         assertEquals(9, KeyboardLayout.korean(p).columns);
+        // 자음 키(초성·받침)에는 같은 키로 보는 글자를 함께 적는다: ㅂ·ㅍ, ㅈ·ㅊ, ㄷ·ㅌ, ㄱ·ㅋ, ㅇ·ㅎ, ㅅ·ㅆ. 모음·ㅁ·ㄴ·ㄹ은 없다
+        for (String shape : new String[]{com.alternative_studios.newswipe.hangul.Sebeol.SHAPE_ROWS,
+                com.alternative_studios.newswipe.hangul.Sebeol.SHAPE_BLOCKS}) {
+            sp.m.put(Prefs.KOREAN_SEBEOL_SHAPE, shape);
+            KeyboardLayout l = KeyboardLayout.korean(portrait(sp));
+            int paired = 0;
+            for (KeyboardLayout.Row row : l.rows) {
+                for (Key k : row.keys) {
+                    if (k.type != Key.CHAR || k.jamoRole() == HangulComposer.ROLE_ANY) {
+                        if (k.type == Key.CHAR && k.label.length() == 1 && HangulComposer.isVowel(k.label.charAt(0))) assertNull(shape, k.pairLabel());
+                        continue;
+                    }
+                    String want = com.alternative_studios.newswipe.hangul.Sebeol.pairLabel(k.label);
+                    assertEquals(shape + " " + k.label, want, k.pairLabel());
+                    if (want != null) paired++;
+                }
+            }
+            assertEquals(shape, 12, paired);   // 초성·받침 각 6
+        }
+        assertEquals("ㅂ·ㅍ", com.alternative_studios.newswipe.hangul.Sebeol.pairLabel("ㅂ"));
+        assertEquals("ㅇ·ㅎ", com.alternative_studios.newswipe.hangul.Sebeol.pairLabel("ㅇ"));
+        assertNull(com.alternative_studios.newswipe.hangul.Sebeol.pairLabel("ㅁ"));
+        sp.m.remove(Prefs.KOREAN_SEBEOL_SHAPE);
+        p = portrait(sp);
         assertEquals("ㅋ", SwipeCustom.defaultFor(p, true, "ㄱ", Key.SWIPE_RIGHT));
     }
 

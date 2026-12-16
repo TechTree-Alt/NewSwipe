@@ -88,6 +88,16 @@ public final class Key {
      * 다른 자판의 키는 ROLE_ANY(0)다.
      */
     int jamoRole;
+    /**
+     * 세벌 그어 쓰기 자판의 자음 키에 함께 적는 이름 ("ㅂ·ㅍ"): 그어 쓸 때 같은 키로 보는 글자를 나란히 적는다.
+     * 없으면 null (label을 그린다). 키가 넣는 글자는 그대로 label이다.
+     */
+    String pairLabel;
+
+    /** 키에 함께 적는 이름 ("ㅂ·ㅍ"), 없으면 null. */
+    public String pairLabel() {
+        return pairLabel;
+    }
 
     /** 자음의 자리 (HangulComposer.ROLE_*): 세벌 그어 쓰기 자판의 초성 줄·받침 줄 키만 0이 아니다. */
     public int jamoRole() {

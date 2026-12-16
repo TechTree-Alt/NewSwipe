@@ -1900,8 +1900,19 @@ public final class KeyboardView extends View {
         text.setTypeface(theme.nothing ? (longLabel ? monoFace() : charFace())
                 : (longLabel && !theme.metro) || theme.bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         text.setTextSize(longLabel ? spLabel : layout.kind == KeyboardLayout.NUMBER ? spNumber : spChar);
+        String pair = shiftState == 0 ? k.pairLabel : null;
+        if (layout.syllableGlide && k.type == Key.CHAR
+                && k.jamoRole != com.alternative_studios.newswipe.hangul.HangulComposer.ROLE_ANY) {
+            // 세벌 그어 쓰기의 자음 키는 같은 키로 보는 글자를 함께 적는다 (ㅂ·ㅍ). 키 폭에 들어가게 줄이고, 짝이 없는 자음(ㅁ·ㄴ·ㄹ)도
+            // 같은 크기로 그려 자음 키 글자가 고르게 보이게 한다. 양옆 밀기 힌트는 다른 자리로 옮긴다 (drawSwipeHint 아래).
+            float room = r.width() - 2 * dp(6);
+            float w = text.measureText(PAIR_SAMPLE);
+            if (w > room && room > 0) text.setTextSize(spChar * Math.max(0.6f, room / w));
+            if (pair != null) label = pair;
+        }
+        float labelHalf = text.measureText(label) / 2f;
         drawCentered(c, label, cx, cy);
-        if (k.jamoRole == com.alternative_studios.newswipe.hangul.HangulComposer.ROLE_FINAL) drawFinalMark(c, cx, cy);
+        if (k.jamoRole == com.alternative_studios.newswipe.hangul.HangulComposer.ROLE_FINAL) drawFinalMark(c, cx, cy, labelHalf);
 
         if (k.flick) {
             drawFlickHints(c, k, r, cx, cy);
@@ -1911,10 +1922,14 @@ public final class KeyboardView extends View {
             text.setColor(swipeHintKeyColor ? fg : theme.hint);
             text.setTypeface(monoFace());
             text.setTextSize(swipeHintLarge ? Math.min(spHint * 1.35f, r.width() * 0.3f) : spHint);
-            drawSwipeHint(c, k.swipeUp, 1, r, cx, cy - hintDy, hintDy);
-            drawSwipeHint(c, k.swipeRight, 3, r, cx, cy - hintDy, hintDy);
-            drawSwipeHint(c, k.swipeDown, 5, r, cx, cy - hintDy, hintDy);
-            drawSwipeHint(c, k.swipeLeft, 7, r, cx, cy - hintDy, hintDy);
+            // 키 이름에 함께 적은 글자(ㅂ·ㅍ의 ㅍ)는 밀기 힌트로 다시 적지 않는다. 자음 키 이름이 넓어 좌우 가운데 자리는 비우고,
+            // 왼쪽·오른쪽 밀기 힌트는 왼쪽 위·오른쪽 아래 구석에 적는다 (세벌 그어 쓰기의 자음 키).
+            String shown = pair != null ? pair.substring(pair.length() - 1) : null;
+            boolean wide = layout.syllableGlide && k.jamoRole != com.alternative_studios.newswipe.hangul.HangulComposer.ROLE_ANY;
+            drawSwipeHint(c, shown != null && shown.equals(k.swipeUp) ? null : k.swipeUp, 1, r, cx, cy - hintDy, hintDy);
+            drawSwipeHint(c, shown != null && shown.equals(k.swipeRight) ? null : k.swipeRight, wide ? 4 : 3, r, cx, cy - hintDy, hintDy);
+            drawSwipeHint(c, shown != null && shown.equals(k.swipeDown) ? null : k.swipeDown, 5, r, cx, cy - hintDy, hintDy);
+            drawSwipeHint(c, shown != null && shown.equals(k.swipeLeft) ? null : k.swipeLeft, wide ? 0 : 7, r, cx, cy - hintDy, hintDy);
         }
         String hint = shiftState != 0 && upperCaseLayout() ? k.hintUpper() : k.hint();
         if (hint != null && layout.kind != KeyboardLayout.NUMBER && !isRepeatChar(k)
@@ -1942,14 +1957,17 @@ public final class KeyboardView extends View {
      * 세벌 그어 쓰기 자판의 받침 키 표시: 글자 아래의 짧은 밑줄 (초성 줄과 글자가 같아 받침 줄임을 알린다), 세 묶음 배열은
      * 글자 왼쪽의 점. 힌트 색으로 그린다.
      */
-    private void drawFinalMark(Canvas c, float cx, float cy) {
+    /** 세벌 그어 쓰기 자음 키 이름의 크기를 맞추는 본보기 (가장 넓은 짝 이름). */
+    private static final String PAIR_SAMPLE = "ㅂ·ㅍ";
+
+    private void drawFinalMark(Canvas c, float cx, float cy, float labelHalf) {
         int color = text.getColor();
         text.setColor(theme.hint);
         if (layout.syllableGlideAcross) {
             // 세 묶음 배열은 받침 키를 아래로 밀어 된소리를 넣어 그 힌트가 글자 아래에 온다: 밑줄 대신 글자 왼쪽에 점
-            c.drawCircle(cx - spChar * 0.62f, cy - spChar * 0.08f, Math.max(1.5f, spChar * 0.07f), text);
+            c.drawCircle(cx - labelHalf - spChar * 0.18f, cy - spChar * 0.08f, Math.max(1.5f, spChar * 0.07f), text);
         } else {
-            float w = spChar * 0.5f, h = Math.max(1.5f, spChar * 0.07f), top = cy + spChar * 0.52f;
+            float w = Math.max(spChar * 0.5f, labelHalf * 1.4f), h = Math.max(1.5f, spChar * 0.07f), top = cy + spChar * 0.52f;
             c.drawRect(cx - w / 2, top, cx + w / 2, top + h, text);
         }
         text.setColor(color);
