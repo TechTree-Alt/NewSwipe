@@ -129,6 +129,64 @@ public class DubeolsikLayoutTest {
     }
 
     @Test
+    public void sebeolBlocksLayout() throws Exception {
+        for (String order : com.alternative_studios.newswipe.hangul.Sebeol.ORDERS) {
+            for (boolean numberRow : new boolean[]{false, true}) {
+                FakeSp sp = new FakeSp();
+                sp.m.put(Prefs.KOREAN_LAYOUT, Prefs.KOREAN_LAYOUT_SEBEOL);
+                sp.m.put(Prefs.KOREAN_SEBEOL_SHAPE, com.alternative_studios.newswipe.hangul.Sebeol.SHAPE_BLOCKS);
+                sp.m.put(Prefs.KOREAN_SEBEOL_ORDER, order);
+                sp.m.put(Prefs.NUMBER_ROW, numberRow);
+                Prefs p = portrait(sp);
+                String what = order + " numberRow=" + numberRow;
+                assertTrue(what, p.koreanSebeolBlocks());
+                KeyboardLayout l = KeyboardLayout.korean(p);
+                assertEquals(what, 8, l.columns);
+                assertEquals(what, 8, KeyboardLayout.koreanColumns(p));
+                assertTrue(what, l.syllableGlide && l.syllableGlideAcross);
+                int first = numberRow ? 1 : 0;
+                assertEquals(what, first + 4, l.rows.length);
+                String[] rows = com.alternative_studios.newswipe.hangul.Sebeol.blockRows(order);
+                for (int r = 0; r < 3; r++) {
+                    KeyboardLayout.Row row = l.rows[first + r];
+                    assertEquals(what, 8, row.keys.length);
+                    for (int c = 0; c < 8; c++) {
+                        Key k = row.keys[c];
+                        assertEquals(what, String.valueOf(rows[r].charAt(c)), k.label);
+                        int role = c < 3 ? HangulComposer.ROLE_INITIAL : c < 5 ? HangulComposer.ROLE_ANY : HangulComposer.ROLE_FINAL;
+                        assertEquals(what + " " + k.label, role, k.jamoRole);
+                    }
+                }
+                // ⌫는 맨 아래 줄 스페이스바 바로 오른쪽, 하나뿐
+                KeyboardLayout.Row bottom = l.rows[first + 3];
+                assertEquals(what, 1, count(l, Key.DELETE));
+                for (int i = 0; i < bottom.keys.length; i++) {
+                    if (bottom.keys[i].type == Key.SPACE) assertEquals(what, Key.DELETE, bottom.keys[i + 1].type);
+                }
+                assertEquals(what, 10f, total(bottom), 1e-3f);
+                // 자음은 위로 밀어 거센소리·ㅎ, 아래로 밀어 된소리 (좌우는 그어 쓰기와 겹쳐 비운다)
+                assertEquals(what, "ㅋ", SwipeCustom.defaultFor(p, true, "ㄱ", Key.SWIPE_UP));
+                assertEquals(what, "ㄲ", SwipeCustom.defaultFor(p, true, "ㄱ", Key.SWIPE_DOWN));
+                assertEquals(what, "ㅎ", SwipeCustom.defaultFor(p, true, "ㅇ", Key.SWIPE_UP));
+                assertNull(what, SwipeCustom.defaultFor(p, true, "ㄱ", Key.SWIPE_RIGHT));
+                assertTrue(what, KeyboardLayout.koreanAspirateSwipe(p));
+                // 자동 수정용 칸: 받침 칸은 비운다
+                String[][] grid = KeyboardLayout.koreanLetterRows(p);
+                assertEquals(what, 3, grid.length);
+                assertEquals(what, String.valueOf(rows[0].charAt(4)), grid[0][4]);
+                assertEquals(what, "", grid[0][5]);
+            }
+        }
+        // 세 줄 모양은 그대로 9열
+        FakeSp sp = new FakeSp();
+        sp.m.put(Prefs.KOREAN_LAYOUT, Prefs.KOREAN_LAYOUT_SEBEOL);
+        Prefs p = portrait(sp);
+        assertFalse(p.koreanSebeolBlocks());
+        assertEquals(9, KeyboardLayout.korean(p).columns);
+        assertEquals("ㅋ", SwipeCustom.defaultFor(p, true, "ㄱ", Key.SWIPE_RIGHT));
+    }
+
+    @Test
     public void standardRows() throws Exception {
         for (boolean numberRow : new boolean[]{false, true}) {
             for (boolean grid : new boolean[]{false, true}) {

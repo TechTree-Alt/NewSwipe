@@ -50,7 +50,7 @@ dict/eval/run_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --layout
 
 ```bash
 dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/en_chat_test.txt --split test        # 영어 (QWERTY)
-dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_test.txt --layout ns7     # 한국어 (dan8·ns7·dubeolsik·balanced·sebeol·sebeol-shortest·sebeol-alphabet)
+dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_test.txt --layout ns7     # 한국어 (dan8·ns7·dubeolsik·balanced·sebeol·sebeol-shortest·sebeol-alphabet·sebeol-blocks…)
 dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_test.txt --layout 's3:ㅂㅈㄷㄱㅁㄴㅇㄹㅅ/ㅏㅓㅗㅜㅡㅣㅐㅔ/ㅂㅈㄷㄱㅁㄴㅇㄹㅅ'   # 세 줄 배치를 직접 적어 견준다
 dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --show 30         # 틀린 예 보기
 dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_test.txt --learn          # 앞 문장을 쓴 것으로 보고 배우며 잰다
@@ -62,7 +62,7 @@ dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --
 - 손 모형도 둘입니다. `--sim curve`(기본)는 겨눈 점을 곡선으로 잇고 다듬은 것, `--sim line`은 글자 사이를 곧게 긋되 모서리에서
   머뭇거리고 세로로 더 흔들리며 손을 떼기 전에 조금 지나치는 다른 모형입니다. 계수가 한 흉내 방식에만 맞춰지지 않았는지 봅니다.
 - 계수(`GlideDecoder.configure`)는 dev 문장에서 두 손 모형 × 세 사용자의 체감 수정 시간 평균으로 맞췄습니다. 세벌 그어 쓰기
-  자판은 자취 모양이 달라 따로 맞춘 계수를 씁니다 (`configure(GlideKeys, boolean)`).
+  자판은 자취 모양이 달라 따로 맞춘 계수를 씁니다 (`configure(GlideKeys, boolean)`, 세 줄과 세 묶음 배열이 각각).
 - 결과에 그을 길이(키 가운데를 이은 선, 단어당·글자당 mm)도 찍습니다. 같은 단어를 얼마나 짧게 긋는지, 자판의 효율을 봅니다.
 
 | test, 바로 맞음 (careful / normal / sloppy) | 곡선 손 모형 | 직선 손 모형 |

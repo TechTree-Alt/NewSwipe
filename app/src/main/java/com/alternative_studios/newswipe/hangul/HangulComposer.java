@@ -36,6 +36,8 @@ public final class HangulComposer {
             "ㅗㅏㅘ", "ㅗㅐㅙ", "ㅗㅣㅚ", "ㅜㅓㅝ", "ㅜㅔㅞ", "ㅜㅣㅟ", "ㅡㅣㅢ",
             "ㅘㅣㅙ", "ㅝㅣㅞ",
     };
+    /** ㅐ·ㅔ 키가 없는 자판(그어 쓰기의 세 묶음 배열)에서 모음 뒤에 ㅣ를 쳐 만드는 모음: 앞 모음, 뒤 모음, 결과. */
+    private static final String[] I_JOIN_PAIRS = {"ㅏㅣㅐ", "ㅑㅣㅒ", "ㅓㅣㅔ", "ㅕㅣㅖ"};
     /** 겹받침: 앞 자음, 뒤 자음, 결과. */
     private static final String[] FINAL_PAIRS = {
             "ㄱㅅㄳ", "ㄴㅈㄵ", "ㄴㅎㄶ", "ㄹㄱㄺ", "ㄹㅁㄻ", "ㄹㅂㄼ",
@@ -54,6 +56,8 @@ public final class HangulComposer {
     private char cho, jung, jong;
     /** 받침을 받침 줄 키로 넣었다: 뒤에 모음이 와도 다음 글자 초성으로 옮기지 않는다. */
     private boolean jongFixed;
+    /** ㅏ·ㅑ·ㅓ·ㅕ 뒤에 ㅣ를 치면 ㅐ·ㅒ·ㅔ·ㅖ로 합치는지 ({@link #setVowelIJoin}). */
+    private boolean vowelIJoin;
     /** 현재 음절 안에서의 이전 상태들 (백스페이스로 한 자모씩 되돌리기). */
     private long[] history = new long[8];
     private int historySize;
@@ -288,6 +292,7 @@ public final class HangulComposer {
             jung = v;
         } else if (jong == 0) {                 // 겹모음 시도
             char pair = combine(VOWEL_PAIRS, jung, v);
+            if (pair == 0 && vowelIJoin) pair = combine(I_JOIN_PAIRS, jung, v);
             if (pair != 0) {
                 push();
                 jung = pair;
@@ -387,6 +392,14 @@ public final class HangulComposer {
         cho = jung = jong = 0;
         jongFixed = false;
         historySize = 0;
+    }
+
+    /**
+     * ㅐ·ㅔ 키가 없는 자판(그어 쓰기의 세 묶음 배열)이면 켠다: ㅏ·ㅑ·ㅓ·ㅕ 뒤에 ㅣ를 치면 ㅐ·ㅒ·ㅔ·ㅖ가 된다
+     * (ㅘ·ㅝ 뒤의 ㅣ가 ㅙ·ㅞ가 되는 것과 같다). 다른 자판에서는 '아이'처럼 끊긴다.
+     */
+    public void setVowelIJoin(boolean on) {
+        vowelIJoin = on;
     }
 
     private static char combine(String[] table, char a, char b) {

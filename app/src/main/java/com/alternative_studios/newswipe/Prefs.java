@@ -159,6 +159,7 @@ public final class Prefs {
     public static final String KOREAN_LAYOUT_D7 = "danmoeum7";      // NewSwipe 단모음 (7열)
     public static final String KOREAN_LAYOUT_SEBEOL = "sebeol_glide"; // 세벌 그어 쓰기 (초성·모음·받침 세 줄, 9열)
     public static final String KOREAN_SEBEOL_ORDER = "korean_sebeol_order"; // 세벌 그어 쓰기의 키 차례 (Sebeol.ORDER_*)
+    public static final String KOREAN_SEBEOL_SHAPE = "korean_sebeol_shape"; // 세벌 그어 쓰기의 키 모양 (Sebeol.SHAPE_*: 세 줄·세 묶음)
     /**
      * 예전 실험실 '두벌식 자판' 스위치. 켜 두었으면 한글 배열을 두벌식으로 옮기고 지운다 ({@link #migrateLabDubeolsik}).
      * 옮기기 전(예: 예전 백업을 가져온 직후)에도 켜져 있으면 두벌식으로 본다.
@@ -1079,7 +1080,7 @@ public final class Prefs {
                     SWIPE_HINT_LARGE, SWIPE_THRESHOLD, PORTRAIT_PREFIX + SPLIT_REACH_COLUMN),
                     keys(AREA_PAD_PREFIX + PAD_AREAS[2] + "_", "swipe_kb_", PORTRAIT_PREFIX + "balanced_",
                             PORTRAIT_PREFIX + SPLIT_REACH_COLUMN + "_")),
-            new EditorScope(SCOPE_LETTERS_KO, L.t("한글 글자 키 (자판 배열·상세 배열·쌍자음·이중모음 입력)", "Korean letter keys (layout · advanced layout · double consonant and Y-vowel input)"), keys(KOREAN_LAYOUT, KOREAN_SEBEOL_ORDER,
+            new EditorScope(SCOPE_LETTERS_KO, L.t("한글 글자 키 (자판 배열·상세 배열·쌍자음·이중모음 입력)", "Korean letter keys (layout · advanced layout · double consonant and Y-vowel input)"), keys(KOREAN_LAYOUT, KOREAN_SEBEOL_ORDER, KOREAN_SEBEOL_SHAPE,
                     DOUBLE_TAP_VOWEL, DOUBLE_TAP_CONSONANT, DOUBLE_TAP_CONSONANT_MS, SWIPE_DOWN_CONSONANT, SWIPE_DOWN_VOWEL,
                     LONG_PRESS_CONSONANT, LONG_PRESS_VOWEL,
                     PORTRAIT_SPLIT),
@@ -2275,6 +2276,14 @@ public final class Prefs {
      * 실험실 '그어 쓰기'를 켜지 않아도 한글 자판에서 그어 쓸 수 있다.
      */
     public boolean koreanSebeol() { return KOREAN_LAYOUT_SEBEOL.equals(koreanLayoutValue()); }
+    /** 세벌 그어 쓰기 자판의 키 모양 (Sebeol.SHAPE_*: 세 줄 = 위→아래, 세 묶음 = 왼→오). 정하지 않았으면 세 줄. */
+    public String sebeolShape() {
+        return com.alternative_studios.newswipe.hangul.Sebeol.shape(sp.getString(KOREAN_SEBEOL_SHAPE, null));
+    }
+    /** 한글 자판이 세벌 그어 쓰기의 세 묶음 배열(왼쪽 초성·가운데 모음·오른쪽 받침)인지. */
+    public boolean koreanSebeolBlocks() {
+        return koreanSebeol() && com.alternative_studios.newswipe.hangul.Sebeol.SHAPE_BLOCKS.equals(sebeolShape());
+    }
     /** 세벌 그어 쓰기 자판의 키 차례 (Sebeol.ORDER_*: 자판 자리·가장 짧게·가나다). 정하지 않았으면 자판 자리. */
     public String sebeolOrder() {
         return com.alternative_studios.newswipe.hangul.Sebeol.ORDERS[

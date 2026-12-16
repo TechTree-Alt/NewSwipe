@@ -156,6 +156,52 @@ public class GlideDecoderTest {
         }
     }
 
+    /** 키 차례 order의 세벌 그어 쓰기 세 묶음 배열 (초성 3×3 · 모음 3×2 · 받침 3×3, 8열). */
+    static GlideKeys sebeolBlocks(String order) {
+        GlideKeys.Builder b = new GlideKeys.Builder();
+        String c = com.alternative_studios.newswipe.hangul.Sebeol.blockInitials(order);
+        String[] blocks = {c, com.alternative_studios.newswipe.hangul.Sebeol.blockVowels(order), c};
+        for (int blk = 0; blk < 3; blk++) {
+            int col0 = com.alternative_studios.newswipe.hangul.Sebeol.BLOCK_START[blk];
+            int w = com.alternative_studios.newswipe.hangul.Sebeol.BLOCK_WIDTH[blk];
+            for (int i = 0; i < blocks[blk].length(); i++) {
+                char ch = blocks[blk].charAt(i);
+                b.addKey(col0 + i % w + 0.5f, i / w + 0.5f, new String[]{String.valueOf(ch)},
+                        com.alternative_studios.newswipe.hangul.Sebeol.row(com.alternative_studios.newswipe.hangul.Sebeol.variants(ch)), blk == 2);
+            }
+        }
+        return b.build();
+    }
+
+    @Test
+    public void sebeolBlocksSpellAeAndEWithTwoKeys() {
+        GlideKeys k = sebeolBlocks(com.alternative_studios.newswipe.hangul.Sebeol.ORDERS[0]);
+        assertTrue(k.composedAeE());
+        assertFalse(sebeol().composedAeE());
+        int g = k.key('ㄱ'), a = k.key('ㅏ'), i = k.key('ㅣ'), eo = k.key('ㅓ'), o = k.key('ㅗ');
+        assertArrayEquals(new int[]{g, a, i}, keys(k, "개"));
+        assertArrayEquals(new int[]{k.key('ㅅ'), eo, i}, keys(k, "세"));
+        assertArrayEquals(new int[]{k.key('ㅇ'), a, i}, keys(k, "얘"));
+        assertArrayEquals(new int[]{k.key('ㅇ'), o, a, i}, keys(k, "왜"));
+        assertArrayEquals(new int[]{g, a, i, k.finalKey('ㅇ')}, keys(k, "갱"));
+        // 받침 묶음은 초성 묶음 오른쪽 (같은 줄, 다섯 칸 오른쪽)
+        assertEquals(k.keyX(g) + 5f, k.keyX(k.finalKey('ㄱ')), 1e-6f);
+        assertEquals(k.keyY(g), k.keyY(k.finalKey('ㄱ')), 1e-6f);
+    }
+
+    @Test
+    public void exactSebeolBlocksTracesAreRecognized() {
+        for (String order : com.alternative_studios.newswipe.hangul.Sebeol.ORDERS) {
+            GlideKeys k = sebeolBlocks(order);
+            GlideDecoder d = new GlideDecoder();
+            d.configure(k, true);
+            d.setNextWords(koNext);
+            for (String w : new String[]{"안녕하세요", "감사합니다", "오늘", "사랑해", "괜찮아", "읽다", "같이", "학교", "없어", "세상", "새로"}) {
+                assertTrue(order + " " + w, decode(d, k, ko, trace(k, w, 0, 0), null).contains(w));
+            }
+        }
+    }
+
     @Test
     public void sebeolOrdersHoldTheSameKeys() {
         // 어느 키 차례든 초성·받침 줄은 같은 차례의 같은 9자음, 모음 줄은 같은 8모음이다
@@ -165,6 +211,12 @@ public class GlideDecoderTest {
             assertEquals(order, rows[0], rows[2]);
             assertEquals(order, sorted(base[0]), sorted(rows[0]));
             assertEquals(order, sorted(base[1]), sorted(rows[1]));
+        }
+        // 세 묶음 배열도 같은 9자음 · ㅐ·ㅔ를 뺀 6모음
+        for (String order : com.alternative_studios.newswipe.hangul.Sebeol.ORDERS) {
+            assertEquals(order, sorted(base[0]), sorted(com.alternative_studios.newswipe.hangul.Sebeol.blockInitials(order)));
+            assertEquals(order, sorted(base[1].replace("ㅐ", "").replace("ㅔ", "")),
+                    sorted(com.alternative_studios.newswipe.hangul.Sebeol.blockVowels(order)));
         }
         // 모르는 값은 기본 차례
         assertEquals(base[0], com.alternative_studios.newswipe.hangul.Sebeol.initials(null));

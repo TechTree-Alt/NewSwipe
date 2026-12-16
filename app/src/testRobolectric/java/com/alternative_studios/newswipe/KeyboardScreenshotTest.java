@@ -73,6 +73,20 @@ public class KeyboardScreenshotTest {
         }
     }
 
+    /** 세벌 그어 쓰기의 세 묶음 배열 (왼쪽 초성·가운데 모음·오른쪽 받침, ⌫는 스페이스바 오른쪽)과 그 밀기 힌트 (위아래). */
+    @Test
+    public void sebeolBlocks() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putString(Prefs.KOREAN_LAYOUT, Prefs.KOREAN_LAYOUT_SEBEOL)
+                .putString(Prefs.KOREAN_SEBEOL_SHAPE, com.alternative_studios.newswipe.hangul.Sebeol.SHAPE_BLOCKS).commit();
+        try {
+            shoot(KeyboardPreview.TAB_KOREAN, "keyboard_sebeol_blocks");
+            shootSwipeHints(KeyboardPreview.TAB_KOREAN, "keyboard_sebeol_blocks_swipe_hints", false);
+        } finally {
+            new Prefs(context).raw().edit().remove(Prefs.KOREAN_LAYOUT).remove(Prefs.KOREAN_SEBEOL_SHAPE).commit();
+        }
+    }
+
     private static void shootSwipeHints(int tab, String name, boolean styled) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         new Prefs(context).raw().edit().putBoolean(Prefs.SWIPE_HINT, true).putBoolean(Prefs.SWIPE_HINT_KEY_COLOR, styled)

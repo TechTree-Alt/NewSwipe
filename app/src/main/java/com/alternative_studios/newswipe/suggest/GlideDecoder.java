@@ -102,15 +102,18 @@ public final class GlideDecoder {
      * 자판에 맞춘 계수를 쓴다: 언어별 계수({@link #configure(boolean)})에서, 세벌 그어 쓰기 자판(받침 키가 따로 있다)이면
      * 그 자판으로 맞춘 값으로 바꾼다 (chat_q_dev 2,000단어에서 두 손 모형 × 세 사용자의 체감 수정 시간 평균으로 맞췄다, dict/README.md).
      * 그 자판의 자취는 글자마다 위아래로 오가므로, 선분을 거슬러 간 길이(backWeight)를 훨씬 무겁게 본다.
+     * 세 묶음 배열(ㅐ·ㅔ 키가 없다)은 따로 맞춘 값이다.
      */
     public void configure(GlideKeys keys, boolean korean) {
         configure(korean);
         if (!korean || keys == null || !keys.hasFinalKeys()) return;
-        SEBEOL_TUNED.apply(this);
+        (keys.composedAeE() ? SEBEOL_BLOCKS_TUNED : SEBEOL_TUNED).apply(this);
     }
 
-    /** 세벌 그어 쓰기 자판의 계수. */
+    /** 세벌 그어 쓰기 자판(세 줄)의 계수. */
     private static final Tuning SEBEOL_TUNED = new Tuning(3.82f, 62f, 10.5f, 0.752f, 2.9f, 75.3f, 0.049f);
+    /** 세벌 그어 쓰기 세 묶음 배열(왼→오, ㅐ·ㅔ는 두 키)의 계수: 세 줄의 계수에서 같은 방법으로 다시 맞췄다. */
+    private static final Tuning SEBEOL_BLOCKS_TUNED = new Tuning(3.82f, 62f, 7.5f, 1.474f, 7.958f, 75.3f, 0.049f);
 
     private static final class Tuning {
         final float vertex, path, prop, shape, ends, back, prior;

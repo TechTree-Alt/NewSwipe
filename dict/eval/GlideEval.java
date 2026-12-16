@@ -42,7 +42,10 @@ import java.util.Random;
  *   --lang ko|en           언어 (기본: 파일에 한글이 있으면 ko)
  *   --layout NAME          자판: qwerty(영어), dan8(8열 단모음, 기본), ns7(NewSwipe 단모음), dubeolsik(두벌식), balanced(균형 배열),
  *                          sebeol(세벌 그어 쓰기: 초성·모음·받침 줄, 기본 키 차례 '자판 자리'),
- *                          sebeol-keyboard / sebeol-shortest / sebeol-alphabet (키 차례를 골라), 또는 직접 적은 줄 (아래)
+ *                          sebeol-keyboard / sebeol-shortest / sebeol-alphabet (키 차례를 골라),
+ *                          sebeol-blocks(세 묶음 배열: 왼쪽 초성·가운데 모음·오른쪽 받침, 8열), sebeol-blocks-차례,
+ *                          또는 직접 적은 줄 (아래)
+ *                          r8:초성9/모음6/받침9  세 묶음 배열 (묶음마다 줄 차례로 적는다: 초성 3×3, 모음 3×2, 받침 3×3)
  *                          s3:초성줄/모음줄/받침줄  초성·모음·받침 세 줄 (받침 줄 키는 받침만 받는다). '.'은 빈 칸
  *                          c2:자음줄/모음줄        자음 한 줄(초성·받침 함께)과 모음 한 줄
  *                          줄마다 묶음 자모(ㅂ=ㅃㅍ, ㅈ=ㅉㅊ, ㄷ=ㄸㅌ, ㄱ=ㄲㅋ, ㅅ=ㅆ, ㅇ=ㅎ, ㅏ=ㅑ ...)를 같은 키로 본다
@@ -134,6 +137,15 @@ public final class GlideEval {
 
     /** 세벌 그어 쓰기 자판 (앱의 KeyboardLayout과 같은 배치): "sebeol"은 기본 키 차례, "sebeol-차례"는 그 차례. 아니면 name 그대로. */
     static String sebeol(String name) {
+        if (name.equals("sebeol-blocks")) name = "sebeol-blocks-" + com.alternative_studios.newswipe.hangul.Sebeol.ORDERS[0];
+        if (name.startsWith("sebeol-blocks-")) {
+            String order = name.substring("sebeol-blocks-".length());
+            if (!java.util.Arrays.asList(com.alternative_studios.newswipe.hangul.Sebeol.ORDERS).contains(order)) {
+                throw new IllegalArgumentException("layout " + name);
+            }
+            String c = com.alternative_studios.newswipe.hangul.Sebeol.blockInitials(order);
+            return "r8:" + c + "/" + com.alternative_studios.newswipe.hangul.Sebeol.blockVowels(order) + "/" + c;
+        }
         if (name.equals("sebeol")) name = "sebeol-" + com.alternative_studios.newswipe.hangul.Sebeol.ORDERS[0];
         if (!name.startsWith("sebeol-")) return name;
         String order = name.substring("sebeol-".length());
@@ -145,6 +157,20 @@ public final class GlideEval {
 
     static GlideKeys layout(String name) {
         name = sebeol(name);
+        if (name.startsWith("r8:")) {
+            // 세 묶음 배열: 초성 3×3(0~2열), 모음 3줄×2열(3~4열), 받침 3×3(5~7열). 묶음 글자열은 줄 차례로 적는다
+            String[] b = name.substring(3).split("/");
+            GlideKeys.Builder kb = new GlideKeys.Builder();
+            for (int blk = 0; blk < 3; blk++) {
+                int col0 = com.alternative_studios.newswipe.hangul.Sebeol.BLOCK_START[blk];
+                int w = com.alternative_studios.newswipe.hangul.Sebeol.BLOCK_WIDTH[blk];
+                for (int i = 0; i < b[blk].length(); i++) {
+                    char ch = b[blk].charAt(i);
+                    kb.addKey(col0 + i % w + 0.5f, i / w + 0.5f, new String[]{String.valueOf(ch)}, folded(ch), blk == 2);
+                }
+            }
+            return kb.build();
+        }
         if (name.startsWith("s3:") || name.startsWith("c2:")) {
             String[] rows = name.substring(3).split("/");
             int cols = 0;
@@ -165,6 +191,7 @@ public final class GlideEval {
 
     static int columns(String name) {
         name = sebeol(name);
+        if (name.startsWith("r8:")) return com.alternative_studios.newswipe.hangul.Sebeol.BLOCK_COLUMNS;
         if (name.startsWith("s3:") || name.startsWith("c2:")) {
             int cols = 0;
             for (String r : name.substring(3).split("/")) cols = Math.max(cols, r.length());

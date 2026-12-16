@@ -41,6 +41,58 @@ public final class Sebeol {
     /** 한 줄의 칸 수. */
     public static final int COLUMNS = 9;
 
+    // ---------------------------------------------------------------- 세 묶음 (왼→오) 배열
+    //
+    // 세 줄 배열을 90도 돌린 모양: 3줄 × 8칸에 왼쪽 3칸은 초성, 가운데 2칸은 모음, 오른쪽 3칸은 받침이다. 글자마다 왼쪽에서
+    // 오른쪽으로 긋는다 (초성 → 모음 → 받침). 모음은 ㅏㅓㅗㅜㅡㅣ 여섯뿐이라 ㅐ = ㅏ ㅣ, ㅔ = ㅓ ㅣ로 두 키를 지나고 (탭도 같다,
+    // HangulComposer#setVowelIJoin), ⌫는 맨 아래 줄 스페이스바 오른쪽에 둔다. 단모음·두벌식처럼 자음이 왼쪽에 모여 있다.
+
+    /** 키 모양: 세 줄 (위→아래로 긋는다, 기본). */
+    public static final String SHAPE_ROWS = "rows";
+    /** 키 모양: 세 묶음 (왼→오로 긋는다). */
+    public static final String SHAPE_BLOCKS = "blocks";
+    /** 세 묶음 배열의 칸 수. */
+    public static final int BLOCK_COLUMNS = 8;
+    /** 세 묶음 배열에서 묶음마다 첫 칸과 폭: 초성 0~2칸, 모음 3~4칸, 받침 5~7칸. */
+    public static final int[] BLOCK_START = {0, 3, 5}, BLOCK_WIDTH = {3, 2, 3};
+    /**
+     * {@link #ORDERS}마다 세 묶음 배열의 초성 묶음 (3×3, 줄 차례로 적음, 받침 묶음도 같다).
+     * 자판 자리: 단모음 자판 왼쪽 세 열(ㅂㅈㄷ / ㅁㄴㅇ) 그대로에 남은 ㄱㄹㅅ을 아래 줄에.
+     * 가장 짧게: 그을 길이·헷갈림을 줄이도록 찾은 차례. 가나다: 사전 차례.
+     */
+    private static final String[] BLOCK_INITIALS = {"ㅂㅈㄷㅁㄴㅇㄱㄹㅅ", "ㅅㄹㄱㅂㅁㅇㄴㄷㅈ", "ㄱㄴㄷㄹㅁㅂㅅㅇㅈ"};
+    /**
+     * {@link #ORDERS}마다 세 묶음 배열의 모음 묶음 (3줄 × 2칸, 줄 차례로 적음).
+     * 자판 자리: 단모음 자판의 모음 두 열(ㅗ/ㅓ/ㅜ, ㅣ자리/ㅏ/ㅡ)을 좌우만 바꿔 ㅗㅓㅜ 열이 받침 쪽에 오게 했다
+     * (단모음 그대로 놓은 것보다 서둘러 그을 때 바로 맞음이 1~3%p 높다).
+     */
+    private static final String[] BLOCK_VOWELS = {"ㅣㅗㅏㅓㅡㅜ", "ㅓㅗㅣㅡㅏㅜ", "ㅏㅓㅗㅜㅡㅣ"};
+
+    /** 키 모양 값 정리: 모르는 값(null 포함)은 세 줄. */
+    public static String shape(String shape) {
+        return SHAPE_BLOCKS.equals(shape) ? SHAPE_BLOCKS : SHAPE_ROWS;
+    }
+
+    /** 키 차례 order의 세 묶음 배열 초성 묶음 9자 (줄 차례). 받침 묶음도 같다. */
+    public static String blockInitials(String order) {
+        return BLOCK_INITIALS[orderIndex(order)];
+    }
+
+    /** 키 차례 order의 세 묶음 배열 모음 묶음 6자 (줄 차례). */
+    public static String blockVowels(String order) {
+        return BLOCK_VOWELS[orderIndex(order)];
+    }
+
+    /**
+     * 키 차례 order의 세 묶음 배열을 화면의 줄로: 줄마다 8칸 (초성 3, 모음 2, 받침 3).
+     */
+    public static String[] blockRows(String order) {
+        String c = blockInitials(order), v = blockVowels(order);
+        String[] rows = new String[3];
+        for (int r = 0; r < 3; r++) rows[r] = c.substring(r * 3, r * 3 + 3) + v.substring(r * 2, r * 2 + 2) + c.substring(r * 3, r * 3 + 3);
+        return rows;
+    }
+
     /** 키가 함께 맡는 자모: 키를 밀어 넣는 글자 (그어 쓸 때는 사전이 고른다). 앞 글자열의 i번째 키가 뒤 배열의 i번째 묶음을 맡는다. */
     private static final String VARIANT_KEYS = "ㅂㅈㄷㄱㅅㅇㅏㅓㅗㅜㅐㅔ";
     private static final String[] VARIANTS = {"ㅃㅍ", "ㅉㅊ", "ㄸㅌ", "ㄲㅋ", "ㅆ", "ㅎ", "ㅑ", "ㅕ", "ㅛ", "ㅠ", "ㅒ", "ㅖ"};

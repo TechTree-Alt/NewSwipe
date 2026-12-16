@@ -26,6 +26,9 @@ public final class GlideKeys {
     private final int[] latin, jamo;
     /** 받침 자모 → 받침 키 번호 (받침 키가 따로 없는 자판은 null: 받침도 jamo로 본다). */
     private final int[] fin;
+    private final char[][] jungParts;
+    /** ㅐ·ㅔ를 두 키(ㅏ ㅣ, ㅓ ㅣ)로 지나는 자판인지 (그어 쓰기의 세 묶음 배열). */
+    private final boolean composedAeE;
     /** 줄 수 (평가·그리기에 쓴다). */
     public final float width, height;
 
@@ -36,6 +39,14 @@ public final class GlideKeys {
         this.latin = latin;
         this.jamo = jamo;
         this.fin = fin;
+        // ㅐ·ㅔ 키가 없는 자판 (그어 쓰기의 세 묶음 배열): ㅐ = ㅏ ㅣ, ㅔ = ㅓ ㅣ로 두 키를 지난다
+        char[][] jp = JUNG_PARTS.clone();
+        if (jamo['ㅐ' - JAMO_BASE] < 0 && jamo['ㅏ' - JAMO_BASE] >= 0 && jamo['ㅣ' - JAMO_BASE] >= 0) {
+            String[] alt = {"ㅐ:ㅏㅣ", "ㅒ:ㅑㅣ", "ㅔ:ㅓㅣ", "ㅖ:ㅕㅣ", "ㅙ:ㅗㅏㅣ", "ㅞ:ㅜㅓㅣ"};
+            for (String a : alt) jp[JUNG.indexOf(a.charAt(0))] = a.substring(2).toCharArray();
+        }
+        jungParts = jp;
+        composedAeE = jp[JUNG.indexOf('ㅐ')].length == 2;
         float w = 0, h = 0;
         for (int i = 0; i < count; i++) {
             w = Math.max(w, x[i] + 0.5f);
@@ -43,6 +54,11 @@ public final class GlideKeys {
         }
         width = w;
         height = h;
+    }
+
+    /** ㅐ·ㅔ 키가 없어 ㅏ ㅣ, ㅓ ㅣ 두 키로 지나는 자판인지 (그어 쓰기의 세 묶음 배열). */
+    public boolean composedAeE() {
+        return composedAeE;
     }
 
     public int size() {
@@ -131,7 +147,7 @@ public final class GlideKeys {
         if (c >= 0xAC00 && c <= 0xD7A3) {
             int s = c - 0xAC00, t = s % 28;
             if (t != 0) return finalKey(JONG_PARTS[t][JONG_PARTS[t].length - 1]);
-            char[] p = JUNG_PARTS[(s / 28) % 21];
+            char[] p = jungParts[(s / 28) % 21];
             return jamo[p[p.length - 1] - JAMO_BASE];
         }
         return key(c);
@@ -164,7 +180,7 @@ public final class GlideKeys {
         if (c >= 0xAC00 && c <= 0xD7A3) {
             int s = c - 0xAC00;
             n = push(jamo[CHO.charAt(s / 588) - JAMO_BASE], out, n);
-            for (char p : JUNG_PARTS[(s / 28) % 21]) n = push(jamo[p - JAMO_BASE], out, n);
+            for (char p : jungParts[(s / 28) % 21]) n = push(jamo[p - JAMO_BASE], out, n);
             int t = s % 28;
             if (t != 0) for (char p : JONG_PARTS[t]) n = push(finalKey(p), out, n);
             return n;

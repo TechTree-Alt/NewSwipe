@@ -358,6 +358,30 @@ public class HangulComposerTest {
     }
 
     @Test
+    public void sebeolBlocksJoinIWithAAndEo() {
+        // 세 묶음 배열은 ㅐ·ㅔ 키가 없어 ㅏ·ㅓ(ㅑ·ㅕ) 뒤에 ㅣ를 치면 ㅐ·ㅔ(ㅒ·ㅖ)가 된다
+        HangulComposer h = new HangulComposer();
+        h.setVowelIJoin(true);
+        assertEquals("개", sebeol(h, "^ㄱㅏㅣ"));
+        h.reset();
+        assertEquals("세상", sebeol(h, "^ㅅㅓㅣ^ㅅㅏ_ㅇ"));
+        h.reset();
+        assertEquals("얘", sebeol(h, "^ㅇㅑㅣ"));
+        h.reset();
+        assertEquals("왜", sebeol(h, "^ㅇㅗㅏㅣ"));
+        h.reset();
+        assertEquals("갱", sebeol(h, "^ㄱㅏㅣ_ㅇ"));
+        h.reset();
+        // 백스페이스는 ㅣ만 지운다
+        assertEquals("가", sebeol(h, "^ㄱㅏㅣ<"));
+        h.reset();
+        // 받침 뒤의 ㅣ는 새 글자 (받침 줄로 넣은 받침은 그대로)
+        assertEquals("각ㅣ", sebeol(h, "^ㄱㅏ_ㄱㅣ"));
+        // 다른 배열에서는 합치지 않는다
+        assertEquals("가ㅣ", sebeol("^ㄱㅏㅣ"));
+    }
+
+    @Test
     public void sebeolInitialRowAlwaysStartsSyllable() {
         // 초성 줄의 자음은 받침이 되지 않는다: 가 + ㄱ(초성) → 가ㄱ, 이어서 ㅏ → 가가
         assertEquals("가ㄱ", sebeol("^ㄱㅏ^ㄱ"));

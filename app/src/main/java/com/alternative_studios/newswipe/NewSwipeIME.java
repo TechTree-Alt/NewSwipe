@@ -1793,6 +1793,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         shortcuts = cfgShortcuts ? Shortcuts.of(prefs.shortcuts()) : Shortcuts.of(null);
         cfgAutoCorrect = prefs.autoCorrect();   // 단어 추천과 따로 켜고 끈다
         cfgGlide = prefs.glideTyping() || prefs.koreanSebeol();   // 세벌 그어 쓰기 자판은 실험실 스위치 없이도 그어 쓴다
+        composer.setVowelIJoin(prefs.koreanSebeolBlocks());   // 세 묶음 배열은 ㅐ·ㅔ 키가 없어 ㅏ·ㅓ 뒤의 ㅣ로 만든다
         cfgGlideSpace = prefs.glideSpaceAfter();
         cfgGlideDeleteWord = prefs.glideDeleteWord();
         if (!cfgGlide) clearGlide();

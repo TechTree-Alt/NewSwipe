@@ -49,7 +49,21 @@ public final class SwipeCustom {
 
     /** prefs가 고른 한글 배열의 기본 밀기 글자 ({@link #defaultFor(boolean, boolean, boolean, String, int)}). */
     public static String defaultFor(Prefs prefs, boolean korean, String label, int dir) {
+        if (prefs != null && prefs.koreanSebeolBlocks()) return defaultForBlocks(korean, label, dir);
         return defaultFor(korean, prefs != null && prefs.koreanNewSwipe(), prefs != null && prefs.koreanSebeol(), label, dir);
+    }
+
+    /**
+     * 세벌 그어 쓰기 세 묶음 배열의 기본 밀기: 글자를 왼쪽에서 오른쪽으로 그으므로 자음은 위아래로 민다
+     * (위 = 거센소리·ㅎ·ㅆ, 아래 = 된소리). 모음은 다른 배열과 같다.
+     */
+    private static String defaultForBlocks(boolean korean, String label, int dir) {
+        if (!korean || label == null || label.length() != 1 || HangulComposer.isVowel(label.charAt(0))
+                || !KeyboardLayout.GROUP_KO.equals(KeyboardLayout.groupOf(true, label))) {
+            return defaultFor(korean, false, true, label, dir);   // 모음·온점 등은 세 줄 배열과 같다
+        }
+        int asDir = dir == Key.SWIPE_UP ? Key.SWIPE_RIGHT : dir == Key.SWIPE_DOWN ? Key.SWIPE_LEFT : -1;
+        return asDir < 0 ? null : defaultFor(true, false, true, label, asDir);
     }
 
     /**
