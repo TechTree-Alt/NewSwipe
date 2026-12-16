@@ -3549,10 +3549,12 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 && v != InputType.TYPE_TEXT_VARIATION_FILTER;
     }
 
-    /** 영어 단어를 Shift·문장 첫머리에 맞춘다 (사전은 소문자다). i, i'm 같은 말은 늘 대문자로. */
+    /** 영어 단어를 Shift·문장 첫머리에 맞춘다 (사전은 소문자다). i, i'm, English 같은 말은 늘 대문자로. */
     private String glideCase(String word, CharSequence before) {
         if (korean || word.isEmpty()) return word;
         if (shiftState == 2) return word.toUpperCase(java.util.Locale.ROOT);
+        String proper = com.alternative_studios.newswipe.suggest.EnglishCase.proper(word);
+        if (proper != null) return proper;
         // 문장 첫머리는 글에서 직접 본다 (자동 대문자로 켜진 Shift에만 기대면 Shift가 아직 안 켜졌거나 입력란이 대문자 설정을
         // 알리지 않을 때 놓친다). 주소·이메일·비밀번호 칸은 빼고.
         boolean sentence = prefs.autoCap() && capsField() && WordSuggester.sentenceStart(before);

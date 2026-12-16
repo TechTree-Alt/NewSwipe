@@ -149,6 +149,22 @@ public class WordDictionaryTest {
         assertEquals(null, WordSuggester.autoCorrect(ko, "히", true));
     }
 
+    @Test
+    public void properNounsAreCapitalized() throws Exception {
+        WordDictionary d = build(new String[][]{{"english", "200"}, {"korean", "190"}, {"i", "255"}, {"i'm", "240"},
+                {"may", "220"}, {"engine", "150"}});
+        // 소문자로 친 고유명사와 대명사 I는 대문자로, 오타를 고친 말도 마찬가지
+        assertEquals("English", WordSuggester.autoCorrect(d, "english", false));
+        assertEquals("I'm", WordSuggester.autoCorrect(d, "i'm", false));
+        assertEquals("I", WordSuggester.autoCorrect(d, "i", false));
+        assertEquals("Korean", WordSuggester.autoCorrect(d, "korena", false));
+        assertEquals(null, WordSuggester.autoCorrect(d, "English", false));
+        assertEquals(null, WordSuggester.autoCorrect(d, "may", false));
+        // 추천도 고유명사 꼴로, 흔한 말은 그대로
+        assertEquals(Arrays.asList("English", "engine"), Arrays.asList(WordSuggester.suggest(d, "eng", false)));
+        assertEquals("ENGLISH", WordSuggester.suggest(d, "ENG", false)[0]);
+    }
+
     private static void assertBad(byte[] data) {
         try {
             WordDictionary.load(new ByteArrayInputStream(data));

@@ -627,6 +627,7 @@ public final class WordSuggester {
         for (String w : mine) {
             if (allCaps) w = w.toUpperCase(Locale.ROOT);
             else if (cap) w = Character.toUpperCase(w.charAt(0)) + w.substring(1);
+            else if (!korean) w = EnglishCase.apply(w);
             out.add(w);
         }
         for (String w : base) out.add(w);
@@ -637,7 +638,7 @@ public final class WordSuggester {
     static String[] suggest(WordDictionary d, String word, boolean korean) {
         if (word.isEmpty()) return new String[0];
         if (korean) return d.lookup(word, MAX);
-        // 영어: 소문자로 찾고 입력한 대소문자 모양에 맞춘다.
+        // 영어: 소문자로 찾고 입력한 대소문자 모양에 맞춘다. 소문자로 쳤으면 고유명사만 대문자로 (english → English).
         String lower = word.toLowerCase(Locale.ROOT);
         String[] r = d.lookup(lower, MAX);
         boolean cap = Character.isUpperCase(word.charAt(0));
@@ -645,13 +646,15 @@ public final class WordSuggester {
         for (int i = 0; i < r.length; i++) {
             if (allCaps) r[i] = r[i].toUpperCase(Locale.ROOT);
             else if (cap) r[i] = Character.toUpperCase(r[i].charAt(0)) + r[i].substring(1);
+            else r[i] = EnglishCase.apply(r[i]);
         }
         return r;
     }
 
     /**
      * 스페이스를 눌렀을 때 단어를 자동으로 고칠 수 있으면 고친 단어를, 아니면 null을 돌려준다.
-     * 사전에 있는 단어, 너무 짧은 단어, 대문자가 섞인 단어는 건드리지 않는다. 사전을 읽지 않았으면 null.
+     * 사전에 있는 단어, 너무 짧은 단어, 대문자가 섞인 단어는 건드리지 않는다. 다만 소문자로 친 영어 고유명사와 대명사 i는
+     * 대문자로 고친다 ({@link EnglishCase}). 사전을 읽지 않았으면 null.
      */
     public String autoCorrect(String word, boolean korean) {
         return autoCorrect(word, null, korean, FIELD_NORMAL);
@@ -664,6 +667,10 @@ public final class WordSuggester {
         if (korean && useUser() && picks != null) {
             String picked = picks.lookupIfLoaded(word);   // 이 말에서 추천란으로 여러 번 고른 단어
             if (picked != null) return picked;
+        }
+        if (!korean) {
+            String p = EnglishCase.proper(word);   // 고유명사는 내가 소문자로 쓴 적이 있어도 대문자로 (english → English)
+            if (p != null && !p.equals(word)) return p;
         }
         if (useUser()) {
             // 내가 쓰는 단어는 고치지 않는다. 학습한 단어를 아직 읽지 않았으면 모르니 고치지 않는다.
@@ -718,13 +725,15 @@ public final class WordSuggester {
 
     static String autoCorrect(WordDictionary d, String word, boolean korean) {
         if (korean) return new KoreanSuggest(d, null, new TypoModel()).correct(word, null, FIELD_NORMAL, null, null);
+        String p = EnglishCase.proper(word);
+        if (p != null && !p.equals(word)) return p;
         if (word.length() < 3) return null;
         for (int i = 1; i < word.length(); i++) if (Character.isUpperCase(word.charAt(i))) return null;
         String lower = word.toLowerCase(Locale.ROOT);
         if (d.contains(lower)) return null;
         String r = d.correct(lower, 100);
         if (r == null) return null;
-        return Character.isUpperCase(word.charAt(0)) ? Character.toUpperCase(r.charAt(0)) + r.substring(1) : r;
+        return Character.isUpperCase(word.charAt(0)) ? Character.toUpperCase(r.charAt(0)) + r.substring(1) : EnglishCase.apply(r);
     }
 
     /** 단어 뒤에 붙일 목적격 조사. 한글은 받침에 따라 '을/를', 그 밖에는 '을(를)'. */
