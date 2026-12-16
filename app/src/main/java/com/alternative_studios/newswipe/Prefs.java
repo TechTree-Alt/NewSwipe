@@ -325,7 +325,7 @@ public final class Prefs {
     public static final String POPUP_HINT_KEY_COLOR = "popup_hint_key_color";
     /** 길게 누르기 힌트를 더 크게 그린다. */
     public static final String POPUP_HINT_LARGE = "popup_hint_large";
-    /** 글자 키를 위·아래·왼쪽·오른쪽으로 밀었을 때 입력되는 글자를 키의 네 변 가운데에 작게 그린다 (기본 꺼짐). 켜면 다른 힌트는 꼭짓점에만 둔다. */
+    /** 글자 키를 위·아래·왼쪽·오른쪽으로 밀었을 때 입력되는 글자를 키의 네 변 가운데에 작게 그린다 (새 사용자는 기본 켜짐, migrateSwipeHint). 켜면 다른 힌트는 꼭짓점에만 둔다. */
     public static final String SWIPE_HINT = "swipe_hint";
     /** 밀기 힌트를 흐린 힌트 색 대신 그 키의 글자 색으로 그린다 (길게 누르기 힌트의 같은 설정과 따로). */
     public static final String SWIPE_HINT_KEY_COLOR = "swipe_hint_key_color";
@@ -479,6 +479,21 @@ public final class Prefs {
         LegacySwipeSettings.migrateIfNeeded(this);   // 예전 밀기 규칙 스위치를 키마다 정한 값으로 한 번 옮긴다 (프로필 나누기도 함께)
         migrateLabDubeolsik();
         migrateVibrateOff();
+        migrateSwipeHint();
+    }
+
+    /** 밀기 힌트의 기본값을 정했다는 표시 (기존 사용자는 꺼 둔 채로 한 번 옮긴다). */
+    static final String SWIPE_HINT_DEFAULT_DONE = "swipe_hint_default_v1";
+
+    /**
+     * 밀기 힌트는 새 사용자에게 켜져 있는 것이 기본이다. 밀기 힌트가 생기기 전부터 쓰던 사람(시작하기나 첫 시작 가이드를 이미 지남)은
+     * 업데이트 뒤 자판이 갑자기 바뀌지 않게 꺼 둔 것으로 한 번 적어 둔다. 표시를 남겨, 나중에 기본값으로 되돌리면 켜진다.
+     */
+    void migrateSwipeHint() {
+        if (sp.getBoolean(SWIPE_HINT_DEFAULT_DONE, false)) return;
+        SharedPreferences.Editor e = sp.edit();
+        if (!sp.contains(SWIPE_HINT) && (setupDone() || sp.contains(ONBOARDING_DONE))) e.putBoolean(SWIPE_HINT, false);
+        e.putBoolean(SWIPE_HINT_DEFAULT_DONE, true).apply();
     }
 
     /** 폴더블 내부 화면 세로·가로를 나누고, 한 손 모드가 가로 모드 값을 따르지 않게 바꾼 것을 옮겼다는 표시. */
@@ -1745,7 +1760,7 @@ public final class Prefs {
     public static int cornerHintPosition(int p) { return p % 2 == 0 ? p : (p + 1) % 8; }
     /** 꼭짓점 자리인지 (왼쪽 위·오른쪽 위·오른쪽 아래·왼쪽 아래). */
     public static boolean isCornerHintPosition(int p) { return p % 2 == 0; }
-    public boolean swipeHint() { return sp.getBoolean(SWIPE_HINT, false); }
+    public boolean swipeHint() { return sp.getBoolean(SWIPE_HINT, true); }
     public boolean swipeHintKeyColor() { return sp.getBoolean(SWIPE_HINT_KEY_COLOR, false); }
     public boolean swipeHintLarge() { return sp.getBoolean(SWIPE_HINT_LARGE, false); }
     public boolean popupHintKeyColor() { return sp.getBoolean(POPUP_HINT_KEY_COLOR, false); }

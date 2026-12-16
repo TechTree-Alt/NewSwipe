@@ -27,8 +27,32 @@ public class SwipeHintPrefsTest {
     }
 
     @Test
-    public void offByDefaultAndKeepsPositions() {
-        Prefs p = prefs(Prefs.POPUP_HINT_POSITION, Prefs.HINT_POS_TOP, Prefs.DUBEOLSIK_HINT_POSITION, Prefs.HINT_POS_LEFT);
+    public void onByDefaultForNewUsers() {
+        Prefs p = prefs();
+        p.migrateSwipeHint();
+        assertTrue(p.swipeHint());
+        assertFalse(p.raw().contains(Prefs.SWIPE_HINT));   // 값을 적지 않아 기본값(켜짐)을 따른다
+    }
+
+    @Test
+    public void existingUsersKeepItOffOnce() {
+        Prefs p = prefs(Prefs.SETUP_DONE, true);
+        p.migrateSwipeHint();
+        assertFalse(p.swipeHint());
+        // 옮긴 뒤 기본값으로 되돌리면(값을 지우면) 켜진다: 다시 옮기지 않는다
+        p.raw().edit().remove(Prefs.SWIPE_HINT).apply();
+        p.migrateSwipeHint();
+        assertTrue(p.swipeHint());
+        // 이미 켜 둔 사람은 그대로
+        Prefs on = prefs(Prefs.SETUP_DONE, true, Prefs.SWIPE_HINT, true);
+        on.migrateSwipeHint();
+        assertTrue(on.swipeHint());
+    }
+
+    @Test
+    public void offKeepsPositions() {
+        Prefs p = prefs(Prefs.SWIPE_HINT, false, Prefs.POPUP_HINT_POSITION, Prefs.HINT_POS_TOP,
+                Prefs.DUBEOLSIK_HINT_POSITION, Prefs.HINT_POS_LEFT);
         assertFalse(p.swipeHint());
         assertEquals(Prefs.HINT_POS_TOP, p.popupHintPosition());
         assertEquals(Prefs.HINT_POS_LEFT, p.dubeolsikHintPosition());
