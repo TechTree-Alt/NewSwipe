@@ -48,6 +48,33 @@ public class KeyboardScreenshotTest {
     @Test
     public void nothingDark() throws Exception { shootNothing(Prefs.THEME_DARK, "keyboard_nothing_dark"); }
 
+    /** 밀기 힌트: 키의 네 변 가운데에 밀어서 입력할 글자, 길게 누르기 힌트(위쪽 가운데로 저장)는 꼭짓점(오른쪽 위)으로 옮겨 그린다. */
+    @Test
+    public void swipeHintsKorean() throws Exception {
+        shootSwipeHints(KeyboardPreview.TAB_KOREAN, "keyboard_swipe_hints_korean", false);
+    }
+
+    /** 영어 자판의 밀기 힌트와 두벌식 자모 힌트 (왼쪽 중간으로 저장 → 왼쪽 위), 글자 키 색·더 크게. */
+    @Test
+    public void swipeHintsEnglish() throws Exception {
+        shootSwipeHints(KeyboardPreview.TAB_ENGLISH, "keyboard_swipe_hints_english", true);
+    }
+
+    private static void shootSwipeHints(int tab, String name, boolean styled) throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putBoolean(Prefs.SWIPE_HINT, true).putBoolean(Prefs.SWIPE_HINT_KEY_COLOR, styled)
+                .putBoolean(Prefs.SWIPE_HINT_LARGE, styled).putInt(Prefs.POPUP_HINT_POSITION, Prefs.HINT_POS_TOP)
+                .putBoolean(Prefs.DUBEOLSIK_HINT, true).putInt(Prefs.DUBEOLSIK_HINT_POSITION, Prefs.HINT_POS_LEFT)
+                .putBoolean(Prefs.ENGLISH_SWIPE_UPPER, true).commit();
+        try {
+            shoot(tab, name);
+        } finally {
+            new Prefs(context).raw().edit().remove(Prefs.SWIPE_HINT).remove(Prefs.SWIPE_HINT_KEY_COLOR).remove(Prefs.SWIPE_HINT_LARGE)
+                    .remove(Prefs.POPUP_HINT_POSITION).remove(Prefs.DUBEOLSIK_HINT).remove(Prefs.DUBEOLSIK_HINT_POSITION)
+                    .remove(Prefs.ENGLISH_SWIPE_UPPER).commit();
+        }
+    }
+
     private static void shootNothing(String themeMode, String name) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         new Prefs(context).raw().edit().putBoolean(Prefs.NOTHING, true).putString(Prefs.THEME_MODE, themeMode).commit();
