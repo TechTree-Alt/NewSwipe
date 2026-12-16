@@ -127,16 +127,6 @@ public final class Sebeol {
         return i < 0 ? "" : VARIANTS[i];
     }
 
-    /** 자음 키에 함께 적는 짝 (같은 키로 보는 획 더한 글자·ㅎ·ㅆ): 앞 글자열의 i번째 키에 뒤 글자열의 i번째 글자. */
-    private static final String PAIR_FROM = "ㅂㅈㄷㄱㅇㅅ", PAIR_TO = "ㅍㅊㅌㅋㅎㅆ";
-
-    /** 키 key에 함께 적는 이름 ("ㅂ·ㅍ", "ㅇ·ㅎ"). 짝이 없는 키(ㅁ·ㄴ·ㄹ, 모음)는 null. */
-    public static String pairLabel(String key) {
-        if (key == null || key.length() != 1) return null;
-        int i = PAIR_FROM.indexOf(key.charAt(0));
-        return i < 0 ? null : key + "·" + PAIR_TO.charAt(i);
-    }
-
     /** 줄 글자열을 키 이름 배열로. */
     public static String[] row(String s) {
         String[] out = new String[s.length()];

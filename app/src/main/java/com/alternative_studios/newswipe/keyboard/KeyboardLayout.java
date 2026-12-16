@@ -694,19 +694,7 @@ public final class KeyboardLayout {
         rows.add(spaceRow(Key.TO_SYMBOLS, "?123", prefs));
         KeyboardLayout layout = new KeyboardLayout(KOREAN, Sebeol.COLUMNS, rows);
         layout.syllableGlide = true;
-        pairLabels(layout);
         return layout;
-    }
-
-    /** 세벌 그어 쓰기 자판의 초성·받침 키에 같은 키로 보는 글자를 함께 적는다 (ㅂ·ㅍ, ㅈ·ㅊ, ㄷ·ㅌ, ㄱ·ㅋ, ㅇ·ㅎ, ㅅ·ㅆ). */
-    private static void pairLabels(KeyboardLayout layout) {
-        for (Row row : layout.rows) {
-            for (Key k : row.keys) {
-                if (k.type == Key.CHAR && k.jamoRole != com.alternative_studios.newswipe.hangul.HangulComposer.ROLE_ANY) {
-                    k.pairLabel = Sebeol.pairLabel(k.label);
-                }
-            }
-        }
     }
 
     /**
@@ -737,7 +725,6 @@ public final class KeyboardLayout {
         KeyboardLayout layout = new KeyboardLayout(KOREAN, Sebeol.BLOCK_COLUMNS, rows);
         layout.syllableGlide = true;
         layout.syllableGlideAcross = true;
-        pairLabels(layout);
         return layout;
     }
 
