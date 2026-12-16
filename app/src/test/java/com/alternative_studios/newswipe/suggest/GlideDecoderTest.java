@@ -178,13 +178,24 @@ public class GlideDecoderTest {
         d.configure(true);
         d.setNextWords(koNext);
         float[][] g = trace(k, "거", 0, 0);
-        assertEquals("꺼", decode(d, k, ko, g, null).get(0));
-        int id = ko.indexOf("거");
-        d.setMine(new int[]{id}, new int[]{20}, 1, 400);
+        // 쓴 기록이 없으면 키에 적힌 글자 쪽 (기본 사전은 꺼를 더 높게 보지만 접은 글자 비용이 있다)
         assertEquals("거", decode(d, k, ko, g, null).get(0));
-        // 쓴 기록이 없으면 전과 같다
-        d.setMine(new int[0], new int[0], 0, 0);
+        int id = ko.indexOf("꺼");
+        d.setMine(new int[]{id}, new int[]{20}, 1, 400);
         assertEquals("꺼", decode(d, k, ko, g, null).get(0));
+        d.setMine(new int[0], new int[0], 0, 0);
+        assertEquals("거", decode(d, k, ko, g, null).get(0));
+    }
+
+    @Test
+    public void foldsCountLettersSwipedOntoAKey() {
+        GlideKeys k = GlideKeys.grid(DAN8, null);
+        assertEquals(0, k.folds("거"));
+        assertEquals(1, k.folds("꺼"));
+        assertEquals(0, k.folds("커"));   // 8열 단모음은 ㅋ 키가 따로 있다
+        assertEquals(1, k.folds("켜"));   // ㅕ는 ㅓ 키
+        assertEquals(1, k.folds("했어"));   // 받침 ㅆ
+        assertEquals(0, k.folds("hello"));
     }
 
     /** 자판을 다시 그려 새로 만든 글자 자리도 같으면 같은 색인을 쓴다 (한·영 자판을 오갈 때 다시 만들지 않는다). */
