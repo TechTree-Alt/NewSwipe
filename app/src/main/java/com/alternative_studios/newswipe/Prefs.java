@@ -434,6 +434,21 @@ public final class Prefs {
     public static final String DELETE_PRESS_MS = "delete_press_ms";       // 기능키 길게 누르기 시간 200~800 (옛 이름 그대로 저장)
     /** 실험실 '스와이프 방향 판정': 세로 움직임이 가로 움직임의 몇 %를 넘어야 아래·위로 치는지 (100~300). */
     public static final String SWIPE_DOWN_RATIO = "swipe_down_ratio", SWIPE_UP_RATIO = "swipe_up_ratio";
+    /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어 입력 (기본 꺼짐), 그은 자취 보이기 (기본 켜짐). */
+    public static final String GLIDE_TYPING = "glide_typing", GLIDE_TRAIL = "glide_trail";
+    /**
+     * 그어 쓰기: 긋기 민감도 (%, 50~200, 기본 100). 긋기로 볼 거리는 글자 키 두 칸 × 민감도 (50%면 한 칸, 100%면 두 칸,
+     * 150%면 세 칸). 값이 클수록 길게 밀어도 밀어서 입력으로 본다. (뜻이 두 번 바뀌어 저장 키는 glide_start)
+     */
+    public static final String GLIDE_SENSITIVITY = "glide_sense";
+    public static final int GLIDE_SENSITIVITY_MIN = 50, GLIDE_SENSITIVITY_MAX = 200, GLIDE_SENSITIVITY_DEFAULT = 100;
+    /** 그어 쓰기를 영어 자판에서만 쓴다 (기본 꺼짐: 한글 자판에서도). */
+    public static final String GLIDE_ENGLISH_ONLY = "glide_english_only";
+    /** 그어 쓰기: 그은 단어 뒤에 글자를 치면 먼저 띄어 쓴다 (기본 꺼짐: 조사를 붙여 칠 수 있게). 다음 단어를 그으면 늘 띄운다. */
+    public static final String GLIDE_SPACE_AFTER = "glide_space_after";
+    /** 그어 쓰기: ⌫ 한 번으로 그은 단어를 통째로 지운다 (기본 켜짐). */
+    public static final String GLIDE_DELETE_WORD = "glide_delete_word";
+    static final String GLIDE_PREFIX = "glide_";
     public static final int SWIPE_DOWN_RATIO_DEFAULT = 150, SWIPE_UP_RATIO_DEFAULT = 120,
             SWIPE_RATIO_MIN = 100, SWIPE_RATIO_MAX = 300;
     public static final String DELETE_HIT_SHRINK = "delete_hit_shrink";           // ⌫의 위·왼쪽 터치 인식 범위 좁히기
@@ -889,6 +904,26 @@ public final class Prefs {
         return clamp(sp.getInt(SWIPE_UP_RATIO, SWIPE_UP_RATIO_DEFAULT), SWIPE_RATIO_MIN, SWIPE_RATIO_MAX) / 100f;
     }
     public int swipeDownRatioPct() { return Math.round(swipeDownRatio() * 100); }
+    /** 실험실 '그어 쓰기'. */
+    public boolean glideTyping() { return sp.getBoolean(GLIDE_TYPING, false); }
+    public boolean glideTrail() { return sp.getBoolean(GLIDE_TRAIL, true); }
+    public int glideSensitivity() {
+        return clamp(sp.getInt(GLIDE_SENSITIVITY, GLIDE_SENSITIVITY_DEFAULT), GLIDE_SENSITIVITY_MIN, GLIDE_SENSITIVITY_MAX);
+    }
+
+    /** 긋기로 볼 거리 (글자 키 한 칸의 %). glideDistancePct(긋기 민감도)를 보라. */
+    public int glideDistancePct() { return glideDistancePct(glideSensitivity()); }
+
+    /**
+     * 긋기 민감도(%)를 긋기로 볼 거리(글자 키 한 칸의 %)로 바꾼다. 높을수록 짧게 그어도 긋기로 본다:
+     * 50% = 키 세 칸, 100% = 두 칸(기본), 150% = 한 칸, 200% = 반 칸 (150% 위로는 기울기를 반으로 줄인다).
+     */
+    public static int glideDistancePct(int sensitivity) {
+        return sensitivity <= 150 ? 400 - 2 * sensitivity : 100 - (sensitivity - 150);
+    }
+    public boolean glideSpaceAfter() { return sp.getBoolean(GLIDE_SPACE_AFTER, false); }
+    public boolean glideDeleteWord() { return sp.getBoolean(GLIDE_DELETE_WORD, true); }
+    public boolean glideEnglishOnly() { return sp.getBoolean(GLIDE_ENGLISH_ONLY, false); }
     public int swipeUpRatioPct() { return Math.round(swipeUpRatio() * 100); }
 
     /** 실험실 '폴더블 내부 화면 별도 키보드' (기본 꺼짐). */
@@ -956,7 +991,7 @@ public final class Prefs {
                 CONFIRM_LEARNED_DELETE, AUTOFILL_INLINE));
         // 실험실: 폴더블 내부 화면 별도 키보드(large_)와 판정 기준은 키보드 사용자화의 '폴더블 설정'으로 옮겼다.
         MENU_KEYS.put("lab", keys(SWIPE_DOWN_RATIO, SWIPE_UP_RATIO));
-        MENU_PREFIXES.put("lab", keys(HW_PREFIX, CJK_PREFIX, FLOAT_PREFIX, LARGE_PREFIX + FLOAT_PREFIX));
+        MENU_PREFIXES.put("lab", keys(HW_PREFIX, CJK_PREFIX, FLOAT_PREFIX, LARGE_PREFIX + FLOAT_PREFIX, GLIDE_PREFIX));
         MENU_KEYS.put("onehand", keys(ONE_HAND_WIDTH, ONE_HAND_WIDTH_LAND, ONE_HAND_HEIGHT, ONE_HAND_HEIGHT + LANDSCAPE_SUFFIX,
                 ONE_HAND_LIFT, ONE_HAND_LIFT + LANDSCAPE_SUFFIX));
         MENU_PREFIXES.put("onehand", keys(LARGE_PREFIX + "one_hand_"));

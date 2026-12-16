@@ -8,7 +8,7 @@
 |---|---|
 | `build/` | 사전을 만드는 도구. `build_ko_model.py`(한국어 단어 사전 + 다음 단어 사전), `build_ko_dict.py`(걸러 내기·저장 함수, 차단 목록), `build_en_dict.py`(영어), `gen_ko_conjugations.py`(용언 활용형 생성), `gen_ko_pack_forms.py`(표준 사전 팩에 넣는 넓은 활용형: 높임·과거·보조 용언 꼴, Kiwi로 검사), `count_ko_stems.py`·`select_ko_stems.py`(형태소 분석기 Kiwi로 말뭉치의 용언 어간 세기·고르기), `attested_ko_forms.py`(말뭉치에 나왔지만 만든 활용형에 들지 못한 활용형 고르기, Kiwi로 검사), `make_dict_pack.py`(사전 팩 zip 만들기), `pack_assets.py`(앱에 넣을 꼴로 압축), `build_known_words.py`·`recover_known_words.py`(맞는 말 목록) |
 | `lists/` | 직접 고른 목록. 구어체 단어(`ko_colloquial.txt`, `en_colloquial.txt`), 용언 어간(`ko_stems.txt`)과 그것으로 만든 활용형(`ko_conjugated.txt`), 말뭉치에서 센 어간(`ko_stems_kiwi.txt`, 만든 목록), 구어체 문장(`ko_phrases.txt`), 말뭉치를 섞을 때 뺄 주제어(`ko_mix_exclude_nsmc.txt`), 맞는 말 목록에서 뺄 말(`ko_known_exclude.txt`), 말뭉치 활용형에서 뺄 틀린 꼴(`ko_attested_exclude.txt`) |
-| `eval/` | 평가 도구. 앱의 추천 코드로 한 키씩 쳐서 키 절약률·잘못 고침·오타 고침을 잰다 (`run_eval.sh`, `SuggestEval.java`), 두 설정을 같은 문장끼리 견준다 (`compare_ksr.py`), 공개 평가 말뭉치를 받아 dev·test로 나눈다 (`fetch_public_sets.sh`) |
+| `eval/` | 평가 도구. 앱의 추천 코드로 한 키씩 쳐서 키 절약률·잘못 고침·오타 고침을 잰다 (`run_eval.sh`, `SuggestEval.java`), 두 설정을 같은 문장끼리 견준다 (`compare_ksr.py`), 공개 평가 말뭉치를 받아 dev·test로 나눈다 (`fetch_public_sets.sh`), 그어 쓰기 인식의 정확도를 잰다 (`run_glide_eval.sh`, `GlideEval.java`) |
 | `packs/` | 설정에서 가져오는 사전 팩. `ko-standard.zip`(표준 사전: 말뭉치 단어 8만 개 + 만든 활용형 30만 개 + 말뭉치 활용형 3만 개, 단어 쌍 40만 개, 약 2.4MB)과 그 라이선스, 폴더별 라이선스 안내(`README.md`) |
 
 ## 만들기
@@ -41,6 +41,55 @@ dict/eval/run_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --layout
 
 두 사전의 자동 수정을 견줄 때는 `--typo-ref 기준_사전_폴더`를 붙여 같은 단어에 같은 오타를 넣습니다 (사전이 크면 오타가
 사전 단어가 되어 고칠 수 없게 되는 것도 그대로 센다).
+
+### 그어 쓰기 인식 (GlideEval)
+
+실험실의 '그어 쓰기'(`GlideDecoder`)가 단어를 얼마나 맞히는지 잽니다. 사람 손이 없으므로 단어마다 그은 것 같은 자취를 만들어
+앱의 인식 코드에 넣고, 사용자가 느끼는 결과로 셉니다: 바로 맞음(첫 후보), 세 칸 안(추천란에서 한 번 눌러 고침), 다시 써야 함,
+체감 수정 시간(한 번 눌러 고치면 0.9초, 다시 쓰면 3.5초로 본 단어당 평균). 맞음 비율은 사전에 있는 말만으로 잽니다.
+
+```bash
+dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/en_chat_test.txt --split test        # 영어 (QWERTY)
+dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_test.txt --layout ns7     # 한국어 (dan8·ns7·dubeolsik·balanced)
+dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --show 30         # 틀린 예 보기
+dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_test.txt --learn          # 앞 문장을 쓴 것으로 보고 배우며 잰다
+dict/eval/run_glide_eval.sh app/src/main/assets dict/eval/data/chat_q_dev.txt --tune backWeight,endsWeight   # 계수 맞추기 (dev로만)
+```
+
+- 키 크기는 실제 휴대폰처럼 mm로 봅니다 (자판 폭 68mm, 줄 높이 9.5mm). 사용자는 셋입니다: careful(또박또박), normal(보통),
+  sloppy(빠르고 대충). 손 떨림 σ, 자취 전체의 치우침, 긋는 속도, 모서리 깎기가 다릅니다.
+- 손 모형도 둘입니다. `--sim curve`(기본)는 겨눈 점을 곡선으로 잇고 다듬은 것, `--sim line`은 글자 사이를 곧게 긋되 모서리에서
+  머뭇거리고 세로로 더 흔들리며 손을 떼기 전에 조금 지나치는 다른 모형입니다. 계수가 한 흉내 방식에만 맞춰지지 않았는지 봅니다.
+- 계수(`GlideDecoder.configure`)는 dev 문장에서 두 손 모형 × 세 사용자의 체감 수정 시간 평균으로 맞췄습니다.
+
+| test, 바로 맞음 (careful / normal / sloppy) | 곡선 손 모형 | 직선 손 모형 |
+|---|---|---|
+| 영어 QWERTY (`en_chat_test.txt`) | 96.9 / 92.9 / 73.1% | 96.9 / 93.5 / 91.2% |
+| 한국어 8열 단모음 (`chat_q_test.txt`, 900단어) | 94.7 / 87.2 / 57.2% | 94.7 / 90.2 / 77.9% |
+| 한국어 NewSwipe 단모음 | 94.2 / 89.2 / 66.3% | 93.9 / 89.5 / 77.6% |
+| 한국어 두벌식 | 94.2 / 82.0 / 48.2% | 95.0 / 91.8 / 72.9% |
+| 한국어 균형 배열 | 92.5 / 82.9 / 48.3% | 94.4 / 86.6 / 69.7% |
+
+**내 말버릇 (`--learn`)**: 키 차례가 같은 말(거·꺼, 넌·년, 개·걔)은 자취로는 가릴 수 없어 빈도로 고르는데, 기본 사전은 기사·웹 글로
+세어 대화에 흔한 짧은 말이 낮습니다 (거 104점 < 꺼 143점). 그래서 한국어는 추천과 같은 쓴 기록(UsageHistory)의 단어 비율을 사전
+확률에 섞습니다 (`mineMax`, 쓴 단어가 늘수록 0.5에 다가간다). `--learn`은 문장을 차례로 쓴 것으로 보고 배우며(쓴 횟수, 두 번 쓴 사전
+밖 단어는 그어 쓰기 후보) 잽니다. 평가 문장은 여러 사람의 글이라 한 사람의 말버릇과는 다르다는 점에 주의하세요.
+
+| test, 바로 맞음 normal / sloppy (곡선 · 직선 손 모형) | 배우지 않음 | 배움, 섞지 않음 | 배움, 섞음 |
+|---|---|---|---|
+| 8열 단모음 | 87.2 / 57.3 · 90.2 / 77.9% | 88.2 / 61.2 · 90.7 / 77.6% | 91.4 / 66.6 · 94.0 / 83.5% |
+| NewSwipe 단모음 | 89.2 / 66.3 · 89.5 / 77.6% | 89.9 / 67.6 · 89.2 / 78.7% | 93.3 / 73.2 · 92.6 / 83.6% |
+| 두벌식 | 82.0 / 48.0 · 91.8 / 72.9% | 85.0 / 48.0 · 88.6 / 74.2% | 89.6 / 52.7 · 91.9 / 76.6% |
+| 균형 배열 | 82.9 / 48.3 · 86.6 / 69.7% | 85.1 / 48.8 · 88.4 / 72.2% | 89.2 / 53.7 · 92.4 / 75.0% |
+
+배우면 사전 밖이어도 두 번 쓴 말을 그을 수 있어, 그을 수 있는 말이 76%에서 80%로 늘어납니다 (chat_q dev). 사용자마다 손이 정확한
+정도에 맞춰 빈도의 무게를 바꾸는 것도 재 봤지만 (careful은 0.7배, sloppy는 1.4배가 낫다) 얻는 것이 1%p 남짓이고 기기에서 정확도를
+어림하기 어려워 넣지 않았습니다.
+
+인식 시간은 PC에서 영어 평균 1ms, 한국어 평균 3ms(95%: 7ms)이고, 표준 사전 팩(40만 단어)을 쓰면 평균 9ms(95%: 27ms)입니다. 사전 단어를 첫 키별로 모아 흔한 말부터 보는 색인(자판·사전마다 한 번, 팩은 PC에서 약 0.1초, 키보드가 글자 키를 처음 누를 때 백그라운드에서 만든다)을 쓰기 전에는 팩에서 18ms(95%: 50ms)였습니다. 팩을 쓰면 그을 수 있는 말이 78%에서 83%로 늘고, 겨룰 말도 늘어 바로 맞음은 1%p쯤 낮습니다 (chat_q test, 배움, 보통 사용자 93.6% → 92.4%). 한국어는 말의 26~29%(chat_q)가 기본 사전에 없어 그어서는
+쓸 수 없습니다. 그 말은 쳐서 쓰면 사용자 사전에 배워 다음부터 그을 수 있습니다. 사전 단어 + 조사·어미를 맞는 말 목록으로 걸러
+후보를 만드는 방법도 재 봤지만, 그것으로 얻을 수 있는 몫이 말의 3% 남짓이라 넣지 않았습니다. 두 키짜리 짧은 말(거·서·꺼)은
+자취만으로는 가리기 어려워 앞 단어(다음 단어 사전)와 빈도에 기댑니다.
 
 ### 자동 수정의 판단 (KoreanCorrect.SHAPE_RULE)
 

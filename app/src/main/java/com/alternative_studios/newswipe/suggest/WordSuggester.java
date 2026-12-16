@@ -119,6 +119,8 @@ public final class WordSuggester {
             m.noteLearned(word);   // 한 번 쓴 말도 추천하되 오타로 보이는 말은 빼려고, 오타인지를 여기(백그라운드)서 재 둔다
             m.learnEndings(word, usage, System.currentTimeMillis());   // 내가 쓴 어미
         }
+        WordDictionary d = korean ? ko : en;
+        if (glideUsed && d != null) refreshGlideUser(d, korean);   // 다음 긋기가 바로 쓰게 (화면 스레드에서 만들지 않게)
     }
 
     /**
@@ -388,6 +390,7 @@ public final class WordSuggester {
         koModel = null;
         koFailed = false;
         enFailed = false;
+        GlideDecoder.forgetIndexes();
     }
 
     private WordDictionary dictionary(boolean korean) {
@@ -496,6 +499,114 @@ public final class WordSuggester {
         return new Suggestions(words, r.correction, false);
     }
 
+    /** 그어 쓰기 인식기 (화면 스레드에서만 쓴다). */
+    private final GlideDecoder glideDecoder = new GlideDecoder();
+    /** 그어 쓰기를 쓰는 중인지 (색인을 한 번이라도 준비했다). 쓰지 않으면 학습할 때 그어 쓰기용 목록을 만들지 않는다. */
+    private volatile boolean glideUsed;
+
+    /** 그어 쓰기가 쓸 색인과 학습한 단어 목록을 미리 만든다 (사전을 아직 읽지 않았으면 읽는다). 백그라운드 스레드에서 부른다. */
+    public void prepareGlide(GlideKeys keys, boolean korean) {
+        glideUsed = true;
+        WordDictionary d = dictionary(korean);
+        GlideDecoder.keepIndexes(ko, en);
+        GlideDecoder.prepare(d, keys);
+        if (d != null) refreshGlideUser(d, korean);
+    }
+
+    /**
+     * 실험실 '그어 쓰기': 그은 자취 xs·ys[0..n)(키 단위, keys와 같은 잣대)에 맞는 단어를 그럴듯한 차례로 최대 max개 (화면 스레드용).
+     * 사전을 읽지 않았으면 빈 배열. prev = 바로 앞 단어 (한국어 순위에 쓴다, 없으면 null). 영어는 소문자로 돌려준다.
+     */
+    public String[] glideIfLoaded(GlideKeys keys, float[] xs, float[] ys, int n, String prev, boolean korean, int max) {
+        WordDictionary d = korean ? ko : en;
+        if (d == null) return new String[0];
+        KoreanSuggest m = korean ? koModel : null;
+        glideDecoder.configure(korean);
+        glideDecoder.setNextWords(m != null ? m.next() : null);
+        GlideUser g = null;
+        if (useUser()) {
+            g = korean ? glideUserKo : glideUserEn;
+            // 학습하면 백그라운드에서 새로 만들어 둔다 (learn). 사전이 바뀌었거나 사용자가 단어를 지웠으면 여기서 만든다.
+            if (g == null || g.dict != d || g.userEdits != user.editVersion() || (!g.complete && glideUserLoaded(korean))) {
+                g = refreshGlideUser(d, korean);
+            }
+        }
+        if (g != null) glideDecoder.setMine(g.ids, g.counts, g.ids.length, g.total);
+        else glideDecoder.setMine(NO_IDS, NO_IDS, 0, 0);
+        List<GlideDecoder.Candidate> found = glideDecoder.decode(xs, ys, n, keys, d, g != null ? g.extra : null, prev, max);
+        String[] out = new String[found.size()];
+        for (int i = 0; i < out.length; i++) out[i] = found.get(i).word;
+        return out;
+    }
+
+    private static final int[] NO_IDS = new int[0];
+
+    /** 그어 쓰기가 볼 학습 내용: 내가 쓴 사전 단어(사전 번호 순)와 횟수, 그어 쓸 수 있는 학습한 단어 (사전에 없는 말). */
+    private static final class GlideUser {
+        final WordDictionary dict;
+        final int userEdits;
+        /** 학습한 단어와 쓴 기록을 다 읽은 뒤에 만들었는지 (아니면 다 읽은 뒤 다시 만든다). */
+        final boolean complete;
+        final long total;
+        final int[] ids, counts;
+        final List<String> extra;
+
+        GlideUser(WordDictionary dict, int userEdits, boolean complete, long total, int[] ids, int[] counts, List<String> extra) {
+            this.dict = dict;
+            this.complete = complete;
+            this.userEdits = userEdits;
+            this.total = total;
+            this.ids = ids;
+            this.counts = counts;
+            this.extra = extra;
+        }
+    }
+
+    /** 언어마다 마지막으로 만든 것 (만든 뒤에는 바꾸지 않으므로 스레드 사이에 그대로 넘긴다). */
+    private volatile GlideUser glideUserKo, glideUserEn;
+
+    /**
+     * 학습한 단어(UserDictionary)와 쓴 기록(UsageHistory, 한국어)에서 그어 쓰기가 볼 것을 만든다. 기록은 4천 단어, 학습한 단어는
+     * 3천 개까지라 휴대폰에서도 몇 ms다. 학습할 때마다 백그라운드에서 만들어 두어 긋는 순간에는 만들지 않는다.
+     */
+    private boolean glideUserLoaded(boolean korean) {
+        return user.isLoaded() && (!korean || usage == null || usage.isLoaded());
+    }
+
+    private GlideUser refreshGlideUser(WordDictionary d, boolean korean) {
+        int edits = user.editVersion();
+        boolean complete = glideUserLoaded(korean);
+        List<String> extra = new ArrayList<>();
+        for (String w : user.knownForGlideIfLoaded(korean)) {
+            if (!d.contains(korean ? w : w.toLowerCase(Locale.ROOT))) extra.add(w);   // 사전 단어는 이미 본다
+        }
+        int[] ids = NO_IDS, cs = NO_IDS;
+        long total = 0;
+        if (korean && usage != null) {
+            total = usage.totalIfLoaded();
+            List<String> words = new ArrayList<>();
+            List<Integer> counts = new ArrayList<>();
+            int n = usage.snapshotIfLoaded(words, counts);
+            long[] packed = new long[n];
+            int k = 0;
+            for (int i = 0; i < n; i++) {
+                int id = d.indexOf(words.get(i));
+                if (id >= 0) packed[k++] = ((long) id << 32) | (counts.get(i) & 0xFFFFFFFFL);
+            }
+            java.util.Arrays.sort(packed, 0, k);
+            ids = new int[k];
+            cs = new int[k];
+            for (int i = 0; i < k; i++) {
+                ids[i] = (int) (packed[i] >>> 32);
+                cs[i] = (int) packed[i];
+            }
+        }
+        GlideUser g = new GlideUser(d, edits, complete, total, ids, cs, extra);
+        if (korean) glideUserKo = g;
+        else glideUserEn = g;
+        return g;
+    }
+
     /** 입력 중인 단어 없이 앞 단어 prev 다음에 올 한국어 단어 (화면 스레드용). 자신이 없거나 사전을 읽지 않았으면 빈 결과. */
     public Suggestions predictIfLoaded(String prev, int field) {
         KoreanSuggest m = koModel;
@@ -516,6 +627,7 @@ public final class WordSuggester {
         for (String w : mine) {
             if (allCaps) w = w.toUpperCase(Locale.ROOT);
             else if (cap) w = Character.toUpperCase(w.charAt(0)) + w.substring(1);
+            else if (!korean) w = EnglishCase.apply(w);
             out.add(w);
         }
         for (String w : base) out.add(w);
@@ -526,7 +638,7 @@ public final class WordSuggester {
     static String[] suggest(WordDictionary d, String word, boolean korean) {
         if (word.isEmpty()) return new String[0];
         if (korean) return d.lookup(word, MAX);
-        // 영어: 소문자로 찾고 입력한 대소문자 모양에 맞춘다.
+        // 영어: 소문자로 찾고 입력한 대소문자 모양에 맞춘다. 소문자로 쳤으면 고유명사만 대문자로 (english → English).
         String lower = word.toLowerCase(Locale.ROOT);
         String[] r = d.lookup(lower, MAX);
         boolean cap = Character.isUpperCase(word.charAt(0));
@@ -534,13 +646,15 @@ public final class WordSuggester {
         for (int i = 0; i < r.length; i++) {
             if (allCaps) r[i] = r[i].toUpperCase(Locale.ROOT);
             else if (cap) r[i] = Character.toUpperCase(r[i].charAt(0)) + r[i].substring(1);
+            else r[i] = EnglishCase.apply(r[i]);
         }
         return r;
     }
 
     /**
      * 스페이스를 눌렀을 때 단어를 자동으로 고칠 수 있으면 고친 단어를, 아니면 null을 돌려준다.
-     * 사전에 있는 단어, 너무 짧은 단어, 대문자가 섞인 단어는 건드리지 않는다. 사전을 읽지 않았으면 null.
+     * 사전에 있는 단어, 너무 짧은 단어, 대문자가 섞인 단어는 건드리지 않는다. 다만 소문자로 친 영어 고유명사와 대명사 i는
+     * 대문자로 고친다 ({@link EnglishCase}). 사전을 읽지 않았으면 null.
      */
     public String autoCorrect(String word, boolean korean) {
         return autoCorrect(word, null, korean, FIELD_NORMAL);
@@ -553,6 +667,10 @@ public final class WordSuggester {
         if (korean && useUser() && picks != null) {
             String picked = picks.lookupIfLoaded(word);   // 이 말에서 추천란으로 여러 번 고른 단어
             if (picked != null) return picked;
+        }
+        if (!korean) {
+            String p = EnglishCase.proper(word);   // 고유명사는 내가 소문자로 쓴 적이 있어도 대문자로 (english → English)
+            if (p != null && !p.equals(word)) return p;
         }
         if (useUser()) {
             // 내가 쓰는 단어는 고치지 않는다. 학습한 단어를 아직 읽지 않았으면 모르니 고치지 않는다.
@@ -607,13 +725,15 @@ public final class WordSuggester {
 
     static String autoCorrect(WordDictionary d, String word, boolean korean) {
         if (korean) return new KoreanSuggest(d, null, new TypoModel()).correct(word, null, FIELD_NORMAL, null, null);
+        String p = EnglishCase.proper(word);
+        if (p != null && !p.equals(word)) return p;
         if (word.length() < 3) return null;
         for (int i = 1; i < word.length(); i++) if (Character.isUpperCase(word.charAt(i))) return null;
         String lower = word.toLowerCase(Locale.ROOT);
         if (d.contains(lower)) return null;
         String r = d.correct(lower, 100);
         if (r == null) return null;
-        return Character.isUpperCase(word.charAt(0)) ? Character.toUpperCase(r.charAt(0)) + r.substring(1) : r;
+        return Character.isUpperCase(word.charAt(0)) ? Character.toUpperCase(r.charAt(0)) + r.substring(1) : EnglishCase.apply(r);
     }
 
     /** 단어 뒤에 붙일 목적격 조사. 한글은 받침에 따라 '을/를', 그 밖에는 '을(를)'. */
@@ -663,6 +783,22 @@ public final class WordSuggester {
 
     private static boolean isSyllable(char c) {
         return c >= '\uAC00' && c <= '\uD7A3';
+    }
+
+    /**
+     * 커서 앞 글 before 다음이 문장 첫머리인지 (영어 대문자를 쓸 자리): 글이 비었거나, 끝의 띄어쓰기·닫는 따옴표·괄호를 건너뛰고
+     * 문장을 끝내는 부호(. ! ?)나 줄바꿈이 있다. 그어 쓰기가 입력란의 대문자 설정과 상관없이 문장 첫 단어를 대문자로 쓰는 데 쓴다.
+     */
+    public static boolean sentenceStart(CharSequence before) {
+        if (before == null) return true;
+        int i = before.length();
+        while (i > 0 && Character.isWhitespace(before.charAt(i - 1)) && before.charAt(i - 1) != '\n') i--;
+        if (i == 0) return true;
+        char c = before.charAt(i - 1);
+        if (c == '\n') return true;
+        while (i > 0 && "\"')]}’”".indexOf(before.charAt(i - 1)) >= 0) i--;
+        // 말줄임(..., …)은 문장을 끝내지 않은 것으로 본다
+        return i > 0 && ".!?".indexOf(before.charAt(i - 1)) >= 0 && !(i >= 2 && before.charAt(i - 1) == '.' && before.charAt(i - 2) == '.');
     }
 
     /**
