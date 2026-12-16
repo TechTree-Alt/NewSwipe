@@ -60,7 +60,7 @@ public class KeyboardScreenshotTest {
         shootSwipeHints(KeyboardPreview.TAB_ENGLISH, "keyboard_swipe_hints_english", true);
     }
 
-    /** 세벌 그어 쓰기 자판 (초성 줄·모음 줄·받침 줄)과 그 밀기 힌트 (좌우로 밀어 거센소리·된소리·ㅎ). */
+    /** 그어 쓰기 자판의 기본 모양 (두 묶음: 자음 3×3 + 단모음 모음)과 그 밀기 힌트 (좌우로 밀어 거센소리·된소리·ㅎ). */
     @Test
     public void sebeol() throws Exception {
         Context context = RuntimeEnvironment.getApplication();
@@ -70,6 +70,19 @@ public class KeyboardScreenshotTest {
             shootSwipeHints(KeyboardPreview.TAB_KOREAN, "keyboard_sebeol_swipe_hints", false);
         } finally {
             new Prefs(context).raw().edit().remove(Prefs.KOREAN_LAYOUT).commit();
+        }
+    }
+
+    /** 세벌 그어 쓰기의 세 줄 모양 (초성 줄·모음 줄·받침 줄). */
+    @Test
+    public void sebeolRows() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putString(Prefs.KOREAN_LAYOUT, Prefs.KOREAN_LAYOUT_SEBEOL)
+                .putString(Prefs.KOREAN_SEBEOL_SHAPE, com.alternative_studios.newswipe.hangul.Sebeol.SHAPE_ROWS).commit();
+        try {
+            shoot(KeyboardPreview.TAB_KOREAN, "keyboard_sebeol_rows");
+        } finally {
+            new Prefs(context).raw().edit().remove(Prefs.KOREAN_LAYOUT).remove(Prefs.KOREAN_SEBEOL_SHAPE).commit();
         }
     }
 

@@ -173,6 +173,37 @@ public class GlideDecoderTest {
         return b.build();
     }
 
+    /** 키 차례 order의 그어 쓰기 두 묶음 배열 (자음 3×3, 모음 단모음 그대로, 6열). */
+    static GlideKeys sebeolMerged(String order) {
+        GlideKeys.Builder b = new GlideKeys.Builder();
+        String[] rows = com.alternative_studios.newswipe.hangul.Sebeol.mergedRows(order);
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < rows[r].length(); c++) {
+                char ch = rows[r].charAt(c);
+                b.addKey(c + 0.5f, r + 0.5f, new String[]{String.valueOf(ch)},
+                        com.alternative_studios.newswipe.hangul.Sebeol.row(com.alternative_studios.newswipe.hangul.Sebeol.variants(ch)));
+            }
+        }
+        return b.build();
+    }
+
+    @Test
+    public void exactSebeolMergedTracesAreRecognized() {
+        for (String order : com.alternative_studios.newswipe.hangul.Sebeol.ORDERS) {
+            GlideKeys k = sebeolMerged(order);
+            assertFalse(k.hasFinalKeys());
+            assertEquals(k.key('ㄱ'), k.key('ㅋ'));
+            // 받침은 초성과 같은 키
+            assertArrayEquals(new int[]{k.key('ㄱ'), k.key('ㅏ'), k.key('ㄱ')}, keys(k, "각"));
+            GlideDecoder d = new GlideDecoder();
+            d.configure(k, true);
+            d.setNextWords(koNext);
+            for (String w : new String[]{"안녕하세요", "감사합니다", "오늘", "사랑해", "괜찮아", "읽다", "같이", "학교", "없어", "세상", "새로"}) {
+                assertTrue(order + " " + w, decode(d, k, ko, trace(k, w, 0, 0), null).contains(w));
+            }
+        }
+    }
+
     @Test
     public void sebeolBlocksSpellAeAndEWithTwoKeys() {
         GlideKeys k = sebeolBlocks(com.alternative_studios.newswipe.hangul.Sebeol.ORDERS[0]);

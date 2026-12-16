@@ -2998,7 +2998,7 @@ public final class KeyboardView extends View {
      */
     private boolean glideAllowed() {
         if (listener == null || layout == null) return false;
-        if (layout.syllableGlide) return true;
+        if (layout.syllableGlide || layout.glideAlways) return true;
         return glideEnabled && (layout.kind == KeyboardLayout.ENGLISH || (layout.kind == KeyboardLayout.KOREAN && !glideEnglishOnly));
     }
 

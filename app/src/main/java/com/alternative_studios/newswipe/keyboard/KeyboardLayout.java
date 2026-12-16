@@ -68,6 +68,8 @@ public final class KeyboardLayout {
     public boolean syllableGlide;
     /** {@link #syllableGlide} 자판에서 글자를 왼쪽에서 오른쪽으로 긋는지 (세 묶음 배열). 아니면 위에서 아래로 (세 줄 배열). */
     public boolean syllableGlideAcross;
+    /** 실험실 '그어 쓰기' 스위치와 상관없이 늘 그어 쓸 수 있는 자판인지 (그어 쓰기 배열). {@link #syllableGlide}면 늘 그렇다. */
+    public boolean glideAlways;
 
     private KeyboardLayout(int kind, int columns, List<Row> rows) {
         this.kind = kind;
@@ -191,6 +193,22 @@ public final class KeyboardLayout {
         }
     }
 
+    /** 두 묶음 배열의 글자 줄 (편집 화면·자동 수정용), 키 차례마다: 줄마다 자음 3과 모음. */
+    private static final String[][][] SEBEOL_MERGED_ROWS = new String[Sebeol.ORDERS.length][][];
+
+    static {
+        for (int i = 0; i < Sebeol.ORDERS.length; i++) {
+            String[] rows = Sebeol.mergedRows(Sebeol.ORDERS[i]);
+            SEBEOL_MERGED_ROWS[i] = new String[3][];
+            for (int r = 0; r < 3; r++) SEBEOL_MERGED_ROWS[i][r] = Sebeol.row(rows[r]);
+        }
+    }
+
+    /** 그어 쓰기의 두 묶음 배열(자음 묶음 3×3 + 단모음 자판 그대로의 모음, 6열)인지. */
+    public static boolean sebeolMerged(Prefs prefs) {
+        return prefs != null && prefs.koreanSebeolMerged();
+    }
+
     /** 세벌 그어 쓰기의 세 묶음 배열(왼쪽 초성·가운데 모음·오른쪽 받침, 8열)인지. */
     public static boolean sebeolBlocks(Prefs prefs) {
         return prefs != null && prefs.koreanSebeolBlocks();
@@ -199,6 +217,7 @@ public final class KeyboardLayout {
     /** 설정한 키 차례·모양의 세벌 그어 쓰기 글자 줄 (고치지 않는다). */
     private static String[][] sebeolRows(Prefs prefs) {
         int i = Sebeol.orderIndex(prefs != null ? prefs.sebeolOrder() : null);
+        if (sebeolMerged(prefs)) return SEBEOL_MERGED_ROWS[i];
         return sebeolBlocks(prefs) ? SEBEOL_BLOCK_ROWS[i] : SEBEOL_ROWS[i];
     }
     /** 세벌 그어 쓰기 자판의 길게 누르기 기본값: 초성 줄은 1~9, 모음 줄은 0과 기호 (받침 줄은 같은 자음의 초성 키와 같다). */
@@ -214,6 +233,13 @@ public final class KeyboardLayout {
             {{"7"}, {"8"}, {"9"}, {"%", "‰"}, {"-", "–", "—", "·"}},
     };
 
+    /** 두 묶음 배열의 길게 누르기 기본값: 자음은 1~9, 모음은 0과 기호. */
+    private static final String[][][] SEBEOL_MERGED_POPUPS = {
+            {{"1"}, {"2"}, {"3"}, {"0"}, {"@", "*", "★", "☆", "※"}, {"#", "&"}},
+            {{"4"}, {"5"}, {"6"}, {"₩", "$", "€", "£", "¥"}, {"%", "‰"}, {"-", "–", "—", "·"}},
+            {{"7"}, {"8"}, {"9"}, {"(", "[", "{", "<", "「", "『"}, {")", "]", "}", ">", "」", "』"}},
+    };
+
     /** 설정한 한글 배열의 글자 줄 (Shift·⌫ 자리는 빼고, 글자만). */
     private static String[][] koreanRows(Prefs prefs) {
         if (sebeol(prefs)) return sebeolRows(prefs);
@@ -221,6 +247,7 @@ public final class KeyboardLayout {
     }
 
     private static String[][][] koreanPopups(Prefs prefs) {
+        if (sebeolMerged(prefs)) return SEBEOL_MERGED_POPUPS;
         if (sebeol(prefs)) return sebeolBlocks(prefs) ? SEBEOL_BLOCK_POPUPS : SEBEOL_POPUPS;
         return dubeolsik(prefs) ? DUBEOLSIK_POPUPS : newSwipe(prefs) ? D7_POPUPS : KOREAN_POPUPS;
     }
@@ -237,6 +264,7 @@ public final class KeyboardLayout {
      * 고치지 않는다.
      */
     public static String[][] koreanLetterRows(Prefs prefs) {
+        if (sebeolMerged(prefs)) return sebeolRows(prefs);   // 줄마다 자음 3 + 모음, 셋째 줄 끝 ⌫ 자리는 글자가 아니다
         if (sebeolBlocks(prefs)) return SEBEOL_BLOCK_GRID[Sebeol.orderIndex(prefs.sebeolOrder())];   // 받침 칸은 빈 칸으로
         if (sebeol(prefs)) return sebeolRows(prefs);   // 받침 줄은 초성 줄과 글자가 같아 넣지 않는다 (이웃은 초성 줄로 잰다)
         return dubeolsik(prefs) ? DUBEOLSIK_ROWS : newSwipe(prefs) ? D7_ROWS : KOREAN_GRID;
@@ -272,9 +300,10 @@ public final class KeyboardLayout {
         return true;
     }
 
-    /** 한글 자판 한 줄의 칸 수: NewSwipe 단모음은 7, 8열 단모음은 8, 세벌 그어 쓰기는 9 (세 묶음은 8), 두벌식은 10. */
+    /** 한글 자판 한 줄의 칸 수: NewSwipe 단모음은 7, 8열 단모음은 8, 그어 쓰기는 6 (세 줄은 9, 세 묶음은 8), 두벌식은 10. */
     public static int koreanColumns(Prefs prefs) {
         if (dubeolsik(prefs)) return 10;
+        if (sebeolMerged(prefs)) return Sebeol.MERGED_COLUMNS;
         if (sebeolBlocks(prefs)) return Sebeol.BLOCK_COLUMNS;
         if (sebeol(prefs)) return Sebeol.COLUMNS;
         return newSwipe(prefs) ? 7 : 8;
@@ -396,6 +425,7 @@ public final class KeyboardLayout {
 
     public static KeyboardLayout korean(Prefs prefs) {
         if (prefs != null) prefs = prefs.koreanView();   // 한글 자판의 상세 배열 (영어 자판과 따로 정한다)
+        if (sebeolMerged(prefs)) return sebeolMergedLayout(prefs);
         if (sebeolBlocks(prefs)) return sebeolBlocksLayout(prefs);
         if (sebeol(prefs)) return sebeolLayout(prefs);   // 상세 배열(균형 배열·분리 키보드)은 쓰지 않는다: 세 줄의 위아래 짝이 배열의 뼈대다
         if (balanced(prefs)) return balancedLayout(prefs, prefs.numberRow());
@@ -725,6 +755,25 @@ public final class KeyboardLayout {
         KeyboardLayout layout = new KeyboardLayout(KOREAN, Sebeol.BLOCK_COLUMNS, rows);
         layout.syllableGlide = true;
         layout.syllableGlideAcross = true;
+        return layout;
+    }
+
+    /**
+     * 그어 쓰기의 두 묶음 배열 (6열 × 3줄): 줄마다 자음 3 (키 차례를 따른다) · 모음 (단모음 자판 그대로 ㅗㅐㅔ / ㅓㅏㅣ / ㅜㅡ),
+     * 셋째 줄 끝에 ⌫. 초성·받침이 같은 키라 탭은 두벌식처럼 조합하고, 그어 쓰기도 보통 자판처럼 긋는다 (실험실 스위치 없이).
+     */
+    private static KeyboardLayout sebeolMergedLayout(Prefs prefs) {
+        List<Row> rows = new ArrayList<>();
+        if (prefs != null && prefs.numberRow()) rows.add(numberRow(prefs));
+        String[][] letters = sebeolRows(prefs);
+        for (int r = 0; r < 3; r++) {
+            List<Key> keys = new ArrayList<>(java.util.Arrays.asList(letterKeys(letters[r], SEBEOL_MERGED_POPUPS[r], true, prefs)));
+            if (r == 2) keys.add(fn(deleteKey(prefs) ? Key.DELETE : Key.SPACER, "", 1f));
+            rows.add(new Row(1f, keys.toArray(new Key[0])));
+        }
+        rows.add(spaceRow(Key.TO_SYMBOLS, "?123", prefs));
+        KeyboardLayout layout = new KeyboardLayout(KOREAN, Sebeol.MERGED_COLUMNS, rows);
+        layout.glideAlways = true;
         return layout;
     }
 

@@ -47,7 +47,12 @@ public final class Sebeol {
     // 오른쪽으로 긋는다 (초성 → 모음 → 받침). 모음은 ㅏㅓㅗㅜㅡㅣ 여섯뿐이라 ㅐ = ㅏ ㅣ, ㅔ = ㅓ ㅣ로 두 키를 지나고 (탭도 같다,
     // HangulComposer#setVowelIJoin), ⌫는 맨 아래 줄 스페이스바 오른쪽에 둔다. 단모음·두벌식처럼 자음이 왼쪽에 모여 있다.
 
-    /** 키 모양: 세 줄 (위→아래로 긋는다, 기본). */
+    /**
+     * 키 모양: 두 묶음 (기본). 초성·받침을 한 자음 묶음(3×3, 키 차례를 따른다)으로 합치고, 모음은 단모음 자판 그대로
+     * (ㅗㅐㅔ / ㅓㅏㅣ / ㅜㅡ⌫) 둔 6열 배열. 자음이 초성인지 받침인지는 두벌식처럼 오토마타가 가르고, 그어 쓰기도 보통 자판처럼 긋는다.
+     */
+    public static final String SHAPE_MERGED = "merged";
+    /** 키 모양: 세 줄 (위→아래로 긋는다). */
     public static final String SHAPE_ROWS = "rows";
     /** 키 모양: 세 묶음 (왼→오로 긋는다). */
     public static final String SHAPE_BLOCKS = "blocks";
@@ -68,9 +73,25 @@ public final class Sebeol {
      */
     private static final String[] BLOCK_VOWELS = {"ㅣㅗㅏㅓㅡㅜ", "ㅓㅗㅣㅡㅏㅜ", "ㅏㅓㅗㅜㅡㅣ"};
 
-    /** 키 모양 값 정리: 모르는 값(null 포함)은 세 줄. */
+    /** 고를 수 있는 키 모양 (설정 화면의 차례). 첫째가 기본값이다. */
+    public static final String[] SHAPES = {SHAPE_MERGED, SHAPE_ROWS, SHAPE_BLOCKS};
+
+    /** 키 모양 값 정리: 모르는 값(null 포함)은 두 묶음. */
     public static String shape(String shape) {
-        return SHAPE_BLOCKS.equals(shape) ? SHAPE_BLOCKS : SHAPE_ROWS;
+        return SHAPE_BLOCKS.equals(shape) || SHAPE_ROWS.equals(shape) ? shape : SHAPE_MERGED;
+    }
+
+    /** 두 묶음 배열의 칸 수: 자음 3 + 모음 3. */
+    public static final int MERGED_COLUMNS = 6;
+    /** 두 묶음 배열의 모음 묶음: 단모음 자판의 모음 자리 그대로 (셋째 줄 끝은 ⌫). */
+    public static final String[] MERGED_VOWELS = {"ㅗㅐㅔ", "ㅓㅏㅣ", "ㅜㅡ"};
+
+    /** 키 차례 order의 두 묶음 배열을 화면의 줄로: 줄마다 자음 3과 모음 (3, 3, 2). */
+    public static String[] mergedRows(String order) {
+        String c = blockInitials(order);
+        String[] rows = new String[3];
+        for (int r = 0; r < 3; r++) rows[r] = c.substring(r * 3, r * 3 + 3) + MERGED_VOWELS[r];
+        return rows;
     }
 
     /** 키 차례 order의 세 묶음 배열 초성 묶음 9자 (줄 차례). 받침 묶음도 같다. */

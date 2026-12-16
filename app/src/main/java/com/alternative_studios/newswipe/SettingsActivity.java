@@ -3321,8 +3321,9 @@ public final class SettingsActivity extends Activity {
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         markItem(t, box);
         box.addView(t);
-        String[] shapes = {com.alternative_studios.newswipe.hangul.Sebeol.SHAPE_ROWS, com.alternative_studios.newswipe.hangul.Sebeol.SHAPE_BLOCKS};
-        box.addView(choiceRowNow(new String[]{L.t("세 줄 (위→아래)", "Rows (top→down)"), L.t("세 묶음 (왼→오)", "Blocks (left→right)")},
+        String[] shapes = com.alternative_studios.newswipe.hangul.Sebeol.SHAPES;
+        box.addView(choiceRowNow(new String[]{L.t("두 묶음", "Two blocks"), L.t("세 줄 (위→아래)", "Rows (top→down)"),
+                        L.t("세 묶음 (왼→오)", "Blocks (left→right)")},
                 indexOf(shapes, prefs.sebeolShape()), i -> {
                     prefs.raw().edit().putString(Prefs.KOREAN_SEBEOL_SHAPE, shapes[i]).apply();
                     layoutNote.setText(layoutNoteText());
@@ -3531,6 +3532,18 @@ public final class SettingsActivity extends Activity {
         if (prefs.koreanDubeolsik()) {
             return L.t("컴퓨터 키보드와 같은 표준 한글 배열입니다.", "The standard Korean layout, the same as on computer keyboards.");
         }
+        if (prefs.koreanSebeolMerged()) {
+            return L.t("그어 쓰기를 위한 작은 배열입니다. 왼쪽 세 칸은 자음(초성·받침 함께), 오른쪽은 단모음 자판과 같은 모음입니다. "
+                            + "ㅋ·ㅌ·ㅊ·ㅍ·ㅎ·ㅆ은 키를 오른쪽으로, 된소리는 왼쪽으로 밀어 넣고, 그어 쓸 때는 사전이 알아서 고릅니다. "
+                            + "탭은 두벌식처럼 조합됩니다. 실험실의 그어 쓰기를 켜지 않아도 쓸 수 있고, "
+                            + "상세 배열(자·모음 균형 배열·분리 키보드)은 이 배열에 쓰지 않습니다.\n\n"
+                            + sebeolMergedOrderNote(prefs.sebeolOrder(), true),
+                    "A compact layout made for glide typing: consonants (initial and final alike) in the left three columns, "
+                            + "vowels as on the Danmoeum keyboard on the right. Swipe a key right for ㅋ·ㅌ·ㅊ·ㅍ·ㅎ·ㅆ and left for tense "
+                            + "consonants; when gliding, the dictionary picks them. Taps compose like Dubeolsik. "
+                            + "Works without turning on glide typing in Labs; the advanced layouts (balanced, split) don't apply to it.\n\n"
+                            + sebeolMergedOrderNote(prefs.sebeolOrder(), false));
+        }
         if (prefs.koreanSebeolBlocks()) {
             return L.t("그어 쓰기를 위한 세벌식 배열을 옆으로 돌린 모양입니다. 왼쪽 세 칸은 초성, 가운데 두 칸은 모음, 오른쪽 세 칸은 받침이라 "
                             + "글자마다 왼쪽에서 오른쪽으로 긋고, 손을 떼지 않고 이어 그으면 단어가 들어갑니다. "
@@ -3584,6 +3597,21 @@ public final class SettingsActivity extends Activity {
                         : "Key order 'Keyboard': the Danmoeum keyboard's columns read left to right, top to bottom "
                         + "(ㅂ ㅁ | ㅈ ㄴ | ㄷ ㅇ | ㄱ ㄹ | ㅅ, ㅗ ㅓ ㅜ | ㅐ ㅏ ㅡ | ㅔ ㅣ). Consonants keep their Dubeolsik left-right places too. "
                         + "Recognition is about the same as 'Shortest'; gliding takes about 4% longer.";
+        }
+    }
+
+    /** 두 묶음 배열의 키 차례 설명 (자음 묶음만 차례를 따르고, 모음은 늘 단모음 자판 그대로다). */
+    private static String sebeolMergedOrderNote(String order, boolean korean) {
+        String c = com.alternative_studios.newswipe.hangul.Sebeol.blockInitials(order);
+        String keys = c.substring(0, 3) + "/" + c.substring(3, 6) + "/" + c.substring(6);
+        switch (order) {
+            case com.alternative_studios.newswipe.hangul.Sebeol.ORDER_SHORTEST:
+                return korean ? "키 차례 '가장 짧게': 자음 " + keys + "." : "Key order 'Shortest': consonants " + keys + ".";
+            case com.alternative_studios.newswipe.hangul.Sebeol.ORDER_ALPHABET:
+                return korean ? "키 차례 '가나다': 자음 " + keys + "." : "Key order 'Alphabetical': consonants " + keys + ".";
+            default:
+                return korean ? "키 차례 '자판 자리': 자음 " + keys + " (단모음 자판 왼쪽 세 열에 ㄱㄹㅅ을 더함)."
+                        : "Key order 'Keyboard': consonants " + keys + " (the Danmoeum keyboard's left three columns plus ㄱㄹㅅ).";
         }
     }
 

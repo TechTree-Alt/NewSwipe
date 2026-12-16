@@ -106,7 +106,13 @@ public final class GlideDecoder {
      */
     public void configure(GlideKeys keys, boolean korean) {
         configure(korean);
-        if (!korean || keys == null || !keys.hasFinalKeys()) return;
+        if (!korean || keys == null) return;
+        if (!keys.hasFinalKeys()) {
+            // 그어 쓰기의 두 묶음 배열 (ㅋ·ㅎ을 ㄱ·ㅇ 키가 맡는다, 받침 키는 따로 없다): 세 줄 계수가 조금 낫다 (dict/README.md)
+            int g = keys.key('ㄱ'), o = keys.key('ㅇ');
+            if (g >= 0 && o >= 0 && keys.key('ㅋ') == g && keys.key('ㅎ') == o) SEBEOL_TUNED.apply(this);
+            return;
+        }
         (keys.composedAeE() ? SEBEOL_BLOCKS_TUNED : SEBEOL_TUNED).apply(this);
     }
 

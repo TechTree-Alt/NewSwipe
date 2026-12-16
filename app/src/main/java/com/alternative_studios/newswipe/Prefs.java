@@ -159,7 +159,7 @@ public final class Prefs {
     public static final String KOREAN_LAYOUT_D7 = "danmoeum7";      // NewSwipe 단모음 (7열)
     public static final String KOREAN_LAYOUT_SEBEOL = "sebeol_glide"; // 세벌 그어 쓰기 (초성·모음·받침 세 줄, 9열)
     public static final String KOREAN_SEBEOL_ORDER = "korean_sebeol_order"; // 세벌 그어 쓰기의 키 차례 (Sebeol.ORDER_*)
-    public static final String KOREAN_SEBEOL_SHAPE = "korean_sebeol_shape"; // 세벌 그어 쓰기의 키 모양 (Sebeol.SHAPE_*: 세 줄·세 묶음)
+    public static final String KOREAN_SEBEOL_SHAPE = "korean_sebeol_shape"; // 그어 쓰기 배열의 키 모양 (Sebeol.SHAPE_*: 두 묶음·세 줄·세 묶음)
     /**
      * 예전 실험실 '두벌식 자판' 스위치. 켜 두었으면 한글 배열을 두벌식으로 옮기고 지운다 ({@link #migrateLabDubeolsik}).
      * 옮기기 전(예: 예전 백업을 가져온 직후)에도 켜져 있으면 두벌식으로 본다.
@@ -2276,9 +2276,13 @@ public final class Prefs {
      * 실험실 '그어 쓰기'를 켜지 않아도 한글 자판에서 그어 쓸 수 있다.
      */
     public boolean koreanSebeol() { return KOREAN_LAYOUT_SEBEOL.equals(koreanLayoutValue()); }
-    /** 세벌 그어 쓰기 자판의 키 모양 (Sebeol.SHAPE_*: 세 줄 = 위→아래, 세 묶음 = 왼→오). 정하지 않았으면 세 줄. */
+    /** 세벌 그어 쓰기 자판의 키 모양 (Sebeol.SHAPE_*: 두 묶음, 세 줄 = 위→아래, 세 묶음 = 왼→오). 정하지 않았으면 두 묶음. */
     public String sebeolShape() {
         return com.alternative_studios.newswipe.hangul.Sebeol.shape(sp.getString(KOREAN_SEBEOL_SHAPE, null));
+    }
+    /** 한글 자판이 그어 쓰기의 두 묶음 배열(자음 묶음 + 단모음 자판 그대로의 모음)인지. */
+    public boolean koreanSebeolMerged() {
+        return koreanSebeol() && com.alternative_studios.newswipe.hangul.Sebeol.SHAPE_MERGED.equals(sebeolShape());
     }
     /** 한글 자판이 세벌 그어 쓰기의 세 묶음 배열(왼쪽 초성·가운데 모음·오른쪽 받침)인지. */
     public boolean koreanSebeolBlocks() {
