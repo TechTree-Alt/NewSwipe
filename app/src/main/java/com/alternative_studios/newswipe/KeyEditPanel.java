@@ -1023,7 +1023,7 @@ final class KeyEditPanel {
             buildToolbarLongPress(slot, ToolbarButtons.label(id));
             buildToolbarSwipe(slot, ToolbarButtons.label(id));
         } else {
-            section(L.t("이 버튼은 따로 설정할 항목이 없습니다. 순서와 표시 여부는 도구 막대 설정에서 바꿉니다.", "Button")).addView(note(L.t("이 버튼은 따로 정할 것이 없습니다. 순서와 표시 여부는 도구 막대 설정에서 바꿉니다.", "There is nothing to set for this button. Change the order and visibility in the toolbar.")));
+            section(L.t("버튼", "Button")).addView(note(L.t("이 버튼은 따로 설정할 항목이 없습니다. 순서와 표시 여부는 도구 막대 설정에서 바꿉니다.", "There is nothing to set for this button. Change the order and visibility in the toolbar.")));
         }
         resetRow(ToolbarButtons.label(id) + L.t(" 설정", " settings"), () -> {
             if (slot >= 0) {
@@ -1067,7 +1067,7 @@ final class KeyEditPanel {
         rest.addView(slider(L.t("도구 버튼 크기", "Toolbar button size"), Prefs.TOOL_BUTTON_SIZE, prefs.toolButtonSize(), 70, 150, 1, "%"));
         rest.addView(note(L.t("도구 버튼의 아이콘은 막대보다 커지지 않습니다.", "Toolbar button icons never grow larger than the bar.")));
         boolean shown = prefs.toolbar();
-        look.addView(toggle(L.t("자주 쓰는 도구를 모은 막대를 표시합니다.", "Show toolbar"), L.t("자주 쓰는 도구를 바로 꺼내 쓰는 막대를 보여 줍니다.", "Shows a bar of handy tools."), shown, on -> {
+        look.addView(toggle(L.t("도구 막대 표시", "Show toolbar"), L.t("자주 쓰는 도구를 모은 막대를 표시합니다.", "Shows a bar of handy tools."), shown, on -> {
             put(Prefs.TOOLBAR, on);
             for (View d : dependents) Ui.setVisibleAnimated(d, on);
             if (onToolbarShown != null) onToolbarShown.accept(on);

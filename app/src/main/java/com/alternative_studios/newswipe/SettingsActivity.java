@@ -2876,7 +2876,7 @@ public final class SettingsActivity extends Activity {
                     refreshLayoutPreview();
                 }));
         popupHintRow = pos[0];
-        View keyColor = toggle(L.t("힌트를 흐린 색 대신 키 글자 색으로 표시합니다.", "Same color as key text"), L.t("힌트를 흐린 색 대신 키 글자와 같은 색으로 표시합니다.", "Draws hints in the same color as the key text instead of a faded color."),
+        View keyColor = toggle(L.t("글자 키 색과 같게", "Same color as key text"), L.t("힌트를 흐린 색 대신 키 글자 색으로 표시합니다.", "Draws hints in the same color as the key text instead of a faded color."),
                 prefs.popupHintKeyColor(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.POPUP_HINT_KEY_COLOR, on).apply();
                     refreshLayoutPreview();
@@ -2891,7 +2891,7 @@ public final class SettingsActivity extends Activity {
         position.setVisibility(shown ? View.VISIBLE : View.GONE);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.addView(toggle(L.t("길게 눌러 입력할 문자를 글자 키에 작게 표시합니다.", "Show long-press hints"), L.t("길게 눌러 입력할 문자를 글자 키에 작게 보여 줍니다.", "Shows a small hint on letter keys for the characters you can type by long press."), shown, on -> {
+        box.addView(toggle(L.t("길게 누르기 힌트 표시", "Show long-press hints"), L.t("길게 눌러 입력할 문자를 글자 키에 작게 표시합니다.", "Shows a small hint on letter keys for the characters you can type by long press."), shown, on -> {
             prefs.raw().edit().putBoolean(Prefs.POPUP_HINT_HIDDEN, !on).apply();
             Ui.setVisibleAnimated(position, on);
             updateDubeolsikRow();
@@ -2906,7 +2906,7 @@ public final class SettingsActivity extends Activity {
      * 밀기 힌트는 키의 네 변 가운데를 쓰므로, 켜면 길게 누르기·두벌식 자모 힌트는 꼭짓점으로 옮겨 그린다 (Prefs).
      */
     private View swipeHintToggle() {
-        View keyColor = toggle(L.t("밀기 힌트를 흐린 색 대신 키 글자 색으로 표시합니다.", "Same color as key text"), L.t("밀기 힌트를 흐린 색 대신 키 글자와 같은 색으로 표시합니다.", "Draws swipe hints in the same color as the key text instead of a faded color."),
+        View keyColor = toggle(L.t("글자 키 색과 같게", "Same color as key text"), L.t("밀기 힌트를 흐린 색 대신 키 글자 색으로 표시합니다.", "Draws swipe hints in the same color as the key text instead of a faded color."),
                 prefs.swipeHintKeyColor(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.SWIPE_HINT_KEY_COLOR, on).apply();
                     refreshLayoutPreview();
@@ -2969,7 +2969,7 @@ public final class SettingsActivity extends Activity {
                     refreshLayoutPreview();
                 }));
         dubeolsikRow = pos[0];
-        View keyColor = toggle(L.t("두벌식 자모 힌트를 흐린 색 대신 키 글자 색으로 표시합니다.", "Same color as key text"), L.t("두벌식 자모 힌트를 흐린 색 대신 키 글자와 같은 색으로 표시합니다.", "Draws Dubeolsik hints in the same color as the key text instead of a faded color."),
+        View keyColor = toggle(L.t("글자 키 색과 같게", "Same color as key text"), L.t("두벌식 자모 힌트를 흐린 색 대신 키 글자 색으로 표시합니다.", "Draws Dubeolsik hints in the same color as the key text instead of a faded color."),
                 prefs.dubeolsikHintKeyColor(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.DUBEOLSIK_HINT_KEY_COLOR, on).apply();
                     refreshLayoutPreview();
@@ -3068,7 +3068,7 @@ public final class SettingsActivity extends Activity {
     // ---- 목록과 영역 편집 창이 함께 쓰는 항목 (같은 설정이 두 곳에 보여도 이름·설명이 어긋나지 않게 한곳에서 만든다)
 
     private View numberHintToggle() {
-        return toggle(L.t("숫자 키에 길게 누르기 힌트를 표시하지 않습니다.", "Hide number key hints"), L.t("숫자 키에는 길게 누르기 힌트를 보이지 않습니다.", "Hides the long-press character hints on number keys."),
+        return toggle(L.t("숫자 키 힌트 없애기", "Hide number key hints"), L.t("숫자 키에 길게 누르기 힌트를 표시하지 않습니다.", "Hides the long-press character hints on number keys."),
                 Prefs.NUMBER_HINT_HIDDEN, prefs.numberHintHidden());
     }
 
@@ -3628,8 +3628,7 @@ public final class SettingsActivity extends Activity {
                 sizeSlider(L.t("일본어 자판 높이", "Japanese keyboard height"), Prefs.CJK_JA_HEIGHT, prefs::jaHeight, Prefs.CJK_JA_HEIGHT_MIN,
                         Prefs.CJK_JA_HEIGHT_MAX, 5, "%"),
                 note(L.t("다른 자판 높이 대비 비율입니다.", "Relative to the other keyboards.")),
-                toggle(L.t("스페이스로 반각 공백을 넣습니다. 끄면 일본어 입력 중에는 Gboard처럼 전각 공백(　)을 넣습니다 (변환 중에는 다음 변환으로 넘어갑니다).", "Use half-width spaces"), L.t("스페이스로 반각 공백을 넣습니다. 끄면 Gboard처럼 일본어를 입력하는 동안에는 "
-                        + "전각 공백(　)을 넣습니다 (변환하는 중에는 다음 변환 결과로 넘어갑니다).", "Space types a half-width space. When off, it types a full-width space (　) while typing Japanese, like Gboard (during conversion it picks a candidate)."),
+                toggle(L.t("반각 공백 쓰기", "Use half-width spaces"), L.t("스페이스로 반각 공백을 넣습니다. 끄면 일본어 입력 중에는 Gboard처럼 전각 공백( )을 넣습니다 (변환 중에는 다음 변환으로 넘어갑니다).", "Space types a half-width space. When off, it types a full-width space (　) while typing Japanese, like Gboard (during conversion it picks a candidate)."),
                         Prefs.CJK_JA_HALF_SPACE, prefs.jaHalfSpace()))
                 : subGroup(note(L.t("스페이스는 첫 번째 한자를, 엔터는 병음을 그대로 입력합니다. 음절은 '로 나눕니다 (xi'an).", "Space enters the first candidate, and enter types the pinyin as is. To split syllables yourself, use ' (xi'an).")));
         box.addView(toggle(name, ja ? L.t("지구본 키로 일본어 자판으로 바꿀 수 있게 합니다.", "Lets you switch to the Japanese keyboard with the globe key.")
@@ -3781,22 +3780,20 @@ public final class SettingsActivity extends Activity {
         customValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         customValue.setText(hwKeyName(prefs.hwCustomKey(), prefs.hwCustomScan()));
         View langGroup = subGroup(
-                toggle(L.t("키보드의 한·영 키로 전환합니다. 전환되지 않으면 아래 '한·영 키 직접 지정'을 써 보세요.", "Han/Yeong key"), L.t("키보드의 한·영 키(언어 전환 키)로 바꿉니다. "
-                        + "기기에 따라 시스템이 이 키를 먼저 가로채 바뀌지 않을 때는 아래의 '한·영 키 직접 지정'을 써 보세요.", "Switches with the keyboard's Han/Yeong key (language switch key). If the system takes this key first on your device and nothing changes, try 'Assign switch key' below."),
+                toggle(L.t("한·영 키", "Han/Yeong key"), L.t("키보드의 한·영 키로 전환합니다. 전환되지 않으면 아래 '한·영 키 직접 지정'을 써 보세요.", "Switches with the keyboard's Han/Yeong key (language switch key). If the system takes this key first on your device and nothing changes, try 'Assign switch key' below."),
                         Prefs.HW_LANG_KEY, prefs.hwLangKey()),
                 toggle("Shift+Space", L.t("Shift를 누른 채 스페이스바를 누르면 전환합니다.", "Switches when you press space while holding Shift."),
                         Prefs.HW_SHIFT_SPACE, prefs.hwShiftSpace()),
-                toggle(L.t("오른쪽 Alt만 눌렀다 떼면 전환합니다. 한·영 키가 오른쪽 Alt로 동작하는 키보드가 많습니다.", "Right Alt"), L.t("오른쪽 Alt만 눌렀다 떼면 바꿉니다. 한·영 키를 누르면 오른쪽 Alt를 보내는 키보드가 많습니다. "
-                        + "다른 키와 함께 누르면 원래의 Alt로 쓰입니다.", "Switches when you press and release right Alt alone. Many keyboards send right Alt from the Han/Yeong key. Pressed with other keys, it works as a normal Alt."),
+                toggle(L.t("오른쪽 Alt", "Right Alt"), L.t("오른쪽 Alt만 눌렀다 떼면 전환합니다. 한·영 키가 오른쪽 Alt로 동작하는 키보드가 많습니다. " + "다른 키와 함께 누르면 Alt로 쓰입니다.", "Switches when you press and release right Alt alone. Many keyboards send right Alt from the Han/Yeong key. Pressed with other keys, it works as a normal Alt."),
                         Prefs.HW_RIGHT_ALT, prefs.hwRightAlt()),
                 toggle("Ctrl+Space", L.t("Ctrl을 누른 채 스페이스바를 누르면 전환합니다. 기기에 따라 시스템의 배열 전환과 겹칠 수 있습니다.", "Switches when you press space while holding Ctrl. On some devices the system may use it first to switch keyboard layouts."),
                         Prefs.HW_CTRL_SPACE, prefs.hwCtrlSpace()),
                 button(L.t("한·영 키 직접 지정", "Assign switch key"), customValue, v -> pickHardwareLangKey(customValue)),
                 note(L.t("위에 없는 키(오른쪽 Ctrl, 한자 키 등)를 한·영 전환에 씁니다. Ctrl·Alt 같은 수정 키는 단독으로 눌렀다 뗄 때만 전환합니다.", "Uses a key not listed above (right Ctrl, Hanja key, etc.) for Korean/English switching. Modifier keys like Ctrl or Alt switch only when pressed and released alone.")));
-        hw.addView(toggle(L.t("다른 키 조합으로도 한·영을 전환합니다.", "Change Korean/English switch keys"), L.t("한·영 전환을 다른 키 조합으로도 할 수 있게 바꿉니다.", "Lets you switch between Korean and English with other key combinations too."),
+        hw.addView(toggle(L.t("한·영 전환 키 바꾸기", "Change Korean/English switch keys"), L.t("다른 키 조합으로도 한·영을 전환합니다.", "Lets you switch between Korean and English with other key combinations too."),
                 Prefs.HW_LANG_CUSTOM, prefs.hwLangCustom(), langGroup));
         hw.addView(langGroup);
-        hw.addView(toggle(L.t("화면 자판이 숨겨진 상태에서 한·영을 바꾸면 '한글' 또는 'English'를 잠깐 표시합니다.", "Language switch notice"), L.t("화면 자판이 보이지 않을 때 한·영을 바꾸면 '한글' 또는 'English'를 잠깐 띄웁니다.", "When the on-screen keyboard is hidden, briefly shows '한글' or 'English' when you switch."),
+        hw.addView(toggle(L.t("언어 전환 알림", "Language switch notice"), L.t("화면 자판이 숨겨진 상태에서 한·영을 바꾸면 '한글' 또는 'English'를 잠깐 표시합니다.", "When the on-screen keyboard is hidden, briefly shows '한글' or 'English' when you switch."),
                 Prefs.HW_TOAST, prefs.hwToast()));
         hw.addView(toggle(L.t("도구 막대 보이기", "Keep toolbar visible"),
                 L.t("외장 키보드 연결로 화면 자판이 숨겨져도 도구 막대를 표시합니다. '키보드 보이기' 버튼으로 자판 전체를 열 수 있습니다.", "Shows the toolbar even when the on-screen keyboard is hidden because a physical keyboard is connected. Clipboard and emoji panels open at full size. Tap 'Show keyboard' on the toolbar to show the whole keyboard."),
@@ -4506,24 +4503,22 @@ public final class SettingsActivity extends Activity {
                         L.t("앞 단어 다음에 자주 오는 단어를 미리 보여 줍니다 (예: '좋은' 다음에 하루·아침). ", "Shows words that often come after the previous word (e.g. after '좋은': 하루, 아침). "),
                         Prefs.PREDICT_NEXT, prefs.predictNext()),
                 pickSwipeRow());
-        suggest.addView(toggle(L.t("입력 중인 단어를 예측해 도구 막대에 보여 줍니다. ", "Word suggestions"), L.t("입력하는 동안 이어서 쓸 만한 단어를 도구 막대에 보여 줍니다. ", "Shows predicted words on the toolbar as you type. "),
+        suggest.addView(toggle(L.t("단어 추천", "Word suggestions"), L.t("입력 중인 단어를 예측해 도구 막대에 보여 줍니다. ", "Shows predicted words on the toolbar as you type. "),
                 Prefs.SUGGEST_WORDS, prefs.suggestWords(), fullBar));
         suggest.addView(fullBar);
 
         LinearLayout shortcut = section(L.t("단축어", "Text shortcuts"));
         View shortcutGroup = fold(button(L.t("단축어 사용자화", "Customize text shortcuts"), v -> startActivity(new Intent(this, ShortcutEditorActivity.class))));
-        shortcut.addView(toggle(L.t("정해 둔 줄임말을 입력하면 그 문장을 추천란에 표시합니다 (예: ㅈㄱㅈ → 지금 가는 중)", "Use text shortcuts"), L.t("미리 정해 둔 줄임말을 입력하면 그 문장을 추천란에 띄웁니다 (예: ㅈㄱㅈ → 지금 가는 중)", "Type a shortcut you set to see its phrase in the suggestions (e.g. ㅈㄱㅈ → 지금 가는 중)"),
+        shortcut.addView(toggle(L.t("단축어 사용", "Use text shortcuts"), L.t("정해 둔 줄임말을 입력하면 그 문장을 추천란에 표시합니다 (예: ㅈㄱㅈ → 지금 가는 중)", "Type a shortcut you set to see its phrase in the suggestions (e.g. ㅈㄱㅈ → 지금 가는 중)"),
                 Prefs.SHORTCUTS_ENABLED, prefs.shortcutsEnabled(), shortcutGroup));
         shortcut.addView(shortcutGroup);
 
         LinearLayout correct = section(L.t("자동 수정", "Autocorrect"));
-        correct.addView(toggle(L.t("스페이스바를 누를 때 오타를 사전의 단어로 고칩니다. 고친 직후 ⌫를 누르면 되돌리며, 같은 단어를 두 번 되돌리면 더는 고치지 않습니다.", "Autocorrect"), L.t("스페이스바를 누를 때 오타로 보이는 단어를 사전에 있는 단어로 고칩니다. "
-                + "고친 직후 ⌫를 누르면 되돌리고, 같은 단어를 두 번 되돌리면 기억해 두고 더는 고치지 않습니다.", "When you press space, replaces a likely typo with a word from the dictionary. Press ⌫ right after to undo; undo twice and it learns the word and stops correcting it."),
+        correct.addView(toggle(L.t("자동 수정", "Autocorrect"), L.t("스페이스바를 누를 때 오타를 사전의 단어로 고칩니다. 고친 직후 ⌫를 누르면 되돌리며, 같은 단어를 두 번 되돌리면 더는 고치지 않습니다.", "When you press space, replaces a likely typo with a word from the dictionary. Press ⌫ right after to undo; undo twice and it learns the word and stops correcting it."),
                 Prefs.AUTO_CORRECT, prefs.autoCorrect()));
 
         LinearLayout learn = section(L.t("입력한 단어 학습", "Learn typed words"));
-        learn.addView(toggle(L.t("자주 입력하는 단어를 기억해 추천에서 먼저 보여 주고, 자동 수정에서 제외합니다. 단어 추천이나 자동 수정이 켜져 있을 때만 적용됩니다.", "Learn typed words"), L.t("자주 입력하는 단어를 기억해 추천에 먼저 보여 주고, 자동 수정으로 바꾸지 않습니다. "
-                + "단어 추천이나 자동 수정을 켰을 때만 쓰입니다.", "Remembers words you type often, shows them first in suggestions, and keeps autocorrect from changing them. Works only when word suggestions or autocorrect is on."),
+        learn.addView(toggle(L.t("입력한 단어 학습", "Learn typed words"), L.t("자주 입력하는 단어를 기억해 추천에서 먼저 보여 주고, 자동 수정에서 제외합니다. 단어 추천이나 자동 수정이 켜져 있을 때만 적용됩니다.", "Remembers words you type often, shows them first in suggestions, and keeps autocorrect from changing them. Works only when word suggestions or autocorrect is on."),
                 Prefs.LEARN_WORDS, prefs.learnWords()));
         learn.addView(toggle(L.t("단어를 지울 때 확인", "Confirm before deleting words"), L.t("학습한 단어를 지울 때 한 번 더 확인합니다.", "Asks again before you delete a learned word."),
                 Prefs.CONFIRM_LEARNED_DELETE, prefs.confirmLearnedDelete()));
