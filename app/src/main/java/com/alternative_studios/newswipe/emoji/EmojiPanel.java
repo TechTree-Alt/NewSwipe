@@ -646,7 +646,7 @@ public final class EmojiPanel extends LinearLayout {
             // 고정 방법 안내는 클립보드처럼 목록 끝에 붙인다. GridView는 꼬리말을 둘 수 없어서,
             // 격자 아래에 안내 높이만큼 여백을 두고 마지막 줄 바로 밑에 안내를 따라 붙인다.
             hint = new TextView(context);
-            hint.setText(L.t("이모지를 길게 눌러 고정합니다. 다시 길게 눌러 고정을 해제합니다.", "Long-press an emoji to pin it. Long-press it again to unpin."));
+            hint.setText(L.t("이모지를 길게 누르면 고정되고, 한 번 더 길게 누르면 풀립니다.", "Long-press an emoji to pin it. Long-press it again to unpin."));
             hint.setTextColor(theme.hint);
             hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             hint.setGravity(Gravity.CENTER);

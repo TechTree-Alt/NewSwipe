@@ -569,9 +569,9 @@ public final class ClipboardPanel extends LinearLayout {
             }
         }
         if (!before.isEmpty()) animateMoves(before);
-        String footer = L.t("클립보드 항목은 최대 " + maxItems + "개(이미지는 " + maxImages
-                + "개)이며, " + expireHours + "시간 후 삭제됩니다. 핀 버튼으로 최대 " + maxPinned
-                + "개까지 고정할 수 있고, 고정 항목을 길게 눌러 끌면 순서를 바꿀 수 있습니다.",
+        String footer = L.t("클립보드에는 항목을 " + maxItems + "개(이미지는 " + maxImages
+                + "개)까지 모아 두고, " + expireHours + "시간이 지나면 지웁니다. 핀 버튼으로 " + maxPinned
+                + "개까지 고정할 수 있고, 고정한 항목은 길게 눌러 끌면 순서를 바꿀 수 있습니다.",
                 "The clipboard keeps up to " + maxItems + " items (" + maxImages
                 + " images), deleted after " + expireHours + (expireHours == 1 ? " hour" : " hours") + ". Pin up to " + maxPinned
                 + " items with the pin button, and long-press and drag a pinned item to reorder it.");

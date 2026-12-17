@@ -80,7 +80,7 @@ public final class ThemeEditorActivity extends Activity {
     private SettingsWidgets.Slider borderSlider, radiusSlider, lineSlider, lineLenSlider, shadowSlider;
     private TextView contrastNote, shadowNote, radiusNote, darkNote;
     private View darkAutoButton;
-    /** 다크 모드의 '라이트 모드와 동일하게' 토글과, 그것을 켜면 감추는 색 설정 묶음. */
+    /** 다크 모드의 '라이트 모드와 같게' 토글과, 그것을 켜면 감추는 색 설정 묶음. */
     private View darkSameToggle, colorControls;
     /** 색을 고치는 모드: 다크 모드 색이면 true (처음에는 라이트). 미리보기와 작은 그림도 이 모드의 색으로 그린다. */
     private boolean editDark;
@@ -398,7 +398,7 @@ public final class ThemeEditorActivity extends Activity {
 
         // 추천 스타일
         LinearLayout starters = widgets.section(list, L.t("추천 스타일", "Starting points"));
-        starters.addView(widgets.note(L.t("눌러서 그 모양으로 시작합니다. 아래에서 색과 모양을 마음대로 바꿀 수 있습니다.",
+        starters.addView(widgets.note(L.t("하나를 누르면 그 모양에서 시작합니다. 색과 모양은 아래에서 마음대로 바꿀 수 있습니다.",
                 "Tap one to start from it. You can change any color or shape below.")));
         HorizontalScrollView strip = new HorizontalScrollView(this);
         strip.setHorizontalScrollBarEnabled(false);
@@ -425,12 +425,12 @@ public final class ThemeEditorActivity extends Activity {
         darkNote = widgets.note(L.t("기기가 다크 모드일 때 쓰는 색입니다. 따로 고르지 않은 색은 라이트 모드 색에 맞춰 자동으로 정해집니다.",
                 "Colors used when the device is in dark mode. Colors you don't set follow the light mode colors automatically."));
         colorBox.addView(darkNote);
-        // 라이트 모드와 동일하게: 켜면 다크 모드에서도 라이트 모드 색을 쓰고, 아래의 다크 모드 색 설정은 모두 감춘다.
-        darkSameToggle = widgets.toggle(L.t("라이트 모드와 동일하게", "Same as light mode"),
+        // 라이트 모드와 같게: 켜면 다크 모드에서도 라이트 모드 색을 쓰고, 아래의 다크 모드 색 설정은 모두 감춘다.
+        darkSameToggle = widgets.toggle(L.t("라이트 모드와 같게", "Same as light mode"),
                 L.t("다크 모드에서도 라이트 모드와 같은 색을 씁니다.", "Uses the light mode colors in dark mode too."),
                 theme.darkSame, on -> change(theme.withDarkSame(on)));
         colorBox.addView(darkSameToggle);
-        // 아래의 색 설정은 한 묶음: 다크 모드에서 '라이트 모드와 동일하게'를 켜면 통째로 감춘다.
+        // 아래의 색 설정은 한 묶음: 다크 모드에서 '라이트 모드와 같게'를 켜면 통째로 감춘다.
         LinearLayout colorBoxAll = colorBox;
         colorBox = new LinearLayout(this);
         colorBox.setOrientation(LinearLayout.VERTICAL);
@@ -475,7 +475,7 @@ public final class ThemeEditorActivity extends Activity {
                 Icons.MENU_THEME, v -> askHarmony());
         matchToggleGap(harmony, 6);
         colorBox.addView(harmony);
-        colorBox.addView(widgets.note(L.t("강조색 하나를 고르면 그에 어울리게 바탕·키·글자 색을 자동으로 맞춥니다.",
+        colorBox.addView(widgets.note(L.t("강조 색 하나만 고르면 어울리는 바탕·키·글자 색을 알아서 맞춰 줍니다.",
                 "Pick one accent color and the background, key and label colors are set to match it.")));
 
         // 키 모양: 형태(사각형·스쿼클·알약·밑줄·키캡)와 채우기(채움·테두리·글자만). 도구 막대 버튼도 같은 모양이다.
@@ -505,7 +505,7 @@ public final class ThemeEditorActivity extends Activity {
         lineLenSlider = widgets.slider(L.t("밑줄 길이", "Underline length"), theme.lineLen, CustomTheme.MIN_LINE_LEN,
                 CustomTheme.MAX_LINE_LEN, 5, "%", v -> change(theme.withLineLen(v)));
         shape.addView(lineLenSlider.view);
-        radiusNote = widgets.note(L.t("알약은 형태가 모서리를 정합니다.", "The pill shape sets its own corners."));
+        radiusNote = widgets.note(L.t("알약 모양은 모서리 둥글기를 따로 정할 수 없습니다.", "The pill shape sets its own corners."));
         shape.addView(radiusNote);
         shadowSlider = widgets.slider(L.t("그림자", "Shadow"), theme.shadow, 0, 100, 10, "%",
                 v -> change(theme.withShadow(v)));

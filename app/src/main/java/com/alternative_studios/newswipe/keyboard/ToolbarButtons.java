@@ -45,7 +45,7 @@ public final class ToolbarButtons {
         switch (id) {
             case VOICE: return L.t("기기의 음성 입력(예: Google 음성 입력)을 사용합니다.", "Uses your device's voice input (e.g. Google voice typing).");
             case UNDO: return L.t("입력란에 Ctrl+Z를 보냅니다. 앱이 지원하면 방금 한 입력이나 지우기를 되돌립니다.", "Sends Ctrl+Z to the field. If the app supports it, undoes what you just typed or deleted.");
-            case HIDE: return L.t("외장 키보드를 연결해 도구 막대만 보일 때는 뒤집혀 '키보드 보이기' 버튼이 됩니다. 누르면 자판 전체가 보입니다.", "When a physical keyboard is connected and only the toolbar is shown, it flips into a 'Show keyboard' button. Tap it to show the whole keyboard.");
+            case HIDE: return L.t("외장 키보드를 연결해 도구 막대만 보일 때는 '키보드 보이기' 버튼으로 바뀝니다. 누르면 자판 전체가 다시 나타납니다.", "When a physical keyboard is connected and only the toolbar is shown, it flips into a 'Show keyboard' button. Tap it to show the whole keyboard.");
             case ONE_HAND: return L.t("누르면 한 손 모드를 켜고 끕니다. 왼쪽·오른쪽으로 밀면 그쪽으로 쏠린 한 손 모드가 됩니다.", "Tap to turn one-handed mode on or off. Swipe left or right to shift it to that side.");
             case FLOAT: return L.t("누르면 키보드를 화면 위에 띄우고, 다시 누르면 원래대로 돌아옵니다.", "Tap to float the keyboard over the screen; tap again to dock it.");
             case TEXT_EDIT: return L.t("커서 이동·선택·복사·붙여넣기 버튼이 모인 텍스트 편집 창을 엽니다.", "Opens the text editing panel with buttons to move the cursor, select, copy and paste.");

@@ -993,7 +993,7 @@ public final class KeyboardLayout {
         return new Row(1f, letterKeys(labels, popups, korean, prefs));
     }
 
-    /** ⌫를 보이는지 (기능키 순서·유무 사용자화). 숫자 자판의 ⌫는 늘 보인다. */
+    /** ⌫를 보이는지 (기능키 사용자화). 숫자 자판의 ⌫는 늘 보인다. */
     private static boolean deleteKey(Prefs prefs) {
         return prefs == null || !prefs.deleteKeyHidden();
     }
@@ -1167,7 +1167,7 @@ public final class KeyboardLayout {
     }
 
     /**
-     * 기능키 순서·유무 사용자화에서 정한 순서·표시 여부대로 맨 아래 줄을 만든다.
+     * 기능키 사용자화에서 정한 순서·표시 여부대로 맨 아래 줄을 만든다.
      * 기호 키·엔터 키는 1.5칸, 나머지는 1칸이고 (격자 정렬이면 {@link #gridKeys}), 스페이스바는 남는 폭을 모두 쓴다.
      * 스페이스바를 없앴으면 남은 키들이 같은 비율로 늘어나 줄을 채운다.
      *
@@ -1216,7 +1216,7 @@ public final class KeyboardLayout {
     }
 
     /**
-     * 맨 아래 줄의 키들을 기능키 순서·유무 사용자화의 순서·표시 여부대로 keys에 담는다 (스페이스바 제외).
+     * 맨 아래 줄의 키들을 기능키 사용자화의 순서·표시 여부대로 keys에 담는다 (스페이스바 제외).
      * 기호 키·엔터 키는 1.5칸, 나머지는 1칸이다 (격자 정렬이면 {@link #gridKeys}의 폭).
      *
      * @return 스페이스바가 들어갈 자리 (keys 안의 번호). 스페이스바를 없앴으면 -1.
@@ -1301,7 +1301,7 @@ public final class KeyboardLayout {
     }
 
     /**
-     * 기호 자판에서 언어 전환 키 자리에 놓을 키 종류 (기능키 순서·유무 사용자화의 '기호 자판에서는').
+     * 기호 자판에서 언어 전환 키 자리에 놓을 키 종류 (기능키 사용자화의 '기호 자판에서는').
      * 기본은 이모지 키다. 바뀐 키는 동작·길게 누르기·밀기·진동 모두 그 키(맨 아래 줄에 더하는 이모지 키 등)와 같다.
      */
     private static int symbolGlobeType(Prefs prefs) {

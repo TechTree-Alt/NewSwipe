@@ -149,7 +149,7 @@ public final class SettingsActivity extends Activity {
         // 모드 등을 바꾸고 돌아와 다시 만든 화면: 처음 열 때가 아니라 돌아온 화면처럼 들어온다.
         boolean asReturn = savedInstanceState != null && savedInstanceState.getBoolean(STATE_RETURN, false);
         SettingsFrame frame = sectionName == null
-                ? new SettingsFrame(this, getString(R.string.app_name), L.t("밀어서 조작하는 입력 시스템", "Swipe-to-control input system"))
+                ? new SettingsFrame(this, getString(R.string.app_name), L.t("밀어서 쓰는 키보드", "Swipe-to-control input system"))
                         .withSearch(this::onSearchQuery)
                 : LEARNED.equals(sectionId) || BLOCKED.equals(sectionId)
                 ? new SettingsFrame(this, sectionName, getString(R.string.app_name)).withSearch(this::onWordSearch, L.t("단어 검색", "Search words"))
@@ -901,7 +901,7 @@ public final class SettingsActivity extends Activity {
             {KEYBOARD, L.t("길게 누르기 힌트 표시", "Show long-press hints"), L.t("글자 키 힌트 숨기기 없애기 보이기 길게 눌러 입력할 문자 롱프레스", "letter key hint hide show long press characters")},
             {KEYBOARD, L.t("밀기 힌트 표시", "Show swipe hints"), L.t("글자 키 힌트 스와이프 밀어서 입력할 문자 상하좌우 위 아래 왼쪽 오른쪽 쌍자음 겹받침 이중모음",
                     "letter key hint swipe characters up down left right flick")},
-            {KEYBOARD, L.t("글자 키 색과 동일하게", "Same color as key text"), L.t("길게 누르기 힌트 밀기 힌트 두벌식 자모 힌트 색 진하게 글자 색", "long press hint swipe hint dubeolsik hint color darker text color")},
+            {KEYBOARD, L.t("글자 키 색과 같게", "Same color as key text"), L.t("길게 누르기 힌트 밀기 힌트 두벌식 자모 힌트 색 진하게 글자 색", "long press hint swipe hint dubeolsik hint color darker text color")},
             {KEYBOARD, L.t("더 크게", "Larger"), L.t("길게 누르기 힌트 밀기 힌트 두벌식 자모 힌트 크기 크게 키우기", "long press hint swipe hint dubeolsik hint size bigger larger")},
             {KEYBOARD, L.t("힌트 위치", "Hint position"), L.t("길게 누르기 힌트 자리 왼쪽 위 오른쪽 위 가운데 아래 중간 꼭짓점", "long press hint position top left top right center bottom middle corner")},
             {KEYBOARD, L.t("숫자 키 힌트 없애기", "Hide number key hints"), L.t("힌트 숨기기", "hint hide")},
@@ -915,7 +915,7 @@ public final class SettingsActivity extends Activity {
             {"clipemoji", L.t("이모지 크기", "Emoji size"), L.t("이모티콘 크기 글자 키우기 크게 이모지 창", "emoji size bigger large emoji panel")},
             {KEYBOARD, L.t("상세 배열", "Advanced layout"), L.t("자·모음 균형 배열 분리 키보드 스플릿 split 자음 모음 반반 균형 한글 자판 배열 두벌식 단모음 쿼티 qwerty 레이아웃", "balanced consonant vowel layout split keyboard halves korean layout dubeolsik danmoeum qwerty")},
             {KEYBOARD, L.t("숫자 줄 표시", "Show number row"), L.t("숫자 줄 1234567890 숫자열", "number row 1234567890 digits")},
-            {KEYBOARD, L.t("기능키 순서·유무 사용자화", "Customize function keys"), L.t("맨 아래 줄 하단 키 쉼표 지구본 온점 엔터 언어 전환 키 기호 자판 이모지 키", "bottom row keys comma globe period enter language switch symbol keyboard emoji key")},
+            {KEYBOARD, L.t("기능키 사용자화", "Customize function keys"), L.t("맨 아래 줄 하단 키 쉼표 지구본 온점 엔터 언어 전환 키 기호 자판 이모지 키", "bottom row keys comma globe period enter language switch symbol keyboard emoji key")},
             {KEYBOARD, L.t("격자 정렬", "Grid alignment"), L.t("그리드 정렬 칸", "grid align columns")},
             // 모드·라이트/다크 모드·강조 색은 소제목뿐이라 검색 목록에 없다: 테마 화면 자체로 찾게 한다.
             {"theme", L.t("테마", "Theme"), L.t("다크 라이트 어두운 밝은 야간 화면 모드 라이트/다크 모드 색상 컬러 포인트 강조 색 디자인 모드 뉴모피즘 Neumorphism 메트로 Metro 윈도우 폰 윈도우폰 타일 루미아 낫싱 Nothing 점 행렬 도트 모노크롬 단색",
@@ -953,7 +953,7 @@ public final class SettingsActivity extends Activity {
             {"words", L.t("학습하지 않는 단어 보기", "View blocked words"), L.t("학습 제외 차단 지운 단어 다시 학습", "blocked excluded deleted words learn again")},
             {"words", L.t("학습한 단어 모두 지우기", "Delete all learned words"), L.t("사용자 사전 초기화 삭제", "personal dictionary reset clear")},
             {"words", L.t("자동 완성 제안", "Autofill suggestions"), L.t("오토필 Autofill Google 삼성패스 비밀번호 아이디 계정 칩 인증번호", "autofill google samsung pass passwords username account chips codes")},
-            {"feedback", L.t("키 진동", "Key vibration"), L.t("햅틱 진동 켜기 끄기 진동 없음 틱 클릭 강한 클릭 시스템 기본 사용자 설정 진동 방식", "haptics vibration on off none tick click heavy click system default custom type")},
+            {"feedback", L.t("키 진동", "Key vibration"), L.t("햅틱 진동 켜기 끄기 진동 없음 틱 클릭 묵직한 클릭 시스템 기본 사용자 설정 진동 방식", "haptics vibration on off none tick click heavy click system default custom type")},
             {"feedback", L.t("반복 입력·연속 지우기 진동", "Repeat and hold-delete vibration"), L.t("햅틱 길게 눌러 반복 연속 지우기 틱 클릭", "haptics hold repeat continuous delete tick click")},
             {"feedback", L.t("진동 세기", "Vibration strength"), L.t("햅틱 세기 사용자 설정 primitive 틱 클릭", "haptics strength custom primitive tick click")},
             {"feedback", L.t("진동 길이", "Vibration length"), L.t("햅틱 ms 밀리초 진동 시간", "haptics ms milliseconds vibration duration")},
@@ -2017,8 +2017,8 @@ public final class SettingsActivity extends Activity {
         intro.addView(note(L.t(name + " 키보드의 모양과 동작을 정합니다. " + other + "일 때의 설정은 기기를 " + other + "로 돌리면 보입니다.",
                 "Sets the look and behavior of the " + name.toLowerCase(java.util.Locale.ROOT) + " keyboard. To see the settings for "
                 + (land ? "portrait" : "landscape") + ", rotate the device.")));
-        intro.addView(note(L.t("'" + ownBadgeText(p) + "' 표시가 있는 설정은 이 키보드에만 적용됩니다. "
-                + "표시가 없는 설정은 세로·가로·폴더블 내부 화면 키보드가 모두 함께 쓰는 공통 설정입니다.",
+        intro.addView(note(L.t("'" + ownBadgeText(p) + "' 표시가 붙은 설정은 이 키보드에만 쓰입니다. "
+                + "표시가 없는 설정은 세로·가로·폴더블 내부 화면 키보드가 함께 씁니다.",
                 "Settings marked '" + ownBadgeText(p) + "' apply only to this keyboard. "
                 + "Unmarked settings are shared by the portrait, landscape and inner screen keyboards.")));
     }
@@ -2041,7 +2041,7 @@ public final class SettingsActivity extends Activity {
                         "A screen whose shorter side is at least this wide (dp) counts as a foldable inner screen. Phones are usually 360–480dp, "
                         + "and foldable inner screens are 600dp or more. The shorter side of this screen is " + nowDp + "dp.")));
         large.addView(toggle(L.t("폴더블 내부 화면 별도 키보드", "Separate inner screen keyboard"),
-                L.t("폴더블 기기의 내부 화면에서 키보드의 모양을 따로 정합니다. 내부 화면에서 이 메뉴를 열면 내부 화면 키보드를 설정합니다.",
+                L.t("폴더블 기기의 내부 화면에서 쓸 키보드 모양을 따로 정합니다. 내부 화면을 펼친 채 이 메뉴를 열면 내부 화면용 키보드를 고칠 수 있습니다.",
                         "Sets a separate keyboard look for the inner screen of foldable devices. Open this menu on the inner screen to set it up."),
                 prefs.largeLayout(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.LARGE_LAYOUT, on).apply();
@@ -2566,8 +2566,8 @@ public final class SettingsActivity extends Activity {
             c.addView(own(sizeSlider(L.t("오른쪽 여백", "Right padding"), v.padKey(Prefs.SIDE_RIGHT), v::padRightDp, 0, 24, 1, "dp")));
             c.addView(own(sizeSlider(L.t("위쪽 여백", "Top padding"), v.padKey(Prefs.SIDE_TOP), v::padTopDp, 0, 24, 1, "dp")));
             c.addView(own(sizeSlider(L.t("아래쪽 여백", "Bottom padding"), v.padKey(Prefs.SIDE_BOTTOM), v::padBottomDp, 0, v.padBottomMax(), 1, "dp")));
-            c.addView(note(L.t("키보드 전체 둘레의 여백입니다. 아래 미리보기 윤곽선 가장자리의 손잡이를 끌어서도 바꿀 수 있습니다. "
-                    + "영역마다 따로 주는 여백은 그 영역의 설정 창 맨 아래 '여백'에서 정합니다.",
+            c.addView(note(L.t("키보드 바깥 둘레의 여백입니다. 아래 미리보기 테두리의 손잡이를 끌어서 바꿀 수도 있습니다. "
+                    + "영역마다 따로 주는 여백은 각 영역 설정 창 맨 아래의 '여백'에서 정합니다.",
                     "Padding around the whole keyboard. You can also drag the handles on the outline in the preview below. "
                     + "To set padding for each area, use 'Padding' at the bottom of that area's settings.")));
             return;
@@ -2860,7 +2860,7 @@ public final class SettingsActivity extends Activity {
     }
 
     /**
-     * '길게 누르기 힌트 표시' 스위치와, 켜져 있을 때만 보이는 '힌트 위치'·'글자 키 색과 동일하게'·'더 크게' 줄.
+     * '길게 누르기 힌트 표시' 스위치와, 켜져 있을 때만 보이는 '힌트 위치'·'글자 키 색과 같게'·'더 크게' 줄.
      * 저장은 예전처럼 '없애기'(POPUP_HINT_HIDDEN)로 뒤집어 한다.
      */
     private View popupHintToggle() {
@@ -2878,7 +2878,7 @@ public final class SettingsActivity extends Activity {
                     refreshLayoutPreview();
                 }));
         popupHintRow = pos[0];
-        View keyColor = toggle(L.t("글자 키 색과 동일하게", "Same color as key text"), L.t("힌트를 흐린 색 대신 키 글자와 같은 색으로 표시합니다.", "Draws hints in the same color as the key text instead of a faded color."),
+        View keyColor = toggle(L.t("글자 키 색과 같게", "Same color as key text"), L.t("힌트를 흐린 색 대신 키 글자와 같은 색으로 표시합니다.", "Draws hints in the same color as the key text instead of a faded color."),
                 prefs.popupHintKeyColor(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.POPUP_HINT_KEY_COLOR, on).apply();
                     refreshLayoutPreview();
@@ -2893,7 +2893,7 @@ public final class SettingsActivity extends Activity {
         position.setVisibility(shown ? View.VISIBLE : View.GONE);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.addView(toggle(L.t("길게 누르기 힌트 표시", "Show long-press hints"), L.t("글자 키에 길게 눌러 입력할 문자 힌트를 작게 표시합니다.", "Shows a small hint on letter keys for the characters you can type by long press."), shown, on -> {
+        box.addView(toggle(L.t("길게 누르기 힌트 표시", "Show long-press hints"), L.t("길게 눌러 입력할 문자를 글자 키에 작게 보여 줍니다.", "Shows a small hint on letter keys for the characters you can type by long press."), shown, on -> {
             prefs.raw().edit().putBoolean(Prefs.POPUP_HINT_HIDDEN, !on).apply();
             Ui.setVisibleAnimated(position, on);
             updateDubeolsikRow();
@@ -2904,11 +2904,11 @@ public final class SettingsActivity extends Activity {
     }
 
     /**
-     * '밀기 힌트 표시' 스위치와, 켜져 있을 때만 보이는 '글자 키 색과 동일하게'·'더 크게' 줄 (글자 키 창의 '밀기' 섹션 맨 아래).
+     * '밀기 힌트 표시' 스위치와, 켜져 있을 때만 보이는 '글자 키 색과 같게'·'더 크게' 줄 (글자 키 창의 '밀기' 섹션 맨 아래).
      * 밀기 힌트는 키의 네 변 가운데를 쓰므로, 켜면 길게 누르기·두벌식 자모 힌트는 꼭짓점으로 옮겨 그린다 (Prefs).
      */
     private View swipeHintToggle() {
-        View keyColor = toggle(L.t("글자 키 색과 동일하게", "Same color as key text"), L.t("밀기 힌트를 흐린 색 대신 키 글자와 같은 색으로 표시합니다.", "Draws swipe hints in the same color as the key text instead of a faded color."),
+        View keyColor = toggle(L.t("글자 키 색과 같게", "Same color as key text"), L.t("밀기 힌트를 흐린 색 대신 키 글자와 같은 색으로 표시합니다.", "Draws swipe hints in the same color as the key text instead of a faded color."),
                 prefs.swipeHintKeyColor(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.SWIPE_HINT_KEY_COLOR, on).apply();
                     refreshLayoutPreview();
@@ -2924,8 +2924,8 @@ public final class SettingsActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.addView(toggle(L.t("밀기 힌트 표시", "Show swipe hints"),
-                L.t("글자 키를 위·아래·왼쪽·오른쪽으로 밀었을 때 입력되는 문자를 키의 그쪽 가장자리에 작게 표시합니다. "
-                        + "켜 두는 동안 길게 누르기 힌트는 키의 꼭짓점에만 둘 수 있습니다.",
+                L.t("글자 키를 위·아래·왼쪽·오른쪽으로 밀 때 나오는 문자를 키의 그쪽 가장자리에 작게 보여 줍니다. "
+                        + "이 설정을 켜 두면 길게 누르기 힌트는 키 꼭짓점에만 둘 수 있습니다.",
                         "Shows the characters you type by swiping a letter key up, down, left, or right small on that edge of the key. "
                         + "While this is on, the long-press hint can only go in a corner of the key."), shown, on -> {
             prefs.raw().edit().putBoolean(Prefs.SWIPE_HINT, on).apply();
@@ -2962,7 +2962,7 @@ public final class SettingsActivity extends Activity {
         if (dubeolsikRow != null) dubeolsikRow.set(Prefs.hintPositionNames()[prefs.dubeolsikHintPosition()]);
     }
 
-    /** '두벌식 자모 힌트 표시' 스위치와, 켜져 있을 때만 보이는 '힌트 위치'·'글자 키 색과 동일하게'·'더 크게' 줄 (영어 글자 키 창). */
+    /** '두벌식 자모 힌트 표시' 스위치와, 켜져 있을 때만 보이는 '힌트 위치'·'글자 키 색과 같게'·'더 크게' 줄 (영어 글자 키 창). */
     private View dubeolsikHintToggle() {
         SettingsWidgets.ValueRow[] pos = new SettingsWidgets.ValueRow[1];
         pos[0] = widgets.valueRow(L.t("힌트 위치", "Hint position"), Prefs.hintPositionNames()[prefs.dubeolsikHintPosition()], v ->
@@ -2972,7 +2972,7 @@ public final class SettingsActivity extends Activity {
                     refreshLayoutPreview();
                 }));
         dubeolsikRow = pos[0];
-        View keyColor = toggle(L.t("글자 키 색과 동일하게", "Same color as key text"), L.t("두벌식 자모 힌트를 흐린 색 대신 키 글자와 같은 색으로 표시합니다.", "Draws Dubeolsik hints in the same color as the key text instead of a faded color."),
+        View keyColor = toggle(L.t("글자 키 색과 같게", "Same color as key text"), L.t("두벌식 자모 힌트를 흐린 색 대신 키 글자와 같은 색으로 표시합니다.", "Draws Dubeolsik hints in the same color as the key text instead of a faded color."),
                 prefs.dubeolsikHintKeyColor(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.DUBEOLSIK_HINT_KEY_COLOR, on).apply();
                     refreshLayoutPreview();
@@ -2988,7 +2988,7 @@ public final class SettingsActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.addView(toggle(L.t("두벌식 자모 힌트 표시", "Show Dubeolsik hints"),
-                L.t("영어 글자 키에 두벌식 자판에서 같은 자리에 있는 한글 자모(q → ㅂ, a → ㅁ)를 작게 표시합니다. "
+                L.t("두벌식에서 같은 자리에 있는 한글 자모(q → ㅂ, a → ㅁ)를 영어 글자 키에 작게 보여 줍니다. "
                         + "Shift를 누르면 쌍자음·ㅒ·ㅖ로 바뀝니다.", "Shows the Korean letter in the same spot on the Dubeolsik layout (q → ㅂ, a → ㅁ) small on English letter keys. With Shift, it changes to the double consonant, ㅒ or ㅖ."), shown, on -> {
             prefs.raw().edit().putBoolean(Prefs.DUBEOLSIK_HINT, on).apply();
             Ui.setVisibleAnimated(position, on);
@@ -3072,17 +3072,17 @@ public final class SettingsActivity extends Activity {
     // ---- 목록과 영역 편집 창이 함께 쓰는 항목 (같은 설정이 두 곳에 보여도 이름·설명이 어긋나지 않게 한곳에서 만든다)
 
     private View numberHintToggle() {
-        return toggle(L.t("숫자 키 힌트 없애기", "Hide number key hints"), L.t("숫자 키에서 길게 눌러 입력할 문자 힌트를 없앱니다.", "Hides the long-press character hints on number keys."),
+        return toggle(L.t("숫자 키 힌트 없애기", "Hide number key hints"), L.t("숫자 키에는 길게 누르기 힌트를 보이지 않습니다.", "Hides the long-press character hints on number keys."),
                 Prefs.NUMBER_HINT_HIDDEN, prefs.numberHintHidden());
     }
 
     /** 맨 아래 줄 기능키의 순서·유무와 격자 정렬. */
     private void addFunctionKeyLayout(LinearLayout c) {
-        c.addView(button(L.t("기능키 순서·유무 사용자화", "Customize function keys"), v -> startActivity(new Intent(this, BottomKeysEditorActivity.class))));
-        c.addView(note(L.t("맨 아래 줄 기능키의 순서와 유무를 바꿉니다.", "Changes the order and visibility of the function keys in the bottom row.")));
+        c.addView(button(L.t("기능키 사용자화", "Customize function keys"), v -> startActivity(new Intent(this, BottomKeysEditorActivity.class))));
+        c.addView(note(L.t("맨 아래 줄에 둘 기능키를 고르고 순서를 바꿉니다.", "Changes the order and visibility of the function keys in the bottom row.")));
         // 바꾸면 미리보기도 바로 다시 그린다. '상세 배열 폭에 맞추기'는 격자 정렬을 켰을 때만 보인다.
         View detail = subGroup(toggle(L.t("상세 배열 폭에 맞추기", "Match advanced layout widths"),
-                L.t("상세 배열을 쓸 때, 각 기능키의 폭을 위쪽에 있는 글자 키의 폭에 맞춥니다.",
+                L.t("상세 배열을 쓸 때 기능키 폭을 바로 위 글자 키 폭에 맞춥니다.",
                         "When using an advanced layout, matches each function key's width to the letter keys above it."),
                 prefs.gridDetail(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.GRID_DETAIL, on).apply();
@@ -3117,8 +3117,8 @@ public final class SettingsActivity extends Activity {
         View doubleTapTime = subGroup(
                 slider(L.t("쌍자음 인식 시간", "Double consonant tap window"), Prefs.DOUBLE_TAP_CONSONANT_MS, prefs.doubleTapConsonantMs(),
                         80, 500, 10, "ms"),
-                note(L.t("두 번째 누르기가 이 시간 안에 들어와야 쌍자음이 됩니다. 값을 줄이면 '학교'가 '하꾜'로 바뀌는 일이 줄고, "
-                        + "대신 쌍자음을 낼 때 더 빨리 눌러야 합니다.", "The second tap must come within this time to make a double consonant. Lower values make '학교' turn into '하꾜' less often, but you need to tap faster for double consonants.")));
+                note(L.t("이 시간 안에 한 번 더 눌러야 쌍자음이 됩니다. 값을 줄이면 '학교'가 '하꾜'로 잘못 쳐지는 일이 줄지만, "
+                        + "쌍자음을 칠 때는 더 빨리 눌러야 합니다.", "The second tap must come within this time to make a double consonant. Lower values make '학교' turn into '하꾜' less often, but you need to tap faster for double consonants.")));
         doubleTapTime.setVisibility((prefs.consonantInputModes() & Prefs.INPUT_TAP) != 0 || harvesting ? View.VISIBLE : View.GONE);
         SettingsWidgets.ValueRow[] consonant = new SettingsWidgets.ValueRow[1];
         String consonantTitle = L.t("쌍자음 입력", "Double consonant input");
@@ -3184,9 +3184,9 @@ public final class SettingsActivity extends Activity {
 
     /** 영어 글자 키의 입력 동작: 자동 대문자, 아래로 밀어 대문자, 이메일 입력란. */
     private void addEnglishInput(LinearLayout input) {
-        input.addView(toggle(L.t("영어 자동 대문자", "English auto-capitalize"), L.t("문장 첫 글자를 대문자로 시작합니다.", "Capitalizes the first letter of each sentence."), Prefs.AUTO_CAP, prefs.autoCap()));
+        input.addView(toggle(L.t("영어 자동 대문자", "English auto-capitalize"), L.t("문장의 첫 글자를 대문자로 씁니다.", "Capitalizes the first letter of each sentence."), Prefs.AUTO_CAP, prefs.autoCap()));
         input.addView(toggle(L.t("영어 자판 아래로 밀어 대문자 입력", "Swipe down for capitals"),
-                L.t("영어 자판에서 글자 키를 아래로 밀면 그 키의 대문자를 입력합니다. 켜면 각 키 설정의 아래로 밀기는 대문자로 고정됩니다.", "On the English keyboard, swipe a letter key down to type its capital. When on, swipe down in each key's settings is fixed to the capital letter."),
+                L.t("영어 자판에서 글자 키를 아래로 밀면 그 키의 대문자를 입력합니다. 켜 두면 키마다 정한 '아래로 밀기'는 대문자로 고정됩니다.", "On the English keyboard, swipe a letter key down to type its capital. When on, swipe down in each key's settings is fixed to the capital letter."),
                 Prefs.ENGLISH_SWIPE_UPPER, prefs.englishSwipeUpper()));
         input.addView(toggle(L.t("이메일 입력란은 영어로 시작", "Start email fields in English"),
                 L.t("이메일 주소 입력란이나 앱이 영어 입력을 요청한 칸(아이디 입력란 등)에서는 영어 자판으로 시작하고, "
@@ -3225,11 +3225,11 @@ public final class SettingsActivity extends Activity {
     private static String pickSwipeNote(int mode) {
         return mode == Prefs.PICK_SPACE
                 ? L.t("추천 단어가 떠 있을 때 스페이스바의 왼쪽·가운데·오른쪽에서 위로 밀면 첫째·둘째·셋째 추천 단어를 입력합니다. "
-                        + "그동안에는 스페이스바 위로 밀기에 정한 기능 대신 추천 단어를 입력합니다.",
+                        + "그동안에는 스페이스바를 위로 밀어도 정해 둔 기능 대신 추천 단어가 들어갑니다.",
                         "When suggestions are shown, swipe up from the left, center, or right of the space bar to type the first, second, or third suggestion. "
                         + "This takes the place of the space bar's swipe-up action while suggestions are shown.")
                 : L.t("추천 단어가 떠 있을 때 자판의 왼쪽·가운데·오른쪽에서 글자 키를 위로 밀면 첫째·둘째·셋째 추천 단어를 입력합니다. "
-                        + "위로 밀어 입력하는 글자가 있는 키는 그 글자를 입력합니다.",
+                        + "위로 밀기에 글자를 정해 둔 키는 그 글자를 먼저 입력합니다.",
                         "When suggestions are shown, swipe up on a letter key on the left, center, or right of the keyboard to type the first, second, or third suggestion. "
                         + "Keys with a swipe-up character still type that character.");
     }
@@ -3421,13 +3421,13 @@ public final class SettingsActivity extends Activity {
         String name = board == Prefs.BOARD_ENGLISH ? L.t("영어 자판", "English keyboard")
                 : board == Prefs.BOARD_SYMBOLS ? L.t("기호 자판", "symbol keyboard") : L.t("한글 자판", "Korean keyboard");
         if (mode == Prefs.DETAIL_FOLLOW) {
-            return L.t("상세 배열의 종류와 묶음 폭·가로 위치를 모두 한글 자판의 것으로 씁니다. 한글 글자 키 창에서 바꿉니다.",
+            return L.t("상세 배열 종류, 묶음 폭, 가로 위치를 한글 자판과 똑같이 씁니다. 바꾸려면 한글 글자 키 창에서 바꿔 주세요.",
                     "Uses the Korean keyboard's advanced layout, block width and position. Change them in the Korean letter keys panel.");
         }
         if (mode == Prefs.DETAIL_BALANCED) {
             if (board == Prefs.BOARD_ENGLISH) return L.t("자·모음 균형 배열은 영어 자판을 두벌식처럼 가운데에서 나눠 왼쪽 5·5·4키, 오른쪽 5·4·3키로 놓습니다.", "The balanced layout splits the English keyboard in the middle like Dubeolsik, with 5·5·4 keys on the left and 5·4·3 on the right.");
             if (board == Prefs.BOARD_SYMBOLS) return L.t("자·모음 균형 배열은 기호 자판의 줄을 가운데에서 나눠 왼쪽·오른쪽 묶음에 놓습니다. 맨 아래 줄은 그대로입니다.", "The balanced layout splits the symbol keyboard's rows in the middle into left and right blocks. The bottom row stays as it is.");
-            return L.t("자·모음 균형 배열은 한글 글자 키 영역을 반으로 나눠 각각에 자음과 모음을 놓습니다.", "The balanced consonant/vowel layout splits the Korean letter keys in half, with consonants on one side and vowels on the other.");
+            return L.t("자·모음 균형 배열은 한글 글자 키 영역을 반으로 나눠 한쪽에는 자음, 다른 쪽에는 모음을 놓습니다.", "The balanced consonant/vowel layout splits the Korean letter keys in half, with consonants on one side and vowels on the other.");
         }
         if (mode == Prefs.DETAIL_SPLIT) {
             return L.t("분리 키보드는 " + name + " 전체를 반으로 나눕니다.", "The split keyboard splits the whole " + name + " in half.");
@@ -3495,8 +3495,8 @@ public final class SettingsActivity extends Activity {
 
     private static String gridDesc() {
 
-        return L.t("아래 줄의 기능키를 한글 키와 같은 폭으로 해 줄을 맞춥니다. "
-            + "오쏘리니어 키보드에서 영감을 받았습니다.", "Makes the function keys in the bottom row as wide as the Korean keys so the columns line up. Inspired by ortholinear keyboards.");
+        return L.t("아래 줄 기능키를 한글 키와 같은 폭으로 맞춰 세로줄을 가지런히 합니다. "
+            + "오쏘리니어(격자형) 키보드를 참고했습니다.", "Makes the function keys in the bottom row as wide as the Korean keys so the columns line up. Inspired by ortholinear keyboards.");
 
     }
 
@@ -3510,8 +3510,8 @@ public final class SettingsActivity extends Activity {
                 Prefs.SWIPE_RATIO_MIN, Prefs.SWIPE_RATIO_MAX, 10, "%"));
         direction.addView(slider(L.t("위로 밀기 엄격도", "Swipe-up strictness"), Prefs.SWIPE_UP_RATIO, prefs.swipeUpRatioPct(),
                 Prefs.SWIPE_RATIO_MIN, Prefs.SWIPE_RATIO_MAX, 10, "%"));
-        direction.addView(note(L.t("글자 키를 밀 때 위·아래로 인정되려면 세로로 움직인 거리가 가로로 움직인 거리의 이 비율을 넘어야 합니다. "
-                + "값이 클수록 위·아래 판정이 엄격해져 좌우로 밀 때 손가락이 처져도 좌우로 인식됩니다. "
+        direction.addView(note(L.t("글자 키를 밀 때 세로로 움직인 거리가 가로로 움직인 거리의 이 비율을 넘어야 위·아래로 민 것으로 봅니다. "
+                + "값을 키우면 좌우로 밀다가 손가락이 조금 처져도 좌우로 민 것으로 받아들입니다. "
                 + "기본값은 아래 150%, 위 120%입니다.", "For a swipe on a letter key to count as up or down, the vertical distance must exceed this percentage of the horizontal distance. Higher values make up and down stricter, so sideways swipes are still recognized when your finger drifts. Defaults are 150% for down and 120% for up.")));
 
         addGlideTyping();
@@ -3527,7 +3527,7 @@ public final class SettingsActivity extends Activity {
                 slider(L.t("긋기 민감도", "Glide sensitivity"), Prefs.GLIDE_SENSITIVITY, prefs.glideSensitivity(),
                         Prefs.GLIDE_SENSITIVITY_MIN, Prefs.GLIDE_SENSITIVITY_MAX, 10, "%"),
                 toggle(L.t("영어 자판에서만 쓰기", "English keyboard only"),
-                        L.t("한글 자판에서는 긋지 않고 밀어서 입력만 씁니다.", "The Korean keyboard keeps swipe letters only and doesn't glide."),
+                        L.t("한글 자판에서는 그어 쓰기를 끄고 밀어서 입력만 씁니다.", "The Korean keyboard keeps swipe letters only and doesn't glide."),
                         Prefs.GLIDE_ENGLISH_ONLY, prefs.glideEnglishOnly()),
                 toggle(L.t("그은 자취 보이기", "Show glide trail"),
                         L.t("긋는 동안 손가락이 지나간 길을 강조 색 선으로 그립니다.", "Draws the path of your finger in the accent color while you glide."),
@@ -3544,9 +3544,9 @@ public final class SettingsActivity extends Activity {
                         "Enter a word by sliding your finger across its letters without lifting it."),
                 Prefs.GLIDE_TYPING, prefs.glideTyping(), sub));
         box.addView(sub);
-        box.addView(note(L.t("다음 단어를 그으면 띄어쓰기가 저절로 들어가고, 추천란에서 다른 후보를 골라 바꿀 수 있습니다. "
-                + "단어는 기기 안의 사전과 학습한 단어에서만 찾으며 인터넷을 쓰지 않습니다. "
-                + "단어 학습을 켜 두면 한국어는 자주 쓰는 말을 먼저 고릅니다.",
+        box.addView(note(L.t("다음 단어를 그으면 띄어쓰기가 저절로 들어가고, 추천란에서 다른 단어를 골라 바꿀 수 있습니다. "
+                + "단어는 기기 안의 사전과 학습한 단어에서만 찾고, 인터넷은 쓰지 않습니다. "
+                + "단어 학습을 켜 두면 한국어는 자주 쓰는 말부터 골라 줍니다.",
                 "A space is added automatically when you glide the next word, and you can pick another candidate in the suggestion bar. "
                 + "Words come only from the on-device dictionary and your learned words; no internet is used. "
                 + "With word learning on, Korean glides prefer the words you use often.")));
@@ -3556,7 +3556,7 @@ public final class SettingsActivity extends Activity {
     private void addFloatKeyboard() {
         LinearLayout box = section(L.t("떠 있는 키보드", "Floating keyboard"));
         box.addView(toggle(L.t("상태를 방향마다 기억", "Remember state per orientation"),
-                L.t("떠 있는 키보드의 사용 여부, 크기, 위치를 세로·가로 화면, 폴더블 기기의 내부·외부 화면마다 따로 기억합니다.",
+                L.t("떠 있는 키보드를 켰는지와 그 크기·위치를 세로·가로 화면, 폴더블 내부·외부 화면마다 따로 기억합니다.",
                         "Remembers whether the keyboard floats, and its size and position, separately for portrait and landscape and for a foldable's inner and outer screens."),
                 prefs.floatPerScreen(), on -> prefs.setFloatPerScreen(prefs.floatScreen(this), on)));
     }
@@ -3588,9 +3588,9 @@ public final class SettingsActivity extends Activity {
             if (missing.isEmpty()) return;   // 모두 설치했다: 언어마다 '업데이트 확인'만 있다
             if (installed > 0) box.addView(languageDivider());
             box.addView(note(installed == 0
-                    ? L.t("언어 팩을 받으면 다른 언어를 입력할 수 있습니다. 현재 일본어와 중국어 입력을 실험적으로 지원합니다.",
+                    ? L.t("언어 팩을 받으면 다른 언어도 입력할 수 있습니다. 지금은 일본어와 중국어를 시험 삼아 지원합니다.",
                     "Get a language pack to type in other languages. Japanese and Chinese input are currently supported experimentally.")
-                    : L.t("다른 언어 팩을 추가로 받을 수 있습니다.", "You can get packs for other languages too.")));
+                    : L.t("다른 언어 팩도 더 받을 수 있습니다.", "You can get packs for other languages too.")));
             box.addView(button(L.t("언어 팩 받기", "Get language packs"), v -> {
                 String[] names = new String[missing.size()];
                 for (int i = 0; i < names.length; i++) names[i] = com.alternative_studios.newswipe.cjk.CjkPack.languageName(missing.get(i));
@@ -3601,12 +3601,12 @@ public final class SettingsActivity extends Activity {
         if (installed > 0) box.addView(languageDivider());
         if (installed < langs.length) {
             box.addView(note(installed == 0
-                    ? L.t("언어 팩을 설치하면 다른 언어를 입력할 수 있습니다. 현재 일본어와 중국어 입력을 실험적으로 지원합니다.",
+                    ? L.t("언어 팩을 설치하면 다른 언어도 입력할 수 있습니다. 지금은 일본어와 중국어를 시험 삼아 지원합니다.",
                     "Install a language pack to type in other languages. Japanese and Chinese input are currently supported experimentally.")
-                    : L.t("다른 언어 팩을 추가로 설치할 수 있습니다. 업데이트된 언어 팩을 설치하면 자동으로 해당 언어가 새 팩으로 바뀝니다.",
+                    : L.t("다른 언어 팩도 더 설치할 수 있습니다. 새 버전의 언어 팩을 설치하면 그 언어는 새 팩으로 바뀝니다.",
                     "You can install packs for other languages too. Installing an updated language pack automatically replaces that language's pack.")));
         } else {
-            box.addView(note(L.t("업데이트된 언어 팩을 설치하면 자동으로 해당 언어가 새 팩으로 바뀝니다.",
+            box.addView(note(L.t("새 버전의 언어 팩을 설치하면 그 언어는 새 팩으로 바뀝니다.",
                     "Installing an updated language pack automatically replaces that language's pack.")));
         }
         box.addView(button(L.t("언어 팩 받기", "Get language packs"),
@@ -3642,11 +3642,11 @@ public final class SettingsActivity extends Activity {
                 fnOrder,
                 sizeSlider(L.t("일본어 자판 높이", "Japanese keyboard height"), Prefs.CJK_JA_HEIGHT, prefs::jaHeight, Prefs.CJK_JA_HEIGHT_MIN,
                         Prefs.CJK_JA_HEIGHT_MAX, 5, "%"),
-                note(L.t("다른 자판 높이에 대한 비율입니다.", "Relative to the other keyboards.")),
+                note(L.t("다른 자판 높이를 100%로 볼 때의 비율입니다.", "Relative to the other keyboards.")),
                 toggle(L.t("반각 공백 쓰기", "Use half-width spaces"), L.t("스페이스로 반각 공백을 넣습니다. 끄면 Gboard처럼 일본어를 입력하는 동안에는 "
-                        + "전각 공백(　)을 넣습니다 (변환 중에는 변환 후보를 고릅니다).", "Space types a half-width space. When off, it types a full-width space (　) while typing Japanese, like Gboard (during conversion it picks a candidate)."),
+                        + "전각 공백(　)을 넣습니다 (변환하는 중에는 다음 변환 결과로 넘어갑니다).", "Space types a half-width space. When off, it types a full-width space (　) while typing Japanese, like Gboard (during conversion it picks a candidate)."),
                         Prefs.CJK_JA_HALF_SPACE, prefs.jaHalfSpace()))
-                : subGroup(note(L.t("스페이스로 첫 후보를 넣고, 엔터는 병음을 그대로 넣습니다. 음절을 직접 나누려면 '를 씁니다 (xi'an).", "Space enters the first candidate, and enter types the pinyin as is. To split syllables yourself, use ' (xi'an).")));
+                : subGroup(note(L.t("스페이스는 맨 앞에 나온 한자를, 엔터는 병음을 그대로 넣습니다. 음절을 직접 나누려면 '를 씁니다 (xi'an).", "Space enters the first candidate, and enter types the pinyin as is. To split syllables yourself, use ' (xi'an).")));
         box.addView(toggle(name, ja ? L.t("지구본 키로 일본어 자판으로 바꿀 수 있게 합니다.", "Lets you switch to the Japanese keyboard with the globe key.")
                         : L.t("지구본 키로 중국어 자판으로 바꿀 수 있게 합니다.", "Lets you switch to the Chinese keyboard with the globe key."),
                 Prefs.CJK_PREFIX + lang, prefs.cjkEnabled(lang), group));
@@ -3674,7 +3674,7 @@ public final class SettingsActivity extends Activity {
         }
         box.addView(trashButton(L.t(langName + " 언어 팩 지우기", "Delete " + langName + " language pack"), v -> AppTheme.dialogBuilder(this)
                 .setTitle(L.t(langName + " 언어 팩 지우기", "Delete " + langName + " language pack"))
-                .setMessage(L.t("설치한 " + langName + " 언어 팩과 " + langName + "에서 자주 고른 변환 후보의 기록을 지우고 " + name + "을 끕니다. 다시 쓰려면 팩을 다시 설치해야 합니다.",
+                .setMessage(L.t("설치한 " + langName + " 언어 팩과 " + langName + "에서 자주 고른 변환 결과의 기록을 지우고 " + name + "을 끕니다. 다시 쓰려면 팩을 다시 설치해야 합니다.",
                         "Deletes the installed " + langName + " language pack and the " + langName + " conversion candidates you picked often, and turns off the " + name + ". To use it again, install the pack again."))
                 .setPositiveButton(L.t("지우기", "Delete"), (d, w) -> {
                     prefs.setCjkEnabled(lang, false);
@@ -3790,14 +3790,14 @@ public final class SettingsActivity extends Activity {
     /** 실험실 '외장 키보드': 블루투스·USB 키보드의 한·영 전환 키, 언어 전환 알림, 도구 막대. */
     private void addHardwareKeyboard() {
         LinearLayout hw = section(L.t("외장 키보드", "Physical keyboard"));
-        hw.addView(note(L.t("한글은 두벌식 배열 기준입니다. 한·영 전환은 시스템 기본값을 쓰되, 바꿀 수 있습니다.", "Korean follows the Dubeolsik layout. Korean/English switching uses the system default, but you can change it.")));
+        hw.addView(note(L.t("한글은 두벌식 배열로 입력합니다. 한·영 전환은 시스템 기본값을 쓰고, 원하면 바꿀 수 있습니다.", "Korean follows the Dubeolsik layout. Korean/English switching uses the system default, but you can change it.")));
         TextView customValue = new TextView(this);
         customValue.setTextColor(hintColor);
         customValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         customValue.setText(hwKeyName(prefs.hwCustomKey(), prefs.hwCustomScan()));
         View langGroup = subGroup(
                 toggle(L.t("한·영 키", "Han/Yeong key"), L.t("키보드의 한·영 키(언어 전환 키)로 바꿉니다. "
-                        + "기기에 따라 시스템이 이 키를 먼저 가져가 바뀌지 않으면 아래의 '한·영 키 직접 지정'을 써 보세요.", "Switches with the keyboard's Han/Yeong key (language switch key). If the system takes this key first on your device and nothing changes, try 'Assign switch key' below."),
+                        + "기기에 따라 시스템이 이 키를 먼저 가로채 바뀌지 않을 때는 아래의 '한·영 키 직접 지정'을 써 보세요.", "Switches with the keyboard's Han/Yeong key (language switch key). If the system takes this key first on your device and nothing changes, try 'Assign switch key' below."),
                         Prefs.HW_LANG_KEY, prefs.hwLangKey()),
                 toggle("Shift+Space", L.t("Shift를 누른 채 스페이스바를 누르면 바꿉니다.", "Switches when you press space while holding Shift."),
                         Prefs.HW_SHIFT_SPACE, prefs.hwShiftSpace()),
@@ -3815,7 +3815,7 @@ public final class SettingsActivity extends Activity {
         hw.addView(toggle(L.t("언어 전환 알림", "Language switch notice"), L.t("화면 자판이 보이지 않을 때 한·영을 바꾸면 '한글' 또는 'English'를 잠깐 띄웁니다.", "When the on-screen keyboard is hidden, briefly shows '한글' or 'English' when you switch."),
                 Prefs.HW_TOAST, prefs.hwToast()));
         hw.addView(toggle(L.t("도구 막대 보이기", "Keep toolbar visible"),
-                L.t("외장 키보드를 연결해 화면 자판이 감춰질 때도 도구 막대를 보입니다. "
+                L.t("외장 키보드를 연결해 화면 자판이 숨겨져도 도구 막대는 보여 줍니다. "
                         + "클립보드와 이모지 창은 원래 크기로 열립니다. "
                         + "도구 막대의 '키보드 보이기' 버튼을 누르면 자판 전체가 보입니다.", "Shows the toolbar even when the on-screen keyboard is hidden because a physical keyboard is connected. Clipboard and emoji panels open at full size. Tap 'Show keyboard' on the toolbar to show the whole keyboard."),
                 Prefs.HW_TOOLBAR, prefs.hwToolbar()));
@@ -3857,7 +3857,7 @@ public final class SettingsActivity extends Activity {
             }
             int scan = keyCode == KeyEvent.KEYCODE_UNKNOWN ? event.getScanCode() : 0;
             if (keyCode == KeyEvent.KEYCODE_UNKNOWN && scan == 0) {
-                message.setText(L.t("이 키는 알아볼 수 없습니다. 다른 키를 누르세요.", "This key can't be recognized. Press another key."));
+                message.setText(L.t("알 수 없는 키입니다. 다른 키를 누르세요.", "This key can't be recognized. Press another key."));
                 return true;
             }
             saveHardwareLangKey(valueView, keyCode, scan);
@@ -3903,7 +3903,7 @@ public final class SettingsActivity extends Activity {
             });
         }
         return toggle(L.t("자·모음 분리 배열", "Consonant/vowel split layout"),
-                L.t("자음은 왼쪽, 모음은 오른쪽에 분리해 놓습니다.", "Places consonants on the left and vowels on the right."),
+                L.t("자음은 왼쪽에, 모음은 오른쪽에 나눠 놓습니다.", "Places consonants on the left and vowels on the right."),
                 p.splitSeparateJamo(), on -> {
                     prefs.raw().edit().putBoolean(reachKey, !on).apply();
                     after.run();
@@ -4013,7 +4013,7 @@ public final class SettingsActivity extends Activity {
                 LinearLayout c = section(L.t("분리 키보드", "Split keyboard"));
                 String followKey = edit.toolbarFollowKey();
                 c.addView(toggle(L.t("묶음 좌우 따라가기", "Follow blocks"),
-                        L.t("분리 키보드에서 도구 막대의 양 끝이 왼쪽 묶음의 왼쪽 끝과 오른쪽 묶음의 오른쪽 끝을 따라갑니다. "
+                        L.t("분리 키보드에서 도구 막대 양 끝을 왼쪽 묶음의 왼쪽 끝, 오른쪽 묶음의 오른쪽 끝에 맞춥니다. "
                                 + "끄면 도구 막대는 키보드 전체 폭을 씁니다.", "On the split keyboard, the toolbar's ends follow the outer edges of the left and right blocks. When off, the toolbar uses the full keyboard width."),
                         edit.getRawFollow(), v -> {
                             prefs.raw().edit().putBoolean(followKey, v).apply();
@@ -4039,7 +4039,7 @@ public final class SettingsActivity extends Activity {
                 LinearLayout c = section(L.t("분리 키보드", "Split keyboard"));
                 String fnFollowKey = edit.fnFollowKey();
                 c.addView(toggle(L.t("묶음 좌우 따라가기", "Follow blocks"),
-                        L.t("분리 키보드에서 기능키 줄의 양 끝이 왼쪽 묶음의 왼쪽 끝과 오른쪽 묶음의 오른쪽 끝을 따라갑니다. "
+                        L.t("분리 키보드에서 기능키 줄 양 끝을 왼쪽 묶음의 왼쪽 끝, 오른쪽 묶음의 오른쪽 끝에 맞춥니다. "
                                 + "끄면 기능키 줄은 키보드 전체 폭을 씁니다.", "On the split keyboard, the function key row's ends follow the outer edges of the left and right blocks. When off, the function key row uses the full keyboard width."),
                         edit.getRawFnFollow(), v -> {
                             prefs.raw().edit().putBoolean(fnFollowKey, v).apply();
@@ -4049,11 +4049,11 @@ public final class SettingsActivity extends Activity {
                 View fnWidth = subGroup(
                         own(sizeSlider(L.t("하단 기능키 폭", "Bottom function key width"), edit.splitFnWidthKey(), edit::splitFnWidthSetting, 50, 200, 5, "%")),
                         note(L.t("스페이스바·Shift·⌫를 뺀 맨 아래 줄 키(기호 키·쉼표·지구본·온점·엔터)의 폭입니다. "
-                                + "줄이거나 늘린 만큼 스페이스바가 늘거나 줄어듭니다. 격자 정렬을 켜면 격자 정렬의 폭을 따릅니다.", "Width of the bottom row keys other than space, Shift and ⌫ (symbol key, comma, globe, period, enter). The space bar shrinks or grows to match. With grid alignment on, they follow the grid alignment width instead.")));
+                                + "이 폭을 줄이면 스페이스바가 그만큼 넓어지고, 늘리면 좁아집니다. 격자 정렬을 켜면 격자 칸 폭을 따릅니다.", "Width of the bottom row keys other than space, Shift and ⌫ (symbol key, comma, globe, period, enter). The space bar shrinks or grows to match. With grid alignment on, they follow the grid alignment width instead.")));
                 fnWidth.setVisibility(edit.splitSpaceJoin() ? View.VISIBLE : View.GONE);
                 String joinKey = edit.splitSpaceJoinKey();
                 c.addView(own(toggle(L.t("스페이스바 잇기", "Join space bar"),
-                        L.t("양쪽에 걸친 스페이스바를 이어 붙입니다.", "Joins the space bar halves across both sides."),
+                        L.t("양쪽으로 나뉜 스페이스바를 하나로 이어 붙입니다.", "Joins the space bar halves across both sides."),
                         edit.splitSpaceJoin(), on -> {
                             prefs.raw().edit().putBoolean(joinKey, on).apply();
                             Ui.setVisibleAnimated(fnWidth, on);
@@ -4097,7 +4097,7 @@ public final class SettingsActivity extends Activity {
         intro.addView(note(L.t(now + "로 들었을 때의 한 손 모드를 정합니다. " + other + "일 때의 설정은 기기를 " + other + "로 돌리면 보입니다.",
                 "Sets one-handed mode for when the device is held " + (land ? "sideways" : "upright") + ". To see the settings for "
                 + (land ? "portrait" : "landscape") + ", rotate the device.")));
-        intro.addView(note(L.t("'" + ownBadgeText(profile) + "' 표시가 있는 설정은 이 키보드에만 적용됩니다.",
+        intro.addView(note(L.t("'" + ownBadgeText(profile) + "' 표시가 붙은 설정은 이 키보드에만 쓰입니다.",
                 "Settings marked '" + ownBadgeText(profile) + "' apply only to this keyboard.")));
         addOneHandSize(view);
     }
@@ -4114,9 +4114,9 @@ public final class SettingsActivity extends Activity {
                 Prefs.ONE_HAND_HEIGHT_MIN, Prefs.ONE_HAND_HEIGHT_MAX, 5, "%")));
         size.addView(oneHandOwn(view, oneHandSlider(L.t("아래쪽 여백", "Bottom padding"), view.oneHandBottomKey(), view::oneHandBottomForProfile,
                 0, Prefs.ONE_HAND_LIFT_MAX, 4, "dp")));
-        size.addView(note(L.t("자판 폭은 화면 폭에 대한 비율이고, 키 높이는 보통 키 높이에 대한 비율입니다. "
-                + "아래쪽 여백은 자판 아래의 빈 공간으로, 값이 클수록 자판이 위로 올라갑니다. "
-                + "한 손 모드에서는 '키보드 사용자화'의 상하좌우 여백 대신 이 값만 씁니다.",
+        size.addView(note(L.t("자판 폭은 화면 폭을, 키 높이는 보통 키 높이를 100%로 본 비율입니다. "
+                + "아래쪽 여백은 자판 밑의 빈 공간으로, 값을 키울수록 자판이 위로 올라갑니다. "
+                + "한 손 모드에서는 '키보드 사용자화'의 상하좌우 여백 대신 이 값을 씁니다.",
                 "Keyboard width is relative to the screen width, and key height is relative to the normal key height. "
                 + "Bottom padding is the empty space below the keyboard; higher values move it up. "
                 + "In one-handed mode, only this value is used instead of the padding in 'Customize keyboard'.")));
@@ -4171,15 +4171,15 @@ public final class SettingsActivity extends Activity {
         }));
         // 내 테마도 이 모드를 따라 테마의 라이트 모드 색이나 다크 모드 색을 쓴다 (KeyboardTheme.of: CustomTheme.forMode)
         mode.addView(note(custom
-                ? L.t("시스템을 고르면 기기의 라이트/다크 설정을 따릅니다. 설정 화면과 키보드에 모두 적용되며, 내 테마는 고른 모드에 맞는 테마의 라이트/다크 모드 색을 씁니다.",
+                ? L.t("'시스템'을 고르면 기기의 라이트/다크 설정을 따릅니다. 설정 화면과 키보드에 함께 쓰이고, 내 테마도 고른 모드에 맞춰 라이트 색이나 다크 색을 씁니다.",
                 "System follows your device's light/dark setting. Applies to both the settings and the keyboard; your theme uses its light or dark mode colors to match.")
-                : L.t("시스템을 고르면 기기의 라이트/다크 설정을 따릅니다. 설정 화면과 키보드에 모두 적용됩니다.", "System follows your device's light/dark setting. Applies to both the settings and the keyboard.")));
+                : L.t("'시스템'을 고르면 기기의 라이트/다크 설정을 따릅니다. 설정 화면과 키보드에 함께 쓰입니다.", "System follows your device's light/dark setting. Applies to both the settings and the keyboard.")));
 
         LinearLayout accent = section(L.t("강조 색", "Accent color"));
         if (Nothing.on) {
             // Nothing: 단색이 바탕이고 색은 사건이다. 고르기 대신 안내만 둔다 (고른 강조 색은 그대로 남아 다른 모드에서 다시 쓰인다).
-            accent.addView(note(L.t("Nothing 모드는 흰색·검정과 회색 단계로 그리고, 키보드의 엔터 키와 되돌릴 수 없는 동작에만 "
-                            + "신호 빨강(#D71921)을 씁니다. 고른 강조 색은 다른 모드로 바꾸면 다시 쓰입니다.",
+            accent.addView(note(L.t("Nothing 모드는 흰색, 검정, 회색만으로 그리고 키보드의 엔터 키와 되돌릴 수 없는 동작에만 "
+                            + "빨강(#D71921)을 씁니다. 여기서 고른 강조 색은 다른 모드로 바꾸면 다시 쓰입니다.",
                     "Nothing mode draws in white, black and shades of gray, and uses signal red (#D71921) only for the "
                             + "keyboard's enter key and actions that can't be undone. Your accent color comes back when you switch to another mode.")));
         } else {
@@ -4215,7 +4215,7 @@ public final class SettingsActivity extends Activity {
             recreateQuietly(false);
         }));
         if (Build.VERSION.SDK_INT < 31) {
-            accent.addView(note(L.t("시스템 색은 Android 12 이상에서 기기의 색을 따릅니다. 이전 버전에서는 지정 색상이 쓰입니다.", "System color follows your device colors on Android 12 and later. Earlier versions use the custom color.")));
+            accent.addView(note(L.t("'시스템' 색은 Android 12 이상에서 기기 색을 따릅니다. 그보다 낮은 버전에서는 정해 둔 색을 씁니다.", "System color follows your device colors on Android 12 and later. Earlier versions use the custom color.")));
         } else {
             accent.addView(note(L.t("시스템을 고르면 기기의 강조 색(배경화면 색)을 따릅니다.", "System follows your device's accent color (wallpaper color).")));
         }
@@ -4234,7 +4234,7 @@ public final class SettingsActivity extends Activity {
             accent.addView(hex);
         }
         if (AppTheme.of(this).accentAdjusted()) {
-            accent.addView(note(L.t("시인성 문제로 색이 조정되어 보일 수 있습니다. 실제 키보드 강조 색 키에는 조정된 색이 아닌 원본 색으로 보입니다.",
+            accent.addView(note(L.t("설정 화면에서는 잘 보이도록 색을 조금 바꿔 보여 줄 수 있습니다. 키보드의 강조 색 키에는 고른 색이 그대로 쓰입니다.",
                     "The color may look adjusted here for visibility. Accent keys on the keyboard use your original color, not the adjusted one.")));
         }
     }
@@ -4261,21 +4261,21 @@ public final class SettingsActivity extends Activity {
         int current = prefs.customThemeOn() ? MODE_CUSTOM : prefs.metro() ? MODE_METRO : prefs.nothing() ? MODE_NOTHING
                 : prefs.neumorphism() ? MODE_NEU : MODE_DEFAULT;
         addModeRow(box, MODE_DEFAULT, current, "NewSwipe",
-                L.t("Material 3 Expressive에서 영감을 받은 NewSwipe의 기본 모드입니다.",
+                L.t("Material 3 Expressive를 바탕으로 만든 NewSwipe 기본 모드입니다.",
                         "NewSwipe's default mode, inspired by Material 3 Expressive."),
                 false, false, false);
         if (SHOW_NEUMORPHISM || prefs.neumorphism()) {
             addModeRow(box, MODE_NEU, current, "Neumorphism",
-                    L.t("빛의 표현으로 입체감을 살린 모드입니다. 키를 누르는 감각이 좋아집니다.",
+                    L.t("빛과 그림자로 입체감을 살린 모드입니다. 키를 누르는 맛이 살아납니다.",
                             "A mode that brings out depth through light. Pressing keys feels better."),
                     true, false, false);
         }
         addModeRow(box, MODE_METRO, current, "Metro",
-                L.t("Windows Phone의 디자인을 아름답게 계승한 모드입니다.",
+                L.t("Windows Phone의 디자인을 이어받은 모드입니다.",
                         "A mode that beautifully carries on the design of Windows Phone."),
                 false, true, false);
         addModeRow(box, MODE_NOTHING, current, "Nothing",
-                L.t("Nothing의 디자인을 기반으로 한 모드입니다. 깔끔한 단색과 독특한 타이포그래피가 특징입니다.",
+                L.t("Nothing의 디자인을 따른 모드입니다. 깔끔한 단색과 개성 있는 글꼴이 돋보입니다.",
                         "A mode based on Nothing's design, featuring clean monochrome and distinctive typography."),
                 false, false, true);
         ThemeArt mine = new ThemeArt(this);
@@ -4522,33 +4522,33 @@ public final class SettingsActivity extends Activity {
     private void buildWords() {
         LinearLayout suggest = section(L.t("단어 추천", "Word suggestions"));
         View fullBar = subGroup(toggle(L.t("도구 막대 전체를 쓰기", "Use full toolbar"),
-                L.t("추천이 나오는 동안 도구 막대 전체를 추천에 씁니다.", "Uses the whole toolbar for suggestions while they are shown."),
+                L.t("추천 단어가 뜨는 동안 도구 막대 전체를 추천 단어 자리로 씁니다.", "Uses the whole toolbar for suggestions while they are shown."),
                 Prefs.SUGGEST_FULL_BAR, prefs.suggestFullBar()),
                 toggle(L.t("추천 단어 뒤에 공백 포함", "Add space after suggestions"),
-                        L.t("입력된 추천 단어 뒤에 공백을 붙입니다. 끄면 공백 없이 단어만 입력됩니다.", "Adds a space after the suggestion you pick. When off, only the word is typed."),
+                        L.t("추천 단어를 고르면 뒤에 띄어쓰기를 붙입니다. 끄면 단어만 넣습니다.", "Adds a space after the suggestion you pick. When off, only the word is typed."),
                         Prefs.SUGGEST_SPACE, prefs.suggestSpace()),
                 toggle(L.t("다음 단어 예측", "Next-word prediction"),
                         L.t("앞 단어 다음에 자주 오는 단어를 미리 보여 줍니다 (예: '좋은' 다음에 하루·아침). ", "Shows words that often come after the previous word (e.g. after '좋은': 하루, 아침). "),
                         Prefs.PREDICT_NEXT, prefs.predictNext()),
                 pickSwipeRow());
-        suggest.addView(toggle(L.t("단어 추천", "Word suggestions"), L.t("입력 중에 예측되는 단어를 도구 막대에 보여 줍니다. ", "Shows predicted words on the toolbar as you type. "),
+        suggest.addView(toggle(L.t("단어 추천", "Word suggestions"), L.t("입력하는 동안 이어서 쓸 만한 단어를 도구 막대에 보여 줍니다. ", "Shows predicted words on the toolbar as you type. "),
                 Prefs.SUGGEST_WORDS, prefs.suggestWords(), fullBar));
         suggest.addView(fullBar);
 
         LinearLayout shortcut = section(L.t("단축어", "Text shortcuts"));
         View shortcutGroup = fold(button(L.t("단축어 사용자화", "Customize text shortcuts"), v -> startActivity(new Intent(this, ShortcutEditorActivity.class))));
-        shortcut.addView(toggle(L.t("단축어 사용", "Use text shortcuts"), L.t("사용자가 정한 줄임말을 입력하면 정해 둔 문장을 추천란에 보여 줍니다 (예: ㅈㄱㅈ → 지금 가는 중)", "Type a shortcut you set to see its phrase in the suggestions (e.g. ㅈㄱㅈ → 지금 가는 중)"),
+        shortcut.addView(toggle(L.t("단축어 사용", "Use text shortcuts"), L.t("미리 정해 둔 줄임말을 입력하면 그 문장을 추천란에 띄웁니다 (예: ㅈㄱㅈ → 지금 가는 중)", "Type a shortcut you set to see its phrase in the suggestions (e.g. ㅈㄱㅈ → 지금 가는 중)"),
                 Prefs.SHORTCUTS_ENABLED, prefs.shortcutsEnabled(), shortcutGroup));
         shortcut.addView(shortcutGroup);
 
         LinearLayout correct = section(L.t("자동 수정", "Autocorrect"));
-        correct.addView(toggle(L.t("자동 수정", "Autocorrect"), L.t("스페이스바를 누를 때 오타로 추정되는 단어를 사전에 있는 단어로 바꿉니다. "
-                + "바꾼 직후 ⌫를 누르면 되돌리고, 두 번 되돌리면 학습해서 더는 고치지 않습니다.", "When you press space, replaces a likely typo with a word from the dictionary. Press ⌫ right after to undo; undo twice and it learns the word and stops correcting it."),
+        correct.addView(toggle(L.t("자동 수정", "Autocorrect"), L.t("스페이스바를 누를 때 오타로 보이는 단어를 사전에 있는 단어로 고칩니다. "
+                + "고친 직후 ⌫를 누르면 되돌리고, 같은 단어를 두 번 되돌리면 기억해 두고 더는 고치지 않습니다.", "When you press space, replaces a likely typo with a word from the dictionary. Press ⌫ right after to undo; undo twice and it learns the word and stops correcting it."),
                 Prefs.AUTO_CORRECT, prefs.autoCorrect()));
 
         LinearLayout learn = section(L.t("입력한 단어 학습", "Learn typed words"));
-        learn.addView(toggle(L.t("입력한 단어 학습", "Learn typed words"), L.t("내가 자주 입력하는 단어를 기억해 추천에 먼저 보여 주고 자동 수정에서 뺍니다. "
-                + "단어 추천이나 자동 수정을 켰을 때만 동작합니다.", "Remembers words you type often, shows them first in suggestions, and keeps autocorrect from changing them. Works only when word suggestions or autocorrect is on."),
+        learn.addView(toggle(L.t("입력한 단어 학습", "Learn typed words"), L.t("자주 입력하는 단어를 기억해 추천에 먼저 보여 주고, 자동 수정으로 바꾸지 않습니다. "
+                + "단어 추천이나 자동 수정을 켰을 때만 쓰입니다.", "Remembers words you type often, shows them first in suggestions, and keeps autocorrect from changing them. Works only when word suggestions or autocorrect is on."),
                 Prefs.LEARN_WORDS, prefs.learnWords()));
         learn.addView(toggle(L.t("단어를 지울 때 확인", "Confirm before deleting words"), L.t("학습한 단어를 지울 때 한 번 더 확인합니다.", "Asks again before you delete a learned word."),
                 Prefs.CONFIRM_LEARNED_DELETE, prefs.confirmLearnedDelete()));
@@ -4557,7 +4557,7 @@ public final class SettingsActivity extends Activity {
         learn.addView(trashButton(L.t("학습한 단어 모두 지우기", "Delete all learned words"), v -> AppTheme.dialogBuilder(this)
                 .setTitle(L.t("학습한 단어 모두 지우기", "Delete all learned words"))
                 .setMessage(L.t("키보드가 기억한 단어와, 추천 순서에 쓰는 입력 기록(자주 쓴 단어·이어 쓴 단어), "
-                        + "추천란에서 골라 자동 수정하게 된 단어, 일본어·중국어에서 자주 고른 변환 후보를 모두 지웁니다. "
+                        + "추천란에서 골라 자동 수정에 쓰게 된 단어, 일본어·중국어에서 자주 고른 변환 결과를 모두 지웁니다. "
                         + "되돌릴 수 없습니다.", "Deletes the words the keyboard remembers, the typing history used to order suggestions (frequent words and word pairs), words picked from suggestions for autocorrect, and the Japanese/Chinese conversion candidates you picked often. This can't be undone."))
                 .setPositiveButton(L.t("모두 지우기", "Delete all"), (d, w) -> {
                     UserDictionary.shared(getFilesDir()).clear();
@@ -4582,9 +4582,9 @@ public final class SettingsActivity extends Activity {
 
         LinearLayout about = section(L.t("개인 정보", "Privacy"));
         about.addView(note(Edition.ONLINE
-                ? L.t("입력과 학습은 모두 기기 안에서만 처리하며 인터넷을 쓰지 않습니다. 비밀번호·이메일 입력란에서는 학습을 하지 않습니다.",
+                ? L.t("입력과 학습은 모두 기기 안에서만 이뤄지고 인터넷을 쓰지 않습니다. 비밀번호·이메일 입력란에서 친 글은 학습하지 않습니다.",
                 "Typing and learning are processed only on your device, without the internet. Nothing is learned on password or email fields.")
-                : L.t("모든 처리는 기기 안에서만 하며 인터넷을 쓰지 않습니다. 비밀번호·이메일 입력란에서는 학습을 하지 않습니다.", "Everything is processed on your device, without the internet. Nothing is learned on password or email fields.")));
+                : L.t("모든 처리는 기기 안에서만 이뤄지고 인터넷을 쓰지 않습니다. 비밀번호·이메일 입력란에서 친 글은 학습하지 않습니다.", "Everything is processed on your device, without the internet. Nothing is learned on password or email fields.")));
 
         buildDictionaryPack();
     }
@@ -4597,7 +4597,7 @@ public final class SettingsActivity extends Activity {
         LinearLayout dict = section(L.t("한국어 사전", "Korean dictionary"));
         DictionaryPack.Info info = DictionaryPack.installed(getFilesDir());
         if (info == null) {
-            dict.addView(note(L.t("NewSwipe에 포함된 기본 사전을 사용 중입니다. "
+            dict.addView(note(L.t("지금은 NewSwipe에 들어 있는 기본 사전을 쓰고 있습니다. "
                     + "단어와 단어 쌍이 더 많은 사전 팩을 가져오면 추천이 더 잘 맞습니다.", "Using the built-in dictionary included with NewSwipe. Import a dictionary pack with more words and word pairs for better suggestions.")));
         } else {
             StringBuilder b = new StringBuilder();
@@ -4642,7 +4642,7 @@ public final class SettingsActivity extends Activity {
                     .setNegativeButton(L.t("취소", "Cancel"), null)
                     .show()));
         }
-        dict.addView(note(L.t("사전 팩마다 데이터의 출처와 라이선스가 다르니 가져오기 전에 확인하세요.", "Each dictionary pack has its own data source and license, so check them before importing.")));
+        dict.addView(note(L.t("사전 팩마다 데이터의 출처와 라이선스가 다르니 가져오기 전에 확인해 주세요.", "Each dictionary pack has its own data source and license, so check them before importing.")));
     }
 
     /** 팩 설치 결과: 성공했는지, 알릴 말, 설치한 언어(언어 팩만). */
@@ -4782,10 +4782,10 @@ public final class SettingsActivity extends Activity {
         Runnable updateSummary = () -> summary.setText(remaining[0] + remaining[1] == 0
                 ? (searching ? L.t("찾은 단어를 모두 지웠습니다.", "Deleted all matching words.") : L.t("학습한 단어를 모두 지웠습니다.", "Deleted all learned words."))
                 : searching
-                ? L.t("'" + wordQuery + "' 검색 결과: 학습한 단어 " + remaining[0] + "개, 후보 " + remaining[1] + "개 (많이 쓴 순서)",
+                ? L.t("'" + wordQuery + "' 검색 결과: 학습한 단어 " + remaining[0] + "개, 한 번 입력한 단어 " + remaining[1] + "개 (많이 쓴 순서)",
                         "Results for '" + wordQuery + "': " + remaining[0] + " learned, " + remaining[1] + " candidates (most used first)")
-                : L.t("학습한 단어 " + remaining[0] + "개, 후보 " + remaining[1] + "개. 많이 쓴 순서입니다. "
-                + "학습한 단어는 추천에 먼저 나오고 자동 수정에서 빠집니다.",
+                : L.t("학습한 단어 " + remaining[0] + "개, 한 번 입력한 단어 " + remaining[1] + "개. 많이 쓴 순서입니다. "
+                + "학습한 단어는 추천에 먼저 나오고, 자동 수정으로 바뀌지 않습니다.",
                         remaining[0] + " learned words, " + remaining[1] + " candidates, most used first. "
                 + "Learned words come first in suggestions and are never autocorrected."));
         updateSummary.run();
@@ -4796,12 +4796,12 @@ public final class SettingsActivity extends Activity {
         }
         if (!candidates.isEmpty() && searching) {
             // 검색 중에는 찾은 후보를 바로 보인다.
-            addLearnedRows(learnedCard(L.t("후보 (한 번 입력한 단어)", "Candidates (typed once)")), candidates, 0, dict, remaining, 1, updateSummary);
+            addLearnedRows(learnedCard(L.t("한 번 입력한 단어", "Candidates (typed once)")), candidates, 0, dict, remaining, 1, updateSummary);
         } else if (!candidates.isEmpty()) {
             // 후보는 실제로 쓰이지 않으므로 접어 둔다.
-            LinearLayout cands = learnedCard(L.t("후보 (한 번 입력한 단어)", "Candidates (typed once)"));
+            LinearLayout cands = learnedCard(L.t("한 번 입력한 단어", "Candidates (typed once)"));
             TextView open = new TextView(this);
-            open.setText(L.t("후보 " + candidates.size() + "개 보기 · 한 번 더 입력하면 학습됩니다",
+            open.setText(L.t("한 번 입력한 단어 " + candidates.size() + "개 보기 · 한 번 더 입력하면 학습합니다",
                     "Show " + candidates.size() + " candidates · Type one once more to learn it"));
             open.setTextColor(accentColor);
             open.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -4909,8 +4909,8 @@ public final class SettingsActivity extends Activity {
         if (blockedCache == null) blockedCache = dict.blockedSnapshot();
         java.util.List<String> all = new java.util.ArrayList<>(blockedCache);
         if (all.isEmpty()) {
-            card().addView(note(L.t("학습하지 않는 단어가 없습니다. 학습한 단어를 지우면(설정이나 추천을 길게 눌러서) "
-                    + "그 단어는 다시 학습하지 않고 여기에 보입니다.", "No blocked words. When you delete a learned word (in settings, or by long-pressing a suggestion), it won't be learned again and appears here.")));
+            card().addView(note(L.t("학습하지 않는 단어가 없습니다. 학습한 단어를 지우면(설정에서, 또는 추천 단어를 길게 눌러서) "
+                    + "그 단어는 다시 학습하지 않고 여기에 모입니다.", "No blocked words. When you delete a learned word (in settings, or by long-pressing a suggestion), it won't be learned again and appears here.")));
             return;
         }
         boolean searching = !wordQuery.isEmpty();
@@ -4929,8 +4929,8 @@ public final class SettingsActivity extends Activity {
                 : searching
                 ? L.t("'" + wordQuery + "' 검색 결과: 학습하지 않는 단어 " + remaining[0] + "개",
                         "Results for '" + wordQuery + "': " + remaining[0] + " blocked words")
-                : L.t("학습하지 않는 단어 " + remaining[0] + "개. 지운 단어라 다시 입력해도 학습하지 않습니다. "
-                + "되돌림 버튼을 누르면 목록에서 빼고 다시 학습합니다.",
+                : L.t("학습하지 않는 단어 " + remaining[0] + "개. 직접 지운 단어라 다시 입력해도 학습하지 않습니다. "
+                + "되돌리기 버튼을 누르면 목록에서 빠지고 다시 학습합니다.",
                         remaining[0] + " blocked words. These were deleted, so they aren't learned even if you type them again. "
                 + "Tap the restore button to remove a word from the list and learn it again."));
         updateSummary.run();
@@ -5010,7 +5010,7 @@ public final class SettingsActivity extends Activity {
         box.addView(dontAsk);
         AppTheme.accentBuilder(dc)
                 .setTitle(L.t("학습한 단어 지우기", "Delete learned word"))
-                .setMessage(L.t("'" + word + "'" + com.alternative_studios.newswipe.suggest.WordSuggester.objectParticle(word) + " 지우시겠습니까? "
+                .setMessage(L.t("'" + word + "'" + com.alternative_studios.newswipe.suggest.WordSuggester.objectParticle(word) + " 지울까요? "
                         + "지운 단어는 다시 학습하지 않습니다 ('학습하지 않는 단어 보기'에서 되돌릴 수 있습니다).",
                         "Delete '" + word + "'? Deleted words aren't learned again (you can undo this in 'View blocked words')."))
                 .setView(box)
@@ -5059,7 +5059,7 @@ public final class SettingsActivity extends Activity {
         switch (style) {
             case STYLE_NONE: return L.t("진동 없음", "No vibration");
             case Feedback.STYLE_TICK: return L.t("틱", "Tick");
-            case Feedback.STYLE_HEAVY_CLICK: return L.t("강한 클릭", "Heavy click");
+            case Feedback.STYLE_HEAVY_CLICK: return L.t("묵직한 클릭", "Heavy click");
             case Feedback.STYLE_CUSTOM: return L.t("사용자 설정", "Custom");
             case Feedback.STYLE_SYSTEM: return L.t("시스템 기본", "System default");
             default: return L.t("클릭", "Click");
@@ -5133,7 +5133,7 @@ public final class SettingsActivity extends Activity {
                             () -> previewVibration()),
                     slider(L.t("진동 강도", "Vibration strength"), ampKey, amp, 10, 100, 5, "%",
                             () -> previewVibration()),
-                    note(L.t("강도는 진동 세기를 조절할 수 있는 기기에서만 적용됩니다.", "Strength works only on devices that can adjust vibration strength.")));
+                    note(L.t("진동 세기는 세기 조절을 지원하는 기기에서만 바뀝니다.", "Strength works only on devices that can adjust vibration strength.")));
         } else {
             customGroup = null;
         }
@@ -5316,9 +5316,9 @@ public final class SettingsActivity extends Activity {
                 prefs.clipboardImages(), this::onClipImagesChanged);
         clipImagesSwitch = switchOf(clipImagesToggle);
         View clipSensitiveToggle = toggle(L.t("민감한 정보도 저장", "Save sensitive content"),
-                L.t("비밀번호와 같이 민감한 정보도 클립보드에 저장합니다. 보안에 주의하시기 바랍니다.", "Also saves sensitive content such as passwords to the clipboard. Be careful with your security."),
+                L.t("비밀번호처럼 민감한 정보도 클립보드에 저장합니다. 다른 사람이 볼 수 있으니 조심해서 써 주세요.", "Also saves sensitive content such as passwords to the clipboard. Be careful with your security."),
                 Prefs.CLIPBOARD_SENSITIVE, prefs.clipboardSensitive());
-        View clipCloseToggle = toggle(L.t("항목 사용 시 클립보드 닫기", "Close clipboard after use"),
+        View clipCloseToggle = toggle(L.t("항목을 넣으면 클립보드 닫기", "Close clipboard after use"),
                 L.t("클립보드 항목을 눌러 입력하면 클립보드 창을 자동으로 닫고 자판으로 돌아갑니다.", "Closes the clipboard and returns to the keyboard when you tap an item to type it."),
                 Prefs.CLIPBOARD_CLOSE_ON_USE, prefs.clipboardCloseOnUse());
         View clipSplitToggle = toggle(L.t("고정 항목 분리", "Separate pinned items"),
@@ -5343,7 +5343,7 @@ public final class SettingsActivity extends Activity {
                 ClipboardHistory.HOURS_STEP, ClipboardHistory.EXPIRE_HOURS_LIMIT, ClipboardHistory.HOURS_STEP, L.t("시간", " h"), refreshDescs));
         advBox.addView(slider(L.t("고정 항목 개수", "Maximum pinned items"), Prefs.CLIPBOARD_MAX_PINNED, prefs.clipboardMaxPinned(),
                 ClipboardHistory.COUNT_STEP, ClipboardHistory.PINNED_LIMIT, ClipboardHistory.COUNT_STEP, countUnit, refreshDescs));
-        advBox.addView(note(L.t("이미지 최대 개수를 늘리면 메모리 사용량이 늘어나고 성능에 영향을 미칠 수 있습니다. 현재 항목의 수보다 개수를 줄이면 넘치는 오래된 항목은 지워지니 주의하기 바랍니다.",
+        advBox.addView(note(L.t("이미지 최대 개수를 늘리면 메모리를 더 쓰고 키보드가 느려질 수 있습니다. 지금 저장된 항목보다 적게 줄이면 넘치는 오래된 항목부터 지워지니 주의해 주세요.",
                 "Raising the maximum number of images increases memory usage and may affect performance. If you lower a limit below the current number of items, the oldest items over it are deleted, so be careful.")));
         View advSub = subGroup(advBox);
         advSub.setVisibility(View.GONE);
@@ -5363,7 +5363,7 @@ public final class SettingsActivity extends Activity {
                 L.t("글자를 선택하면 도구 막대에 잘라내기·복사·붙여넣기·전체 선택 버튼이 뜹니다.", "When you select text, cut, copy, paste and select all buttons appear on the toolbar."),
                 Prefs.SELECTION_CHIPS, prefs.selectionChips()));
         clip.addView(toggle(L.t("방금 복사한 내용 붙여넣기", "Paste recently copied content"),
-                L.t("방금 복사한 텍스트나 이미지를 도구 막대에 1분 간 보여 주어 빠르게 붙여 넣을 수 있게 합니다.", "Shows text or an image you just copied on the toolbar for 1 minute so you can paste it quickly."),
+                L.t("방금 복사한 글이나 이미지를 도구 막대에 1분 동안 띄워, 바로 붙여 넣을 수 있게 합니다.", "Shows text or an image you just copied on the toolbar for 1 minute so you can paste it quickly."),
                 Prefs.CLIPBOARD_CHIP, prefs.clipboardChip()));
         clip.addView(trashButton(L.t("클립보드 기록 모두 지우기", "Delete all clipboard history"), v -> AppTheme.dialogBuilder(this)
                 .setTitle(L.t("클립보드 기록 모두 지우기", "Delete all clipboard history"))
@@ -5416,7 +5416,7 @@ public final class SettingsActivity extends Activity {
         }
         t = section(L.t("언어", "Languages"));
         t.addView(translateTargetsRow());
-        t.addView(note(L.t("번역할 글의 언어는 번역 엔진이 자동으로 감지합니다. 번역 줄의 언어 버튼을 누를 때마다 여기서 고른 언어를 차례로 오갑니다.",
+        t.addView(note(L.t("원문 언어는 번역 엔진이 알아서 찾습니다. 번역 줄의 언어 버튼을 누를 때마다 여기서 고른 언어로 차례대로 바뀝니다.",
                 "The engine detects the language of the text you translate. Each tap on the language button in the translation bar switches to the next language chosen here.")));
         t = section(L.t("선택한 글 번역", "Translating selected text"));
         t.addView(toggle(L.t("선택하면 번역 버튼 보이기", "Show translate button on selection"),
@@ -5659,7 +5659,7 @@ public final class SettingsActivity extends Activity {
     /** '클립보드 기록 저장' 설명 (고급 설정의 항목 수·삭제 시간을 따른다). */
     private String clipHistoryDesc() {
         int items = prefs.clipboardMaxItems(), hours = prefs.clipboardExpireHours();
-        return L.t("복사·잘라낸 내용을 최근 " + items + "개까지 모아 둡니다. 고정하지 않은 항목은 " + hours + "시간 뒤 지워집니다.",
+        return L.t("복사하거나 잘라낸 내용을 최근 " + items + "개까지 모아 둡니다. 고정하지 않은 항목은 " + hours + "시간 뒤 지워집니다.",
                 "Keeps the last " + items + (items == 1 ? " item" : " items") + " you copied or cut. Unpinned items are deleted after "
                         + hours + (hours == 1 ? " hour." : " hours."));
     }
@@ -5686,7 +5686,7 @@ public final class SettingsActivity extends Activity {
         boolean[] done = {false};
         AppTheme.dialogBuilder(this)
                 .setTitle(L.t("이미지 저장 끄기", "Turn off saving images"))
-                .setMessage(L.t("클립보드에 이미지가 있습니다. 이미지 저장 기능을 끌 시 클립보드의 이미지가 모두 사라집니다. 계속하시겠습니까?", "The clipboard has images. Turning off image saving removes all images from the clipboard. Continue?"))
+                .setMessage(L.t("클립보드에 이미지가 있습니다. 이미지 저장을 끄면 클립보드의 이미지가 모두 지워집니다. 계속할까요?", "The clipboard has images. Turning off image saving removes all images from the clipboard. Continue?"))
                 .setPositiveButton(L.t("끄기", "Turn off"), (d, w) -> {
                     done[0] = true;
                     prefs.raw().edit().putBoolean(Prefs.CLIPBOARD_IMAGES, false).apply();
@@ -5788,7 +5788,7 @@ public final class SettingsActivity extends Activity {
             b.append("\n\n").append(L.t("키보드가 남긴 기록 (최근 것이 아래)", "Recorded by the keyboard (newest last)"));
             if (!logging) {
                 b.append("\n").append(L.t("기록이 꺼져 있습니다. '기록 켜기'를 누르면 키보드를 내리고 1분쯤 지날 때마다 메모리를 재어 남깁니다 "
-                                + "(재는 동안 잠깐 전력을 쓰므로 필요할 때만 켜 두세요).",
+                                + "(잴 때마다 배터리를 조금 쓰니 필요할 때만 켜 두세요).",
                         "Recording is off. Tap 'Start recording' and the keyboard measures its memory about a minute after each time you hide it "
                                 + "(measuring uses a little power, so turn it on only when you need it)."));
             } else if (history.isEmpty()) {
@@ -5826,7 +5826,7 @@ public final class SettingsActivity extends Activity {
     private void addInternetAccess() {
         LinearLayout net = section(L.t("인터넷 연결 권한", "Internet access"));
         net.addView(toggle(L.t("인터넷 연결 허용", "Allow internet access"),
-                L.t("NewSwipe가 인터넷에 접속하도록 허용합니다 (사전·언어 팩 받기, 키보드의 번역·이미지 검색 등). 끄면 인터넷 접속이 필요한 모든 기능이 꺼지고, 어떤 인터넷 접속도 사용하지 않게 합니다.",
+                L.t("NewSwipe가 인터넷에 연결할 수 있게 합니다 (사전·언어 팩 받기, 키보드의 번역·이미지 검색 등). 끄면 인터넷이 필요한 기능이 모두 꺼지고, 인터넷에 전혀 연결하지 않습니다.",
                         "Allows NewSwipe to access the internet (downloading dictionary and language packs, translation and image search in the keyboard and more). When off, every feature that needs internet access is turned off, and no internet access is used at all."),
                 prefs.internet(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.INTERNET, on).apply();
@@ -6020,11 +6020,11 @@ public final class SettingsActivity extends Activity {
     private void buildBackup() {
         LinearLayout backup = card();
         backup.addView(note(L.t("모든 설정을 파일로 저장하거나 불러옵니다. "
-                + "학습한 단어와 최근 이모지(고정된 이모지 포함), 클립보드 기록(고정된 클립보드 항목 포함)은 "
-                + "내보낼 때 같이 담을지 고를 수 있습니다. "
-                + "클립보드 기록은 텍스트만 담기고 이미지는 담기지 않습니다. "
-                + "이 항목들은 개인정보를 담고 있어, 담을 때는 비밀번호로 파일을 암호화하는 것을 추천합니다. "
-                + "암호 없이 내보낸 파일은 공유 시 주의하시기 바랍니다.", "Save all settings to a file or load them. When exporting, you can choose whether to include learned words, recent emoji (including pinned emoji), and clipboard history (including pinned items). Only text from the clipboard history is included, not images. These contain personal information, so encrypting the file with a password is recommended. Be careful when sharing a file exported without a password.")));
+                + "학습한 단어, 최근 이모지(고정한 이모지 포함), 클립보드 기록(고정한 항목 포함)은 "
+                + "내보낼 때 함께 담을지 고를 수 있습니다. "
+                + "클립보드 기록은 글만 담고 이미지는 담지 않습니다. "
+                + "이 기록에는 개인정보가 들어 있으니, 함께 담을 때는 비밀번호로 파일을 잠가 두면 좋습니다. "
+                + "비밀번호 없이 내보낸 파일은 다른 사람과 나눌 때 조심해 주세요.", "Save all settings to a file or load them. When exporting, you can choose whether to include learned words, recent emoji (including pinned emoji), and clipboard history (including pinned items). Only text from the clipboard history is included, not images. These contain personal information, so encrypting the file with a password is recommended. Be careful when sharing a file exported without a password.")));
         backup.addView(iconButton(L.t("설정 가져오기", "Import settings"), Icons.IMPORT, v -> SettingsImport.pick(this, REQ_IMPORT)));
         backup.addView(iconButton(L.t("설정 내보내기", "Export settings"), Icons.EXPORT, v -> chooseExportExtras()));
     }
@@ -6158,8 +6158,8 @@ public final class SettingsActivity extends Activity {
         int pad = Ui.dp(this, 20);
         box.setPadding(pad, Ui.dp(this, 4), pad, 0);
         TextView info = new TextView(dc);
-        info.setText(L.t("개인정보가 담기므로 비밀번호로 암호화하는 것을 강력히 권장합니다. 비밀번호는 " + BackupCrypto.MIN_PASSWORD
-                + "자 이상의 영문·숫자·특수문자입니다. 비밀번호를 잊으면 파일을 열 수 없으니 잘 기억해 두세요.",
+        info.setText(L.t("개인정보가 들어가니 꼭 비밀번호로 암호화해 주세요. 비밀번호는 영문·숫자·특수문자로 " + BackupCrypto.MIN_PASSWORD
+                + "자 이상 정합니다. 비밀번호를 잊으면 파일을 열 수 없으니 잘 기억해 두세요.",
                 "This contains personal information, so encrypting it with a password is strongly recommended. The password must be at least "
                 + BackupCrypto.MIN_PASSWORD + " English letters, numbers or symbols. If you forget it, the file can't be opened, so keep it safe."));
         info.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
@@ -6343,8 +6343,8 @@ public final class SettingsActivity extends Activity {
     private View launcherToggle() {
         return toggle(L.t("런처에 앱 아이콘 표시", "Show app icon in launcher"),
                 L.t("끄면 홈 화면·앱 목록에서 앱 아이콘이 사라집니다. 설정은 시스템의 키보드 설정이나 "
-                        + "키보드 도구 막대의 설정 버튼에서 열 수 있습니다. 설정 버튼도 끈 상태라면 "
-                        + "시스템 설정 > 키보드에서 열어야 하니 주의하세요.", "When off, the app icon disappears from the home screen and app list. You can still open settings from the system keyboard settings or the settings button on the keyboard toolbar. If you also turned off the settings button, you'll have to open it from System settings > Keyboard."),
+                        + "키보드 도구 막대의 설정 버튼에서 열 수 있습니다. 설정 버튼까지 꺼 두었다면 "
+                        + "시스템 설정 › 키보드에서만 열 수 있으니 기억해 두세요.", "When off, the app icon disappears from the home screen and app list. You can still open settings from the system keyboard settings or the settings button on the keyboard toolbar. If you also turned off the settings button, you'll have to open it from System settings > Keyboard."),
                 SettingsBackup.launcherShown(this), checked -> SettingsBackup.setLauncherShown(this, checked));
     }
 
@@ -6402,7 +6402,7 @@ public final class SettingsActivity extends Activity {
             status.setText(L.t("✓ NewSwipe를 사용하고 있습니다", "✓ NewSwipe is ready to use"));
             status.setTextColor(accentColor);
         } else if (enabled) {
-            status.setText(L.t("사용 설정됨 · 2번을 눌러 기본 키보드로 선택하세요", "Enabled · Tap 2 to select it as the default keyboard"));
+            status.setText(L.t("켜졌습니다 · 2번을 눌러 기본 키보드로 골라 주세요", "Enabled · Tap 2 to select it as the default keyboard"));
             status.setTextColor(textColor);
         } else {
             status.setText(L.t("1번을 눌러 NewSwipe를 켜 주세요", "Tap 1 to enable NewSwipe"));

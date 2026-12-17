@@ -74,7 +74,7 @@ public final class GitHubOnline extends NetOnline {
         box.addView(daily);
         AppTheme.accentBuilder(dc)
                 .setTitle(L.t("이미 최신 버전입니다.", "You're up to date."))
-                .setMessage(L.t("이미 최신 버전의 " + app + "를 사용 중입니다. (" + current + ")",
+                .setMessage(L.t("이미 최신 버전의 " + app + "를 쓰고 있습니다. (" + current + ")",
                         "You're already using the latest version of " + app + ". (" + current + ")"))
                 .setView(box)
                 .setPositiveButton(L.t("확인", "OK"), (d, w) -> {
@@ -82,7 +82,7 @@ public final class GitHubOnline extends NetOnline {
                     if (daily.isChecked()) e.putLong(Prefs.LAST_UPDATE_CHECK_DAY, DailyUpdateCheck.today());   // 오늘은 방금 확인했다
                     e.apply();
                 })
-                .setNeutralButton(L.t("변경사항", "What's new"), (d, w) -> showNotes(activity, r))
+                .setNeutralButton(L.t("변경 사항", "What's new"), (d, w) -> showNotes(activity, r))
                 .show();
     }
 

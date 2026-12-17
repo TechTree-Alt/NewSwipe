@@ -143,7 +143,7 @@ final class GitHub {
         c.disconnect();
         if (code == 403 || code == 429) {
             // 로그인하지 않은 요청은 IP마다 시간당 60번으로 제한된다.
-            throw new IOException(L.t("GitHub 요청 한도를 넘었습니다. 잠시 뒤에 다시 해 주세요",
+            throw new IOException(L.t("GitHub 요청 한도를 넘었습니다. 잠시 뒤에 다시 시도해 주세요",
                     "GitHub's request limit was reached. Please try again later"));
         }
         if (code == HttpURLConnection.HTTP_NOT_FOUND) throw new IOException(L.t("GitHub에서 찾지 못했습니다", "Not found on GitHub"));

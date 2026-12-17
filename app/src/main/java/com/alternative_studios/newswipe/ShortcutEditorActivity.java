@@ -151,7 +151,7 @@ public final class ShortcutEditorActivity extends EditorActivity {
                 L.t("'" + key + "' 단축어 지우기", "Delete shortcut '" + key + "'"));
         trash.setOnClickListener(v -> AppTheme.accentBuilder(AppTheme.dialogContext(this))
                 .setTitle(L.t("단축어 지우기", "Delete text shortcut"))
-                .setMessage(L.t("'" + key + "' 단축어를 지우시겠습니까?", "Delete the shortcut '" + key + "'?"))
+                .setMessage(L.t("'" + key + "' 단축어를 지울까요?", "Delete the shortcut '" + key + "'?"))
                 .setPositiveButton(L.t("지우기", "Delete"), (d, w) -> {
                     prefs.removeShortcut(key);
                     render();

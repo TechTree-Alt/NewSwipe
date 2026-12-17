@@ -13,7 +13,7 @@ import com.alternative_studios.newswipe.ui.Ui;
 /**
  * 입력 언어 화면: 켜고 끌 언어와 '🌐︎을 위로 밀어 언어 고르기'의 말풍선에 놓을 언어 차례를 정한다 (내용은 {@link LanguageOrderEditor}).
  * 한국어·영어와, 실험실에서 켜고 사전 팩이 있는 일본어·중국어를 끌어서 옮긴다. 말풍선은 이 차례대로 위에서 아래로 보인다.
- * 화면 구성과 끌어서 옮기기는 '기능키 순서·유무 사용자화'(BottomKeysEditorActivity)와 같다.
+ * 화면 구성과 끌어서 옮기기는 '기능키 사용자화'(BottomKeysEditorActivity)와 같다.
  * Metro UI에서는 이 화면 대신 설정 화면의 피벗 한 칸으로 연다 ({@link #intent}).
  */
 public final class LanguageOrderEditorActivity extends Activity {

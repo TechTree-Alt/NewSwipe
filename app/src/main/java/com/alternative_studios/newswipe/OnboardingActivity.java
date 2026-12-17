@@ -308,7 +308,7 @@ public final class OnboardingActivity extends Activity {
         root.addView(title, tlp);
         welcomeTitle = title;
 
-        TextView sub = text(L.t("밀어서 조작하는 입력 시스템", "Swipe-to-control input system"), 15, colors.hint, false);
+        TextView sub = text(L.t("밀어서 쓰는 키보드", "Swipe-to-control input system"), 15, colors.hint, false);
         sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp = wrap();
         slp.topMargin = Ui.dp(this, 8);
@@ -641,7 +641,7 @@ public final class OnboardingActivity extends Activity {
             cell.setOnClickListener(v -> {
                 int m = modes[0] ^ bit;
                 if (m == 0) {
-                    android.widget.Toast.makeText(this, L.t("입력 방식을 하나는 골라야 합니다", "Choose at least one input style"),
+                    android.widget.Toast.makeText(this, L.t("입력 방식을 하나 이상 골라 주세요", "Choose at least one input style"),
                             android.widget.Toast.LENGTH_SHORT).show();
                     return;
                 }

@@ -5595,7 +5595,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 if (item != null) {
                     pasteImage(item);
                 } else {
-                    notice(L.t("이미지 붙여넣기 실패", "Couldn't paste image"));
+                    notice(L.t("이미지를 붙여 넣지 못했습니다", "Couldn't paste image"));
                 }
             });
         });
@@ -6409,7 +6409,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private static final long COPY_WAIT_MS = 300;
     private final Runnable copyRefused = () -> {
         copyPending = false;
-        notice(L.t("복사가 제한되는 내용입니다", "This content can't be copied"));
+        notice(L.t("복사할 수 없는 내용입니다", "This content can't be copied"));
     };
 
     /**
@@ -6487,7 +6487,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             askOnBar(L.t("음성 입력 앱을 설치할까요?", "Install a voice input app?"),
                     L.t("음성 입력 앱을 설치해 주세요", "Install a voice input app"), this::openSpeechAppStore);
         } else {
-            askOnBar(L.t("Google 음성 입력을 활성화해주세요", "Please turn on Google voice typing"),
+            askOnBar(L.t("Google 음성 입력을 켜 주세요", "Please turn on Google voice typing"),
                     L.t("Google 음성 입력을 켜 주세요", "Turn on Google voice typing"), this::openInputMethodSettings);
         }
     }
@@ -6828,7 +6828,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         boolean typing = panel == PANEL_SEARCH;
         String q = typing ? search + searchComposing : imageQuery;
         if (q.isEmpty()) {
-            searchText.setText(L.t("Duckduckgo에서 이미지 검색", "Search images on DuckDuckGo"));
+            searchText.setText(L.t("DuckDuckGo에서 이미지 검색", "Search images on DuckDuckGo"));
             searchText.setTextColor(theme.hint);
         } else {
             searchText.setText(q);
@@ -7331,7 +7331,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         translateLatest = r.seq;
         if (translator == null) return true;   // 원문 아래에 키 안내가 떠 있다
         if (TranslateSession.tooLong(r)) {
-            translateNotice(L.t("글이 너무 길어 번역하지 않습니다 (" + TranslateSession.MAX_CHARS + "자까지)",
+            translateNotice(L.t("글이 너무 길어 번역할 수 없습니다 (" + TranslateSession.MAX_CHARS + "자까지)",
                     "Too long to translate (up to " + TranslateSession.MAX_CHARS + " characters)"));
             return true;
         }
@@ -7345,7 +7345,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void cycleTranslateTarget() {
         java.util.List<String> favorites = translateFavorites;
         if (favorites.size() < 2) {
-            translateNotice(L.t("설정의 번역에서 즐겨찾는 언어를 더 고르면 눌러서 바꿀 수 있습니다",
+            translateNotice(L.t("설정 › 번역에서 즐겨 찾는 언어를 더 고르면 여기서 눌러 바꿀 수 있습니다",
                     "Choose more favorite languages in Translation settings to switch here"));
             return;
         }
@@ -7831,7 +7831,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         closeClipboardAfterUse();
     }
 
-    /** '항목 사용 시 클립보드 닫기'가 켜져 있으면 클립보드 창을 닫고 자판으로 돌아간다. */
+    /** '항목을 넣으면 클립보드 닫기'가 켜져 있으면 클립보드 창을 닫고 자판으로 돌아간다. */
     private void closeClipboardAfterUse() {
         if (prefs.clipboardCloseOnUse() && panel == PANEL_CLIPBOARD) showPanel(clipReturnPanel);
     }

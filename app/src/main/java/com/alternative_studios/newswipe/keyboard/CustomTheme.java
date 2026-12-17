@@ -126,7 +126,7 @@ public final class CustomTheme {
     public final int lineLen;
     /** 밑줄 형태의 막대 끝을 둥글리는지 (아니면 네모난 막대). */
     public final boolean lineRound;
-    /** 다크 모드에서도 라이트 모드와 같은 색을 쓰는지 ('라이트 모드와 동일하게'). */
+    /** 다크 모드에서도 라이트 모드와 같은 색을 쓰는지 ('라이트 모드와 같게'). */
     public final boolean darkSame;
     /** 라이트 모드: 칸마다 방법과 고른 색 (고른 색이 아닌 칸은 0). */
     private final int[] lightMode, lightRaw;
@@ -198,7 +198,7 @@ public final class CustomTheme {
         resolveLight();
         darkRes = new int[SLOTS];
         resolveDark();
-        // '라이트 모드와 동일하게': 다크 모드에서도 라이트 모드 색을 그대로 쓴다. 따로 정해 둔 다크 색은 지우지 않고 남겨 두어,
+        // '라이트 모드와 같게': 다크 모드에서도 라이트 모드 색을 그대로 쓴다. 따로 정해 둔 다크 색은 지우지 않고 남겨 두어,
         // 끄면 다시 그 색으로 돌아온다.
         if (darkSame) System.arraycopy(lightRes, 0, darkRes, 0, SLOTS);
         background = lightRes[SLOT_BACKGROUND];
@@ -518,7 +518,7 @@ public final class CustomTheme {
         return colors(m, lightRaw, darkMode, darkRaw);
     }
 
-    /** '라이트 모드와 동일하게'를 켜거나 끈다 (따로 정해 둔 다크 모드 색은 그대로 남는다). */
+    /** '라이트 모드와 같게'를 켜거나 끈다 (따로 정해 둔 다크 모드 색은 그대로 남는다). */
     public CustomTheme withDarkSame(boolean same) {
         if (same == darkSame) return this;
         return new CustomTheme(lightMode, lightRaw, darkMode, darkRaw, filled, borderQ, radiusDp, shadow, bold, shape, lineQ,

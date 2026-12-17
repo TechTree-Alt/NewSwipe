@@ -18,7 +18,7 @@ import com.alternative_studios.newswipe.ui.Chevron;
 import com.alternative_studios.newswipe.ui.ExpressiveSwitch;
 import com.alternative_studios.newswipe.ui.Ui;
 
-/** 맨 아래 줄 키(기호 키, 쉼표, 지구본 키, 스페이스바, 온점, 엔터)를 켜고 끄고 순서를 바꾸고, Shift 키·⌫를 켜고 끄는 화면 (기능키 순서·유무 사용자화). */
+/** 맨 아래 줄 키(기호 키, 쉼표, 지구본 키, 스페이스바, 온점, 엔터)를 켜고 끄고 순서를 바꾸고, Shift 키·⌫를 켜고 끄는 화면 (기능키 사용자화). */
 public final class BottomKeysEditorActivity extends EditorActivity {
 
     private LinearLayout keyList;
@@ -30,7 +30,7 @@ public final class BottomKeysEditorActivity extends EditorActivity {
 
     @Override
     String title() {
-        return L.t("기능키 순서·유무 사용자화", "Customize function keys");
+        return L.t("기능키 사용자화", "Customize function keys");
     }
 
     @Override
@@ -100,7 +100,7 @@ public final class BottomKeysEditorActivity extends EditorActivity {
         list.addView(fixed, flp);
         // Shift 키를 끄면 그 자리에 Fn 키를 놓을 수 있다. Fn 키의 동작은 키보드 사용자화에서 그 키를 눌러 정한다 (KeyEditPanel).
         View fnToggle = fixedRow(L.t("Shift 키 대신 Fn 키 사용", "Use Fn key instead of Shift"),
-                L.t("한글 자판의 Shift 자리에 Fn 키를 놓습니다. Fn 키의 동작은 키보드 사용자화에서 Fn 키를 눌러 정합니다. NewSwipe 단모음 배열에는 Shift 자리가 없어 나타나지 않습니다.", "Puts an Fn key where Shift is on the Korean keyboard. Set what it does by tapping the Fn key in Keyboard customization. Not shown in the NewSwipe Danmoeum layout, which has no Shift key."),
+                L.t("한글 자판의 Shift 자리에 Fn 키를 놓습니다. Fn 키의 동작은 키보드 사용자화에서 Fn 키를 눌러 정합니다. NewSwipe 단모음 배열에는 Shift 자리가 없어 이 항목이 보이지 않습니다.", "Puts an Fn key where Shift is on the Korean keyboard. Set what it does by tapping the Fn key in Keyboard customization. Not shown in the NewSwipe Danmoeum layout, which has no Shift key."),
                 prefs.koreanShiftFn(), L.t("Shift 키 대신 Fn 키 사용", "Use Fn key instead of Shift"),
                 on -> {
                     prefs.raw().edit().putBoolean(Prefs.KOREAN_SHIFT_FN, on).apply();
@@ -113,7 +113,7 @@ public final class BottomKeysEditorActivity extends EditorActivity {
         boolean noShiftSlot = prefs.koreanNewSwipe();
         String shiftKey = prefs.koreanDubeolsik() ? Prefs.DUBEOLSIK_SHIFT_HIDDEN : Prefs.KOREAN_SHIFT_HIDDEN;
         View shiftRow = fixedRow(L.t("Shift 키 (⇧)", "Shift key (⇧)"),
-                noShiftSlot ? L.t("이 레이아웃에서는 사용할 수 없습니다.", "Not available in this layout.")
+                noShiftSlot ? L.t("이 배열에서는 쓸 수 없습니다.", "Not available in this layout.")
                         : prefs.koreanDubeolsik() ? L.t("끄면 두벌식에서 Shift로 치던 쌍자음·ㅒ·ㅖ는 두 번 연속으로 누르거나 밀어서 입력합니다.", "When off, the double consonants, ㅒ and ㅖ that Shift types in Dubeolsik are typed by double-tapping or swiping.")
                         : L.t("꺼도 한글 자판에서만 사라집니다.", "Turning it off removes it from the Korean keyboard only."),
                 !noShiftSlot && !prefs.koreanShiftHidden(),
@@ -128,7 +128,7 @@ public final class BottomKeysEditorActivity extends EditorActivity {
         fixed.addView(fixedRow(L.t("지우기 키 (⌫)", "Delete key (⌫)"), null,
                 !prefs.deleteKeyHidden(),
                 on -> prefs.raw().edit().putBoolean(Prefs.DELETE_KEY_HIDDEN, !on).apply()));
-        list.addView(ResetDialog.button(this, L.t("기능키 순서·유무 사용자화", "Customize function keys"), () -> {
+        list.addView(ResetDialog.button(this, L.t("기능키 사용자화", "Customize function keys"), () -> {
             prefs.resetBottomKeys();
             render();
         }));
