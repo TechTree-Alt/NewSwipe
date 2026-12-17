@@ -4217,7 +4217,7 @@ public final class SettingsActivity extends Activity {
         if (Build.VERSION.SDK_INT < 31) {
             accent.addView(note(L.t("'시스템' 색은 Android 12 이상에서 기기 색을 따릅니다. 그보다 낮은 버전에서는 정해 둔 색을 씁니다.", "System color follows your device colors on Android 12 and later. Earlier versions use the custom color.")));
         } else {
-            accent.addView(note(L.t("시스템을 고르면 기기의 강조 색(배경화면 색)을 따릅니다.", "System follows your device's accent color (wallpaper color).")));
+            accent.addView(note(L.t("'시스템'을 고르면 기기의 강조 색(배경화면 색)을 따릅니다.", "System follows your device's accent color (wallpaper color).")));
         }
         if (Prefs.ACCENT_CUSTOM.equals(prefs.accentMode()) || Build.VERSION.SDK_INT < 31) {
             int current = prefs.accentColor();
