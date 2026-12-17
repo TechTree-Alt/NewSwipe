@@ -95,7 +95,7 @@ final class SettingsImport {
     private static void confirm(Activity activity, String json, Runnable onApplied) {
         AppTheme.dialogBuilder(activity)
                 .setTitle(L.t("설정 가져오기", "Import settings"))
-                .setMessage(L.t("지금 설정을 백업 파일의 내용으로 바꿉니다. 지금 설정은 사라지니 필요하면 먼저 내보내 두세요.", "Replaces your current settings with the contents of the backup file. Your current settings will be lost, so export them first if needed."))
+                .setMessage(L.t("현재 설정을 백업 파일 내용으로 바꿉니다. 현재 설정은 사라지므로 필요하면 먼저 내보내세요.", "Replaces your current settings with the contents of the backup file. Your current settings will be lost, so export them first if needed."))
                 .setPositiveButton(L.t("가져오기", "Import"), (d, w) -> {
                     try {
                         int[] n = SettingsBackup.apply(activity, json);

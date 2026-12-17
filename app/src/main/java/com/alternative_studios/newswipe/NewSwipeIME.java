@@ -7345,7 +7345,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void cycleTranslateTarget() {
         java.util.List<String> favorites = translateFavorites;
         if (favorites.size() < 2) {
-            translateNotice(L.t("설정 › 번역에서 즐겨 찾는 언어를 더 고르면 여기서 눌러 바꿀 수 있습니다",
+            translateNotice(L.t("설정 › 번역에서 즐겨 찾는 언어를 추가하면 눌러서 바꿀 수 있습니다",
                     "Choose more favorite languages in Translation settings to switch here"));
             return;
         }
@@ -7831,7 +7831,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         closeClipboardAfterUse();
     }
 
-    /** '항목을 넣으면 클립보드 닫기'가 켜져 있으면 클립보드 창을 닫고 자판으로 돌아간다. */
+    /** '항목 입력 후 클립보드 닫기'가 켜져 있으면 클립보드 창을 닫고 자판으로 돌아간다. */
     private void closeClipboardAfterUse() {
         if (prefs.clipboardCloseOnUse() && panel == PANEL_CLIPBOARD) showPanel(clipReturnPanel);
     }

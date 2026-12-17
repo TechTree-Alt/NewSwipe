@@ -59,11 +59,10 @@ public final class TranslateEngines {
     /** 무료로 쓸 수 있는 양의 안내. */
     public static String freeNote(String engine) {
         if (DEEPL.equals(engine)) {
-            return L.t("DeepL API의 무료 요금제(Developer)는 100만 자를 한 번만 주고 다시 채우지 않습니다. 다 쓰면 유료 요금제가 필요합니다.",
+            return L.t("DeepL API 무료 요금제(Developer)는 100만 자가 한 번만 제공되며, 다 쓰면 유료 요금제가 필요합니다.",
                     "DeepL API's free plan (Developer) gives 1,000,000 characters once and doesn't refill them. After that you need a paid plan.");
         }
-        return L.t("Azure 포털에서 Translator 리소스를 만들고 가격 책정 계층을 F0(무료)으로 고르면 매달 200만 자까지 무료입니다. "
-                        + "리소스의 '키 및 엔드포인트'에서 키와 위치/지역을 복사해 넣어 주세요.",
+        return L.t("Azure 포털에서 Translator 리소스를 만들고 가격 책정 계층을 F0(무료)으로 고르면 매달 200만 자까지 무료입니다. '키 및 엔드포인트'에서 키와 위치/지역을 복사해 넣어 주세요.",
                 "Create a Translator resource in the Azure portal and choose the F0 (free) pricing tier for up to 2,000,000 characters "
                         + "a month for free. Copy the key and the location/region from the resource's 'Keys and Endpoint' page.");
     }

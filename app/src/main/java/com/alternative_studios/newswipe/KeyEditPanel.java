@@ -204,8 +204,8 @@ final class KeyEditPanel {
                 View cell = modes.getChildAt(i);
                 cell.setAlpha(0.38f);
                 cell.setOnClickListener(v -> Toast.makeText(a, vowel()
-                        ? L.t("'이중모음 입력'을 길게 누르기로 정해 두어 쓸 수 없습니다.", "Unavailable because Y-vowel input is set to long press.")
-                        : L.t("'쌍자음 입력'을 길게 누르기로 정해 두어 쓸 수 없습니다.", "Unavailable because double consonant input is set to long press."),
+                        ? L.t("'이중모음 입력'이 길게 누르기로 설정되어 있어 쓸 수 없습니다.", "Unavailable because Y-vowel input is set to long press.")
+                        : L.t("'쌍자음 입력'이 길게 누르기로 설정되어 있어 쓸 수 없습니다.", "Unavailable because double consonant input is set to long press."),
                         Toast.LENGTH_SHORT).show());
             }
         }
@@ -282,7 +282,7 @@ final class KeyEditPanel {
             body.addView(note(L.t("첫 번째 문자는 키 오른쪽 위에 작게 보입니다.", "The first character is shown small at the top right of the key.")
                     + (".".equals(slot()) ? L.t(" 이메일·인터넷 주소 입력란에서는 .com 같은 주소가 대신 나옵니다.", " On email and web address fields, addresses like .com appear instead.") : "")));
         } else if (mode == 1) {
-            body.addView(note(L.t("누르고 있는 동안 이 글자를 계속 입력합니다. 길게 눌러 고를 문자는 나오지 않습니다.", "Keeps typing this character while held down. No characters to pick appear.")));
+            body.addView(note(L.t("누르고 있는 동안 이 글자를 반복 입력합니다.", "Keeps typing this character while held down. No characters to pick appear.")));
         } else {
             body.addView(note(L.t("길게 눌러도 아무것도 하지 않습니다.", "Long press does nothing.")));
         }
@@ -304,7 +304,7 @@ final class KeyEditPanel {
         swipePad.setOrientation(LinearLayout.VERTICAL);
         card.addView(swipePad);
         fillCharPad();
-        card.addView(note(L.t("방향 칸을 눌러 그 방향으로 밀 때 입력할 글자를 정합니다. 비워 두면 그 방향은 아무것도 입력하지 않습니다.", "Tap a direction to set the character to type when swiping that way. Leave it empty to type nothing in that direction.")));
+        card.addView(note(L.t("방향을 눌러 그쪽으로 밀 때 입력할 글자를 정합니다. 비워 두면 입력하지 않습니다.", "Tap a direction to set the character to type when swiping that way. Leave it empty to type nothing in that direction.")));
         if (SwipeCustom.englishUpperSwipe(prefs, korean, slot(), Key.SWIPE_DOWN)) {
             card.addView(note(L.t("영어 자판의 '아래로 밀어 대문자 입력'이 켜져 있어 아래쪽은 대문자로 고정됩니다. 글자 키 설정에서 끌 수 있습니다.", "'Swipe down for capitals' on the English keyboard is on, so down is fixed to the capital letter. You can turn it off in the letter key settings.")));
         } else if (SwipeCustom.hangulDownLocked(prefs, korean, slot(), Key.SWIPE_DOWN)) {
@@ -331,8 +331,8 @@ final class KeyEditPanel {
 
     /** 쌍자음·이중모음을 아래로 밀기로 입력해 이 키의 아래쪽이 고정된 이유. */
     private String downLockNote() {
-        return vowel() ? L.t("'이중모음 입력'이 '아래로 밀기'를 쓰고 있어 아래쪽은 이중모음으로 고정됩니다. 글자 키 설정에서 '아래로 밀기'를 끄면 정할 수 있습니다.", "'Y-vowel input' uses 'Swipe down', so down is fixed to the Y-vowel. Turn off 'Swipe down' in the letter key settings to set it.")
-                : L.t("'쌍자음 입력'이 '아래로 밀기'를 쓰고 있어 아래쪽은 쌍자음으로 고정됩니다. 글자 키 설정에서 '아래로 밀기'를 끄면 정할 수 있습니다.", "'Double consonant input' uses 'Swipe down', so down is fixed to the double consonant. Turn off 'Swipe down' in the letter key settings to set it.");
+        return vowel() ? L.t("'이중모음 입력'이 '아래로 밀기'를 쓰고 있어 아래쪽은 이중모음으로 고정됩니다. 글자 키 설정에서 바꿀 수 있습니다.", "'Y-vowel input' uses 'Swipe down', so down is fixed to the Y-vowel. Turn off 'Swipe down' in the letter key settings to set it.")
+                : L.t("'쌍자음 입력'이 '아래로 밀기'를 쓰고 있어 아래쪽은 쌍자음으로 고정됩니다. 글자 키 설정에서 바꿀 수 있습니다.", "'Double consonant input' uses 'Swipe down', so down is fixed to the double consonant. Turn off 'Swipe down' in the letter key settings to set it.");
     }
 
     private String dialogTitle(int dir) {
@@ -385,8 +385,7 @@ final class KeyEditPanel {
         input.setSelection(input.getText().length());
         input.setGravity(Gravity.CENTER);
         input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        LinearLayout box = dialogBox(L.t("입력할 글자를 적어 주세요 (최대 " + MAX_SWIPE_LENGTH
-                + "자). 비워 두면 이 방향은 아무것도 입력하지 않습니다.", "Enter the text to type (up to " + MAX_SWIPE_LENGTH
+        LinearLayout box = dialogBox(L.t("입력할 글자를 적어 주세요 (최대 " + MAX_SWIPE_LENGTH + "자). 비워 두면 입력하지 않습니다.", "Enter the text to type (up to " + MAX_SWIPE_LENGTH
                 + " characters). Leave it empty to type nothing in this direction."));
         box.addView(input);
         java.util.List<String> picks = suggestions(dir);
@@ -435,7 +434,7 @@ final class KeyEditPanel {
     /** 길게 눌러 고를 문자를 한 칸에 하나씩 고치는 대화상자 (띄어쓰기가 있는 문장도 한 항목). */
     private void editPopup() {
         String g = group(), s = slot();
-        LinearLayout box = dialogBox(L.t("길게 눌렀을 때 나올 문자나 기호를 적어 주세요. 단어나 문장을 넣어 단축어처럼 쓸 수도 있습니다.",
+        LinearLayout box = dialogBox(L.t("길게 눌렀을 때 나올 문자나 기호를 입력해 주세요. 단어나 문장을 넣어 단축어처럼 쓸 수도 있습니다.",
                 "Enter the characters or symbols that appear on long press. You can also enter words or sentences to use them like shortcuts."));
         LinearLayout rows = new LinearLayout(a);
         rows.setOrientation(LinearLayout.VERTICAL);
@@ -511,7 +510,7 @@ final class KeyEditPanel {
         input.setSelection(input.getText().length());
         input.setGravity(Gravity.CENTER);
         input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        LinearLayout box = dialogBox(L.t("이 키가 입력할 글자를 한 글자만 적어 주세요 (예: ? ! …). 길게 누르기·밀기 설정은 그대로 이어집니다.", "Enter a single character for this key to type (e.g. ? ! …). Long-press and swipe settings stay the same."));
+        LinearLayout box = dialogBox(L.t("한 글자만 입력해 주세요 (예: ? ! …). 길게 누르기·밀기 설정은 그대로 유지됩니다.", "Enter a single character for this key to type (e.g. ? ! …). Long-press and swipe settings stay the same."));
         box.addView(input);
         AppDialog d = AppTheme.dialogBuilder(a)
                 .setTitle(",".equals(slot) ? L.t("쉼표 자리의 키", "Key in the comma spot") : ".".equals(slot) ? L.t("온점 자리의 키", "Key in the period spot")
@@ -607,12 +606,12 @@ final class KeyEditPanel {
         if (key.type == Key.TO_SYMBOLS || key.type == Key.TO_LETTERS) {
             press = section(L.t("누르기", "Tap"));
             press.addView(toggle(L.t("기호 자판 대신 숫자 패드 사용", "Use number pad instead of symbols"),
-                    L.t("기호 키(?123)를 누르면 기호 자판 대신 3×4 숫자 패드가 열립니다. 숫자 패드의 ?!@ 키로 기호 자판을, 가·ABC 키로 글자 자판을 엽니다.", "The symbol key (?123) opens a 3×4 number pad instead of the symbol keyboard. On the number pad, ?!@ opens the symbol keyboard and 가·ABC opens the letter keyboard."),
+                    L.t("기호 키(?123)를 누르면 3×4 숫자 패드가 열립니다. 숫자 패드의 ?!@ 키로 기호 자판, 가·ABC 키로 글자 자판을 엽니다.", "The symbol key (?123) opens a 3×4 number pad instead of the symbol keyboard. On the number pad, ?!@ opens the symbol keyboard and 가·ABC opens the letter keyboard."),
                     prefs.numberPadForSymbols(), on -> put(Prefs.NUMBER_PAD_SYMBOLS, on)));
         } else if (key.type == Key.LANGUAGE) {
             press = section(L.t("누르기", "Tap"));
             press.addView(button(L.t("입력 언어", "Input languages"), v -> open(LanguageOrderEditorActivity.intent(a))));
-            press.addView(note(L.t("🌐︎로 오갈 언어를 켜고 끄고, '언어 고르기' 말풍선에 나오는 순서를 정합니다.", "Turns on the languages 🌐︎ switches between and sets their order in the 'Pick language' popup.")));
+            press.addView(note(L.t("🌐︎로 전환할 언어와 '언어 고르기' 말풍선의 순서를 정합니다.", "Turns on the languages 🌐︎ switches between and sets their order in the 'Pick language' popup.")));
         } else if (key.type == Key.SPACE) {
             buildSpacePress();
         } else if (key.type == Key.DELETE) {
@@ -775,14 +774,13 @@ final class KeyEditPanel {
                 break;
             }
             case LP_SELECT:
-                out.add(note(L.t("길게 눌러 진동이 오면, 손을 떼지 않고 좌우로 밀어 글자 단위로, 위아래로 밀어 줄 단위로 글자를 선택합니다.",
+                out.add(note(L.t("길게 눌러 진동이 오면 그대로 밀어 선택합니다. 좌우는 글자, 위아래는 줄 단위입니다.",
                         "Long press until it vibrates, then without lifting, swipe left or right to select by character, or up and down to select by line.")
                         + (releaseNote == null ? "" : " " + releaseNote)));
                 break;
             case LP_SWIPE:
                 out.add(specPad(LongSwipes.of(spec, dir), slot, center, done));
-                out.add(note(L.t("길게 눌러 진동이 오면, 손을 떼지 않고 밀었다가 떼면 그 방향에 정한 기능을 실행합니다. "
-                        + "밀지 않고 떼거나 '없음'으로 둔 방향으로 밀면 아무것도 하지 않습니다.",
+                out.add(note(L.t("길게 눌러 진동이 오면 그대로 밀었다 떼어 그 방향의 기능을 실행합니다. 밀지 않거나 '없음' 방향으로 밀면 실행하지 않습니다.",
                         "Long press until it vibrates, then without lifting, swipe and let go to run the action set for that direction. "
                         + "Lifting without swiping, or swiping toward a direction set to 'None', does nothing.")));
                 break;
@@ -878,8 +876,7 @@ final class KeyEditPanel {
         LinearLayout card = section(L.t("밀기", "Swipe"));
         card.addView(actionPad(FunctionSwipes.SPEC, slot, shortName()));
         if (key.type == Key.LANGUAGE) {
-            card.addView(note(L.t("위쪽에 '언어 고르기'를 정하면 위로 밀었을 때 켜 둔 언어가 말풍선으로 올라옵니다. "
-                    + "손을 떼지 않고 위아래로 옮겨 고릅니다.", "Set 'Pick language' for up, then swipe up to show your languages in a popup. Without lifting, move up or down to pick one.")));
+            card.addView(note(L.t("위쪽에 '언어 고르기'를 정하면 위로 밀 때 켜 둔 언어가 말풍선으로 뜹니다. 손을 떼지 않고 위아래로 움직여 고릅니다.", "Set 'Pick language' for up, then swipe up to show your languages in a popup. Without lifting, move up or down to pick one.")));
         } else if (key.type == Key.CURSOR_PAD) {
             // 커서 이동 방식과 그 설정은 맨 위 '커서 이동 방식' 칸에 있다.
             card.addView(note(L.t("'커서 자유 이동'을 정한 방향으로 밀면 커서가 움직입니다 (좌우는 글자, 위아래는 줄 단위).", "Swipe in a direction set to 'Free cursor' to move the cursor (by character left and right, by line up and down).")));
@@ -887,7 +884,7 @@ final class KeyEditPanel {
             card.addView(note(L.t("'커서 자유 이동'을 정한 방향으로 밀면 커서가 움직입니다 (좌우는 글자, 위아래는 줄 단위).", "Swipe in a direction set to 'Free cursor' to move the cursor (by character left and right, by line up and down).")));
             card.addView(slider(L.t("커서 이동 속도 좌우", "Cursor speed (horizontal)"), Prefs.SPACE_CURSOR_SPEED_H, prefs.spaceCursorSpeedH(), 50, 300, 10, "%"));
             card.addView(slider(L.t("커서 이동 속도 상하", "Cursor speed (vertical)"), Prefs.SPACE_CURSOR_SPEED_V, prefs.spaceCursorSpeedV(), 50, 300, 10, "%"));
-            card.addView(note(L.t("스페이스바·글자 키 트랙패드가 같은 속도를 씁니다. 값이 클수록 조금만 밀어도 커서가 빠르게 움직입니다.", "The space bar and letter key trackpad share this speed. Higher values move the cursor faster with shorter swipes.")));
+            card.addView(note(L.t("스페이스바와 글자 키 트랙패드에 함께 쓰입니다. 값이 클수록 커서가 빠르게 움직입니다.", "The space bar and letter key trackpad share this speed. Higher values move the cursor faster with shorter swipes.")));
         }
     }
 
@@ -919,13 +916,13 @@ final class KeyEditPanel {
             body.addView(note(L.t("값이 클수록 조금만 밀어도 빨라집니다.", "Higher values speed up with a shorter push.")));
             body.addView(slider(L.t("데드존", "Dead zone"), Prefs.CURSOR_STICK_DEADZONE, prefs.cursorStickDeadzoneDp(),
                     Prefs.CURSOR_STICK_DEADZONE_MIN, Prefs.CURSOR_STICK_DEADZONE_MAX, 2, "dp"));
-            body.addView(note(L.t("처음 누른 자리에서 이 거리 안에서는 손가락이 움직이지 않은 것으로 보고 커서를 멈춥니다.",
+            body.addView(note(L.t("처음 누른 자리에서 이 거리 안에서는 커서를 움직이지 않습니다.",
                     "Within this distance from where you first touched, your finger counts as not moving and the cursor stops.")));
         } else {
             body.addView(note(L.t("손가락을 민 만큼 커서가 움직입니다.", "The cursor moves as much as you slide your finger.")));
             body.addView(slider(L.t("커서 이동 속도 좌우", "Cursor speed (horizontal)"), Prefs.CURSOR_KEY_SPEED_H, prefs.cursorKeySpeedH(), 50, 300, 10, "%"));
             body.addView(slider(L.t("커서 이동 속도 상하", "Cursor speed (vertical)"), Prefs.CURSOR_KEY_SPEED_V, prefs.cursorKeySpeedV(), 50, 300, 10, "%"));
-            body.addView(note(L.t("이 키만의 속도입니다. 값이 클수록 조금만 밀어도 커서가 빠르게 움직입니다.", "Speed for this key only. Higher values move the cursor faster with shorter swipes.")));
+            body.addView(note(L.t("이 키에만 쓰는 속도입니다. 값이 클수록 커서가 빠르게 움직입니다.", "Speed for this key only. Higher values move the cursor faster with shorter swipes.")));
         }
     }
 
@@ -943,7 +940,7 @@ final class KeyEditPanel {
         View shrink = subGroup(slider(L.t("줄이는 정도", "Amount"), Prefs.SPACE_HIT_SHRINK_PCT, prefs.spaceHitShrinkPct(), 5, 50, 5, "%"));
         shrink.setVisibility(prefs.spaceHitShrink() ? View.VISIBLE : View.GONE);
         press.addView(toggle(L.t("인식 범위 좁히기", "Shrink touch area"),
-                L.t("스페이스바 위쪽 가장자리를 누르면 윗줄 키를 누른 것으로 보고, 스페이스바가 잘못 눌리는 일을 줄입니다.", "Taps on the top edge of the space bar count as the key above, so you hit the space bar by mistake less often."),
+                L.t("스페이스바 위쪽 가장자리를 윗줄 키로 인식해 잘못 누르는 일을 줄입니다.", "Taps on the top edge of the space bar count as the key above, so you hit the space bar by mistake less often."),
                 prefs.spaceHitShrink(), on -> {
                     put(Prefs.SPACE_HIT_SHRINK, on);
                     Ui.setVisibleAnimated(shrink, on);
@@ -962,7 +959,7 @@ final class KeyEditPanel {
         View shrink = subGroup(slider(L.t("줄이는 정도", "Amount"), Prefs.DELETE_HIT_SHRINK_PCT, prefs.deleteHitShrinkPct(), 5, 50, 5, "%"));
         shrink.setVisibility(prefs.deleteHitShrink() ? View.VISIBLE : View.GONE);
         press.addView(toggle(L.t("인식 범위 좁히기", "Shrink touch area"),
-                L.t("⌫ 가장자리를 누르면 옆 키를 누른 것으로 보고, 글자가 잘못 지워지는 일을 줄입니다. 아래쪽 가장자리는 바로 아랫줄이 글자 키일 때만 해당합니다.", "Taps on the edges of ⌫ count as the neighboring key, so you delete by mistake less often. The bottom edge applies only when the row below has letter keys."),
+                L.t("⌫ 가장자리를 옆 키로 인식해 잘못 지우는 일을 줄입니다. 아래쪽 가장자리는 아랫줄이 글자 키일 때만 적용됩니다.", "Taps on the edges of ⌫ count as the neighboring key, so you delete by mistake less often. The bottom edge applies only when the row below has letter keys."),
                 prefs.deleteHitShrink(), on -> {
                     put(Prefs.DELETE_HIT_SHRINK, on);
                     Ui.setVisibleAnimated(shrink, on);
@@ -978,7 +975,7 @@ final class KeyEditPanel {
         View shrink = subGroup(slider(L.t("줄이는 정도", "Amount"), Prefs.SHIFT_HIT_SHRINK_PCT, prefs.shiftHitShrinkPct(), 5, 50, 5, "%"));
         shrink.setVisibility(prefs.shiftHitShrink() ? View.VISIBLE : View.GONE);
         press.addView(toggle(L.t("인식 범위 좁히기", "Shrink touch area"),
-                L.t("Shift(Fn) 가장자리를 누르면 옆 키를 누른 것으로 보고, Shift가 잘못 눌리는 일을 줄입니다. 아래쪽 가장자리는 바로 아랫줄이 글자 키일 때만 해당합니다.", "Taps on the edges of Shift (Fn) count as the neighboring key, so you hit Shift by mistake less often. The bottom edge applies only when the row below has letter keys."),
+                L.t("Shift(Fn) 가장자리를 옆 키로 인식해 잘못 누르는 일을 줄입니다. 아래쪽 가장자리는 아랫줄이 글자 키일 때만 적용됩니다.", "Taps on the edges of Shift (Fn) count as the neighboring key, so you hit Shift by mistake less often. The bottom edge applies only when the row below has letter keys."),
                 prefs.shiftHitShrink(), on -> {
                     put(Prefs.SHIFT_HIT_SHRINK, on);
                     Ui.setVisibleAnimated(shrink, on);
@@ -994,7 +991,7 @@ final class KeyEditPanel {
         View shrink = subGroup(slider(L.t("줄이는 정도", "Amount"), Prefs.hitShrinkPctKey(id), prefs.hitShrinkPct(id), 5, 50, 5, "%"));
         shrink.setVisibility(prefs.hitShrink(id) ? View.VISIBLE : View.GONE);
         press.addView(toggle(L.t("인식 범위 좁히기", "Shrink touch area"),
-                L.t("이 키의 위쪽 가장자리를 누르면 윗줄 키를 누른 것으로 보고, 이 키가 잘못 눌리는 일을 줄입니다.", "Taps on the top edge of this key count as the key above, so you hit this key by mistake less often."),
+                L.t("이 키의 위쪽 가장자리를 윗줄 키로 인식해 잘못 누르는 일을 줄입니다.", "Taps on the top edge of this key count as the key above, so you hit this key by mistake less often."),
                 prefs.hitShrink(id), on -> {
                     put(Prefs.hitShrinkKey(id), on);
                     Ui.setVisibleAnimated(shrink, on);
@@ -1026,7 +1023,7 @@ final class KeyEditPanel {
             buildToolbarLongPress(slot, ToolbarButtons.label(id));
             buildToolbarSwipe(slot, ToolbarButtons.label(id));
         } else {
-            section(L.t("버튼", "Button")).addView(note(L.t("이 버튼은 따로 정할 것이 없습니다. 순서와 표시 여부는 도구 막대 설정에서 바꿉니다.", "There is nothing to set for this button. Change the order and visibility in the toolbar.")));
+            section(L.t("이 버튼은 따로 설정할 항목이 없습니다. 순서와 표시 여부는 도구 막대 설정에서 바꿉니다.", "Button")).addView(note(L.t("이 버튼은 따로 정할 것이 없습니다. 순서와 표시 여부는 도구 막대 설정에서 바꿉니다.", "There is nothing to set for this button. Change the order and visibility in the toolbar.")));
         }
         resetRow(ToolbarButtons.label(id) + L.t(" 설정", " settings"), () -> {
             if (slot >= 0) {
@@ -1060,7 +1057,7 @@ final class KeyEditPanel {
         LinearLayout rest = new LinearLayout(a);
         rest.setOrientation(LinearLayout.VERTICAL);
         rest.addView(button(L.t("도구 막대 버튼 사용자화", "Customize toolbar buttons"), v -> open(new Intent(a, ToolbarButtonsEditorActivity.class))));
-        rest.addView(note(L.t("도구 막대에 둘 버튼을 고르고 순서를 바꿉니다.", "Shows, hides, and reorders toolbar buttons.")));
+        rest.addView(note(L.t("도구 막대에 표시할 버튼과 순서를 정합니다.", "Shows, hides, and reorders toolbar buttons.")));
         rest.addView(toggle(L.t("자판 아래에 두기", "Place below keyboard"), L.t("도구 막대를 자판 위가 아니라 아래에 놓습니다. ", "Puts the toolbar below the keyboard instead of above it. "), prefs.toolbarBottom(),
                 on -> put(Prefs.TOOLBAR_BOTTOM, on)));
         // 도구 막대 높이는 키보드(세로·가로·폴더블 내부 화면 세로·가로)마다 따로 정한다: 편집하는 키보드의 이름 표시를 붙인다.
@@ -1070,7 +1067,7 @@ final class KeyEditPanel {
         rest.addView(slider(L.t("도구 버튼 크기", "Toolbar button size"), Prefs.TOOL_BUTTON_SIZE, prefs.toolButtonSize(), 70, 150, 1, "%"));
         rest.addView(note(L.t("도구 버튼의 아이콘은 막대보다 커지지 않습니다.", "Toolbar button icons never grow larger than the bar.")));
         boolean shown = prefs.toolbar();
-        look.addView(toggle(L.t("도구 막대 표시", "Show toolbar"), L.t("자주 쓰는 도구를 바로 꺼내 쓰는 막대를 보여 줍니다.", "Shows a bar of handy tools."), shown, on -> {
+        look.addView(toggle(L.t("자주 쓰는 도구를 모은 막대를 표시합니다.", "Show toolbar"), L.t("자주 쓰는 도구를 바로 꺼내 쓰는 막대를 보여 줍니다.", "Shows a bar of handy tools."), shown, on -> {
             put(Prefs.TOOLBAR, on);
             for (View d : dependents) Ui.setVisibleAnimated(d, on);
             if (onToolbarShown != null) onToolbarShown.accept(on);

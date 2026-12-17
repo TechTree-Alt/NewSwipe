@@ -31,9 +31,7 @@ public final class ShortcutEditorActivity extends EditorActivity {
     @Override
     void render() {
         list.removeAllViews();
-        TextView note = text(L.t("줄임말을 입력하면 정해 둔 문장이 추천란에 뜹니다 (예: 'ㅈㄱㅈ' → '지금 가는 중'). "
-                + "줄임말은 한글(자음·모음 포함)이나 영어로만 정할 수 있고, 영어는 대소문자를 가리지 않습니다. "
-                + "문장을 눌러 입력하면 줄임말이 그 문장으로 바뀝니다.", "Type a shortcut to see its phrase in the suggestions (e.g. 'ㅈㄱㅈ' → '지금 가는 중'). Shortcuts can only use Korean (including single consonants and vowels) or English letters, and English is not case-sensitive. Tap the phrase to replace the shortcut with it."), 13, hintColor);
+        TextView note = text(L.t("줄임말을 입력하면 정해 둔 문장이 추천란에 뜹니다 (예: 'ㅈㄱㅈ' → '지금 가는 중'). 줄임말은 한글이나 영어로 정하며, 영어는 대소문자를 구분하지 않습니다.", "Type a shortcut to see its phrase in the suggestions (e.g. 'ㅈㄱㅈ' → '지금 가는 중'). Shortcuts can only use Korean (including single consonants and vowels) or English letters, and English is not case-sensitive. Tap the phrase to replace the shortcut with it."), 13, hintColor);
         note.setLineSpacing(Ui.dp(this, 3), 1f);
         note.setPadding(Ui.dp(this, 4), 0, 0, Ui.dp(this, 8));
         if (Metro.on) note.setPadding(0, 0, 0, Ui.dp(this, 8));   // Metro: 다른 줄과 같은 왼쪽 선

@@ -64,7 +64,7 @@ public final class ToolbarSwipes {
                 return L.t("처음에는 왼쪽·오른쪽으로 밀면 그쪽 한 손 모드가 됩니다.", "By default, swiping left or right turns on one-handed mode on that side.");
             }
             return slot == BAR
-                    ? L.t("도구 막대의 빈 곳뿐 아니라 추천 단어나 버튼 위에서 밀기 시작해도 도구 막대를 민 것으로 봅니다.", "Toolbar swipes also work when they start on a suggestion or a toolbar button, not only on empty space.")
+                    ? L.t("추천 단어나 버튼 위에서 밀기 시작해도 도구 막대 밀기로 인식합니다.", "Toolbar swipes also work when they start on a suggestion or a toolbar button, not only on empty space.")
                     : "";
         }
 

@@ -74,7 +74,7 @@ public final class GitHubOnline extends NetOnline {
         box.addView(daily);
         AppTheme.accentBuilder(dc)
                 .setTitle(L.t("이미 최신 버전입니다.", "You're up to date."))
-                .setMessage(L.t("이미 최신 버전의 " + app + "를 쓰고 있습니다. (" + current + ")",
+                .setMessage(L.t("이미 최신 버전의 " + app + "를 사용 중입니다. (" + current + ")",
                         "You're already using the latest version of " + app + ". (" + current + ")"))
                 .setView(box)
                 .setPositiveButton(L.t("확인", "OK"), (d, w) -> {
@@ -127,7 +127,7 @@ public final class GitHubOnline extends NetOnline {
                 .append(L.t(" → 새 버전 ", " → New version ")).append(version);
         if (apk != null && apk.size > 0) m.append(String.format(Locale.ROOT, " (%.1fMB)", apk.size / 1048576.0));
         if (apk == null) {
-            m.append("\n").append(L.t("이 릴리스에는 NewSwipe 설치 파일이 없어 GitHub 페이지에서 받아야 합니다.",
+            m.append("\n").append(L.t("이 릴리스에는 NewSwipe 설치 파일이 없습니다. GitHub 페이지에서 받아 주세요.",
                     "This release has no NewSwipe install file, so get it from the GitHub page."));
         }
         AppDialog.Builder b = notesDialog(activity, L.t("새 버전이 있습니다", "Update available"), m.toString(), r)

@@ -92,7 +92,7 @@ public abstract class NetOnline implements Online {
         if (installedVersion != null && !installedVersion.isEmpty() && Releases.compareVersions(version, installedVersion) <= 0) {
             AppTheme.dialogBuilder(activity)
                     .setTitle(L.t("이미 최신 버전입니다.", "You're up to date."))
-                    .setMessage(L.t("이미 최신 버전의 " + packName + "을 쓰고 있습니다. (" + installedVersion + ")",
+                    .setMessage(L.t("이미 최신 버전의 " + packName + "을 사용 중입니다. (" + installedVersion + ")",
                             "You're already using the latest " + packName + ". (" + installedVersion + ")"))
                     .setPositiveButton(L.t("확인", "OK"), null)
                     .show();
