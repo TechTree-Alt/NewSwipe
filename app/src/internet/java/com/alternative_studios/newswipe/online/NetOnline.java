@@ -102,14 +102,14 @@ public abstract class NetOnline implements Online {
         String message;
         String action;
         if (installedVersion != null) {
-            message = L.t(packName + "에 업데이트가 있습니다." + sizeNote + " 업데이트하시겠습니까?",
+            message = L.t(packName + "에 업데이트가 있습니다." + sizeNote + " 지금 업데이트할까요?",
                     "An update is available for the " + packName + "." + sizeNote + " Update now?")
                     + "\n\n" + L.t("지금 버전 ", "Current version ") + (installedVersion.isEmpty() ? "?" : installedVersion)
                     + L.t(" → 새 버전 ", " → New version ") + version;
             action = L.t("업데이트", "Update");
         } else {
             message = L.t("버전 ", "Version ") + version + sizeNote + "\n\n"
-                    + L.t(packName + "을 받아서 설치하시겠습니까?", "Download and install the " + packName + "?");
+                    + L.t(packName + "을 받아서 설치할까요?", "Download and install the " + packName + "?");
             action = L.t("받기", "Download");
         }
         AppTheme.dialogBuilder(activity)
@@ -293,8 +293,8 @@ public abstract class NetOnline implements Online {
     /** 'Latest' 앱 릴리스를 GitHub에서 받아 와 그 변경 사항을 보인다 (업데이트 확인의 '변경사항'과 같은 창). */
     @Override
     public void showReleaseNotes(Activity activity) {
-        ProgressBox box = new ProgressBox(activity, L.t("변경사항", "What's new"),
-                L.t("GitHub에서 최신 변경사항을 가져오는 중입니다…", "Getting the latest release notes from GitHub…"));
+        ProgressBox box = new ProgressBox(activity, L.t("변경 사항", "What's new"),
+                L.t("GitHub에서 최신 변경 사항을 가져오는 중입니다…", "Getting the latest release notes from GitHub…"));
         Context app = activity.getApplicationContext();
         background(() -> {
             try {
@@ -313,7 +313,7 @@ public abstract class NetOnline implements Online {
     /** 릴리스의 변경 사항 (GitHub에서 받아 온 릴리스의 설명). */
     static void showNotes(Activity activity, Releases.Release r) {
         String version = r.tag.startsWith("v") ? r.tag.substring(1) : r.tag;
-        notesDialog(activity, L.t("변경사항 (" + version + ")", "What's new (" + version + ")"), null, r)
+        notesDialog(activity, L.t("변경 사항 (" + version + ")", "What's new (" + version + ")"), null, r)
                 .setPositiveButton(L.t("확인", "OK"), null)
                 .setNeutralButton(L.t("GitHub에서 보기", "View on GitHub"), (d, w) -> openPage(activity, r.pageUrl))
                 .show();

@@ -13,7 +13,7 @@ import java.util.function.BiFunction;
  */
 public final class FunctionSwipes {
     public static final int MODE = 0, GLOBE = 1, SPACE = 2, ENTER = 3, DELETE = 4;
-    /** 기능키 순서·유무 사용자화에서 더할 수 있는 키. */
+    /** 기능키 사용자화에서 더할 수 있는 키. */
     public static final int EMOJI_KEY = 5, CLIPBOARD = 6, CURSOR = 7, VOICE = 8;
     /** 편집 화면에 보이는 이름 (이름과 키 모양). */
     private static String[] labels() {

@@ -116,7 +116,7 @@ final class ThemeCode {
     }
 
     private static String broken() {
-        return L.t("테마 코드가 손상되었습니다. 처음부터 끝까지 빠짐없이 복사했는지 확인해 주세요",
+        return L.t("테마 코드가 손상되었습니다. 코드 전체를 복사했는지 확인해 주세요",
                 "The theme code is damaged. Make sure you copied all of it");
     }
 }

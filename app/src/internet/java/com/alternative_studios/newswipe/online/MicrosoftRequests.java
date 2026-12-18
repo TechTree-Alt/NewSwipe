@@ -84,11 +84,11 @@ final class MicrosoftRequests {
                             L.t("Microsoft Translator 무료 한도를 모두 썼습니다", "You've used up the Microsoft Translator free quota"));
                 }
                 return new Translator.Failure(Translator.Failure.AUTH,
-                        L.t("Microsoft Translator가 요청을 허락하지 않았습니다. Azure 리소스 설정을 확인해 주세요",
+                        L.t("Microsoft Translator가 요청을 거절했습니다. Azure 리소스 설정을 확인해 주세요",
                                 "Microsoft Translator didn't allow the request. Check your Azure resource"));
             case 429:
                 return new Translator.Failure(Translator.Failure.RATE,
-                        L.t("Microsoft Translator에 너무 자주 요청했습니다. 잠시 뒤에 다시 해 주세요",
+                        L.t("Microsoft Translator에 너무 자주 요청했습니다. 잠시 뒤에 다시 시도해 주세요",
                                 "Too many requests to Microsoft Translator. Please try again in a moment"));
             case 400:
                 if (code == 400035 || code == 400036) {
@@ -100,12 +100,12 @@ final class MicrosoftRequests {
                             L.t("번역할 글이 너무 깁니다", "The text is too long to translate"));
                 }
                 return new Translator.Failure(Translator.Failure.OTHER,
-                        L.t("Microsoft Translator가 요청을 받지 않았습니다 (" + code + ")",
+                        L.t("Microsoft Translator가 요청을 거절했습니다 (" + code + ")",
                                 "Microsoft Translator rejected the request (" + code + ")"));
             default:
                 if (http == 408 || http >= 500) {
                     return new Translator.Failure(Translator.Failure.OTHER,
-                            L.t("Microsoft Translator 서버가 바쁩니다. 잠시 뒤에 다시 해 주세요",
+                            L.t("Microsoft Translator 서버가 바쁩니다. 잠시 뒤에 다시 시도해 주세요",
                                     "Microsoft Translator's servers are busy. Please try again later"));
                 }
                 return new Translator.Failure(Translator.Failure.OTHER,

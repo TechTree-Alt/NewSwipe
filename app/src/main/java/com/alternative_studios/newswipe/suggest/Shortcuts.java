@@ -39,7 +39,7 @@ public final class Shortcuts {
         if (key.length() > MAX_KEY) return L.t("단축어는 " + MAX_KEY + "자까지 쓸 수 있습니다", "Shortcuts can be up to " + MAX_KEY + " characters");
         if (!(WordSuggester.currentWord(key, true).equals(key) || WordSuggester.currentWord(key, false).equals(key))
                 || key.indexOf('\'') >= 0) {
-            return L.t("단축어는 한글(자음·모음 포함)이나 영어 글자만 쓸 수 있고, 한글과 영어를 섞을 수 없습니다", "Shortcuts can only use Korean letters (including single consonants and vowels) or English letters, and can't mix Korean and English");
+            return L.t("단축어는 한글(자모 포함) 또는 영어로만 쓸 수 있으며, 섞어 쓸 수 없습니다", "Shortcuts can only use Korean letters (including single consonants and vowels) or English letters, and can't mix Korean and English");
         }
         if (phrase == null || cleanPhrase(phrase).isEmpty()) return L.t("문장을 적어 주세요", "Enter a phrase");
         if (cleanPhrase(phrase).length() > MAX_PHRASE) return L.t("문장은 " + MAX_PHRASE + "자까지 쓸 수 있습니다", "Phrases can be up to " + MAX_PHRASE + " characters");

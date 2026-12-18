@@ -21,7 +21,7 @@ final class ResetDialog {
     static void confirm(Context context, String name, Runnable onConfirm) {
         AppTheme.accentBuilder(AppTheme.dialogContext(context))
                 .setTitle(L.t("기본값으로 되돌리기", "Reset to default"))
-                .setMessage(L.t(name + WordSuggester.objectParticle(name) + " 기본값으로 되돌리겠습니까?", "Reset " + name + " to default?"))
+                .setMessage(L.t(name + WordSuggester.objectParticle(name) + " 기본값으로 되돌릴까요?", "Reset " + name + " to default?"))
                 .setPositiveButton(L.t("확인", "OK"), (d, w) -> onConfirm.run())
                 .setNegativeButton(L.t("취소", "Cancel"), null)
                 .show();

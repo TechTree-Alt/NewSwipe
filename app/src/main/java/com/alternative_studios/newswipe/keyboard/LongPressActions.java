@@ -15,7 +15,7 @@ import com.alternative_studios.newswipe.L;
  */
 public final class LongPressActions {
     public static final int SHIFT = 0, MODE = 1, GLOBE = 2, ENTER = 3, DELETE = 4;
-    /** 기능키 순서·유무 사용자화에서 더할 수 있는 키 (처음에는 없음). */
+    /** 기능키 사용자화에서 더할 수 있는 키 (처음에는 없음). */
     public static final int EMOJI_KEY = 5, CLIPBOARD = 6, CURSOR = 7, VOICE = 8;
     /** 스페이스바. 처음에는 '밀어서 선택'이다. */
     public static final int SPACE = 9;

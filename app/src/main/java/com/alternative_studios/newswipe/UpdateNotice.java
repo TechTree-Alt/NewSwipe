@@ -46,7 +46,7 @@ final class UpdateNotice {
                         app + " has been updated to version " + version + "."))
                 .setPositiveButton(L.t("확인", "OK"), null);
         Online online = Edition.online(prefs);
-        if (online != null) b.setNeutralButton(L.t("변경사항 보기", "What's new"), (d, w) -> online.showReleaseNotes(activity));
+        if (online != null) b.setNeutralButton(L.t("변경 사항 보기", "What's new"), (d, w) -> online.showReleaseNotes(activity));
         b.show();
     }
 }

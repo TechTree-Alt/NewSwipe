@@ -29,7 +29,7 @@ public final class Key {
      * (SPACER는 그 자리를 눌러도 반응하지 않는 빈 자리다.)
      */
     public static final int GAP = 12;
-    /** 맨 아래 줄에 더할 수 있는 키 (기능키 순서·유무 사용자화, 기본 꺼짐): 이모지 창 열기. */
+    /** 맨 아래 줄에 더할 수 있는 키 (기능키 사용자화, 기본 꺼짐): 이모지 창 열기. */
     public static final int EMOJI_KEY = 13;
     /** 맨 아래 줄에 더할 수 있는 키: 클립보드 창 열기. */
     public static final int CLIPBOARD = 14;

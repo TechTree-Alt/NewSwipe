@@ -193,7 +193,7 @@ final class NetLink {
 
     private static Failed unavailable(Throwable cause) {
         return new Failed(NetService.OTHER,
-                L.t("인터넷 기능을 시작하지 못했습니다. 잠시 뒤 다시 해 주세요", "Couldn't start the internet service. Try again in a moment"),
+                L.t("인터넷 기능을 시작하지 못했습니다. 잠시 뒤에 다시 시도해 주세요", "Couldn't start the internet service. Try again in a moment"),
                 cause);
     }
 
