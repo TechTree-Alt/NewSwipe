@@ -332,7 +332,6 @@ final class KeyEditPanel {
         swipePad = new LinearLayout(a);
         swipePad.setOrientation(LinearLayout.VERTICAL);
         card.addView(swipePad);
-        card.addView(note(L.t("방향을 눌러 그쪽으로 밀 때 입력할 글자를 정합니다. 비워 두면 입력하지 않습니다.", "Tap a direction to set the character to type when swiping that way. Leave it empty to type nothing in that direction.")));
         swipeNotes = new LinearLayout(a);
         swipeNotes.setOrientation(LinearLayout.VERTICAL);
         card.addView(swipeNotes);
