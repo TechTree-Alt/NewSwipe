@@ -93,19 +93,22 @@ public final class SwipeCustom {
     }
 
     /**
-     * '밀어서 기호 입력'이 이 키의 이 방향에 놓는 기호: 길게 누르기 '기호 입력'에 정한 첫 번째 기호. 그 방향을 쓰지 않거나
-     * 기호가 없으면(길게 누르기가 '연속 입력'·'없음'인 키 등) null이고, 그 방향은 키마다 정한 밀기를 그대로 따른다.
+     * '밀어서 기호 입력'이 이 키의 이 방향에 놓는 기호: 길게 누르기 '기호 입력'에 정한 첫 번째 기호. 길게 누르기를
+     * '연속 입력'·'없음'으로 바꿨어도 '기호 입력'에 정해 두었던 기호를 쓴다 (KeyboardLayout.symbolPopup).
+     * 그 방향을 쓰지 않거나 기호가 하나도 없으면 null이고, 그 방향은 키마다 정한 밀기를 그대로 따른다.
      * 한글·영어 자판의 글자 키와 기호 자판의 기호 키에만 걸린다 (숫자 줄·쉼표·온점 키는 아니다).
-     * userPopup은 그 키의 길게 누르기 문자 (쌍자음·이중모음 길게 누르기로 맨 앞에 붙는 글자는 빼고, 없으면 빈 배열). null이면 찾는다.
+     * userPopup은 그 키의 길게 누르기 문자 (쌍자음·이중모음 길게 누르기로 맨 앞에 붙는 글자는 빼고). null이나 빈 배열이면 찾는다.
      */
     public static String symbolSwipe(Prefs prefs, boolean korean, String label, int dir, String[] userPopup) {
         if (prefs == null || label == null || label.isEmpty() || dir != prefs.swipeSymbolDir()) return null;
         if (",".equals(label) || ".".equals(label) || KeyboardLayout.isDigit(label)) return null;
         String group = KeyboardLayout.groupOf(korean, label);
         if (KeyboardLayout.GROUP_NUM.equals(group)) return null;
-        // 길게 누르기가 '연속 입력'이면 기호가 없다 (쌍자음·이중모음 길게 누르기는 늘 '기호 입력'이라 연속 입력을 쓰지 않는다).
-        if (prefs.repeatChar(group, label) && !(korean && prefs.longPressDoubled(label) != null)) return null;
-        String[] items = userPopup != null ? userPopup : KeyboardLayout.userPopup(prefs, korean, label);
+        String first = firstOf(userPopup);
+        return first != null ? first : firstOf(KeyboardLayout.symbolPopup(prefs, korean, label));
+    }
+
+    private static String firstOf(String[] items) {
         if (items == null) return null;
         for (String it : items) if (it != null && !it.isEmpty()) return it;
         return null;

@@ -84,14 +84,22 @@ public class SwipeSymbolTest {
     }
 
     @Test
-    public void repeatOrNoSymbolsKeepsOwnSwipe() {
+    public void repeatOrNoneStillTypesSavedSymbol() {
         Prefs p = prefs(Prefs.SWIPE_SYMBOL, Prefs.SWIPE_SYMBOL_DOWN);
+        p.setPopupOverride(KeyboardLayout.GROUP_KO, "ㄱ", new String[]{"!", "?"});
         p.setRepeatChar(KeyboardLayout.GROUP_KO, "ㄱ", true);
-        assertEquals("ㄲ", SwipeCustom.get(p, true, "ㄱ", Key.SWIPE_DOWN));   // 연속 입력이면 기호가 없다
+        assertEquals("!", SwipeCustom.get(p, true, "ㄱ", Key.SWIPE_DOWN));   // 연속 입력이어도 정해 둔 기호
+        assertEquals("!", find(KeyboardLayout.korean(p), "ㄱ").swipeText(Key.SWIPE_DOWN));
         p.setRepeatChar(KeyboardLayout.GROUP_KO, "ㄱ", false);
         p.turnOffPopup(KeyboardLayout.GROUP_KO, "ㄱ");
-        assertEquals("ㄲ", SwipeCustom.get(p, true, "ㄱ", Key.SWIPE_DOWN));   // 없음이어도
-        assertTrue(SwipeCustom.hangulDownLocked(p, true, "ㄱ", Key.SWIPE_DOWN));
+        assertEquals("!", SwipeCustom.get(p, true, "ㄱ", Key.SWIPE_DOWN));   // 없음이어도 넣어 둔 기호
+        assertEquals("!", find(KeyboardLayout.korean(p), "ㄱ").swipeText(Key.SWIPE_DOWN));
+        assertFalse(SwipeCustom.hangulDownLocked(p, true, "ㄱ", Key.SWIPE_DOWN));
+        // 기호를 고치지 않은 채 없음으로 끄면 기본 기호
+        Prefs d = prefs(Prefs.SWIPE_SYMBOL, Prefs.SWIPE_SYMBOL_DOWN);
+        String def = KeyboardLayout.userPopup(d, true, "ㄱ")[0];
+        d.turnOffPopup(KeyboardLayout.GROUP_KO, "ㄱ");
+        assertEquals(def, SwipeCustom.get(d, true, "ㄱ", Key.SWIPE_DOWN));
     }
 
     @Test

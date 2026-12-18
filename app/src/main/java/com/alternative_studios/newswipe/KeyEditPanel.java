@@ -272,7 +272,7 @@ final class KeyEditPanel {
             String doubled = longDoubled();
             String[] items = currentPopup();
             if (doubled != null) items = KeyboardLayout.withFirst(doubled, items);
-            body.addView(valueRow(L.t("길게 눌러 고를 문자", "Characters to pick on long press"), items.length == 0 ? L.t("없음", "None") : joinItems(items), v -> editPopup()));
+            body.addView(valueRow(L.t("입력할 기호", "Symbols to type"), items.length == 0 ? L.t("없음", "None") : joinItems(items), v -> editPopup()));
             if (doubled != null) {
                 body.addView(note(vowel()
                         ? L.t("'이중모음 입력'이 '길게 누르기'를 쓰고 있어 첫 번째 문자는 " + doubled + "(으)로 고정되고, 정한 문자는 그 뒤에 옵니다. 글자 키 설정에서 바꿀 수 있습니다.",
@@ -284,9 +284,10 @@ final class KeyEditPanel {
                     + (".".equals(slot()) ? L.t(" 이메일·인터넷 주소 입력란에서는 .com 같은 주소가 대신 나옵니다.", " On email and web address fields, addresses like .com appear instead.") : "")
                     + symbolSwipeText()));
         } else if (mode == 1) {
-            body.addView(note(L.t("누르고 있는 동안 이 글자를 계속 입력합니다. 길게 눌러 고를 문자는 나오지 않습니다.", "Keeps typing this character while held down. No characters to pick appear.")));
+            body.addView(note(L.t("누르고 있는 동안 이 글자를 계속 입력합니다. 길게 눌러 고를 문자는 나오지 않습니다.", "Keeps typing this character while held down. No characters to pick appear.")
+                    + symbolSwipeText()));
         } else {
-            body.addView(note(L.t("길게 눌러도 아무것도 하지 않습니다.", "Long press does nothing.")));
+            body.addView(note(L.t("길게 눌러도 아무것도 하지 않습니다.", "Long press does nothing.") + symbolSwipeText()));
         }
     }
 
@@ -301,8 +302,8 @@ final class KeyEditPanel {
         String sym = symbolSwipe();
         if (sym == null) return "";
         boolean up = prefs.swipeSymbolDir() == Key.SWIPE_UP;
-        return up ? L.t(" '밀어서 기호 입력'을 쓰고 있어 위로 밀어도 " + sym + "을(를) 입력합니다.", " 'Swipe for symbols' is on, so swiping up also types " + sym + ".")
-                : L.t(" '밀어서 기호 입력'을 쓰고 있어 아래로 밀어도 " + sym + "을(를) 입력합니다.", " 'Swipe for symbols' is on, so swiping down also types " + sym + ".");
+        return up ? L.t(" '밀어서 기호 입력'을 쓰고 있어 위로 밀면 " + sym + "을(를) 입력합니다.", " 'Swipe for symbols' is on, so swiping up types " + sym + ".")
+                : L.t(" '밀어서 기호 입력'을 쓰고 있어 아래로 밀면 " + sym + "을(를) 입력합니다.", " 'Swipe for symbols' is on, so swiping down types " + sym + ".");
     }
 
     /** '밀어서 기호 입력' 때문에 그 방향이 고정된 이유. */

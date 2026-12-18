@@ -315,6 +315,23 @@ public final class KeyboardLayout {
         return p == null ? new String[0] : p;
     }
 
+    /**
+     * '기호 입력'에 정해 둔 기호: 길게 누르기를 '없음'으로 꺼 두었으면 넣어 둔 기호(없으면 기본 기호), 아니면 지금 기호.
+     * '연속 입력'은 정해 둔 기호를 그대로 두므로 지금 기호와 같다. '밀어서 기호 입력'이 쓴다.
+     */
+    public static String[] symbolPopup(Prefs prefs, boolean korean, String label) {
+        if (prefs != null) {
+            String[] o = prefs.popupOverride(groupOf(korean, label), label);
+            if (o != null && o.length == 0) {
+                String[] kept = prefs.keptPopup(groupOf(korean, label), label);
+                if (kept != null) return kept;
+                String[] def = defaultPopup(korean, prefs, label, prefs.periodComma());
+                return def == null ? new String[0] : def;
+            }
+        }
+        return userPopup(prefs, korean, label);
+    }
+
     /** 사용자가 고친 값이 있으면 그것을, 없으면 기본값을 돌려준다. 빈 배열은 "없음"이라 null로 바꾼다. */
     private static String[] popupFor(Prefs prefs, boolean korean, String label, String[] def) {
         if (prefs == null) return def;

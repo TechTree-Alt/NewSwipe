@@ -28,14 +28,10 @@ final class SwipeSymbolNote {
         boolean up = mode == Prefs.SWIPE_SYMBOL_UP;
         List<String> lines = new ArrayList<>();
         lines.add(up
-                ? L.t("글자 키를 위로 밀면 그 키의 길게 누르기 '기호 입력'에 정한 첫 번째 기호를 입력합니다. "
-                        + "키마다 정해 둔 위로 밀기 글자보다 먼저 입력되고, 길게 누르기가 '연속 입력'이나 '없음'인 키는 원래 밀기 설정을 따릅니다.",
-                        "Swipe a letter key up to type the first symbol set in its long press. "
-                        + "This comes before the swipe-up character set for each key. Keys whose long press is 'Repeat' or 'None' keep their own swipe settings.")
-                : L.t("글자 키를 아래로 밀면 그 키의 길게 누르기 '기호 입력'에 정한 첫 번째 기호를 입력합니다. "
-                        + "키마다 정해 둔 아래로 밀기 글자보다 먼저 입력되고, 길게 누르기가 '연속 입력'이나 '없음'인 키는 원래 밀기 설정을 따릅니다.",
-                        "Swipe a letter key down to type the first symbol set in its long press. "
-                        + "This comes before the swipe-down character set for each key. Keys whose long press is 'Repeat' or 'None' keep their own swipe settings."));
+                ? L.t("글자 키를 위로 밀면 그 키의 길게 누르기 '기호 입력'에 정한 첫 번째 기호를 입력합니다.",
+                        "Swipe a letter key up to type the first symbol set in its long press.")
+                : L.t("글자 키를 아래로 밀면 그 키의 길게 누르기 '기호 입력'에 정한 첫 번째 기호를 입력합니다.",
+                        "Swipe a letter key down to type the first symbol set in its long press."));
         if (!up) {
             boolean consonant = prefs.swipeDownConsonant(), vowel = prefs.swipeDownVowel();
             if (consonant || vowel) {
