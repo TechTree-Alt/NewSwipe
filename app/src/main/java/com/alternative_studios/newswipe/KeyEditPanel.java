@@ -189,17 +189,18 @@ final class KeyEditPanel {
             if (bottomId != null) addBottomHitShrink(press, bottomId);
         }
 
-        // ---- 길게 누르기 (문자 입력 · 연속 입력 · 없음)
+        // ---- 길게 누르기 (기호 입력 · 연속 입력 · 없음)
         LinearLayout lp = section(L.t("길게 누르기", "Long press"));
         LinearLayout lpBody = new LinearLayout(a);
         lpBody.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout modes = Ui.choiceRow(a, new String[]{L.t("문자 입력", "Pick a character"), L.t("연속 입력", "Repeat"), L.t("없음", "None")}, longPressMode(), accentColor, onAccentColor,
+        LinearLayout modes = Ui.choiceRow(a, new String[]{L.t("기호 입력", "Pick a symbol"), L.t("연속 입력", "Repeat"), L.t("없음", "None")}, longPressMode(), accentColor, onAccentColor,
                 textColor, hintColor, 0, i -> {
                     setLongPressMode(i);
                     fillLongPress(lpBody);
+                    if (swipePad != null) fillCharPad();   // '밀어서 기호 입력'은 길게 누르기 기호를 쓴다
                 });
         if (longDoubled() != null) {
-            // 쌍자음·이중모음을 길게 눌러 입력하면 '문자 입력'만 쓸 수 있다: '연속 입력'·'없음'은 흐리게 두고 누르면 이유를 알린다.
+            // 쌍자음·이중모음을 길게 눌러 입력하면 '기호 입력'만 쓸 수 있다: '연속 입력'·'없음'은 흐리게 두고 누르면 이유를 알린다.
             for (int i = 1; i < modes.getChildCount(); i++) {
                 View cell = modes.getChildAt(i);
                 cell.setAlpha(0.38f);
@@ -224,9 +225,9 @@ final class KeyEditPanel {
         return hangul() && KeyboardLayout.GROUP_KO.equals(group()) ? prefs.longPressDoubled(slot()) : null;
     }
 
-    /** 0 = 문자 입력, 1 = 연속 입력, 2 = 없음. */
+    /** 0 = 기호 입력, 1 = 연속 입력, 2 = 없음. */
     private int longPressMode() {
-        if (longDoubled() != null) return 0;   // 쌍자음·이중모음 길게 누르기는 늘 '문자 입력'
+        if (longDoubled() != null) return 0;   // 쌍자음·이중모음 길게 누르기는 늘 '기호 입력'
         if (prefs.repeatChar(group(), slot())) return 1;
         String[] items = currentPopup();
         return items.length == 0 ? 2 : 0;
@@ -249,7 +250,7 @@ final class KeyEditPanel {
         }
         prefs.setRepeatChar(g, s, false);
         if (mode == 2) {
-            prefs.turnOffPopup(g, s);   // 정해 둔 문자는 넣어 두었다가 '문자 입력'으로 돌아오면 되살린다
+            prefs.turnOffPopup(g, s);   // 정해 둔 문자는 넣어 두었다가 '기호 입력'으로 돌아오면 되살린다
         } else {
             String[] o = prefs.popupOverride(g, s);
             if (o != null && o.length == 0) prefs.turnOnPopup(g, s);   // '없음'에서 돌아오면 그전 문자로
@@ -280,12 +281,37 @@ final class KeyEditPanel {
                                 "'Double consonant input' uses 'Long press', so the first character is fixed to " + doubled + " and your characters follow it. You can change this in the letter key settings.")));
             }
             body.addView(note(L.t("첫 번째 문자는 키 오른쪽 위에 작게 보입니다.", "The first character is shown small at the top right of the key.")
-                    + (".".equals(slot()) ? L.t(" 이메일·인터넷 주소 입력란에서는 .com 같은 주소가 대신 나옵니다.", " On email and web address fields, addresses like .com appear instead.") : "")));
+                    + (".".equals(slot()) ? L.t(" 이메일·인터넷 주소 입력란에서는 .com 같은 주소가 대신 나옵니다.", " On email and web address fields, addresses like .com appear instead.") : "")
+                    + symbolSwipeText()));
         } else if (mode == 1) {
             body.addView(note(L.t("누르고 있는 동안 이 글자를 계속 입력합니다. 길게 눌러 고를 문자는 나오지 않습니다.", "Keeps typing this character while held down. No characters to pick appear.")));
         } else {
             body.addView(note(L.t("길게 눌러도 아무것도 하지 않습니다.", "Long press does nothing.")));
         }
+    }
+
+    /** '밀어서 기호 입력'이 이 키에 놓는 기호 (위·아래 중 쓰는 방향). 없으면 null. */
+    private String symbolSwipe() {
+        int dir = prefs.swipeSymbolDir();
+        return dir < 0 || !swipeEditable() ? null : SwipeCustom.symbolSwipe(prefs, korean, slot(), dir, null);
+    }
+
+    /** 길게 누르기 안내 뒤에 붙는 '밀어서 기호 입력' 안내 (쓰지 않으면 빈 글). */
+    private String symbolSwipeText() {
+        String sym = symbolSwipe();
+        if (sym == null) return "";
+        boolean up = prefs.swipeSymbolDir() == Key.SWIPE_UP;
+        return up ? L.t(" '밀어서 기호 입력'을 쓰고 있어 위로 밀어도 " + sym + "을(를) 입력합니다.", " 'Swipe for symbols' is on, so swiping up also types " + sym + ".")
+                : L.t(" '밀어서 기호 입력'을 쓰고 있어 아래로 밀어도 " + sym + "을(를) 입력합니다.", " 'Swipe for symbols' is on, so swiping down also types " + sym + ".");
+    }
+
+    /** '밀어서 기호 입력' 때문에 그 방향이 고정된 이유. */
+    private String symbolLockNote(int dir) {
+        return dir == Key.SWIPE_UP
+                ? L.t("'밀어서 기호 입력'을 쓰고 있어 위쪽은 길게 누르기의 첫 번째 기호로 고정됩니다. 글자 키 설정의 '밀기'에서 바꿀 수 있습니다.",
+                        "'Swipe for symbols' is on, so up is fixed to the first long-press symbol. You can change this under Swipe in the letter key settings.")
+                : L.t("'밀어서 기호 입력'을 쓰고 있어 아래쪽은 길게 누르기의 첫 번째 기호로 고정됩니다. 글자 키 설정의 '밀기'에서 바꿀 수 있습니다.",
+                        "'Swipe for symbols' is on, so down is fixed to the first long-press symbol. You can change this under Swipe in the letter key settings.");
     }
 
     private static String joinItems(String[] items) {
@@ -297,18 +323,30 @@ final class KeyEditPanel {
     // ---- 글자 키 밀기
 
     private LinearLayout swipePad;
+    /** 밀기 칸 아래의 고정 안내 (길게 누르기를 바꾸면 '밀어서 기호 입력' 안내가 함께 바뀐다). */
+    private LinearLayout swipeNotes;
 
     private void buildCharSwipe() {
         LinearLayout card = section(L.t("밀기", "Swipe"));
         swipePad = new LinearLayout(a);
         swipePad.setOrientation(LinearLayout.VERTICAL);
         card.addView(swipePad);
-        fillCharPad();
         card.addView(note(L.t("방향 칸을 눌러 그 방향으로 밀 때 입력할 글자를 정합니다. 비워 두면 그 방향은 아무것도 입력하지 않습니다.", "Tap a direction to set the character to type when swiping that way. Leave it empty to type nothing in that direction.")));
+        swipeNotes = new LinearLayout(a);
+        swipeNotes.setOrientation(LinearLayout.VERTICAL);
+        card.addView(swipeNotes);
+        fillCharPad();
+    }
+
+    private void fillSwipeNotes() {
+        swipeNotes.removeAllViews();
+        if (symbolSwipe() != null) {
+            swipeNotes.addView(note(symbolLockNote(prefs.swipeSymbolDir())));
+        }
         if (SwipeCustom.englishUpperSwipe(prefs, korean, slot(), Key.SWIPE_DOWN)) {
-            card.addView(note(L.t("영어 자판의 '아래로 밀어 대문자 입력'이 켜져 있어 아래쪽은 대문자로 고정됩니다. 글자 키 설정에서 끌 수 있습니다.", "'Swipe down for capitals' on the English keyboard is on, so down is fixed to the capital letter. You can turn it off in the letter key settings.")));
+            swipeNotes.addView(note(L.t("영어 자판의 '아래로 밀어 대문자 입력'이 켜져 있어 아래쪽은 대문자로 고정됩니다. 글자 키 설정에서 끌 수 있습니다.", "'Swipe down for capitals' on the English keyboard is on, so down is fixed to the capital letter. You can turn it off in the letter key settings.")));
         } else if (SwipeCustom.hangulDownLocked(prefs, korean, slot(), Key.SWIPE_DOWN)) {
-            card.addView(note(downLockNote()));
+            swipeNotes.addView(note(downLockNote()));
         }
     }
 
@@ -327,6 +365,7 @@ final class KeyEditPanel {
             labels[dir] = on[dir] ? s : L.t("없음", "None");
         }
         swipePad.addView(dpad(key.label, labels, on, this::editSwipeText));
+        if (swipeNotes != null) fillSwipeNotes();
     }
 
     /** 쌍자음·이중모음을 아래로 밀기로 입력해 이 키의 아래쪽이 고정된 이유. */
@@ -366,6 +405,10 @@ final class KeyEditPanel {
     /** 한 방향에 입력할 글자를 적는다. 아래의 빠른 선택을 누르면 그 글자가 칸에 들어간다. */
     private void editSwipeText(int dir) {
         String g = group(), s = slot();
+        if (dir == prefs.swipeSymbolDir() && symbolSwipe() != null) {
+            Toast.makeText(a, symbolLockNote(dir), Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (SwipeCustom.englishUpperSwipe(prefs, korean, s, dir)) {
             Toast.makeText(a, L.t("'아래로 밀어 대문자 입력'이 켜져 있어 아래쪽은 대문자로 고정됩니다.", "'Swipe down for capitals' is on, so down is fixed to the capital letter."),
                     Toast.LENGTH_SHORT).show();

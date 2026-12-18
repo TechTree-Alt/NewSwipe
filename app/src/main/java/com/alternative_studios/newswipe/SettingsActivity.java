@@ -2691,6 +2691,7 @@ public final class SettingsActivity extends Activity {
                 LinearLayout.LayoutParams hlp = matchWrap();
                 if (Metro.on) hlp.topMargin = Ui.dp(this, SettingsWidgets.METRO_TOGGLE_GAP_DP - 9);
                 swipe.addView(swipeHintToggle(), hlp);
+                swipe.addView(swipeSymbolRow());   // 밀어서 기호 입력 (밀기 섹션 맨 아래)
                 addKeyPageNote(KeyboardPreview.areaName(areaId, letterTab), "키를");
                 buildPad(areaId);
                 break;
@@ -3194,7 +3195,7 @@ public final class SettingsActivity extends Activity {
                 Prefs.ENGLISH_FIELDS, prefs.englishFields()));
     }
 
-    /** 글자 키 길게 누르기 시간 (길게 눌러 문자 입력과 연속 입력이 함께 쓴다. 무엇을 할지는 키마다 정한다). */
+    /** 글자 키 길게 누르기 시간 (길게 눌러 기호 입력과 연속 입력이 함께 쓴다. 무엇을 할지는 키마다 정한다). */
     private void addLetterLongPress(LinearLayout c) {
         c.addView(slider(L.t("문자 길게 누르기 시간", "Character long-press delay"), Prefs.LONG_PRESS_MS, prefs.longPressMs(), 100, 800, 20, "ms"));
     }
@@ -3232,6 +3233,47 @@ public final class SettingsActivity extends Activity {
                         + "위로 밀어 입력하는 글자가 있는 키는 그 글자를 입력합니다.",
                         "When suggestions are shown, swipe up on a letter key on the left, center, or right of the keyboard to type the first, second, or third suggestion. "
                         + "Keys with a swipe-up character still type that character.");
+    }
+
+    /**
+     * 글자 키 '밀기'의 '밀어서 기호 입력' (사용 안 함·위로 밀기·아래로 밀기). 고르면 글자 키를 그 방향으로 밀어 길게 누르기의
+     * 첫 번째 기호를 입력한다. 설명에는 같은 방향을 쓰는 다른 기능(쌍자음·이중모음 밀기, 대문자 밀기, 추천 단어 밀기,
+     * 한 손가락 밀기)과 겹칠 때의 안내가 붙고, 같은 창에서 그 기능을 바꾸면 설명도 바로 바뀐다.
+     */
+    private View swipeSymbolRow() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        TextView desc = note(SwipeSymbolNote.text(prefs, prefs.swipeSymbolMode()));
+        desc.setVisibility(prefs.swipeSymbolMode() == Prefs.SWIPE_SYMBOL_OFF ? View.GONE : View.VISIBLE);
+        SettingsWidgets.ValueRow[] row = new SettingsWidgets.ValueRow[1];
+        row[0] = widgets.dropdownRow(L.t("밀어서 기호 입력", "Swipe for symbols"), SwipeSymbolNote.modes()[prefs.swipeSymbolMode()], v ->
+                DropdownMenu.of(v, SwipeSymbolNote.modes(), prefs.swipeSymbolMode()).defaultIndex(Prefs.SWIPE_SYMBOL_OFF).show(i -> {
+                    prefs.raw().edit().putInt(Prefs.SWIPE_SYMBOL, i).apply();
+                    row[0].set(SwipeSymbolNote.modes()[i]);
+                    desc.setText(SwipeSymbolNote.text(prefs, i));
+                    Ui.setVisibleAnimated(desc, i != Prefs.SWIPE_SYMBOL_OFF);
+                    refreshLayoutPreview();
+                }));
+        box.addView(row[0].view);
+        box.addView(desc);
+        // 같은 창의 쌍자음·이중모음 입력, 대문자 밀기, 한 손가락 밀기를 바꾸면 겹침 안내를 다시 쓴다.
+        // (SharedPreferences는 듣는 쪽을 약하게 쥐므로 이 상자가 붙어 있는 동안 상자의 리스너가 붙든다.)
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener listener = (sp, key) -> {
+            int mode = prefs.swipeSymbolMode();
+            if (mode != Prefs.SWIPE_SYMBOL_OFF) desc.setText(SwipeSymbolNote.text(prefs, mode));
+        };
+        box.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+                prefs.raw().registerOnSharedPreferenceChangeListener(listener);
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                prefs.raw().unregisterOnSharedPreferenceChangeListener(listener);
+            }
+        });
+        return box;
     }
 
     /** 단어 추천의 하위 항목: 위로 밀어서 추천 단어 입력 (없음·글자 키 위로 밀기·스페이스바 위로 밀기). */
