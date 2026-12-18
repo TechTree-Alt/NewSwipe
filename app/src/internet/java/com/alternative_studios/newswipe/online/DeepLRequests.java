@@ -72,7 +72,7 @@ final class DeepLRequests {
                         L.t("이번 달 DeepL 번역 한도를 모두 썼습니다", "You've used up this month's DeepL translation quota"));
             case 429:
                 return new Translator.Failure(Translator.Failure.RATE,
-                        L.t("DeepL에 너무 자주 요청했습니다. 잠시 뒤에 다시 해 주세요",
+                        L.t("DeepL에 너무 자주 요청했습니다. 잠시 뒤에 다시 시도해 주세요",
                                 "Too many requests to DeepL. Please try again in a moment"));
             case 413:
             case 414:
@@ -80,12 +80,12 @@ final class DeepLRequests {
                         L.t("번역할 글이 너무 깁니다", "The text is too long to translate"));
             case 400:
                 return new Translator.Failure(Translator.Failure.OTHER,
-                        L.t("DeepL이 요청을 받지 않았습니다 (지원하지 않는 언어일 수 있습니다)",
+                        L.t("DeepL이 요청을 거절했습니다. 지원하지 않는 언어일 수 있습니다",
                                 "DeepL rejected the request (the language may not be supported)"));
             default:
                 if (code >= 500) {
                     return new Translator.Failure(Translator.Failure.OTHER,
-                            L.t("DeepL 서버가 바쁩니다. 잠시 뒤에 다시 해 주세요", "DeepL's servers are busy. Please try again later"));
+                            L.t("DeepL 서버가 바쁩니다. 잠시 뒤에 다시 시도해 주세요", "DeepL's servers are busy. Please try again later"));
                 }
                 return new Translator.Failure(Translator.Failure.OTHER,
                         L.t("DeepL 응답 오류 (HTTP " + code + ")", "DeepL error (HTTP " + code + ")"));

@@ -411,7 +411,7 @@ public class CustomThemeScreenshotTest {
         shoot(a, "custom_theme_preview_same", 1f);
     }
 
-    /** 다크 모드 색: '라이트 모드와 동일하게'를 끈 모습과 켠 모습 (켜면 그 아래 색 설정이 모두 사라진다). */
+    /** 다크 모드 색: '라이트 모드와 같게'를 끈 모습과 켠 모습 (켜면 그 아래 색 설정이 모두 사라진다). */
     @Test
     public void editorDarkSame() throws Exception {
         prepare();

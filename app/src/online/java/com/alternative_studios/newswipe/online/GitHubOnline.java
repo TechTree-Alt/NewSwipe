@@ -82,7 +82,7 @@ public final class GitHubOnline extends NetOnline {
                     if (daily.isChecked()) e.putLong(Prefs.LAST_UPDATE_CHECK_DAY, DailyUpdateCheck.today());   // 오늘은 방금 확인했다
                     e.apply();
                 })
-                .setNeutralButton(L.t("변경사항", "What's new"), (d, w) -> showNotes(activity, r))
+                .setNeutralButton(L.t("변경 사항", "What's new"), (d, w) -> showNotes(activity, r))
                 .show();
     }
 
@@ -127,7 +127,7 @@ public final class GitHubOnline extends NetOnline {
                 .append(L.t(" → 새 버전 ", " → New version ")).append(version);
         if (apk != null && apk.size > 0) m.append(String.format(Locale.ROOT, " (%.1fMB)", apk.size / 1048576.0));
         if (apk == null) {
-            m.append("\n").append(L.t("이 릴리스에는 NewSwipe 설치 파일이 없어 GitHub 페이지에서 받아야 합니다.",
+            m.append("\n").append(L.t("이 릴리스에는 NewSwipe 설치 파일이 없습니다. GitHub 페이지에서 받아 주세요.",
                     "This release has no NewSwipe install file, so get it from the GitHub page."));
         }
         AppDialog.Builder b = notesDialog(activity, L.t("새 버전이 있습니다", "Update available"), m.toString(), r)

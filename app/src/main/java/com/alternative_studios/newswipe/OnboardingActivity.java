@@ -641,7 +641,7 @@ public final class OnboardingActivity extends Activity {
             cell.setOnClickListener(v -> {
                 int m = modes[0] ^ bit;
                 if (m == 0) {
-                    android.widget.Toast.makeText(this, L.t("입력 방식을 하나는 골라야 합니다", "Choose at least one input style"),
+                    android.widget.Toast.makeText(this, L.t("입력 방식을 하나 이상 골라 주세요", "Choose at least one input style"),
                             android.widget.Toast.LENGTH_SHORT).show();
                     return;
                 }
@@ -1110,7 +1110,7 @@ public final class OnboardingActivity extends Activity {
     private View buildInternet() {
         LinearLayout root = column();
         root.addView(pageTitle(L.t("인터넷 연결", "Internet access")));
-        root.addView(pageNote(L.t("NewSwipe는 아래 기능을 쓸 때만 인터넷에 연결합니다. 입력한 글은 번역이나 이미지 검색을 직접 할 때만 보냅니다.",
+        root.addView(pageNote(L.t("NewSwipe는 아래 기능을 쓸 때만 인터넷에 연결합니다. 입력한 글은 번역이나 이미지 검색을 할 때만 전송됩니다.",
                 "NewSwipe connects to the internet only for the features below. What you type is sent only when you use translation or image search yourself.")));
 
         LinearLayout features = new LinearLayout(this);
@@ -1196,7 +1196,7 @@ public final class OnboardingActivity extends Activity {
         root.addView(title, tlp);
         finishTitle = title;
 
-        TextView sub = text(L.t("설정에서 입맛에 맞게 모습과 동작을 바꿀 수 있습니다.", "You can change how it looks and works in Settings."), 15, colors.hint, false);
+        TextView sub = text(L.t("설정에서 모양과 동작을 원하는 대로 바꿀 수 있습니다.", "You can change how it looks and works in Settings."), 15, colors.hint, false);
         sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp = wrap();
         slp.topMargin = Ui.dp(this, 12);

@@ -74,8 +74,7 @@ final class MyThemesSection {
         List<ThemeLibrary.Entry> all = lib.list();
         ThemeLibrary.Entry active = lib.active();
         if (all.isEmpty()) {
-            box.addView(widgets.note(L.t("아직 만든 테마가 없습니다. 키 색뿐 아니라 키 모양·테두리·키 배경까지 마음대로 꾸며 보세요. "
-                            + "추천 스타일에서 골라 시작하면 쉽습니다.",
+            box.addView(widgets.note(L.t("아직 만든 테마가 없습니다. 키 색, 모양, 테두리, 키 배경까지 직접 꾸며 보세요. 추천 스타일에서 시작하면 쉽습니다.",
                     "No themes yet. Style not just key colors but key shape, borders and key backgrounds. "
                             + "Starting from a suggested style makes it easy.")));
         } else {
@@ -332,7 +331,7 @@ final class MyThemesSection {
         ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm == null) return;
         cm.setPrimaryClip(ClipData.newPlainText(L.t("NewSwipe 테마", "NewSwipe theme"), exportCode(e)));
-        Toast.makeText(a, L.t("테마 코드를 복사했습니다. 메신저나 메모에 붙여 넣어 나눠 보세요",
+        Toast.makeText(a, L.t("테마 코드를 복사했습니다. 메신저나 메모에 붙여 넣어 공유하세요",
                 "Theme code copied. Paste it into a message or note to share it"), Toast.LENGTH_LONG).show();
     }
 
@@ -464,7 +463,7 @@ final class MyThemesSection {
             box.addView(widgets.iconButton(L.t("새로 고침", "Refresh"), Icons.REFRESH, v -> loadGallery(online)));
         }
         box.addView(widgets.iconButton(L.t("내 테마 갤러리에 올리기", "Share my theme in the gallery"), Icons.SEND, v -> askShare()));
-        box.addView(widgets.note(L.t("GitHub의 테마 제출 양식이 열립니다 (GitHub 계정이 필요합니다). 관리자가 확인하면 갤러리에 실립니다.",
+        box.addView(widgets.note(L.t("GitHub 테마 제출 양식이 열립니다 (GitHub 계정 필요). 관리자 확인 후 갤러리에 실립니다.",
                 "Opens the theme submission form on GitHub (a GitHub account is needed). It appears in the gallery once a maintainer approves it.")));
     }
 
@@ -594,8 +593,7 @@ final class MyThemesSection {
         box.addView(desc);
         AppTheme.accentBuilder(dc)
                 .setTitle(L.t("갤러리에 올리기", "Share in the gallery"))
-                .setMessage(L.t("GitHub의 테마 제출 양식이 열리고 테마 코드가 채워집니다. 제출하면 관리자가 확인한 뒤 갤러리에 실립니다. "
-                                + "갤러리에는 이름·만든 사람·설명과 제출한 GitHub 아이디가 보입니다.",
+                .setMessage(L.t("GitHub 테마 제출 양식이 열리고 테마 코드가 채워집니다. 관리자 확인 후 갤러리에 실리며, 이름·만든 사람·설명과 GitHub 아이디가 공개됩니다.",
                         "The theme submission form opens on GitHub with the theme code filled in. Once a maintainer approves it, "
                                 + "it appears in the gallery with the name, author, description and your GitHub username."))
                 .setView(box)

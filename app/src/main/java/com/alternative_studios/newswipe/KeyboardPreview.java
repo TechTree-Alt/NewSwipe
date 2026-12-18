@@ -1871,8 +1871,8 @@ final class KeyboardPreview extends FrameLayout {
             label.setTextAlign(Paint.Align.CENTER);
             label.setTextSize(Ui.dp(c, 14));
             label.setFakeBoldText(!Metro.on);   // Metro에는 굵은 글자가 없다
-            setContentDescription(L.t("키보드 미리보기. 영역을 누르면 그 영역이 가운데로 오고 설정 창이 열립니다. 그다음 그 영역의 키나 버튼을 "
-                    + "누르면 그 설정 창이 열립니다.",
+            setContentDescription(L.t("키보드 미리보기. 영역을 누르면 그 영역이 가운데로 오고 설정 창이 열립니다. 그다음 키나 버튼을 "
+                    + "누르면 그 키의 설정 창이 열립니다.",
                     "Keyboard preview. Tap an area to bring it to the center and open its settings, then tap a key or button in it "
                     + "to open its settings."));
         }

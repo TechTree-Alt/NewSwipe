@@ -376,9 +376,9 @@ public final class Prefs {
     public static final String CURSOR_STICK_DEADZONE = "cursor_stick_deadzone";
     public static final int CURSOR_STICK_DEADZONE_MIN = 0, CURSOR_STICK_DEADZONE_MAX = 40, CURSOR_STICK_DEADZONE_DEFAULT = 10;
     public static final String DELETE_KEY_HIDDEN = "delete_key_hidden";       // 글자·기호 자판의 ⌫ 없애기 (빈칸으로 남김)
-    public static final String SPACE_KEY_HIDDEN = "space_key_hidden";         // 스페이스바 없애기 (기능키 순서·유무 사용자화)
+    public static final String SPACE_KEY_HIDDEN = "space_key_hidden";         // 스페이스바 없애기 (기능키 사용자화)
     public static final String BOTTOM_KEY_ORDER = "bottom_key_order";         // 맨 아래 줄 기능키 순서 (BottomKeys)
-    /** 맨 아래 줄에 더할 수 있는 키를 보이는지 (기능키 순서·유무 사용자화, 기본 꺼짐). */
+    /** 맨 아래 줄에 더할 수 있는 키를 보이는지 (기능키 사용자화, 기본 꺼짐). */
     public static final String BOTTOM_EMOJI_KEY = "bottom_emoji_key", BOTTOM_CLIPBOARD_KEY = "bottom_clipboard_key",
             BOTTOM_CURSOR_KEY = "bottom_cursor_key", BOTTOM_VOICE_KEY = "bottom_voice_key";
     /**
@@ -1027,7 +1027,7 @@ public final class Prefs {
     /** 빈 목록 (키 앞부분이 없는 범위 등). 아래 표보다 먼저 만들어져야 한다. */
     private static final String[] NONE = {};
 
-    /** 기능키 순서·유무 사용자화 화면의 값. */
+    /** 기능키 사용자화 화면의 값. */
     private static final String[] BOTTOM_KEY_VALUES = {BOTTOM_KEY_ORDER, COMMA_CHAR, PERIOD_CHAR, MODE_KEY_HIDDEN, PERIOD_COMMA,
             LANGUAGE_KEY_HIDDEN, SPACE_KEY_HIDDEN, PERIOD_KEY_HIDDEN, ENTER_KEY_HIDDEN, DELETE_KEY_HIDDEN, KOREAN_SHIFT_HIDDEN,
             DUBEOLSIK_SHIFT_HIDDEN, KOREAN_SHIFT_FN, BOTTOM_EMOJI_KEY, BOTTOM_CLIPBOARD_KEY, BOTTOM_CURSOR_KEY, BOTTOM_VOICE_KEY,
@@ -1290,7 +1290,7 @@ public final class Prefs {
         removeKeys(keys.toArray(new String[0]), NONE);
     }
 
-    /** '기능키 순서·유무 사용자화' 화면의 값. */
+    /** '기능키 사용자화' 화면의 값. */
     public void resetBottomKeys() {
         removeKeys(BOTTOM_KEY_VALUES, NONE);
     }

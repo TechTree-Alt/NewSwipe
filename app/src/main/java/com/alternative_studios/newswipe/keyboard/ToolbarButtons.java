@@ -45,12 +45,12 @@ public final class ToolbarButtons {
         switch (id) {
             case VOICE: return L.t("기기의 음성 입력(예: Google 음성 입력)을 사용합니다.", "Uses your device's voice input (e.g. Google voice typing).");
             case UNDO: return L.t("입력란에 Ctrl+Z를 보냅니다. 앱이 지원하면 방금 한 입력이나 지우기를 되돌립니다.", "Sends Ctrl+Z to the field. If the app supports it, undoes what you just typed or deleted.");
-            case HIDE: return L.t("외장 키보드를 연결해 도구 막대만 보일 때는 뒤집혀 '키보드 보이기' 버튼이 됩니다. 누르면 자판 전체가 보입니다.", "When a physical keyboard is connected and only the toolbar is shown, it flips into a 'Show keyboard' button. Tap it to show the whole keyboard.");
-            case ONE_HAND: return L.t("누르면 한 손 모드를 켜고 끕니다. 왼쪽·오른쪽으로 밀면 그쪽으로 쏠린 한 손 모드가 됩니다.", "Tap to turn one-handed mode on or off. Swipe left or right to shift it to that side.");
+            case HIDE: return L.t("외장 키보드 연결로 도구 막대만 보일 때는 '키보드 보이기' 버튼으로 바뀌어 자판 전체를 엽니다.", "When a physical keyboard is connected and only the toolbar is shown, it flips into a 'Show keyboard' button. Tap it to show the whole keyboard.");
+            case ONE_HAND: return L.t("누르면 한 손 모드를 켜고 끕니다. 왼쪽·오른쪽으로 밀면 그쪽 한 손 모드가 됩니다.", "Tap to turn one-handed mode on or off. Swipe left or right to shift it to that side.");
             case FLOAT: return L.t("누르면 키보드를 화면 위에 띄우고, 다시 누르면 원래대로 돌아옵니다.", "Tap to float the keyboard over the screen; tap again to dock it.");
             case TEXT_EDIT: return L.t("커서 이동·선택·복사·붙여넣기 버튼이 모인 텍스트 편집 창을 엽니다.", "Opens the text editing panel with buttons to move the cursor, select, copy and paste.");
-            case TRANSLATE: return L.t("번역 줄을 엽니다. 친 글을 번역해 입력란에 넣습니다 (Microsoft Translator나 DeepL의 API 키가 필요합니다).", "Opens the translation bar. What you type is translated and put into the field (needs a Microsoft Translator or DeepL API key).");
-            case IMAGE_SEARCH: return L.t("도구 막대 자리에 이미지 검색창을 엽니다. 검색어를 치고 엔터를 누르면 자판 자리에 결과가 뜨고, 이미지를 누르면 입력란에 붙여 넣고, 길게 누르면 원본을 기기에 저장합니다 (DuckDuckGo).", "Opens an image search box in place of the toolbar. Type a search and press Enter to see results in place of the keys; tap an image to paste it into the field, or long-press it to save the original to your device (DuckDuckGo).");
+            case TRANSLATE: return L.t("번역 줄을 엽니다. 입력한 글을 번역해 입력란에 넣습니다 (Microsoft Translator 또는 DeepL API 키 필요).", "Opens the translation bar. What you type is translated and put into the field (needs a Microsoft Translator or DeepL API key).");
+            case IMAGE_SEARCH: return L.t("도구 막대에 이미지 검색창을 엽니다 (DuckDuckGo). 이미지를 누르면 붙여 넣고, 길게 누르면 기기에 저장합니다.", "Opens an image search box in place of the toolbar. Type a search and press Enter to see results in place of the keys; tap an image to paste it into the field, or long-press it to save the original to your device (DuckDuckGo).");
             default: return null;
         }
     }

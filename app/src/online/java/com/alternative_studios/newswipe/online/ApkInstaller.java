@@ -87,7 +87,7 @@ final class ApkInstaller {
         try {
             PackageInfo now = pm.getPackageInfo(context.getPackageName(), 0);
             if (got.getLongVersionCode() <= now.getLongVersionCode()) {
-                throw new IOException(L.t("받은 파일이 지금 버전보다 새롭지 않습니다", "The downloaded file isn't newer than this version"));
+                throw new IOException(L.t("받은 파일이 지금 버전보다 최신이 아닙니다", "The downloaded file isn't newer than this version"));
             }
         } catch (PackageManager.NameNotFoundException ignored) {
             // 자기 자신은 늘 있다
@@ -102,8 +102,7 @@ final class ApkInstaller {
         }
         AppTheme.dialogBuilder(activity)
                 .setTitle(L.t("앱 설치 허용", "Allow app installs"))
-                .setMessage(L.t("업데이트를 설치하려면 시스템 설정에서 NewSwipe의 '알 수 없는 앱 설치'를 허용해야 합니다. "
-                                + "허용한 뒤 돌아오면 이어서 설치합니다.",
+                .setMessage(L.t("업데이트를 설치하려면 시스템 설정에서 NewSwipe의 '알 수 없는 앱 설치'를 허용해 주세요. 허용하면 이어서 설치합니다.",
                         "To install the update, allow NewSwipe to 'Install unknown apps' in system settings. "
                                 + "Come back after allowing it and the install continues."))
                 .setPositiveButton(L.t("설정 열기", "Open settings"), (d, w) -> {

@@ -102,7 +102,7 @@ final class LanguageOrderEditor {
         if (!available("ja") || !available("zh")) {
             // '실험실'은 강조색 링크: 누르면 설정의 실험실 화면이 열린다.
             String link = L.t("실험실", "Labs");
-            String msg = L.t("일본어·중국어는 설정 › " + link + " › 추가 언어 입력에서 언어 팩을 설치해 켜면 여기에 나타납니다.",
+            String msg = L.t("일본어·중국어는 설정 › " + link + " › 추가 언어 입력에서 언어 팩을 설치하면 여기에 나타납니다.",
                     "Japanese and Chinese appear here after you install a language pack and turn them on in Settings › " + link + " › Additional languages.");
             android.text.SpannableString span = new android.text.SpannableString(msg);
             int at = msg.lastIndexOf(link);
@@ -140,7 +140,7 @@ final class LanguageOrderEditor {
                     // Android 13 이상은 시스템이 앱 화면을 새 언어로 다시 만든다.
                     if (android.os.Build.VERSION.SDK_INT < 33) a.recreate();
                 }));
-        TextView uiNote = text(L.t("설정 화면과 키보드에 보이는 글의 언어입니다. 시스템을 고르면 기기 언어가 한국어일 때 한국어로, 그 밖에는 영어로 보입니다.",
+        TextView uiNote = text(L.t("설정 화면과 키보드에 표시할 언어입니다. '시스템'을 고르면 기기 언어가 한국어일 때만 한국어로 표시합니다.",
                 "The language of the text in settings and on the keyboard. With System, it's Korean when the device language is Korean, and English otherwise."),
                 13, hintColor);
         if (Metro.on) Metro.text(uiNote, 14, Metro.regular(), 13);

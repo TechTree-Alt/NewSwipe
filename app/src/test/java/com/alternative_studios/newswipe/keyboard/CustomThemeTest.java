@@ -509,7 +509,7 @@ public class CustomThemeTest {
         return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
     }
 
-    /** '라이트 모드와 동일하게': 다크 모드도 라이트 색을 쓰고, 저장했다 읽어도 남고, 끄면 따로 고른 다크 색이 돌아온다. */
+    /** '라이트 모드와 같게': 다크 모드도 라이트 색을 쓰고, 저장했다 읽어도 남고, 끄면 따로 고른 다크 색이 돌아온다. */
     @Test
     public void darkSameUsesLightColors() {
         CustomTheme t = CustomTheme.DEFAULT.withDarkColor(CustomTheme.SLOT_KEY, 0xFF102030);

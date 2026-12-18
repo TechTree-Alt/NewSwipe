@@ -15,7 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
-/** 기능키 순서·유무 사용자화에서 더할 수 있는 키 (이모지·클립보드·커서 이동·음성 입력): 처음에는 꺼져 있다. */
+/** 기능키 사용자화에서 더할 수 있는 키 (이모지·클립보드·커서 이동·음성 입력): 처음에는 꺼져 있다. */
 public class ExtraBottomKeysTest {
     private static final class FakeSp implements SharedPreferences {
         final Map<String, Object> m = new HashMap<>();
