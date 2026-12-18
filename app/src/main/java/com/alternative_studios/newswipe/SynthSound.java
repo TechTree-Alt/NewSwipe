@@ -147,7 +147,7 @@ final class SynthSound {
 
     /** 백그라운드: 캐시의 소리 파일을 (없으면 만들어) p에 읽는다. 그사이 놓았으면 그만둔다. */
     private void load(SoundPool p) {
-        File dir = new File(context.getCacheDir(), set == SET_NEU ? "neu_sound" : set == SET_NOTHING ? "nothing_sound" : "metro_sound");
+        File dir = new File(DirectBoot.storage(context).getCacheDir(), set == SET_NEU ? "neu_sound" : set == SET_NOTHING ? "nothing_sound" : "metro_sound");
         File[] old = dir.listFiles();
         if (old != null) {
             // 예전 판의 파일과 쓰다 만 임시 파일은 지운다. 임시 파일은 다른 곳(키보드·설정 화면)에서 지금 쓰고 있을 수 있어

@@ -35,6 +35,15 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
 - 키보드(`NewSwipeIME`)가 인터넷을 쓰는 곳은 번역 줄(Microsoft Translator·DeepL, `Online.translator`)과 이미지 검색(DuckDuckGo, `Online.imageSearch`)뿐이다. 키보드에서 인터넷을 쓰는 기능을 더하거나 바꾸면
   `src/online/assets/guide/privacy.txt`·`src/play/assets/guide/privacy.txt`(와 `en/`)와 '인터넷 연결 권한' 설명을 함께 고친다.
 
+## 잠금을 처음 풀기 전(BFU, Direct Boot)
+
+- 키보드 서비스(`NewSwipeIME`)는 `directBootAware`라 재부팅 뒤 첫 잠금 해제 전에도 뜬다. 이때 `Prefs.locked()`가 true이고,
+  설정은 저장된 파일 대신 메모리의 기본값을 쓰며 기기에 아무것도 남기지 않는다 (`DirectBoot`).
+- 사용자 정보가 들어갈 수 있는 기능(학습·추천, 클립보드 기록, 단축어, 자동 완성, 일본어·중국어, 온라인 기능)과 잠금을 풀어야 열리는 화면(설정, 음성 입력)은
+  이때 쓰지 않는다. 그런 기능을 새로 더하면 `Prefs`의 getter에서 `locked()`일 때 끄거나 `DirectBoot.toolAllowed`·`actionAllowed`에 더한다.
+- 키보드가 일반 저장소(`getFilesDir`, `getSharedPreferences`)를 잠금 해제 전에 읽거나 쓰지 않게 한다. 사용자 정보가 없는 파일만 `DirectBoot.storage(context)`에 둔다.
+- 잠금이 풀리면 키보드가 내려간 뒤 프로세스를 끝내고 시스템이 다시 띄운다.
+
 ## 환경
 
 - 클라우드 환경의 setup script가 세션 시작 전에 Android SDK(`/opt/android-sdk`, platform 36, build-tools 36.0.0)를

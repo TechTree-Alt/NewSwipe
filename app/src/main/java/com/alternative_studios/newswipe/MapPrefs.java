@@ -9,13 +9,21 @@ import java.util.Set;
 /**
  * 파일에 저장하지 않고 메모리의 값만 읽고 쓰는 설정 ({@link Prefs#detached}: 테마 편집 화면의 미리보기처럼 아직 적용하지 않은 설정을 그려 볼 때).
  * 타입이 다른 값을 읽으면 SharedPreferences처럼 ClassCastException을 던진다 (바깥의 SafePrefs가 기본값으로 바꾼다).
- * 바뀜 알림(리스너)은 없다.
+ * 바뀜 알림(리스너)은 notify로 만든 것만 보낸다 (잠금을 처음 풀기 전의 설정: {@link Prefs#locked()}).
  */
 final class MapPrefs implements SharedPreferences {
     private final Map<String, Object> values;
+    /** 리스너에 바뀐 키를 알리는지. 알린다면 SharedPreferences처럼 메인 스레드에서 알린다. */
+    private final boolean notify;
+    private final java.util.List<OnSharedPreferenceChangeListener> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     MapPrefs(Map<String, ?> values) {
+        this(values, false);
+    }
+
+    MapPrefs(Map<String, ?> values, boolean notify) {
         this.values = new HashMap<>(values);
+        this.notify = notify;
     }
 
     @Override public Map<String, ?> getAll() { return new HashMap<>(values); }
@@ -55,9 +63,24 @@ final class MapPrefs implements SharedPreferences {
 
     @Override public Editor edit() { return new MapEditor(); }
 
-    @Override public void registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener l) { }
+    @Override public void registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener l) {
+        if (notify && l != null && !listeners.contains(l)) listeners.add(l);
+    }
 
-    @Override public void unregisterOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener l) { }
+    @Override public void unregisterOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener l) {
+        listeners.remove(l);
+    }
+
+    /** 바뀐 키를 리스너에 알린다 (key가 null이면 모두 지웠다). */
+    private void changed(java.util.Collection<String> keys) {
+        if (listeners.isEmpty() || keys.isEmpty()) return;
+        Runnable r = () -> {
+            for (String k : keys) for (OnSharedPreferenceChangeListener l : listeners) l.onSharedPreferenceChanged(this, k);
+        };
+        android.os.Looper main = android.os.Looper.getMainLooper();
+        if (main == null || main.isCurrentThread()) r.run();
+        else new android.os.Handler(main).post(r);
+    }
 
     private final class MapEditor implements Editor {
         private final Map<String, Object> puts = new HashMap<>();
@@ -90,9 +113,18 @@ final class MapPrefs implements SharedPreferences {
         }
 
         @Override public boolean commit() {
-            if (clear) values.clear();
-            for (String k : removes) values.remove(k);
-            values.putAll(puts);
+            java.util.List<String> keys = new java.util.ArrayList<>();
+            synchronized (values) {
+                if (clear) {
+                    values.clear();
+                    keys.add(null);
+                }
+                for (String k : removes) if (values.remove(k) != null) keys.add(k);
+                for (Map.Entry<String, Object> e : puts.entrySet()) {
+                    if (!e.getValue().equals(values.put(e.getKey(), e.getValue()))) keys.add(e.getKey());
+                }
+            }
+            if (notify) changed(keys);
             return true;
         }
 

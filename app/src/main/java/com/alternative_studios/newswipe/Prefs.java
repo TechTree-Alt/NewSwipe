@@ -490,11 +490,38 @@ public final class Prefs {
     private final boolean profileEdit;
 
     public Prefs(Context context) {
-        this(new SafePrefs(context.getSharedPreferences(FILE, Context.MODE_PRIVATE)), false, PROFILE_PORTRAIT, false);
+        this(DirectBoot.locked(context) ? lockedStore()
+                : new SafePrefs(context.getSharedPreferences(FILE, Context.MODE_PRIVATE)), false, PROFILE_PORTRAIT, false);
+        if (locked()) return;   // 기본 설정이라 옮길 것이 없다
         LegacySwipeSettings.migrateIfNeeded(this);   // 예전 밀기 규칙 스위치를 키마다 정한 값으로 한 번 옮긴다 (프로필 나누기도 함께)
         migrateLabDubeolsik();
         migrateVibrateOff();
         migrateSwipeHint();
+    }
+
+    /**
+     * 잠금을 처음 풀기 전(BFU)에 쓰는 설정. 저장된 설정 파일은 잠겨 있어 읽을 수 없으므로 기본값으로 시작하고, 바꾼 값(한 손 모드 등)은
+     * 메모리에만 두어 기기에 남기지 않는다. 키보드와 키보드 테마가 같은 값을 보도록 하나만 만든다.
+     */
+    private static SafePrefs lockedStore;
+
+    private static synchronized SafePrefs lockedStore() {
+        if (lockedStore == null) lockedStore = new SafePrefs(new MapPrefs(java.util.Collections.emptyMap(), true));
+        return lockedStore;
+    }
+
+    /** 잠금을 처음 풀기 전(BFU)의 설정 (단위 테스트용: 앱에서는 {@link #Prefs(Context)}가 잠긴 것을 보고 고른다). */
+    static Prefs lockedForTest() {
+        return new Prefs(lockedStore(), false, PROFILE_PORTRAIT, false);
+    }
+
+    /**
+     * 잠금을 처음 풀기 전(BFU)의 설정인지 ({@link DirectBoot}). 이때는 사용자 정보가 들어갈 수 있는 기능을 모두 끈 것으로 본다:
+     * 단어 추천·자동 수정·다음 단어·학습, 이모지 추천, 단축어, 클립보드 기록·칩, 자동 완성 칩, 일본어·중국어, 인터넷 기능
+     * ({@link Edition#online}도 null), 메모리 기록. 도구 막대의 클립보드·음성 입력·설정 버튼도 숨긴다 ({@link #toolAvailable}).
+     */
+    public boolean locked() {
+        return lockedStore != null && sp == lockedStore;
     }
 
     /** 잠시 쓰였던 표시: 이 표시를 남긴 빌드는 기존 사용자의 밀기 힌트를 꺼 두었다 (migrateSwipeHint가 되돌린다). */
@@ -758,10 +785,10 @@ public final class Prefs {
     public boolean floatPerScreen() { return sp.getBoolean(FLOAT_PER_SCREEN, false); }
 
     /** 정보 '인터넷 연결 권한' (온라인 판). */
-    public boolean internet() { return sp.getBoolean(INTERNET, true); }
+    public boolean internet() { return !locked() && sp.getBoolean(INTERNET, true); }
 
     /** 정보 › 메모리 사용량의 '기록 켜기'. */
-    public boolean memoryLog() { return sp.getBoolean(MEMORY_LOG, false); }
+    public boolean memoryLog() { return !locked() && sp.getBoolean(MEMORY_LOG, false); }
 
     /**
      * '상태를 방향마다 기억'을 켜고 끈다. 켤 때 떠 있는 키보드였으면 지금 화면에서만 켜 두고, 끌 때는 지금 화면의 상태를 모든 화면에 쓴다.
@@ -1522,16 +1549,16 @@ public final class Prefs {
     /** 분리 키보드 가운데 빈 공간 커서 이동 속도 (%, 50~300, 기본 100). 스페이스바 설정과 따로 정한다. */
     public int splitGapSpeed() { return clamp(sp.getInt(splitGapSpeedKey(), 100), 50, 300); }
     /** 자동 완성 서비스의 제안을 도구 막대 자리에 칩으로 보여 주는지 (Android 11 이상, 기본 켬). */
-    public boolean autofillInline() { return sp.getBoolean(AUTOFILL_INLINE, true); }
+    public boolean autofillInline() { return !locked() && sp.getBoolean(AUTOFILL_INLINE, true); }
 
-    public boolean clipboardHistory() { return sp.getBoolean(CLIPBOARD_HISTORY, true); }
+    public boolean clipboardHistory() { return !locked() && sp.getBoolean(CLIPBOARD_HISTORY, true); }
     public boolean clipboardImages() { return sp.getBoolean(CLIPBOARD_IMAGES, true); }
     /** 방금 복사한 텍스트를 도구 막대에 칩으로 보여 누르면 붙여 넣는지 (기본 켬). 클립보드 기록 저장과 따로 정한다. */
     /** 민감한 정보로 표시된 복사와 비밀번호 입력란에서 한 복사도 클립보드 기록에 저장하는지 (기본 꺼짐). */
     public boolean clipboardSensitive() { return sp.getBoolean(CLIPBOARD_SENSITIVE, false); }
     public boolean clipboardSplitPinned() { return sp.getBoolean(CLIPBOARD_SPLIT_PINNED, false); }
     public boolean clipboardCloseOnUse() { return sp.getBoolean(CLIPBOARD_CLOSE_ON_USE, false); }
-    public boolean clipboardChip() { return sp.getBoolean(CLIPBOARD_CHIP, true); }
+    public boolean clipboardChip() { return !locked() && sp.getBoolean(CLIPBOARD_CHIP, true); }
     /** 클립보드에 보관할 항목 수 (기본 30개, 5개 단위, 최대 100개). */
     public int clipboardMaxItems() {
         return stepped(sp.getInt(CLIPBOARD_MAX_ITEMS, ClipboardHistory.MAX_ITEMS), ClipboardHistory.ITEMS_LIMIT, ClipboardHistory.COUNT_STEP);
@@ -1689,7 +1716,7 @@ public final class Prefs {
     static final int LEGACY_LIFT_MAX = 160;
     public boolean periodComma() { return sp.getBoolean(PERIOD_COMMA, true); }
 
-    public boolean shortcutsEnabled() { return sp.getBoolean(SHORTCUTS_ENABLED, true); }
+    public boolean shortcutsEnabled() { return !locked() && sp.getBoolean(SHORTCUTS_ENABLED, true); }
 
     /** 정해 둔 단축어 (줄임말 → 문장), 줄임말 순. 단축어마다 키를 따로 저장해 설정 내보내기의 값 길이 제한에 걸리지 않는다. */
     public java.util.Map<String, String> shortcuts() {
@@ -2420,14 +2447,14 @@ public final class Prefs {
      * 모드는 하나만 켜지지만, 예전 백업 등으로 함께 켜져 있으면 Metro가 먼저다. 켜져 있으면 Neumorphism·키 그림자는 쓰이지 않는다.
      */
     public boolean nothing() { return sp.getBoolean(NOTHING, false) && !metro() && !customThemeOn(); }
-    public boolean suggestWords() { return sp.getBoolean(SUGGEST_WORDS, false); }
+    public boolean suggestWords() { return !locked() && sp.getBoolean(SUGGEST_WORDS, false); }
     /** 이모지 창을 열 때 커서 앞의 글에 맞는 이모지를 최근 탭 맨 위에 추천하는지. */
-    public boolean emojiSuggest() { return sp.getBoolean(EMOJI_SUGGEST, true); }
+    public boolean emojiSuggest() { return !locked() && sp.getBoolean(EMOJI_SUGGEST, true); }
     public boolean suggestFullBar() { return sp.getBoolean(SUGGEST_FULL_BAR, false); }
     public boolean suggestSpace() { return sp.getBoolean(SUGGEST_SPACE, true); }
-    public boolean predictNext() { return sp.getBoolean(PREDICT_NEXT, true); }
-    public boolean autoCorrect() { return sp.getBoolean(AUTO_CORRECT, false); }
-    public boolean learnWords() { return sp.getBoolean(LEARN_WORDS, true); }
+    public boolean predictNext() { return !locked() && sp.getBoolean(PREDICT_NEXT, true); }
+    public boolean autoCorrect() { return !locked() && sp.getBoolean(AUTO_CORRECT, false); }
+    public boolean learnWords() { return !locked() && sp.getBoolean(LEARN_WORDS, true); }
     public boolean confirmLearnedDelete() { return sp.getBoolean(CONFIRM_LEARNED_DELETE, true); }
     public boolean toolbar() { return sp.getBoolean(TOOLBAR, true); }
     public boolean toolbarBottom() { return sp.getBoolean(TOOLBAR_BOTTOM, false); }
@@ -2478,6 +2505,7 @@ public final class Prefs {
      * 도구 막대에도, 도구 막대 버튼 사용자화 목록에도 없다.
      */
     public boolean toolAvailable(String id) {
+        if (locked() && !DirectBoot.toolAllowed(id)) return false;   // 잠금을 처음 풀기 전: 클립보드·음성 입력·설정도 숨긴다
         return !com.alternative_studios.newswipe.keyboard.ToolbarButtons.isOnline(id) || Edition.online(this) != null;
     }
 
@@ -2665,7 +2693,7 @@ public final class Prefs {
     }
 
     /** 실험실에서 이 언어(ja·zh)의 자판을 켰는지. 사전 팩이 있는지는 따로 본다. */
-    public boolean cjkEnabled(String lang) { return sp.getBoolean(CJK_PREFIX + lang, false); }
+    public boolean cjkEnabled(String lang) { return !locked() && sp.getBoolean(CJK_PREFIX + lang, false); }
 
     public void setCjkEnabled(String lang, boolean on) { sp.edit().putBoolean(CJK_PREFIX + lang, on).apply(); }
 

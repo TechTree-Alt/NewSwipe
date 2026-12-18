@@ -111,8 +111,11 @@
             android:exported="false"
             android:grantUriPermissions="true" />
 
+        <!-- directBootAware: 재부팅 뒤 처음 잠금을 풀기 전(BFU)에도 키보드를 띄운다. 이때는 저장된 설정과 기록을 읽지 않고
+             기본 설정으로, 사용자 정보가 들어갈 수 있는 기능을 끄고 쓴다 (DirectBoot). -->
         <service
             android:name=".NewSwipeIME"
+            android:directBootAware="true"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_INPUT_METHOD">

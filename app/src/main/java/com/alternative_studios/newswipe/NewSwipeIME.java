@@ -353,11 +353,39 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         suggester = new WordSuggester(this, userWords, usageHistory);
         clipHistory = prefs.applyClipboardLimits(new ClipboardHistory(new File(getFilesDir(), "clipboard.txt")));
         clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        if (clipboard != null) clipboard.addPrimaryClipChangedListener(this);
-        pruneClipboard();
+        if (prefs.locked()) {
+            // 잠금을 처음 풀기 전(BFU): 클립보드 기록 파일은 잠겨 있고, 복사한 것도 기록하지 않는다. 잠금이 풀리면 다시 뜬다.
+            android.content.IntentFilter unlocked = new android.content.IntentFilter(Intent.ACTION_USER_UNLOCKED);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(userUnlocked, unlocked, RECEIVER_NOT_EXPORTED);   // 시스템 방송은 받는다
+            else registerReceiver(userUnlocked, unlocked);
+        } else {
+            if (clipboard != null) clipboard.addPrimaryClipChangedListener(this);
+            pruneClipboard();
+        }
         prefs.raw().registerOnSharedPreferenceChangeListener(prefListener);
         getApplication().registerActivityLifecycleCallbacks(activities);
     }
+
+    /**
+     * 잠금을 처음 풀기 전(BFU)에 뜬 키보드는 기본 설정으로 떠 있다. 잠금이 풀리면 키보드가 내려간 뒤 프로세스를 끝내고,
+     * 시스템이 키보드를 다시 띄워 저장된 설정·사전·클립보드 기록을 쓰는 평소 키보드가 된다 ({@link DirectBoot}).
+     */
+    private boolean restartAfterUnlock;
+
+    private final android.content.BroadcastReceiver userUnlocked = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context c, Intent intent) {
+            restartAfterUnlock = true;
+            if (windowHidden) main.postDelayed(restartForUnlock, UNLOCK_RESTART_DELAY_MS);
+        }
+    };
+
+    /** 키보드가 내려가 있으면 프로세스를 끝낸다 (그사이 다시 올라왔으면 다음에 내려갈 때). */
+    private final Runnable restartForUnlock = () -> {
+        if (!restartAfterUnlock || !windowHidden) return;
+        android.os.Process.killProcess(android.os.Process.myPid());
+    };
+    private static final long UNLOCK_RESTART_DELAY_MS = 500;
 
     /** 살아 있는 앱 화면 수를 센다 (메모리 기록에 남긴다). */
     private final BackgroundActivities activities = new BackgroundActivities();
@@ -425,6 +453,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     @Override
     public void onDestroy() {
+        if (prefs.locked()) {
+            try {
+                unregisterReceiver(userUnlocked);
+            } catch (IllegalArgumentException ignored) {
+                // 등록되지 않았다
+            }
+        }
         if (clipboard != null) clipboard.removePrimaryClipChangedListener(this);
         if (inputManager != null) inputManager.unregisterInputDeviceListener(inputDeviceListener);
         prefs.raw().unregisterOnSharedPreferenceChangeListener(prefListener);
@@ -1127,6 +1162,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         main.removeCallbacks(suggestRunnable);
         main.removeCallbacks(releaseWhileHidden);
         main.postDelayed(releaseWhileHidden, RELEASE_DELAY_MS);
+        if (restartAfterUnlock) {
+            main.removeCallbacks(restartForUnlock);
+            main.postDelayed(restartForUnlock, UNLOCK_RESTART_DELAY_MS);
+        }
     }
 
     private SwipeStrip buildToolbar() {
@@ -3047,6 +3086,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     private void showPanel(int p) {
+        if (p == PANEL_CLIPBOARD && prefs.locked()) return;   // 잠금을 처음 풀기 전: 클립보드 기록은 쓰지 않는다
         final int was = panel;
         translateClipOpen = false;   // 번역 줄 아래의 클립보드 창은 다른 창으로 가면 닫힌다 (아래에서 창 보이기를 다시 정한다)
         dismissForgetDialog();   // 삭제 확인 줄이 다른 화면(검색창 등) 위에 남지 않게
@@ -6192,6 +6232,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (actionId == null) return;
         if (barInput() && !SEARCH_SAFE.contains(actionId)) return;
         if (SwipeAction.isOnline(actionId) && Edition.online(prefs) == null) return;   // 인터넷 기능을 끈 뒤에 남은 설정
+        if (prefs.locked() && !DirectBoot.actionAllowed(actionId)) return;   // 잠금을 처음 풀기 전에 쓰지 않는 기능
         switch (actionId) {
             case SwipeAction.TRANSLATE_OPEN:
                 toggleTranslate();
@@ -6460,6 +6501,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     private void startVoiceInput() {
+        if (prefs.locked()) return;   // 잠금을 처음 풀기 전에는 음성 입력기·앱스토어를 열지 않는다 (버튼도 숨겼다)
         InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (imm != null) {
             // 켜 둔 음성 입력기의 음성 서브타입 중 지금 자판 언어(한글 = ko, 영어 = en)와 맞는 것을 먼저 고른다.
@@ -6561,6 +6603,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      * 그 항목까지 스크롤해 깜빡인다.
      */
     private void openSettings(String section, String highlight) {
+        if (prefs.locked()) return;   // 잠금을 처음 풀기 전에는 설정 화면을 열 수 없다 (버튼도 숨겼다)
         // 이미 열린 설정 화면들을 모두 닫고 첫 화면 하나만 새로 연다. CLEAR_TOP만 쓰면 맨 위의 설정 화면(하위 화면일 수 있다)
         // 자리에 첫 화면이 새로 생겨, 뒤로 가기를 눌러도 아래에 남은 첫 화면이 또 보였다.
         Intent i = new Intent(this, SettingsActivity.class);
