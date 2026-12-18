@@ -305,6 +305,33 @@ public final class KeyboardLayout {
         return p;
     }
 
+    /**
+     * 키를 길게 눌러 고를 문자 (사용자가 고친 것, 없으면 기본값). 없으면 빈 배열.
+     * 쌍자음·이중모음 길게 누르기로 맨 앞에 붙는 글자는 넣지 않는다.
+     */
+    public static String[] userPopup(Prefs prefs, boolean korean, String label) {
+        String[] def = defaultPopup(korean, prefs, label, prefs != null && prefs.periodComma());
+        String[] p = popupFor(prefs, korean, label, def);
+        return p == null ? new String[0] : p;
+    }
+
+    /**
+     * '기호 입력'에 정해 둔 기호: 길게 누르기를 '없음'으로 꺼 두었으면 넣어 둔 기호(없으면 기본 기호), 아니면 지금 기호.
+     * '연속 입력'은 정해 둔 기호를 그대로 두므로 지금 기호와 같다. '밀어서 기호 입력'이 쓴다.
+     */
+    public static String[] symbolPopup(Prefs prefs, boolean korean, String label) {
+        if (prefs != null) {
+            String[] o = prefs.popupOverride(groupOf(korean, label), label);
+            if (o != null && o.length == 0) {
+                String[] kept = prefs.keptPopup(groupOf(korean, label), label);
+                if (kept != null) return kept;
+                String[] def = defaultPopup(korean, prefs, label, prefs.periodComma());
+                return def == null ? new String[0] : def;
+            }
+        }
+        return userPopup(prefs, korean, label);
+    }
+
     /** 사용자가 고친 값이 있으면 그것을, 없으면 기본값을 돌려준다. 빈 배열은 "없음"이라 null로 바꾼다. */
     private static String[] popupFor(Prefs prefs, boolean korean, String label, String[] def) {
         if (prefs == null) return def;
@@ -743,7 +770,7 @@ public final class KeyboardLayout {
                 } else {
                     k.popup = popup;
                 }
-                applyCustomSwipes(k, prefs, true, slot);
+                applyCustomSwipes(k, prefs, true, slot, popup == null ? new String[0] : popup);
             }
         }
     }
@@ -958,14 +985,16 @@ public final class KeyboardLayout {
             } else {
                 shifted = l.toUpperCase(Locale.ROOT);
             }
-            String[] popup = popupFor(prefs, korean, l, popups[i]);
+            String[] own = popupFor(prefs, korean, l, popups[i]);
+            String[] popup = own;
             String longDoubled = korean && prefs != null ? prefs.longPressDoubled(l) : null;
             if (longDoubled != null) popup = withFirst(longDoubled, popup);
             keys[i] = new Key(Key.CHAR, l, l, shifted, null, popup, 1f);
-            // 길게 눌러 쌍자음·이중모음을 입력하면 이 키의 길게 누르기는 늘 '문자 입력'이다 (연속 입력 안 함).
+            // 길게 눌러 쌍자음·이중모음을 입력하면 이 키의 길게 누르기는 늘 '기호 입력'이다 (연속 입력 안 함).
             if (longDoubled != null) keys[i].noRepeat = true;
             // 네 방향 밀기는 키마다 정한 글자 (정하지 않은 방향은 기본 배치: 쌍자음·겹받침·이중모음, NewSwipe 단모음의 거센소리).
-            applyCustomSwipes(keys[i], prefs, korean, l);
+            // '밀어서 기호 입력'을 켰으면 그 방향은 길게 누르기의 첫 번째 기호 (쌍자음·이중모음이 아니라 정해 둔 기호).
+            applyCustomSwipes(keys[i], prefs, korean, l, own == null ? new String[0] : own);
         }
         return keys;
     }
@@ -983,10 +1012,15 @@ public final class KeyboardLayout {
 
     /** 글자 키 밀기: 네 방향 모두 키마다 정한 글자(없으면 기본 배치)를 따른다. */
     private static void applyCustomSwipes(Key k, Prefs prefs, boolean korean, String label) {
-        k.swipeDown = SwipeCustom.get(prefs, korean, label, Key.SWIPE_DOWN);
-        k.swipeUp = SwipeCustom.get(prefs, korean, label, Key.SWIPE_UP);
-        k.swipeLeft = SwipeCustom.get(prefs, korean, label, Key.SWIPE_LEFT);
-        k.swipeRight = SwipeCustom.get(prefs, korean, label, Key.SWIPE_RIGHT);
+        applyCustomSwipes(k, prefs, korean, label, null);
+    }
+
+    /** userPopup: 그 키의 길게 누르기 문자 ('밀어서 기호 입력'이 쓴다. null이면 SwipeCustom이 찾는다). */
+    private static void applyCustomSwipes(Key k, Prefs prefs, boolean korean, String label, String[] userPopup) {
+        k.swipeDown = SwipeCustom.get(prefs, korean, label, Key.SWIPE_DOWN, userPopup);
+        k.swipeUp = SwipeCustom.get(prefs, korean, label, Key.SWIPE_UP, userPopup);
+        k.swipeLeft = SwipeCustom.get(prefs, korean, label, Key.SWIPE_LEFT, userPopup);
+        k.swipeRight = SwipeCustom.get(prefs, korean, label, Key.SWIPE_RIGHT, userPopup);
     }
 
     private static Row letterRow(String[] labels, String[][] popups, boolean korean, Prefs prefs) {

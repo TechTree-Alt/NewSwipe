@@ -327,6 +327,9 @@ public final class Prefs {
     public static final String POPUP_HINT_LARGE = "popup_hint_large";
     /** 글자 키를 위·아래·왼쪽·오른쪽으로 밀었을 때 입력되는 글자를 키의 네 변 가운데에 작게 그린다 (기본 켜짐). 켜면 다른 힌트는 꼭짓점에만 둔다. */
     public static final String SWIPE_HINT = "swipe_hint";
+    /** 밀어서 기호 입력: 글자 키를 위·아래로 밀면 그 키의 길게 누르기 첫 번째 기호를 입력한다 (SWIPE_SYMBOL_*). */
+    public static final String SWIPE_SYMBOL = "swipe_symbol";
+    public static final int SWIPE_SYMBOL_OFF = 0, SWIPE_SYMBOL_UP = 1, SWIPE_SYMBOL_DOWN = 2;
     /** 밀기 힌트를 흐린 힌트 색 대신 그 키의 글자 색으로 그린다 (길게 누르기 힌트의 같은 설정과 따로). */
     public static final String SWIPE_HINT_KEY_COLOR = "swipe_hint_key_color";
     /** 밀기 힌트를 더 크게 그린다 (길게 누르기 힌트의 같은 설정과 따로). */
@@ -1074,7 +1077,7 @@ public final class Prefs {
             // 글자 키: 세 자판이 함께 쓰는 값(높이·길게 누르기·밀기·여백)과 한글·영어 글자 키에만 있는 값.
             new EditorScope(AREA_SCOPES[2], L.t("글자 키 공통 (높이·길게 누르기·밀기·여백)", "Letter keys, common (height · long press · swipe · padding)"), keys(KEYBOARD_HEIGHT, LONG_PRESS_MS,
                     POPUP_HINT_HIDDEN, POPUP_HINT_POSITION, POPUP_HINT_KEY_COLOR, POPUP_HINT_LARGE, SWIPE_HINT, SWIPE_HINT_KEY_COLOR,
-                    SWIPE_HINT_LARGE, SWIPE_THRESHOLD, PORTRAIT_PREFIX + SPLIT_REACH_COLUMN),
+                    SWIPE_HINT_LARGE, SWIPE_THRESHOLD, SWIPE_SYMBOL, PORTRAIT_PREFIX + SPLIT_REACH_COLUMN),
                     keys(AREA_PAD_PREFIX + PAD_AREAS[2] + "_", "swipe_kb_", PORTRAIT_PREFIX + "balanced_",
                             PORTRAIT_PREFIX + SPLIT_REACH_COLUMN + "_")),
             new EditorScope(SCOPE_LETTERS_KO, L.t("한글 글자 키 (자판 배열·상세 배열·쌍자음·이중모음 입력)", "Korean letter keys (layout · advanced layout · double consonant and Y-vowel input)"), keys(KOREAN_LAYOUT,
@@ -1794,6 +1797,14 @@ public final class Prefs {
     /** 꼭짓점 자리인지 (왼쪽 위·오른쪽 위·오른쪽 아래·왼쪽 아래). */
     public static boolean isCornerHintPosition(int p) { return p % 2 == 0; }
     public boolean swipeHint() { return sp.getBoolean(SWIPE_HINT, true); }
+    /** 밀어서 기호 입력 (SWIPE_SYMBOL_OFF·UP·DOWN, 기본 사용 안 함). */
+    public int swipeSymbolMode() { return clamp(sp.getInt(SWIPE_SYMBOL, SWIPE_SYMBOL_OFF), SWIPE_SYMBOL_OFF, SWIPE_SYMBOL_DOWN); }
+    /** 밀어서 기호 입력이 쓰는 방향 (Key.SWIPE_UP·SWIPE_DOWN). 사용 안 함이면 -1. */
+    public int swipeSymbolDir() {
+        int m = swipeSymbolMode();
+        return m == SWIPE_SYMBOL_UP ? com.alternative_studios.newswipe.keyboard.Key.SWIPE_UP
+                : m == SWIPE_SYMBOL_DOWN ? com.alternative_studios.newswipe.keyboard.Key.SWIPE_DOWN : -1;
+    }
     public boolean swipeHintKeyColor() { return sp.getBoolean(SWIPE_HINT_KEY_COLOR, false); }
     public boolean swipeHintLarge() { return sp.getBoolean(SWIPE_HINT_LARGE, false); }
     public boolean popupHintKeyColor() { return sp.getBoolean(POPUP_HINT_KEY_COLOR, false); }
