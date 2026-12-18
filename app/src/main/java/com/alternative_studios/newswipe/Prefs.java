@@ -490,29 +490,33 @@ public final class Prefs {
     private final boolean profileEdit;
 
     public Prefs(Context context) {
-        this(DirectBoot.locked(context) ? lockedStore()
+        this(DirectBoot.locked(context) ? lockedStore(context)
                 : new SafePrefs(context.getSharedPreferences(FILE, Context.MODE_PRIVATE)), false, PROFILE_PORTRAIT, false);
-        if (locked()) return;   // 기본 설정이라 옮길 것이 없다
+        if (locked()) return;   // 사본은 이미 옮긴 뒤의 값이다
         LegacySwipeSettings.migrateIfNeeded(this);   // 예전 밀기 규칙 스위치를 키마다 정한 값으로 한 번 옮긴다 (프로필 나누기도 함께)
         migrateLabDubeolsik();
         migrateVibrateOff();
         migrateSwipeHint();
+        // 잠금을 처음 풀기 전에도 꾸민 모습으로 뜨도록 사용자 정보가 없는 값을 기기 보호 저장소에 맞춰 둔다 (DirectBoot)
+        DirectBoot.startMirror(context, context.getSharedPreferences(FILE, Context.MODE_PRIVATE));
     }
 
     /**
-     * 잠금을 처음 풀기 전(BFU)에 쓰는 설정. 저장된 설정 파일은 잠겨 있어 읽을 수 없으므로 기본값으로 시작하고, 바꾼 값(한 손 모드 등)은
-     * 메모리에만 두어 기기에 남기지 않는다. 키보드와 키보드 테마가 같은 값을 보도록 하나만 만든다.
+     * 잠금을 처음 풀기 전(BFU)에 쓰는 설정. 저장된 설정 파일은 잠겨 있어 읽을 수 없으므로 기기 보호 저장소의 설정 사본
+     * (사용자 정보가 없는 값만: {@link DirectBoot#mirrored})으로 시작하고, 바꾼 값(한 손 모드 등)은 메모리에만 두어 기기에 남기지 않는다.
+     * 키보드와 키보드 테마가 같은 값을 보도록 하나만 만든다.
      */
     private static SafePrefs lockedStore;
 
-    private static synchronized SafePrefs lockedStore() {
-        if (lockedStore == null) lockedStore = new SafePrefs(new MapPrefs(java.util.Collections.emptyMap(), true));
+    private static synchronized SafePrefs lockedStore(Context context) {
+        if (lockedStore == null) lockedStore = new SafePrefs(new MapPrefs(DirectBoot.readMirror(context), true));
         return lockedStore;
     }
 
     /** 잠금을 처음 풀기 전(BFU)의 설정 (단위 테스트용: 앱에서는 {@link #Prefs(Context)}가 잠긴 것을 보고 고른다). */
-    static Prefs lockedForTest() {
-        return new Prefs(lockedStore(), false, PROFILE_PORTRAIT, false);
+    static synchronized Prefs lockedForTest(java.util.Map<String, ?> mirror) {
+        lockedStore = new SafePrefs(new MapPrefs(DirectBoot.mirrorValues(mirror), true));
+        return new Prefs(lockedStore, false, PROFILE_PORTRAIT, false);
     }
 
     /**

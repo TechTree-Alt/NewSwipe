@@ -38,7 +38,10 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
 ## 잠금을 처음 풀기 전(BFU, Direct Boot)
 
 - 키보드 서비스(`NewSwipeIME`)는 `directBootAware`라 재부팅 뒤 첫 잠금 해제 전에도 뜬다. 이때 `Prefs.locked()`가 true이고,
-  설정은 저장된 파일 대신 메모리의 기본값을 쓰며 기기에 아무것도 남기지 않는다 (`DirectBoot`).
+  설정은 기기 보호 저장소의 설정 사본(`settings_bfu`)을 메모리로 읽어 쓴다. 그동안 바꾼 값은 메모리에만 둔다 (`DirectBoot`).
+- 설정 사본은 잠금이 풀려 있을 때 `DirectBoot.startMirror`가 맞춰 둔다. 테마·자판 배열·높이처럼 꾸민 값만 담고,
+  사용자가 적은 글이나 쓴 기록이 담기는 값(단축어, 최근·고정 이모지, 내 테마 보관함, 번역 설정 등)은 `DirectBoot.mirrored`에서 뺀다.
+  설정 파일에 그런 값을 새로 더하면 `mirrored`에도 더한다.
 - 사용자 정보가 들어갈 수 있는 기능(학습·추천, 클립보드 기록, 단축어, 자동 완성, 일본어·중국어, 온라인 기능)과 잠금을 풀어야 열리는 화면(설정, 음성 입력)은
   이때 쓰지 않는다. 그런 기능을 새로 더하면 `Prefs`의 getter에서 `locked()`일 때 끄거나 `DirectBoot.toolAllowed`·`actionAllowed`에 더한다.
 - 키보드가 일반 저장소(`getFilesDir`, `getSharedPreferences`)를 잠금 해제 전에 읽거나 쓰지 않게 한다. 사용자 정보가 없는 파일만 `DirectBoot.storage(context)`에 둔다.
