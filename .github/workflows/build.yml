@@ -87,9 +87,10 @@ jobs:
           path: aab-out/*.aab
 
       # 릴리스 키로 서명했을 때만 게시한다 (디버그 키로 서명된 APK가 릴리스로 나가지 않게).
+      # APK만 붙인다. 릴리스 설명은 손대지 않는다: generate_release_notes나 body·append_body를 넣으면
+      # 직접 써 둔 설명이 자동 생성 내용(What's Changed)으로 덮이거나 뒤에 붙는다.
       - name: Publish release
         if: ${{ startsWith(github.ref, 'refs/tags/v') && env.KEYSTORE_BASE64 != '' }}
         uses: softprops/action-gh-release@v3
         with:
           files: out/*.apk
-          generate_release_notes: true
