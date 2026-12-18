@@ -137,7 +137,9 @@ public class SwipeSymbolTest {
         assertTrue(consonantOnly, consonantOnly.contains("쌍자음 입력을 두 번 누르기 또는 길게 누르기로 변경해 주세요."));
         assertFalse(consonantOnly, consonantOnly.contains("이중모음"));
         String up = SwipeSymbolNote.text(prefs(Prefs.SWIPE_PICK_MODE, Prefs.PICK_LETTER), Prefs.SWIPE_SYMBOL_UP);
-        assertTrue(up, up.contains("'스페이스바'로 변경해 주세요"));
+        assertFalse(up, up.contains("추천 단어"));   // 추천 단어 밀기와 겹쳐도 따로 안내하지 않는다
+        String oneFinger = SwipeSymbolNote.text(prefs("swipe_kb_one_down", "undo"), Prefs.SWIPE_SYMBOL_DOWN);
+        assertFalse(oneFinger, oneFinger.contains("한 손가락"));
         assertFalse(up, up.contains("쌍자음"));
         assertNotNull(SwipeSymbolNote.modes()[Prefs.SWIPE_SYMBOL_DOWN]);
     }

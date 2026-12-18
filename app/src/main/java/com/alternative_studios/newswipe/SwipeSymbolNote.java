@@ -1,9 +1,5 @@
 package com.alternative_studios.newswipe;
 
-import com.alternative_studios.newswipe.keyboard.Key;
-import com.alternative_studios.newswipe.keyboard.KeyboardSwipes;
-import com.alternative_studios.newswipe.keyboard.SwipeAction;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,8 +9,7 @@ import java.util.List;
  * <ul>
  *   <li>쌍자음·이중모음 '아래로 밀기' (아래로 밀기를 고를 때): 기호가 먼저. 두 번 누르기·길게 누르기로 바꾸라고 알린다.</li>
  *   <li>'영어 자판 아래로 밀어 대문자 입력' (아래로 밀기를 고를 때): 기호가 먼저. 위로 밀기를 고르라고 알린다.</li>
- *   <li>'위로 밀어서 추천 단어 입력'의 글자 키 (위로 밀기를 고를 때): 기호가 있는 키는 기호가 먼저. 스페이스바로 바꾸라고 알린다.</li>
- *   <li>한 손가락으로 밀기의 같은 방향: 기호가 있는 키에서는 기호가 먼저. 기호가 없는 키에서만 실행된다.</li>
+ *   <li>'위로 밀어서 추천 단어 입력'의 글자 키·한 손가락으로 밀기의 같은 방향: 기호가 있는 키는 기호가 먼저 (따로 안내하지 않는다).</li>
  *   <li>쌍자음·이중모음 '길게 누르기': 길게 누르기 맨 앞의 쌍자음·이중모음이 아니라 그 뒤에 정해 둔 첫 번째 기호를 입력한다.</li>
  * </ul>
  */
@@ -53,17 +48,6 @@ final class SwipeSymbolNote {
                 lines.add(L.t("영어 자판에서 아래로 밀면 대문자 대신 기호가 입력됩니다. '영어 자판 아래로 밀어 대문자 입력'을 쓰려면 '위로 밀기'로 변경해 주세요.",
                         "On the English keyboard, swiping down types the symbol instead of the capital. To use 'Swipe down for capitals', change this to 'Swipe up'."));
             }
-        } else if (prefs.swipePickMode() == Prefs.PICK_LETTER) {
-            lines.add(L.t("추천 단어가 떠 있을 때도 기호가 있는 키를 위로 밀면 기호가 입력됩니다. '위로 밀어서 추천 단어 입력'을 '스페이스바'로 변경해 주세요.",
-                    "Even when suggestions are shown, swiping up on a key with a symbol types the symbol. Change 'Swipe up to pick suggestions' to 'Space bar'."));
-        }
-        int dir = up ? Key.SWIPE_UP : Key.SWIPE_DOWN;
-        if (!SwipeAction.NONE.equals(KeyboardSwipes.load(prefs).action(KeyboardSwipes.ONE, dir))) {
-            lines.add(up
-                    ? L.t("한 손가락으로 밀기의 위쪽 기능은 기호가 없는 키에서 밀 때만 실행됩니다. 왼쪽이나 오른쪽으로 옮겨 주세요.",
-                            "The one-finger swipe-up action only runs when you swipe from a key without a symbol. Move it to left or right.")
-                    : L.t("한 손가락으로 밀기의 아래쪽 기능은 기호가 없는 키에서 밀 때만 실행됩니다. 왼쪽이나 오른쪽으로 옮겨 주세요.",
-                            "The one-finger swipe-down action only runs when you swipe from a key without a symbol. Move it to left or right."));
         }
         boolean longConsonant = prefs.longPressConsonant(), longVowel = prefs.longPressVowel();
         if (longConsonant || longVowel) {

@@ -3237,8 +3237,8 @@ public final class SettingsActivity extends Activity {
 
     /**
      * 글자 키 '밀기'의 '밀어서 기호 입력' (사용 안 함·위로 밀기·아래로 밀기). 고르면 글자 키를 그 방향으로 밀어 길게 누르기의
-     * 첫 번째 기호를 입력한다. 설명에는 같은 방향을 쓰는 다른 기능(쌍자음·이중모음 밀기, 대문자 밀기, 추천 단어 밀기,
-     * 한 손가락 밀기)과 겹칠 때의 안내가 붙고, 같은 창에서 그 기능을 바꾸면 설명도 바로 바뀐다.
+     * 첫 번째 기호를 입력한다. 설명에는 같은 방향을 쓰는 다른 기능(쌍자음·이중모음 밀기, 대문자 밀기)과
+     * 겹칠 때의 안내가 붙고, 같은 창에서 그 기능을 바꾸면 설명도 바로 바뀐다.
      */
     private View swipeSymbolRow() {
         LinearLayout box = new LinearLayout(this);
@@ -3256,7 +3256,7 @@ public final class SettingsActivity extends Activity {
                 }));
         box.addView(row[0].view);
         box.addView(desc);
-        // 같은 창의 쌍자음·이중모음 입력, 대문자 밀기, 한 손가락 밀기를 바꾸면 겹침 안내를 다시 쓴다.
+        // 같은 창의 쌍자음·이중모음 입력, 대문자 밀기를 바꾸면 겹침 안내를 다시 쓴다.
         // (SharedPreferences는 듣는 쪽을 약하게 쥐므로 이 상자가 붙어 있는 동안 상자의 리스너가 붙든다.)
         android.content.SharedPreferences.OnSharedPreferenceChangeListener listener = (sp, key) -> {
             int mode = prefs.swipeSymbolMode();
