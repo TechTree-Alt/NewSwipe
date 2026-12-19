@@ -225,6 +225,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private UserDictionary userWords;
     /** 한국어 단어와 이어 쓴 단어의 기록 (추천 순서를 내 말버릇에 맞춘다). */
     private UsageHistory usageHistory;
+    /** 실험실 '오타에 맞춘 키 인식'의 학습 값 (설정 화면과 같이 쓴다). 기능을 켜야 읽는다. */
+    private com.alternative_studios.newswipe.keyboard.TouchModel touchModel;
     private String[] suggestions = new String[0];
     /** 지금 추천란의 단어가 앞 단어만 보고 예측한 다음 단어인지 (누르면 지우지 않고 커서 자리에 넣는다). */
     private boolean predictionShown;
@@ -350,6 +352,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         emojiRepo = new EmojiRepository(this, io);
         userWords = UserDictionary.shared(getFilesDir());
         usageHistory = UsageHistory.shared(getFilesDir());
+        touchModel = com.alternative_studios.newswipe.keyboard.TouchModel.shared(getFilesDir());
         suggester = new WordSuggester(this, userWords, usageHistory);
         clipHistory = prefs.applyClipboardLimits(new ClipboardHistory(new File(getFilesDir(), "clipboard.txt")));
         clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
@@ -1851,6 +1854,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 prefs.spaceHitShrink() ? prefs.spaceHitShrinkPct() / 100f : 0f,
                 prefs.shiftHitShrink() ? prefs.shiftHitShrinkPct() / 100f : 0f, prefs.bottomHitShrinks());
         keyboard.setPickSwipe(prefs.swipePickMode());
+        applyTouchAdapt();
         keyboard.setKeyboardSwipes(KeyboardSwipes.load(prefs));
         toolbarSwipes = ToolbarSwipes.load(prefs);
         toolLongPress = loadToolLongPress();
@@ -1984,6 +1988,29 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** 지금 화면에서 쓸 키보드 모습의 묶음: 세로·가로 모드, 또는 (실험실 '폴더블 내부 화면 별도 키보드'이 켜져 있으면) 폴더블 내부 화면 세로·가로. */
     private String profile() {
         return prefs.profileFor(this);
+    }
+
+    /**
+     * 실험실 '오타에 맞춘 키 인식'을 자판에 알린다. 학습 값은 화면(세로·가로·대화면)과 자세(한 손 모드 왼쪽·오른쪽,
+     * 떠 있는 키보드)마다 따로 둔다. 학습 값은 켤 때 처음 읽는다 (읽기 전에는 배운 것이 없는 것처럼 판정한다).
+     */
+    private void applyTouchAdapt() {
+        boolean on = prefs.touchAdapt();
+        if (on) runIo(touchModel::load);
+        keyboard.setTouchAdapt(touchModel, on, prefs.touchAdaptStrength(), prefs.touchAdaptSwipe(),
+                touchProfile(profile(), activeOneHand()));
+    }
+
+    /** 학습 값을 나누는 이름: 화면 프로필/한 손 모드 상태. 설정 화면의 시각화도 같은 이름을 쓴다. */
+    static String touchProfile(String profile, String oneHand) {
+        return (profile == null ? "" : profile) + "/" + (oneHand == null ? "" : oneHand);
+    }
+
+    /** 바뀐 학습 값을 파일에 쓴다 (키보드가 내려갈 때). */
+    private void saveTouchModel() {
+        if (keyboard != null) keyboard.touchFlush();
+        String text = touchModel == null ? null : touchModel.takeIfDirty();
+        if (text != null) runIo(() -> touchModel.write(text));
     }
 
     /** 한 손 모드가 실제로 적용되는 상태. 외장 키보드로 도구 막대만 보일 때는 쓰지 않는다 (막대가 좁아지지 않게). */
@@ -2705,6 +2732,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         passwordField = passwordFieldFor(info);
         // 시크릿 모드 등 앱이 학습하지 말라고 표시한 입력란에서는 단어를 학습하지 않는다 (추천은 그대로).
         learnAllowed = (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0;
+        if (keyboard != null) {
+            // 비밀번호 칸·학습하지 말라고 한 칸에서는 터치도 배우지 않는다 (판정에는 배운 값을 그대로 쓴다).
+            keyboard.touchReset();
+            keyboard.setTouchLearning(learnAllowed && !passwordField);
+        }
         applyCjkLearning();
         mirror.start(info.initialSelStart, info.initialSelEnd);
         typingWord = false;   // 새 입력란: 아직 아무것도 입력하지 않았다
@@ -2756,6 +2788,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             userWords.save();
             usageHistory.save();
         });
+        saveTouchModel();
         saveCjkLearning();
     }
 
@@ -2827,7 +2860,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         // 이모지 검색 중에도 실제 입력란의 커서 변화는 따라간다
         boolean moved = mirror.onSelection(newSelStart, newSelEnd);
         // 키 입력의 결과가 아닌 커서 변화(사용자가 커서를 옮겼다 등)면 입력 중이 아니다: 단축어를 찾지 않는다.
-        if (moved && SystemClock.uptimeMillis() - typedAt > TYPED_SELECTION_MS) typingWord = false;
+        if (moved && SystemClock.uptimeMillis() - typedAt > TYPED_SELECTION_MS) {
+            typingWord = false;
+            if (keyboard != null) keyboard.touchReset();   // 사용자가 커서를 옮겼다: 터치 기록과 글자가 더는 맞지 않는다
+        }
         // 메신저의 보내기 버튼처럼 앱이 입력란을 한 번에 비웠다: 스페이스 없이 끝난 마지막 단어도 학습한다.
         if (newSelStart == 0 && newSelEnd == 0 && oldSelStart > 1 && oldSelStart == oldSelEnd
                 && mirrored != null && mirror.text() == null && !barInput()) {
@@ -5651,6 +5687,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         ic.commitText(inserted, 1);
         ic.endBatchEdit();
         mirror.replaceTail(head.length(), inserted);
+        if (keyboard != null) {
+            // 친 글자를 이웃 키 하나만 다른 단어로 고른 것이면 그 터치를 배운다 (단어 중간을 바꾼 것은 기록과 맞지 않는다).
+            if (tail.isEmpty() && !fromGlide && !shortcutShown) keyboard.touchCorrected(word, replacement);
+            else keyboard.touchReset();
+        }
         // 단축어의 문장은 학습하지 않는다
         if (!shortcutShown) {
             if (korean && cfgLearn && learnAllowed && !replacement.equals(word) && !fromGlide) {
@@ -5906,6 +5947,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         correctedFrom = word;
         correctedTo = fixed;
         correctedSuffix = suffix;
+        if (keyboard != null) keyboard.touchCorrected(word, fixed);
         lastWasSpace = false;
         clearSuggestions();
         updateAutoCap();
@@ -5955,6 +5997,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (before == null || !before.toString().equals(to)) return false;
         replaceBeforeCursor(ic, to, from);
         mirror.replaceTail(to.length(), from);
+        if (keyboard != null) keyboard.touchCorrectionUndone();
         syncIgnoredWithUserWords();
         correctionIgnored.add(from);
         if (korean) runIo(() -> suggester.forgetPick(from));
@@ -5972,6 +6015,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         commitComposing();
         typingWord = false;   // 커서 이동·붙여넣기 등은 입력이 아니다: 단축어를 찾지 않는다
         correctedTo = null;
+        if (keyboard != null) keyboard.touchReset();
         lastWasSpace = false;
         return true;
     }

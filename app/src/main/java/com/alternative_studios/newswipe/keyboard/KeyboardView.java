@@ -176,6 +176,10 @@ public final class KeyboardView extends View {
         boolean cursorStarted;
         /** 아래로 민 모음 키에서 손가락이 멈추기 시작한 자리 (이 자리에서 멈춰 있으면 ㅣ계 이중모음을 연속 입력한다). */
         float holdX, holdY;
+        /** 손가락이 누른 자리에서 움직인 가장 먼 거리 (px): 누르기·밀기 혼동을 배울 때 쓴다. */
+        float maxMove;
+        /** 이 손가락의 글자 밀기 판정: 미는 거리와 아래·위 판정 비율 (실험실 밀기 보정을 곱한 값). */
+        float swipeThr, downR, upR;
         /** 그어 쓰기: 글자 키에서 누른 뒤의 자취 (px). 그어 쓰기를 켰을 때 글자 키에서만 모은다. */
         float[] trailX, trailY;
         int trailN;
@@ -475,6 +479,7 @@ public final class KeyboardView extends View {
 
     public void setLayout(KeyboardLayout l) {
         cancelAll();
+        if (touchLearner != null) touchLearner.boundary();   // 자판이 바뀌면 단어도 끝난다
         layout = l;
         glideKeys = null;
         joyGeomDirty = true;   // 키가 새로 만들어졌다: 예전 키의 파인 모양·그림자는 놓아 준다
@@ -937,6 +942,7 @@ public final class KeyboardView extends View {
         }
         layoutJoysticks(w);
         joyGeomDirty = true;
+        rebuildTouch();
     }
 
     /** 조이스틱의 누르는 범위: 보이는 원 반지름의 몇 배인지. */
@@ -1030,7 +1036,20 @@ public final class KeyboardView extends View {
         return f == null ? 0f : f;
     }
 
+    /**
+     * 손가락이 닿은 자리의 키. 실험실 '오타에 맞춘 키 인식'을 켰으면 글자 키끼리는 학습한 대로 다시 판정한다
+     * (기능키로 판정된 자리는 손대지 않는다).
+     */
     private Key keyAt(float x, float y) {
+        Key k = keyAtRaw(x, y);
+        if (!touchAdapt || touchGeo == null || k == null || k.type != Key.CHAR || k.touchIndex < 0) return k;
+        ensureTouch();
+        int i = touchGeo.resolve(k.touchIndex, x, y);
+        return i == k.touchIndex || i < 0 ? k : touchKeys[i];
+    }
+
+    /** 손가락이 닿은 자리의 키 (그린 키 그대로, 학습한 판정 없이). */
+    private Key keyAtRaw(float x, float y) {
         if (layout == null) return null;
         Key joy = joystickAt(x, y);
         if (joy != null) return joy;
@@ -1174,6 +1193,7 @@ public final class KeyboardView extends View {
             }
         }
         if (!trailViewShown()) drawGlideTrail(c);
+        if (touchMap) drawTouchMap(c);
         if (popupItems != null) drawPopup(c);
     }
 
@@ -2290,6 +2310,7 @@ public final class KeyboardView extends View {
         p.lastX = x;
         p.lastY = y;
         p.mode = NORMAL;
+        setSwipeJudgement(p, x);
         if (glideAllowed() && k.type == Key.CHAR) {
             startTrail(p, x, y);
             if (glideKeys == null && ensureGlideKeys() && listener != null) listener.onGlideKeys(glideKeys);
@@ -2373,6 +2394,7 @@ public final class KeyboardView extends View {
         p.lastX = x;
         p.lastY = y;
         float dx = x - p.downX, dy = y - p.downY;
+        p.maxMove = Math.max(p.maxMove, (float) Math.hypot(dx, dy));
         if (p.trailX != null) {
             p.addTrail(x, y);
             if (p.mode == GLIDE) {
@@ -2430,17 +2452,18 @@ public final class KeyboardView extends View {
                     break;
                 }
                 if (p.key.type == Key.CHAR) {
-                    if (Math.hypot(dx, dy) > swipeThreshold) cancelLongPress(p);
+                    if (Math.hypot(dx, dy) > p.swipeThr) cancelLongPress(p);
                     // 움직인 방향이 문턱을 넘고 그 방향에 배치된 글자가 있으면 스와이프. 좌우로 밀 때 손가락이 아래로 처지는 것을
-                    // 감안해 좌우는 후하게, 아래는 엄격하게 판정한다 (SwipeDirection).
-                    int dir = SwipeDirection.of(dx, dy, downRatio, upRatio);
+                    // 감안해 좌우는 후하게, 아래는 엄격하게 판정한다 (SwipeDirection). 미는 거리와 비율은 이 손가락의 값이다
+                    // (실험실 밀기 보정을 켰으면 배운 만큼 조금 바뀐다: setSwipeJudgement).
+                    int dir = SwipeDirection.of(dx, dy, p.downR, p.upR);
                     // 그 방향에 밀어서 입력할 글자가 있으면 커서 이동·키보드 밀기보다 글자 입력이 먼저다
                     // ('기능키 미는 거리'가 더 짧아도 글자를 밀다가 커서가 움직이지 않게).
                     boolean letterThere = p.key.swipeText(dir) != null;
-                    if (swipeDistance(dir, dx, dy) > swipeThreshold && letterThere) {
+                    if (swipeDistance(dir, dx, dy) > p.swipeThr && letterThere) {
                         p.mode = SWIPED;
                         p.swipeDir = dir;
-                    } else if (p.mode == SWIPED && swipeDistance(p.swipeDir, dx, dy) > swipeThreshold * 0.5f) {
+                    } else if (p.mode == SWIPED && swipeDistance(p.swipeDir, dx, dy) > p.swipeThr * 0.5f) {
                         // 한번 스와이프로 들어가면 문턱의 절반까지 되돌려도 유지한다.
                     } else if (pickSwipe == PICK_LETTER && p.mode == NORMAL && deferred == null && !letterThere && dir == Key.SWIPE_UP
                             && swipeDistance(dir, dx, dy) > fnSwipeThreshold && listener != null
@@ -2582,6 +2605,11 @@ public final class KeyboardView extends View {
     }
 
     private void release(Pointer p) {
+        releaseInput(p);
+        learnRelease(p);
+    }
+
+    private void releaseInput(Pointer p) {
         cancelLongPress(p);
         if (p == stickPointer) stopStick();   // 조이스틱 방식의 반복은 손을 떼면 바로 멈춘다
         boolean swipeRepeating = p.mode == SWIPE_REPEAT;
@@ -2960,6 +2988,330 @@ public final class KeyboardView extends View {
         invalidate();
     }
 
+    // ---------------------------------------------------------------- 오타에 맞춘 키 인식 (실험실)
+
+    private TouchModel touchModel;
+    private TouchLearner touchLearner;
+    /** 학습한 대로 판정할지 (실험실 기능을 켰는지), 밀기 판정도 고칠지, 이 입력란에서 배워도 되는지. */
+    private boolean touchAdapt, touchSwipeAdapt, touchLearnAllowed = true;
+    /** 이동 한도 (키 크기에 대한 비율). */
+    private float touchLimit = 0.25f;
+    /** 화면·자세 (학습 값을 따로 두는 단위). */
+    private String touchProfile = "";
+    /** 지금 자판의 글자 키 자리와 그 키들 (번호는 Key.touchIndex). 쓰지 않으면 null. */
+    private TouchGeometry touchGeo;
+    private Key[] touchKeys = new Key[0];
+    private String touchSignature;
+    private TouchModel.Board touchBoard;
+    private int touchVersion = -1, touchEpoch = -1;
+    private float[] touchTuning = {1f, 1f, 1f, 1f, 1f};
+    /** 설정 화면의 미리보기: 배우지 않고, 없는 세트를 만들지도 않고 보여 주기만 한다. */
+    private boolean touchViewOnly;
+
+    /**
+     * 실험실 '오타에 맞춘 키 인식'을 정한다. model이 null이거나 on이 false면 지금까지와 똑같이 판정한다.
+     * strengthPct는 이동 한도(키 크기의 %), swipes는 밀기 방향·미는 거리도 배워 고칠지, profile은 화면·자세 이름.
+     */
+    public void setTouchAdapt(TouchModel model, boolean on, int strengthPct, boolean swipes, String profile) {
+        touchModel = on ? model : null;
+        touchAdapt = on && model != null;
+        touchSwipeAdapt = touchAdapt && swipes;
+        touchLimit = Math.max(0f, Math.min(0.5f, strengthPct / 100f));
+        String p = profile == null ? "" : profile;
+        boolean profileChanged = !p.equals(touchProfile);
+        touchProfile = p;
+        if (touchAdapt && !touchViewOnly && touchLearner == null) touchLearner = new TouchLearner(model);
+        if (touchLearner != null) {
+            if (profileChanged || !touchAdapt) touchLearner.flush();
+            touchLearner.setEnabled(touchAdapt && touchLearnAllowed && !touchViewOnly, touchSwipeAdapt);
+        }
+        touchEpoch = -1;
+        rebuildTouch();
+    }
+
+    /** 이 입력란에서 터치를 배워도 되는지 (비밀번호 칸, 학습하지 말라고 한 칸이면 false). 판정에는 배운 값을 그대로 쓴다. */
+    public void setTouchLearning(boolean allowed) {
+        touchLearnAllowed = allowed;
+        if (touchLearner != null) touchLearner.setEnabled(touchAdapt && allowed && !touchViewOnly, touchSwipeAdapt);
+    }
+
+    /** 설정 화면 미리보기: 학습한 값을 보여 주기만 한다 (배우지 않고 세트를 만들지 않는다). */
+    public void setTouchViewOnly(boolean on) {
+        touchViewOnly = on;
+        if (on && touchLearner != null) touchLearner.setEnabled(false, false);
+    }
+
+    /** 입력기가 단어 typed를 corrected로 바꿨다 (자동 수정, 추천 고르기). */
+    public void touchCorrected(String typed, String corrected) {
+        if (touchLearner != null) touchLearner.corrected(typed, corrected);
+    }
+
+    /** 입력기가 자동 수정을 되돌렸다. */
+    public void touchCorrectionUndone() {
+        if (touchLearner != null) touchLearner.correctionUndone();
+    }
+
+    /** 입력 흐름이 끊겼다 (커서를 옮기거나 붙여 넣는 등): 기록을 버린다. */
+    public void touchReset() {
+        if (touchLearner != null) touchLearner.reset();
+    }
+
+    /** 키보드를 내린다: 남은 기록을 마저 배운다. */
+    public void touchFlush() {
+        if (touchLearner != null) touchLearner.flush();
+    }
+
+    /** 지금 자판의 글자 키 자리 (설정 화면 시각화용, 쓰지 않으면 null). */
+    public TouchGeometry touchGeometry() {
+        if (touchGeo != null) ensureTouch();
+        return touchGeo;
+    }
+
+    /** 지금 자판의 세트 (없으면 null). */
+    public TouchModel.Board touchBoard() {
+        return touchBoard;
+    }
+
+    /** 자판 배열을 가리는 이름: 자판 종류, 열 수, 줄마다 글자 키 이름. 키 자리(여백·크기)는 넣지 않는다. */
+    private String touchSignatureOf(KeyboardLayout l) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(l.kind).append('/').append(l.columns);
+        for (KeyboardLayout.Row row : l.rows) {
+            sb.append('/');
+            for (Key k : row.keys) if (k.type == Key.CHAR && !k.isJoystick()) sb.append(k.slot()).append('\u001f');
+        }
+        // 이름이 길어지지 않게 64비트 해시로 줄인다 (FNV-1a).
+        long h = 0xcbf29ce484222325L;
+        for (int i = 0; i < sb.length(); i++) {
+            h ^= sb.charAt(i);
+            h *= 0x100000001b3L;
+        }
+        return Long.toHexString(h);
+    }
+
+    /** 배치가 끝난 자판에서 글자 키 자리를 모으고 세트를 정한다. 기능을 껐으면 비운다. */
+    private void rebuildTouch() {
+        if (layout != null) {
+            for (KeyboardLayout.Row row : layout.rows) for (Key k : row.keys) k.touchIndex = -1;
+        }
+        touchGeo = null;
+        touchBoard = null;
+        touchKeys = new Key[0];
+        touchVersion = -1;
+        if (touchModel == null || layout == null || getWidth() == 0 || getHeight() == 0) return;
+        java.util.ArrayList<Key> keys = new java.util.ArrayList<>();
+        java.util.ArrayList<Integer> rows = new java.util.ArrayList<>();
+        for (int ri = 0; ri < layout.rows.length; ri++) {
+            for (Key k : layout.rows[ri].keys) {
+                if (k.type != Key.CHAR || k.isJoystick() || k.rect.width() <= 0f) continue;
+                keys.add(k);
+                rows.add(ri);
+            }
+        }
+        int n = keys.size();
+        if (n == 0) return;
+        float[] l = new float[n], t = new float[n], r = new float[n], b = new float[n];
+        int[] row = new int[n];
+        String[] slot = new String[n], out = new String[n];
+        java.util.HashMap<String, Integer> seen = new java.util.HashMap<>();
+        for (int i = 0; i < n; i++) {
+            Key k = keys.get(i);
+            k.touchIndex = i;
+            l[i] = k.rect.left;
+            t[i] = k.rect.top;
+            r[i] = k.rect.right;
+            b[i] = k.rect.bottom;
+            row[i] = rows.get(i);
+            String name = k.slot();
+            Integer dup = seen.get(name);
+            seen.put(name, dup == null ? 1 : dup + 1);
+            slot[i] = dup == null ? name : name + "#" + (dup + 1);   // 같은 이름의 키가 또 있으면 차례를 붙인다
+            out[i] = k.output;
+        }
+        touchKeys = keys.toArray(new Key[0]);
+        touchGeo = new TouchGeometry(getWidth(), getHeight(), l, t, r, b, row, slot, out);
+        touchSignature = touchSignatureOf(layout);
+        touchEpoch = -1;
+        ensureTouch();
+    }
+
+    /** 학습 값이 바뀌었으면 판정용 오프셋과 밀기 보정을 다시 구한다 (키 40여 개의 사칙연산). */
+    private void ensureTouch() {
+        if (touchModel == null || touchGeo == null) return;
+        int epoch = touchModel.epoch();
+        if (epoch != touchEpoch) {
+            touchEpoch = epoch;
+            touchBoard = touchViewOnly ? touchModel.find(touchProfile, touchSignature)
+                    : touchModel.board(touchProfile, touchSignature, touchGeo, System.currentTimeMillis());
+            touchVersion = -1;
+        }
+        int v = touchModel.version();
+        if (v != touchVersion) {
+            touchVersion = touchModel.version();
+            touchModel.fillOffsets(touchBoard, touchGeo, touchLimit);
+            touchTuning = touchModel.tuning(touchProfile);
+        }
+    }
+
+    /** 손가락 p의 글자 밀기 판정(미는 거리, 아래·위 비율)을 정한다. 밀기 보정을 켰으면 누른 쪽 절반의 배운 값을 곱한다. */
+    private void setSwipeJudgement(Pointer p, float x) {
+        p.swipeThr = swipeThreshold;
+        p.downR = downRatio;
+        p.upR = upRatio;
+        if (!touchSwipeAdapt || touchModel == null) return;
+        ensureTouch();
+        boolean left = x < getWidth() / 2f;
+        p.swipeThr *= touchTuning[TouchModel.T_DIST];
+        p.downR *= touchTuning[left ? TouchModel.T_DOWN_L : TouchModel.T_DOWN_R];
+        p.upR *= touchTuning[left ? TouchModel.T_UP_L : TouchModel.T_UP_R];
+    }
+
+    /** 손을 뗀 뒤: 무엇을 입력했는지 학습 신호로 알린다 (입력기가 먼저 처리한 뒤라 자동 수정 소식이 앞서 와 있다). */
+    private void learnRelease(Pointer p) {
+        TouchLearner tl = touchLearner;
+        if (tl == null || !tl.enabled()) return;
+        long now = android.os.SystemClock.uptimeMillis();
+        Key k = p.key;
+        switch (p.mode) {
+            case NORMAL:
+                if (k.type == Key.CHAR) {
+                    if (k.touchIndex >= 0 && touchGeo != null && !k.hidden) {
+                        tl.tap(touchBoard, touchGeo, touchProfile, k.touchIndex, p.downX, p.downY, p.maxMove, p.swipeThr, now);
+                    } else {
+                        tl.otherChar(now);
+                    }
+                } else if (k.type == Key.DELETE) {
+                    tl.delete(now);
+                } else if (k.type != Key.SHIFT) {
+                    tl.boundary();   // 스페이스·엔터·자판 바꾸기 등
+                }
+                break;
+            case SWIPED:
+                if (k.type == Key.CHAR && k.touchIndex >= 0 && touchGeo != null) {
+                    float dx = p.lastX - p.downX, dy = p.lastY - p.downY;
+                    boolean vertical = p.swipeDir == Key.SWIPE_DOWN || p.swipeDir == Key.SWIPE_UP;
+                    // 좌우로 판정된 밀기는 '아래' 판정 비율과 견준다 (좌우로 판정되며 아래로 처진 것이 가장 흔하다).
+                    float ratio = p.swipeDir == Key.SWIPE_UP || (!vertical && dy < 0) ? p.upR : p.downR;
+                    tl.swipe(touchBoard, touchGeo, touchProfile, k.touchIndex, p.downX, p.downY, p.swipeDir, dx, dy,
+                            swipeDistance(p.swipeDir, dx, dy), p.swipeThr, ratio, now);
+                } else {
+                    tl.otherChar(now);
+                }
+                break;
+            case POPUP:
+                tl.otherChar(now);
+                break;
+            case CONSUMED:
+                break;   // Shift 등: 단어가 이어진다
+            default:
+                tl.reset();   // 그어 쓰기, 커서 이동, 연속 입력, 기능 실행: 입력 흐름이 끊겼다
+                break;
+        }
+    }
+
+    // ---- 인식 범위 보기 (설정 화면)
+
+    /** 설정 화면 미리보기에서 학습으로 바뀐 인식 범위를 겹쳐 그릴지. */
+    private boolean touchMap;
+    private Path touchMapFill, touchMapLines;
+    private float[] touchMapDots;
+    private int touchMapVersion = -1, touchMapGen = -1;
+    private final Paint touchMapPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /**
+     * 인식 범위 보기를 켠다 (설정 화면 미리보기). 원래 키 대신 학습한 대로 판정되는 자리는 테마 색으로 옅게 칠하고, 판정이 바뀌는
+     * 경계는 테마 색 선으로, 키마다 평균적으로 누른 자리는 키 가운데에서 이어지는 점으로 그린다.
+     */
+    public void setTouchMap(boolean on) {
+        touchMap = on;
+        touchMapFill = touchMapLines = null;
+        invalidate();
+    }
+
+    /** 다시 그리게 한다 (학습 값을 지웠을 때 등). */
+    public void refreshTouchMap() {
+        touchEpoch = -1;
+        touchMapFill = touchMapLines = null;
+        invalidate();
+    }
+
+    private void drawTouchMap(Canvas c) {
+        TouchGeometry g = touchGeometry();
+        if (g == null) return;
+        if (touchMapFill == null || touchMapVersion != touchVersion || touchMapGen != g.generation) buildTouchMap(g);
+        int accent = theme.accent;
+        touchMapPaint.setStyle(Paint.Style.FILL);
+        touchMapPaint.setColor(accent & 0x00FFFFFF | 0x40000000);
+        c.drawPath(touchMapFill, touchMapPaint);
+        touchMapPaint.setStyle(Paint.Style.STROKE);
+        touchMapPaint.setStrokeWidth(dp(1));
+        touchMapPaint.setColor(accent & 0x00FFFFFF | 0xC0000000);
+        c.drawPath(touchMapLines, touchMapPaint);
+        // 평균적으로 누른 자리: 키 가운데에서 그 자리까지 선과 점. 데이터가 적은 키는 흐리게.
+        for (int i = 0; i < g.count; i++) {
+            float x0 = touchMapDots[i * 5], y0 = touchMapDots[i * 5 + 1], x1 = touchMapDots[i * 5 + 2], y1 = touchMapDots[i * 5 + 3];
+            int alpha = Math.round(70 + 185 * touchMapDots[i * 5 + 4]);
+            touchMapPaint.setColor(accent & 0x00FFFFFF | alpha << 24);
+            touchMapPaint.setStyle(Paint.Style.STROKE);
+            touchMapPaint.setStrokeWidth(dp(1.5f));
+            if (Math.hypot(x1 - x0, y1 - y0) >= 1f) c.drawLine(x0, y0, x1, y1, touchMapPaint);
+            touchMapPaint.setStyle(Paint.Style.FILL);
+            c.drawCircle(x1, y1, dp(3), touchMapPaint);
+        }
+    }
+
+    /**
+     * 판정을 3dp 격자로 훑어 그림을 만든다 (학습 값이나 배치가 바뀔 때만). 키보드 한 장에 약 1만 번 판정하지만, 설정 화면에서만
+     * 하고 키보드 자체는 그리지 않는다.
+     */
+    private void buildTouchMap(TouchGeometry g) {
+        touchMapVersion = touchVersion;
+        touchMapGen = g.generation;
+        touchMapFill = new Path();
+        touchMapLines = new Path();
+        float step = Math.max(2f, dp(3));
+        int cols = (int) Math.ceil(getWidth() / step), rows = (int) Math.ceil(getHeight() / step);
+        int[] prev = new int[cols], cur = new int[cols];
+        for (int r = 0; r < rows; r++) {
+            float y = (r + 0.5f) * step;
+            int runStart = -1;
+            for (int col = 0; col < cols; col++) {
+                float x = (col + 0.5f) * step;
+                Key raw = keyAtRaw(x, y);
+                Key got = keyAt(x, y);
+                cur[col] = got == null ? -1 : System.identityHashCode(got);
+                boolean changed = got != raw;
+                if (changed && runStart < 0) runStart = col;
+                if ((!changed || col == cols - 1) && runStart >= 0) {
+                    int end = changed ? col + 1 : col;
+                    touchMapFill.addRect(runStart * step, r * step, end * step, (r + 1) * step, Path.Direction.CW);
+                    runStart = -1;
+                }
+                // 판정이 바뀐 칸과 맞닿은 경계만 선으로 (원래 키 경계는 키 모양이 이미 보여 준다).
+                if (col > 0 && cur[col] != cur[col - 1] && (changed || keyAt(x - step, y) != keyAtRaw(x - step, y))) {
+                    touchMapLines.moveTo(col * step, r * step);
+                    touchMapLines.lineTo(col * step, (r + 1) * step);
+                }
+                if (r > 0 && cur[col] != prev[col] && (changed || keyAt(x, y - step) != keyAtRaw(x, y - step))) {
+                    touchMapLines.moveTo(col * step, r * step);
+                    touchMapLines.lineTo((col + 1) * step, r * step);
+                }
+            }
+            int[] t = prev;
+            prev = cur;
+            cur = t;
+        }
+        touchMapDots = new float[g.count * 5];
+        for (int i = 0; i < g.count; i++) {
+            touchMapDots[i * 5] = g.cx(i);
+            touchMapDots[i * 5 + 1] = g.cy(i);
+            touchMapDots[i * 5 + 2] = g.cx(i) + g.ox[i];
+            touchMapDots[i * 5 + 3] = g.cy(i) + g.oy[i];
+            float n = touchModel == null ? 0f : touchModel.samples(touchBoard, g.slot(i));
+            touchMapDots[i * 5 + 4] = Math.min(1f, n / (TouchModel.PRIOR * 2f));
+        }
+    }
+
     // ---------------------------------------------------------------- 그어 쓰기 (실험실)
 
     /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다. trail = 그은 자취를 그린다. */
@@ -2998,7 +3350,7 @@ public final class KeyboardView extends View {
         float nx = (x - p.downX) / glideUnitX, ny = (y - p.downY) / (glideUnitY * 1.1f);
         float d = (float) Math.hypot(nx, ny);
         if (d < (atRelease ? GLIDE_RELEASE : glideStart)) return false;
-        Key k = keyAt(x, y);
+        Key k = keyAtRaw(x, y);
         if (k == null || k == p.key || k.type != Key.CHAR || k.hidden) return false;
         if (!atRelease) return true;
         return Math.abs(x - k.rect.centerX()) < k.rect.width() * 0.4f && Math.abs(y - k.rect.centerY()) < k.rect.height() * 0.4f;

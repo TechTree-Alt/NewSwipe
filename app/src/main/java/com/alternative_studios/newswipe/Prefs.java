@@ -458,6 +458,13 @@ public final class Prefs {
     /** 그어 쓰기: ⌫ 한 번으로 그은 단어를 통째로 지운다 (기본 켜짐). */
     public static final String GLIDE_DELETE_WORD = "glide_delete_word";
     static final String GLIDE_PREFIX = "glide_";
+    /**
+     * 실험실 '오타에 맞춘 키 인식': 오타를 고친 기록으로 키마다 실제로 누르는 자리를 배워 글자 키의 인식 범위를 조금씩 옮긴다
+     * (기본 꺼짐). 보정 세기는 이동 한도(키 크기의 %), 밀기 보정은 밀기 방향 판정 비율과 미는 거리도 배워 고칠지 (기본 켜짐).
+     */
+    public static final String TOUCH_ADAPT = "touch_adapt", TOUCH_ADAPT_STRENGTH = "touch_adapt_strength",
+            TOUCH_ADAPT_SWIPE = "touch_adapt_swipe";
+    public static final int TOUCH_ADAPT_STRENGTH_MIN = 10, TOUCH_ADAPT_STRENGTH_MAX = 40, TOUCH_ADAPT_STRENGTH_DEFAULT = 25;
     public static final int SWIPE_DOWN_RATIO_DEFAULT = 150, SWIPE_UP_RATIO_DEFAULT = 120,
             SWIPE_RATIO_MIN = 100, SWIPE_RATIO_MAX = 300;
     public static final String DELETE_HIT_SHRINK = "delete_hit_shrink";           // ⌫의 위·왼쪽 터치 인식 범위 좁히기
@@ -926,6 +933,12 @@ public final class Prefs {
         return clamp(sp.getInt(SWIPE_UP_RATIO, SWIPE_UP_RATIO_DEFAULT), SWIPE_RATIO_MIN, SWIPE_RATIO_MAX) / 100f;
     }
     public int swipeDownRatioPct() { return Math.round(swipeDownRatio() * 100); }
+    /** 실험실 '오타에 맞춘 키 인식'. */
+    public boolean touchAdapt() { return sp.getBoolean(TOUCH_ADAPT, false); }
+    public int touchAdaptStrength() {
+        return clamp(sp.getInt(TOUCH_ADAPT_STRENGTH, TOUCH_ADAPT_STRENGTH_DEFAULT), TOUCH_ADAPT_STRENGTH_MIN, TOUCH_ADAPT_STRENGTH_MAX);
+    }
+    public boolean touchAdaptSwipe() { return sp.getBoolean(TOUCH_ADAPT_SWIPE, true); }
     /** 실험실 '그어 쓰기'. */
     public boolean glideTyping() { return sp.getBoolean(GLIDE_TYPING, false); }
     public boolean glideTrail() { return sp.getBoolean(GLIDE_TRAIL, true); }
