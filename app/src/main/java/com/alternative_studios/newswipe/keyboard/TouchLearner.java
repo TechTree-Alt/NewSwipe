@@ -5,7 +5,7 @@ import com.alternative_studios.newswipe.suggest.TypoModel;
 import java.util.ArrayList;
 
 /**
- * 입력 흐름에서 '어느 키를 노렸는지'를 알아내 {@link TouchModel}에 알려 준다 (실험실 '적응형 인식 범위').
+ * 입력 흐름에서 '어느 키를 노렸는지'를 알아내 {@link TouchModel}에 알려 준다 ('적응형 인식 범위').
  *
  * <p>글자 키
  * <ul>

@@ -1038,7 +1038,7 @@ public final class KeyboardView extends View {
     }
 
     /**
-     * 손가락이 닿은 자리의 키. 실험실 '적응형 인식 범위'를 켰으면 학습한 대로 다시 판정한다 (글자 키와 기능키 모두).
+     * 손가락이 닿은 자리의 키. '적응형 인식 범위'를 켰으면 학습한 대로 다시 판정한다 (글자 키와 기능키 모두).
      */
     private Key keyAt(float x, float y) {
         Key k = keyAtRaw(x, y);
@@ -3009,7 +3009,7 @@ public final class KeyboardView extends View {
     private boolean touchViewOnly;
 
     /**
-     * 실험실 '적응형 인식 범위'를 정한다. model이 null이거나 on이 false면 지금까지와 똑같이 판정한다.
+     * '적응형 인식 범위'를 정한다. model이 null이거나 on이 false면 지금까지와 똑같이 판정한다.
      * 켜면 인식 범위와 밀기 방향·미는 거리를 모두 배운다 (사용자가 정할 값이 없다). profile은 화면·자세 이름.
      */
     public void setTouchAdapt(TouchModel model, boolean on, String profile) {

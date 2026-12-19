@@ -999,15 +999,15 @@ final class KeyEditPanel {
     }
 
     /**
-     * 실험실 '적응형 인식 범위'를 켰으면 수동 '인식 범위 좁히기'는 쓰지 않는다: 스위치를 흐리게 두고(눌러도 바뀌지 않는다)
+     * '적응형 인식 범위'를 켰으면 수동 '인식 범위 좁히기'는 쓰지 않는다: 스위치를 흐리게 두고(눌러도 바뀌지 않는다)
      * 줄이는 정도는 감춘 뒤 까닭을 알린다. 켰으면 true.
      */
     private boolean adaptiveHitShrink(LinearLayout press, View toggleRow, View shrink) {
         if (!prefs.touchAdapt()) return false;
         SettingsWidgets.dimToggle(toggleRow);
         shrink.setVisibility(View.GONE);
-        press.addView(note(L.t("실험실의 '적응형 인식 범위'가 켜져 있어 이 키의 인식 범위도 학습한 대로 자동으로 맞춥니다. 직접 좁히려면 그 기능을 끄세요.",
-                "Labs 'Adaptive touch areas' is on, so this key's touch area adjusts automatically from what it learns. Turn that off to shrink it by hand.")));
+        press.addView(note(L.t("'추천, 학습 및 완성'의 '적응형 인식 범위'가 켜져 있어 이 키의 인식 범위도 학습한 대로 자동으로 맞춥니다. 직접 좁히려면 그 기능을 끄세요.",
+                "'Adaptive touch areas' in 'Suggestions, learning & autofill' is on, so this key's touch area adjusts automatically from what it learns. Turn that off to shrink it by hand.")));
         return true;
     }
 

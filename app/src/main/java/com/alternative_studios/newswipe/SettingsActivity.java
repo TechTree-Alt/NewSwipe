@@ -812,6 +812,7 @@ public final class SettingsActivity extends Activity {
                         {L.t("추천 및 수정", "Suggestions & correction"), L.t("단어 추천", "Word suggestions"),
                                 L.t("자동 수정", "Autocorrect"), L.t("한국어 사전", "Korean dictionary")},
                         {L.t("단어 학습", "Word learning"), L.t("입력한 단어 학습", "Learn typed words")},
+                        {L.t("인식 범위", "Touch areas"), L.t("적응형 인식 범위", "Adaptive touch areas")},
                         {L.t("단축어", "Text shortcuts"), L.t("단축어", "Text shortcuts")},
                         {L.t("자동 완성", "Autofill"), L.t("자동 완성", "Autofill")},
                 };
@@ -952,6 +953,8 @@ public final class SettingsActivity extends Activity {
             {"words", L.t("학습한 단어 보기", "View learned words"), L.t("사용자 사전 목록", "personal dictionary list")},
             {"words", L.t("학습하지 않는 단어 보기", "View blocked words"), L.t("학습 제외 차단 지운 단어 다시 학습", "blocked excluded deleted words learn again")},
             {"words", L.t("학습한 단어 모두 지우기", "Delete all learned words"), L.t("사용자 사전 초기화 삭제", "personal dictionary reset clear")},
+            {"words", L.t("적응형 인식 범위", "Adaptive touch areas"), L.t("오타 터치 학습 누르는 자리 키 영역 확장 히트 타깃 밀기 방향 미는 거리", "typos touch learning tap position key area hit target swipe direction distance")},
+            {"words", L.t("배운 터치 지우기", "Clear learned touches"), L.t("적응형 인식 범위 초기화 삭제", "adaptive touch areas reset clear")},
             {"words", L.t("자동 완성 제안", "Autofill suggestions"), L.t("오토필 Autofill Google 삼성패스 비밀번호 아이디 계정 칩 인증번호", "autofill google samsung pass passwords username account chips codes")},
             {"feedback", L.t("키 진동", "Key vibration"), L.t("햅틱 진동 켜기 끄기 진동 없음 틱 클릭 묵직한 클릭 시스템 기본 사용자 설정 진동 방식", "haptics vibration on off none tick click heavy click system default custom type")},
             {"feedback", L.t("반복 입력·연속 지우기 진동", "Repeat and hold-delete vibration"), L.t("햅틱 길게 눌러 반복 연속 지우기 틱 클릭", "haptics hold repeat continuous delete tick click")},
@@ -3543,7 +3546,6 @@ public final class SettingsActivity extends Activity {
                 Prefs.SWIPE_RATIO_MIN, Prefs.SWIPE_RATIO_MAX, 10, "%"));
         direction.addView(note(L.t("세로 이동 거리가 가로 이동 거리의 이 비율을 넘어야 위·아래로 민 것으로 판단합니다. 값이 클수록 좌우로 밀 때 위·아래로 잘못 인식되는 일이 줄어듭니다. 기본값은 아래 150%, 위 120%입니다.", "For a swipe on a letter key to count as up or down, the vertical distance must exceed this percentage of the horizontal distance. Higher values make up and down stricter, so sideways swipes are still recognized when your finger drifts. Defaults are 150% for down and 120% for up.")));
 
-        addTouchAdapt();
         addGlideTyping();
         addLanguagePacks();
         addHardwareKeyboard();
@@ -3551,10 +3553,10 @@ public final class SettingsActivity extends Activity {
     }
 
     /**
-     * 실험실 '적응형 인식 범위': 고쳐 친 기록으로 키마다 실제로 누르는 자리를 배워 키(글자 키와 기능키)의 인식 범위를 조금씩
+     * '추천, 학습 및 완성'의 '적응형 인식 범위': 고쳐 친 기록으로 키마다 실제로 누르는 자리를 배워 키(글자 키와 기능키)의 인식 범위를 조금씩
      * 옮긴다. 켜면 기능키의 수동 '인식 범위 좁히기'는 쓰지 않는다.
      * 인식 범위와 밀기 방향 판정·미는 거리는 모두 알아서 배운다 (따로 정할 값이 없다). 떠 있는 키보드에서는 배우지 않는다.
-     * 배운 결과는 기본 자세의 미리보기에 겹쳐 그리고, 밀기 판정 값도 보여 준다.
+     * 배운 결과는 기본 자세의 미리보기에 겹쳐 그린다.
      */
     private void addTouchAdapt() {
         LinearLayout box = section(L.t("적응형 인식 범위", "Adaptive touch areas"));
@@ -3566,13 +3568,11 @@ public final class SettingsActivity extends Activity {
         KeyboardPreview preview = KeyboardPreview.display(this, prefs, KeyboardTheme.of(this));
         com.alternative_studios.newswipe.keyboard.KeyboardView kv = preview.keyView();
         kv.setTouchViewOnly(true);
-        TextView status = note("");
         Runnable refresh = () -> {
             String profile = NewSwipeIME.touchProfile(prefs.profileFor(this), Prefs.ONE_HAND_OFF);
             kv.setTouchAdapt(model, true, profile);
             kv.setTouchMap(true);
             kv.refreshTouchMap();
-            status.setText(touchAdaptStatus(model, profile));
         };
         View tabs = Ui.choiceRow(this, KeyboardPreview.tabNames(), 0, accentColor, onAccentColor, textColor, hintColor, 0,
                 i -> {
@@ -3588,7 +3588,6 @@ public final class SettingsActivity extends Activity {
         plp.topMargin = Ui.dp(this, 8);
         plp.bottomMargin = Ui.dp(this, 8);
         map.addView(preview, plp);
-        map.addView(status);
         map.addView(trashButton(L.t("배운 터치 지우기", "Clear learned touches"), v -> AppTheme.dialogBuilder(this)
                 .setTitle(L.t("배운 터치 지우기", "Clear learned touches"))
                 .setMessage(L.t("모든 화면과 자세에서 배운 누르는 자리와 밀기 보정 값을 지웁니다. 되돌릴 수 없습니다.",
@@ -3613,23 +3612,6 @@ public final class SettingsActivity extends Activity {
         sub.setVisibility(prefs.touchAdapt() ? View.VISIBLE : View.GONE);
         box.addView(sub);
         refresh.run();
-    }
-
-    /** 미리보기 아래에 보일 학습 상태: 이 화면·자세에서 배운 터치 수, 밀기 판정 비율과 미는 거리 (설정 값 → 보정 뒤). */
-    private String touchAdaptStatus(com.alternative_studios.newswipe.keyboard.TouchModel model, String profile) {
-        long n = model.total(profile);
-        StringBuilder sb = new StringBuilder(L.t("이 화면에서 배운 터치: ", "Touches learned here: ")).append(n);
-        float[] t = model.tuning(profile);
-        int down = prefs.swipeDownRatioPct(), up = Math.round(prefs.swipeUpRatio() * 100), dist = prefs.swipeThresholdDp();
-        sb.append('\n').append(L.t("아래로 밀기 엄격도: ", "Swipe-down strictness: ")).append(down).append("% → ")
-                .append(L.t("왼쪽 ", "left ")).append(Math.round(down * t[com.alternative_studios.newswipe.keyboard.TouchModel.T_DOWN_L]))
-                .append("% · ").append(L.t("오른쪽 ", "right ")).append(Math.round(down * t[com.alternative_studios.newswipe.keyboard.TouchModel.T_DOWN_R])).append('%');
-        sb.append('\n').append(L.t("위로 밀기 엄격도: ", "Swipe-up strictness: ")).append(up).append("% → ")
-                .append(L.t("왼쪽 ", "left ")).append(Math.round(up * t[com.alternative_studios.newswipe.keyboard.TouchModel.T_UP_L]))
-                .append("% · ").append(L.t("오른쪽 ", "right ")).append(Math.round(up * t[com.alternative_studios.newswipe.keyboard.TouchModel.T_UP_R])).append('%');
-        sb.append('\n').append(L.t("미는 거리: ", "Swipe distance: ")).append(dist).append("dp → ")
-                .append(String.format(java.util.Locale.ROOT, "%.1f", dist * t[com.alternative_studios.newswipe.keyboard.TouchModel.T_DIST])).append("dp");
-        return sb.toString();
     }
 
     /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다 (한글·영어). */
@@ -4661,6 +4643,8 @@ public final class SettingsActivity extends Activity {
                 })
                 .setNegativeButton(L.t("취소", "Cancel"), null)
                 .show()));
+
+        addTouchAdapt();
 
         // 자동 완성: 서비스(Autofill with Google, 삼성 패스 등)의 제안을 도구 막대 자리에 칩으로 (Android 11 이상).
         LinearLayout autofill = section(L.t("자동 완성", "Autofill"));

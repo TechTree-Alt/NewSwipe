@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * 실험실 '적응형 인식 범위': 판정(TouchGeometry), 학습 값(TouchModel), 학습 신호(TouchLearner).
+ * '적응형 인식 범위': 판정(TouchGeometry), 학습 값(TouchModel), 학습 신호(TouchLearner).
  * 학습 전에는 지금과 같게 판정하는지, 고정 영역·이동 한도를 지키는지, 배치가 바뀌면 어떻게 따라가는지, 치우친 사용자의
  * 오타가 실제로 줄어드는지 본다.
  */
