@@ -226,6 +226,63 @@ public class TouchAdaptTest {
         assertTrue(t[TouchModel.T_DIST] >= TouchModel.DIST_MIN && t[TouchModel.T_DIST] <= TouchModel.DIST_MAX);
     }
 
+    @Test
+    public void nothingIsLearnedOrSavedBeforeFileIsRead() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("touch").toFile();
+        java.io.File file = new java.io.File(dir, "touch_model.txt");
+        TouchModel saved = new TouchModel(file);
+        saved.load();
+        TouchGeometry g = qwerty(100, 150);
+        TouchModel.Board b = saved.board("", "sig", g, 1);
+        for (int i = 0; i < 100; i++) saved.learn(b, "s", 1, 0f, 0.3f, 1f);
+        saved.write(saved.takeIfDirty());
+        assertTrue(file.length() > 0);
+
+        // 키보드가 켜지며 파일을 읽기 전에 세트를 만들고 내려갔다: 읽기 전의 빈 내용으로 파일을 덮어쓰지 않는다.
+        TouchModel fresh = new TouchModel(file);
+        TouchModel.Board early = fresh.board("", "sig", g, 2);
+        fresh.learn(early, "s", 1, 0.5f, 0f, 1f);
+        assertEquals("읽기 전에는 배우지 않는다", 0f, fresh.samples(early, "s"), 0f);
+        assertEquals(null, fresh.takeIfDirty());
+        fresh.load();
+        TouchModel.Board after = fresh.board("", "sig", g, 3);
+        assertTrue(fresh.samples(after, "s") > 50f);
+        file.delete();
+        dir.delete();
+    }
+
+    @Test
+    public void olderSnapshotDoesNotOverwriteNewerOne() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("touch").toFile();
+        java.io.File file = new java.io.File(dir, "touch_model.txt");
+        TouchModel m = new TouchModel(file);
+        m.load();
+        TouchGeometry g = qwerty(100, 150);
+        TouchModel.Board b = m.board("", "sig", g, 1);
+        m.learn(b, "s", 1, 0f, 0.3f, 1f);
+        String older = m.takeIfDirty();
+        m.clear();
+        String newer = m.takeIfDirty();
+        m.write(newer);
+        m.write(older);   // 늦게 도착한 앞선 글
+        String onDisk = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(newer, onDisk);
+        file.delete();
+        dir.delete();
+    }
+
+    @Test
+    public void emptyBoardsGoFirstAndAreNotSaved() {
+        TouchModel m = new TouchModel(null);
+        TouchGeometry g = qwerty(100, 150);
+        TouchModel.Board learned = m.board("p", "learned", g, 1);
+        for (int i = 0; i < 30; i++) m.learn(learned, "s", 1, 0f, 0.3f, 1f);
+        // 다른 화면에서 보기만 한 자판이 많아도 배운 세트는 남는다 (가장 오래 쓰지 않았어도).
+        for (int i = 0; i < TouchModel.MAX_BOARDS * 2; i++) m.board("q" + i, "view" + i, g, 10 + i);
+        assertNotNull(m.find("p", "learned"));
+        assertFalse(m.serialize().contains("view"));
+    }
+
     // ---------------------------------------------------------------- 학습 신호
 
     private static final class Rig {

@@ -906,7 +906,10 @@ public final class KeyboardView extends View {
 
     private void layoutKeys(int w, int h) {
         glideKeys = null;   // 키 자리가 바뀐다: 그어 쓰기의 글자 자리는 다음에 쓸 때 다시 만든다
-        if (layout == null || w == 0 || h == 0) return;
+        if (layout == null || w == 0 || h == 0) {
+            rebuildTouch();   // 예전 자판의 키 자리를 버린다
+            return;
+        }
         // 영역별 위·아래 여백은 그 영역의 첫 줄 위와 마지막 줄 아래에 두고, 그만큼 줄 높이에서 뺀다.
         boolean[] present = new boolean[4];
         for (int i = 0; i < layout.rows.length; i++) {
@@ -1042,10 +1045,19 @@ public final class KeyboardView extends View {
      */
     private Key keyAt(float x, float y) {
         Key k = keyAtRaw(x, y);
-        if (!touchAdapt || touchGeo == null || k == null || k.touchIndex < 0) return k;
+        int ti = touchIndexOf(k);
+        if (!touchAdapt || ti < 0) return k;
         ensureTouch();
-        int i = touchGeo.resolve(k.touchIndex, x, y);
-        return i == k.touchIndex || i < 0 ? k : touchKeys[i];
+        if (touchGeo == null) return k;
+        int i = touchGeo.resolve(ti, x, y);
+        return i == ti || i < 0 ? k : touchKeys[i];
+    }
+
+    /** 키 k의 지금 자판 키 자리 번호 (지금 자판의 키가 아니거나 배우지 않는 키면 -1). */
+    private int touchIndexOf(Key k) {
+        if (k == null || touchGeo == null) return -1;
+        int i = k.touchIndex;
+        return i >= 0 && i < touchKeys.length && touchKeys[i] == k ? i : -1;
     }
 
     /** 손가락이 닿은 자리의 키 (그린 키 그대로, 학습한 판정 없이). */
@@ -3096,6 +3108,8 @@ public final class KeyboardView extends View {
 
     /** 배치가 끝난 자판에서 키 자리를 모으고 세트를 정한다. 기능을 껐으면 비운다. */
     private void rebuildTouch() {
+        // 예전 자판의 키 번호도 지운다: 손을 떼는 사이 자판이 바뀌어도 예전 키를 새 자판의 번호로 배우지 않는다.
+        for (Key k : touchKeys) k.touchIndex = -1;
         if (layout != null) {
             for (KeyboardLayout.Row row : layout.rows) for (Key k : row.keys) k.touchIndex = -1;
         }
@@ -3177,30 +3191,32 @@ public final class KeyboardView extends View {
         if (tl == null || !tl.enabled()) return;
         long now = android.os.SystemClock.uptimeMillis();
         Key k = p.key;
+        if (k == null) return;
+        int ti = touchIndexOf(k);   // 입력하며 자판이 바뀌었으면 -1 (예전 자판의 키)
         switch (p.mode) {
             case NORMAL:
                 if (k.type == Key.CHAR) {
-                    if (k.touchIndex >= 0 && touchGeo != null && !k.hidden) {
-                        tl.tap(touchBoard, touchGeo, touchProfile, k.touchIndex, p.downX, p.downY, p.maxMove, p.swipeThr, now);
+                    if (ti >= 0 && !k.hidden) {
+                        tl.tap(touchBoard, touchGeo, touchProfile, ti, p.downX, p.downY, p.maxMove, p.swipeThr, now);
                     } else {
                         tl.otherChar(now);
                     }
                 } else if (k.type == Key.DELETE) {
-                    tl.delete(touchBoard, touchGeo, touchProfile, k.touchIndex, p.downX, p.downY, now);
+                    tl.delete(touchBoard, touchGeo, touchProfile, ti, p.downX, p.downY, now);
                 } else if (k.type != Key.SHIFT) {
                     // 스페이스·엔터·자판 바꾸기 등: 단어가 끝난다. 스페이스·엔터는 ⌫로 지울 수 있는 글자를 넣는다.
                     // Fn 키는 정한 기능이 무엇이든 단어를 끊지 않는다 (한글 자판의 Shift 자리).
-                    tl.functionTap(touchBoard, touchGeo, touchProfile, k.touchIndex, p.downX, p.downY,
+                    tl.functionTap(touchBoard, touchGeo, touchProfile, ti, p.downX, p.downY,
                             k.type == Key.SPACE || k.type == Key.ENTER, k.type != Key.FUNCTION, now);
                 }
                 break;
             case SWIPED:
-                if (k.type == Key.CHAR && k.touchIndex >= 0 && touchGeo != null) {
+                if (k.type == Key.CHAR && ti >= 0) {
                     float dx = p.lastX - p.downX, dy = p.lastY - p.downY;
                     boolean vertical = p.swipeDir == Key.SWIPE_DOWN || p.swipeDir == Key.SWIPE_UP;
                     // 좌우로 판정된 밀기는 '아래' 판정 비율과 견준다 (좌우로 판정되며 아래로 처진 것이 가장 흔하다).
                     float ratio = p.swipeDir == Key.SWIPE_UP || (!vertical && dy < 0) ? p.upR : p.downR;
-                    tl.swipe(touchBoard, touchGeo, touchProfile, k.touchIndex, p.downX, p.downY, p.swipeDir, dx, dy,
+                    tl.swipe(touchBoard, touchGeo, touchProfile, ti, p.downX, p.downY, p.swipeDir, dx, dy,
                             swipeDistance(p.swipeDir, dx, dy), p.swipeThr, ratio, now);
                 } else {
                     tl.otherChar(now);
@@ -3211,7 +3227,7 @@ public final class KeyboardView extends View {
                 break;
             case CONSUMED:
                 // Shift: 누르는 순간 입력됐다. 다른 키와 함께 누른 Shift(chord)는 배우지 않는다. 단어는 이어진다.
-                if (k.type == Key.SHIFT && !p.chord) tl.shiftTap(touchBoard, touchGeo, touchProfile, k.touchIndex, p.downX, p.downY, now);
+                if (k.type == Key.SHIFT && !p.chord) tl.shiftTap(touchBoard, touchGeo, touchProfile, ti, p.downX, p.downY, now);
                 break;
             default:
                 tl.reset();   // 그어 쓰기, 커서 이동, 연속 입력, 기능 실행: 입력 흐름이 끊겼다
@@ -3314,6 +3330,9 @@ public final class KeyboardView extends View {
         float step = Math.max(2f, dp(2));
         int cols = (int) Math.ceil(getWidth() / step), rows = (int) Math.ceil(getHeight() / step);
         Key[] prev = new Key[cols], cur = new Key[cols];
+        // 세로 경계선이 시작된 줄 (경계가 없으면 -1): 같은 자리에서 이어지는 세로선은 한 선으로 긋는다.
+        int[] vStart = new int[cols + 1];
+        java.util.Arrays.fill(vStart, -1);
         for (int r = 0; r < rows; r++) {
             float y = (r + 0.5f) * step, top = r * step, bottom = (r + 1) * step;
             for (int col = 0; col < cols; col++) {
@@ -3333,19 +3352,31 @@ public final class KeyboardView extends View {
                 }
                 start = col;
             }
-            for (int col = 0; col < cols; col++) {
-                if (col > 0 && cur[col] != cur[col - 1]) {
-                    touchMapLines.moveTo(col * step, top);
-                    touchMapLines.lineTo(col * step, bottom);
+            int hStart = -1;   // 가로 경계선이 시작된 칸: 이어지는 가로선도 한 선으로
+            for (int col = 0; col <= cols; col++) {
+                boolean v = col > 0 && col < cols && cur[col] != cur[col - 1];
+                if (v && vStart[col] < 0) vStart[col] = r;
+                else if (!v && vStart[col] >= 0) {
+                    touchMapLines.moveTo(col * step, vStart[col] * step);
+                    touchMapLines.lineTo(col * step, top);
+                    vStart[col] = -1;
                 }
-                if (r > 0 && cur[col] != prev[col]) {
-                    touchMapLines.moveTo(col * step, top);
-                    touchMapLines.lineTo((col + 1) * step, top);
+                boolean h = col < cols && r > 0 && cur[col] != prev[col];
+                if (h && hStart < 0) hStart = col;
+                else if (!h && hStart >= 0) {
+                    touchMapLines.moveTo(hStart * step, top);
+                    touchMapLines.lineTo(col * step, top);
+                    hStart = -1;
                 }
             }
             Key[] t = prev;
             prev = cur;
             cur = t;
+        }
+        for (int col = 0; col <= cols; col++) {
+            if (vStart[col] < 0) continue;   // 아래 끝까지 이어진 세로선
+            touchMapLines.moveTo(col * step, vStart[col] * step);
+            touchMapLines.lineTo(col * step, rows * step);
         }
         touchMapDots = new float[g.count * 5];
         for (int i = 0; i < g.count; i++) {

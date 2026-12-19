@@ -94,8 +94,13 @@ public final class TouchModel {
     /** 세트가 통째로 바뀔 때(파일 읽기, 가져오기, 초기화)마다 늘어난다: 쓰던 세트를 다시 찾아야 한다. */
     private int epoch;
 
+    /** 파일 쓰기를 한 번에 하나씩 하고, 늦게 받은 글이 먼저 쓰였으면 앞서 받은 글은 쓰지 않는다. */
+    private final Object writeLock = new Object();
+    private String lastTaken;
+
     TouchModel(File file) {
         this.file = file;
+        this.loaded = file == null;   // 파일이 없는 모델(테스트)은 읽을 것이 없다
     }
 
     /** 바뀔 때마다 늘어나는 번호 (판정용 오프셋을 다시 구할지 정한다). */
@@ -151,8 +156,13 @@ public final class TouchModel {
             }
             boards.add(found);
             if (boards.size() > MAX_BOARDS) {
+                // 배운 것이 없는 세트(보기만 한 기호 자판 등)를 먼저, 그다음 가장 오래 쓰지 않은 세트를 버린다.
                 Board oldest = null;
-                for (Board b : boards) if (b != found && (oldest == null || b.lastUsed < oldest.lastUsed)) oldest = b;
+                for (Board b : boards) {
+                    if (b == found) continue;
+                    if (oldest == null || empty(b) && !empty(oldest)
+                            || empty(b) == empty(oldest) && b.lastUsed < oldest.lastUsed) oldest = b;
+                }
                 boards.remove(oldest);
             }
         }
@@ -186,6 +196,11 @@ public final class TouchModel {
         return found;
     }
 
+    /** 배운 것이 없는 세트 (자리만 적어 두었다). */
+    private static boolean empty(Board b) {
+        return b.gN <= 0f;
+    }
+
     /** 키가 키 크기의 절반 넘게 옮겨졌는지. */
     private static boolean moved(KeyStat s, TouchGeometry geo, int i) {
         if (s.w <= 0f) return false;
@@ -206,7 +221,8 @@ public final class TouchModel {
      * weight는 그 관찰을 얼마나 믿는지 (확정한 단어 1, 고쳐 친 키 3 등).
      */
     public synchronized void learn(Board b, String slot, int row, float u, float v, float weight) {
-        if (b == null || slot == null || weight <= 0f || !Float.isFinite(u) || !Float.isFinite(v)) return;
+        // 파일을 읽기 전에는 배우지 않는다: 읽으며 같은 세트를 파일의 것으로 바꾸므로 그사이 배운 것은 어차피 사라진다.
+        if (!loaded || b == null || slot == null || weight <= 0f || !Float.isFinite(u) || !Float.isFinite(v)) return;
         u = clamp(u, -OBS_MAX, OBS_MAX);
         v = clamp(v, -OBS_MAX, OBS_MAX);
         KeyStat s = b.keys.get(slot);
@@ -287,6 +303,7 @@ public final class TouchModel {
 
     /** 아래(down true)·위 밀기 판정 비율을 한 단계 올리거나(raise) 내린다. side 0 왼쪽 절반, 1 오른쪽 절반. */
     public synchronized void tuneRatio(String profile, boolean down, int side, boolean raise) {
+        if (!loaded) return;
         float[] t = tuningFor(profile);
         int i = (down ? T_DOWN_L : T_UP_L) + (side == 0 ? 0 : 1);
         t[i] = clamp(t[i] * (raise ? 1f + RATIO_STEP : 1f - RATIO_STEP), RATIO_MIN, RATIO_MAX);
@@ -295,6 +312,7 @@ public final class TouchModel {
 
     /** 미는 거리를 한 단계 늘리거나(raise) 줄인다. */
     public synchronized void tuneDistance(String profile, boolean raise) {
+        if (!loaded) return;
         float[] t = tuningFor(profile);
         t[T_DIST] = clamp(t[T_DIST] * (raise ? 1f + DIST_STEP : 1f - DIST_STEP), DIST_MIN, DIST_MAX);
         changed();
@@ -366,22 +384,29 @@ public final class TouchModel {
 
     /** 바뀐 것이 있으면 저장할 글을 돌려주고 '바뀜' 표시를 지운다 (화면 스레드에서 부르고, 쓰기는 다른 스레드에서 {@link #write}). */
     public synchronized String takeIfDirty() {
-        if (!dirty) return null;
+        // 파일을 읽기 전의 내용으로 파일을 덮어쓰지 않는다 (읽은 뒤에 쓴다).
+        if (!dirty || !loaded) return null;
         dirty = false;
-        return serialize();
+        lastTaken = serialize();
+        return lastTaken;
     }
 
     /** takeIfDirty로 받은 글을 파일에 쓴다. */
     public void write(String text) {
         if (file == null || text == null) return;
-        File tmp = new File(file.getPath() + ".tmp");
-        try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) {
-            w.write(text);
-        } catch (IOException e) {
-            tmp.delete();
-            return;
+        synchronized (writeLock) {
+            synchronized (this) {
+                if (text != lastTaken) return;   // 더 새 글을 이미 받아 갔다 (그 글이 쓰인다)
+            }
+            File tmp = new File(file.getPath() + ".tmp");
+            try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) {
+                w.write(text);
+            } catch (IOException e) {
+                tmp.delete();
+                return;
+            }
+            if (!tmp.renameTo(file)) tmp.delete();
         }
-        if (!tmp.renameTo(file)) tmp.delete();
     }
 
     /** 내보내기용 글 (설정 백업). */
@@ -394,6 +419,7 @@ public final class TouchModel {
             sb.append('\n');
         }
         for (Board b : boards) {
+            if (empty(b)) continue;   // 자리만 적어 둔 세트
             sb.append("B ").append(enc(b.profile)).append(' ').append(enc(b.signature)).append(' ').append(b.lastUsed)
                     .append(' ').append(b.total).append(' ').append(num(b.gN)).append(' ').append(num(b.gX))
                     .append(' ').append(num(b.gY)).append('\n');
