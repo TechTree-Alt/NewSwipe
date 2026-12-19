@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NewSwipe</title>
+<meta name="claude:search" content="NewSwipe 소개 홈페이지. 밀어서 쌍자음과 이중모음을 입력하는 안드로이드용 한국어 키보드(입력기)를 실제 화면과 함께 소개합니다. 단모음 자판, 한국어 자동 수정, 키별 동작 설정, Neumorphism·Metro·Nothing 모드, 개인정보 보호, GitHub·Google Play 받기 안내가 있습니다. 흰 바탕에 파란 강조색, 키보드 키 모양을 살린 랜딩 페이지입니다.">
+<meta name="description" content="밀어서 입력하는 안드로이드용 한국어 키보드. 3MB 미만, 입력한 글을 밖으로 보내지 않는 오픈소스 입력기입니다.">
+<link rel="icon" href="img/icon.webp">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#fff,#0e1014);
+  --ink:light-dark(#15171c,#eceef2);
+  --sub:light-dark(#525866,#a0a6b2);
+  --band:light-dark(#e8eaee,#191c22);
+  --key:light-dark(#fff,#2b2f37);
+  --keyline:light-dark(#d3d6dc,#14161a);
+  --line:light-dark(#dfe2e7,#262a31);
+  --blue:light-dark(#2f62e8,#7d9eff);
+  --blue-ink:light-dark(#fff,#0e1014);
+  --red:light-dark(#d93a3a,#ff7b7b);
+  --wrap:1200px;
+  --pad:clamp(20px,5vw,56px);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0}
+ul,ol{padding:0;list-style:none}
+h1,h2{letter-spacing:-.03em;line-height:1.18;font-weight:700}
+h2{font-size:clamp(28px,3.6vw,44px);text-wrap:balance}
+h3{font-size:19px;letter-spacing:-.01em;line-height:1.4}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 var(--pad)}
+section{padding:clamp(72px,10vw,136px) 0}
+.lead{font-size:clamp(17px,1.5vw,19px);color:var(--sub);max-width:36em;margin-top:18px}
+.note{font-size:14px;color:var(--sub)}
+.k{display:inline-grid;place-items:center;min-width:1.9em;height:1.9em;padding:0 .35em;border-radius:.42em;background:var(--key);box-shadow:0 1px 0 var(--keyline);font-weight:500;line-height:1}
+
+/* 이미지: 라이트·다크 */
+.dk{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .dk{display:block}:root:not([data-theme=light]) .lt{display:none}}
+:root[data-theme=dark] .dk{display:block}:root[data-theme=dark] .lt{display:none}
+
+/* 버튼 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:52px;padding:0 24px;border-radius:14px;font-weight:600;font-size:17px;text-decoration:none;white-space:nowrap}
+.btn.main{background:var(--blue);color:var(--blue-ink)}
+.btn.sub{background:var(--band);color:var(--ink)}
+.btn:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.btn small{font-weight:500;opacity:.75;font-size:15px}
+
+/* 머리 */
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+header .wrap{display:flex;align-items:center;gap:28px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;letter-spacing:-.02em;text-decoration:none;margin-right:auto}
+.brand img{width:30px;height:30px;border-radius:8px}
+nav{display:flex;gap:24px;font-size:15px}
+nav a{text-decoration:none;color:var(--sub)}
+nav a:hover{color:var(--ink)}
+header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue)}
+@media (max-width:860px){header nav{display:none}}
+
+/* 첫 화면 */
+.hero{padding:clamp(40px,6vw,88px) 0 clamp(64px,8vw,112px)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,5vw,72px);align-items:center}
+.hero h1{font-size:clamp(38px,5.4vw,68px)}
+.hero .lead{color:var(--sub);margin-top:22px;font-size:clamp(17px,1.6vw,20px)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:32px}
+.facts{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:28px;font-size:15px;color:var(--sub)}
+.facts b{color:var(--ink);font-weight:600}
+.board{position:relative;background:var(--band);border-radius:28px;padding:clamp(10px,1.6vw,18px)}
+.board img{border-radius:16px;width:100%}
+.kb{position:relative}
+.pop{position:absolute;left:31.3%;top:25.4%;transform:translate(-50%,-112%);display:grid;justify-items:center}
+.pop span{display:grid;place-items:center;width:clamp(52px,7vw,84px);height:clamp(56px,7.4vw,88px);border-radius:16px;background:var(--blue);color:var(--blue-ink);font-size:clamp(28px,3.6vw,44px);font-weight:600;box-shadow:0 10px 24px rgb(20 40 120 / .28)}
+.pop i{width:0;height:0;border:9px solid transparent;border-top-color:var(--blue);border-bottom:0}
+.board figcaption{margin:14px 4px 2px;font-size:14px;color:var(--sub)}
+@media (max-width:860px){.hero .wrap{grid-template-columns:1fr}}
+
+/* 문제 */
+.why{background:var(--band)}
+.why dl{margin-top:48px;display:grid;gap:0}
+.why .row{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:8px 40px;padding:28px 0;border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
+.why dt{font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-.02em}
+.why dd{color:var(--sub);max-width:40em}
+@media (max-width:720px){.why .row{grid-template-columns:1fr}}
+
+/* 가벼움 */
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;margin-top:56px;max-width:880px}
+.nums b{display:block;font-size:clamp(56px,8vw,104px);font-weight:700;letter-spacing:-.05em;line-height:1}
+.nums b small{font-size:.38em;letter-spacing:-.02em;margin-left:.1em}
+.nums span{display:block;margin-top:12px;color:var(--sub)}
+.ram{margin-top:64px;max-width:880px;display:grid;gap:18px}
+.ram .bar{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:16px;align-items:center;font-size:15px}
+.ram .track{height:30px;position:relative}
+.ram .fill{position:absolute;inset:0 auto 0 0;border-radius:8px;background:var(--blue)}
+.ram .other .fill{background:color-mix(in srgb,var(--ink) 22%,transparent)}
+.ram .range{position:absolute;inset:0 0 0 66.6%;border-radius:0 8px 8px 0;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 22%,transparent) 0 6px,transparent 6px 10px)}
+.ram .fill em{position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);font-style:normal;white-space:nowrap;font-weight:600}
+.ram .other .fill em{left:auto;right:10px;color:var(--ink)}
+.modern{margin-top:72px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 40px}
+.modern li b{display:block;font-weight:600}
+.modern li span{color:var(--sub);font-size:15px}
+.split{margin-top:56px;background:var(--band);border-radius:24px;padding:clamp(10px,1.6vw,18px)}
+.split img{border-radius:14px}
+.split figcaption{margin:12px 4px 0;font-size:14px;color:var(--sub)}
+@media (max-width:720px){.nums{grid-template-columns:1fr;gap:28px}.modern{grid-template-columns:1fr 1fr}.ram .bar{grid-template-columns:1fr;gap:6px}}
+@media (max-width:460px){.modern{grid-template-columns:1fr}}
+
+/* 밀어서 입력 */
+.swipe{background:var(--band)}
+.swipe .top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px 72px;align-items:center}
+.pairs{display:grid;gap:22px}
+.pairs ul{display:grid;grid-template-columns:repeat(6,minmax(0,72px));gap:10px}
+.pairs li{display:grid;justify-items:center}
+.pairs .from{display:grid;place-items:center;width:100%;aspect-ratio:1/1.08;border-radius:12px;background:var(--key);box-shadow:0 1px 0 var(--keyline);font-size:clamp(22px,2.4vw,28px);font-weight:500}
+.pairs .arr{width:2px;height:22px;background:var(--blue);position:relative;margin-top:6px}
+.pairs .arr::after{content:"";position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--blue);border-bottom:0}
+.pairs .to{margin-top:8px;font-size:clamp(22px,2.4vw,28px);font-weight:600;color:var(--blue)}
+.typo{margin-top:72px;display:grid;gap:14px;max-width:880px}
+.typo .line{display:grid;grid-template-columns:15em max-content max-content max-content;justify-content:start;gap:14px 20px;align-items:center}
+.typo .line>span:first-child{font-size:15px;color:var(--sub)}
+.typo .keys{display:flex;gap:6px;font-size:18px}
+.typo .res{font-size:clamp(24px,2.6vw,32px);font-weight:700;letter-spacing:-.02em}
+.typo .bad{color:var(--red);text-decoration:line-through;text-decoration-thickness:2px}
+.typo .k.sw{color:var(--blue);box-shadow:0 1px 0 var(--keyline),inset 0 -3px 0 var(--blue)}
+.layouts{margin-top:88px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.layouts img{border-radius:14px}
+.layouts figcaption{margin-top:14px}
+.layouts figcaption span{display:block;color:var(--sub);font-size:15px;margin-top:2px}
+@media (max-width:860px){.swipe .top{grid-template-columns:1fr}.layouts{grid-template-columns:1fr;max-width:520px}.typo .line{grid-template-columns:1fr;gap:8px}.typo .line .to-sign{display:none}}
+
+/* 자동 수정 */
+.fix .wrap{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:48px 72px;align-items:start}
+.pairs-fix{margin-top:44px;display:grid;gap:30px}
+.pairs-fix h3{font-size:15px;font-weight:600;color:var(--sub);margin-bottom:8px}
+.pairs-fix p{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;font-size:clamp(22px,2.4vw,30px);letter-spacing:-.02em}
+.pairs-fix s{text-decoration:underline wavy var(--red);text-decoration-thickness:1.5px;text-underline-offset:6px;color:var(--sub)}
+.pairs-fix .to-sign{color:var(--sub);font-size:.8em}
+.pairs-fix b{font-weight:700}
+.pairs-fix p+p{margin-top:4px}
+.shot{background:var(--band);border-radius:24px;padding:clamp(10px,1.6vw,18px)}
+.shot img{border-radius:14px}
+.shot figcaption{margin:12px 4px 0;font-size:14px;color:var(--sub)}
+@media (max-width:860px){.fix .wrap{grid-template-columns:1fr}.fix .shot{max-width:520px}}
+
+/* 동작 */
+.act-sec{background:var(--band)}
+.act-sec .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px 72px;align-items:center}
+.act-sec .shot{background:var(--bg)}
+.moves{margin-top:40px;display:grid}
+.moves li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 20px;padding:16px 0;border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
+.moves li span{color:var(--sub)}
+.moves li b{font-weight:600}
+.act-sec .note{margin-top:24px}
+@media (max-width:860px){.act-sec .wrap{grid-template-columns:1fr}.act-sec .shot{order:2;max-width:560px}.moves li{grid-template-columns:1fr}}
+
+/* 모드 */
+.modes{margin-top:56px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.modes .pic{border-radius:18px;overflow:hidden;background:var(--band);border:1px solid var(--line)}
+.modes .pic img+img{border-top:1px solid var(--line)}
+.modes h3{margin-top:18px}
+.modes p{color:var(--sub);font-size:15px;margin-top:4px}
+.mine{margin-top:104px;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:40px 72px;align-items:start}
+.mine h3{font-size:clamp(24px,2.4vw,30px);letter-spacing:-.02em}
+.mine p{color:var(--sub);margin-top:14px}
+.themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.themes img{border-radius:12px}
+@media (max-width:960px){.modes{grid-template-columns:repeat(2,minmax(0,1fr))}.mine{grid-template-columns:1fr}}
+@media (max-width:460px){.themes{grid-template-columns:1fr 1fr}}
+
+/* 개인정보 */
+.privacy{background:#111317;color:#eceef2;--sub:#a3a9b5;--line:#2a2e36}
+.privacy .ledger{margin-top:56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px 72px}
+.privacy h3{font-size:15px;font-weight:600;color:var(--sub);margin-bottom:12px}
+.out li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:16px 0;border-top:1px solid var(--line)}
+.out li span{color:var(--sub);text-align:right}
+.never li{font-size:clamp(26px,3vw,38px);font-weight:700;letter-spacing:-.03em;line-height:1.35}
+.never p{margin-top:16px;color:var(--sub)}
+.privacy .more{margin-top:72px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 48px}
+.privacy .more h4{margin:0 0 8px;font-size:17px;font-weight:600}
+.privacy .more p{color:var(--sub);font-size:15px}
+.privacy .more a{color:#9fb8ff}
+@media (max-width:860px){.privacy .ledger,.privacy .more{grid-template-columns:1fr}}
+
+/* 만드는 방식 */
+.made .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px 72px}
+.made ol{display:grid;gap:0;counter-reset:none}
+.made li{padding:20px 0;border-top:1px solid var(--line)}
+.made li:last-child{border-bottom:1px solid var(--line)}
+.made li b{display:block;font-weight:600}
+.made li span{color:var(--sub);font-size:15px}
+@media (max-width:860px){.made .wrap{grid-template-columns:1fr}}
+
+/* 받기 */
+.get{background:var(--blue);color:var(--blue-ink)}
+.get .lead{color:inherit;opacity:.85}
+.options{margin-top:48px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.opt{background:color-mix(in srgb,var(--blue-ink) 10%,transparent);border-radius:22px;padding:clamp(24px,3vw,36px);display:flex;flex-direction:column;gap:12px}
+.opt h3{font-size:24px}
+.opt .price{font-size:15px;opacity:.85}
+.opt p{opacity:.88;font-size:16px}
+.opt .btn{margin-top:auto;align-self:flex-start;background:var(--blue-ink);color:var(--blue)}
+.thanks{margin-top:56px;max-width:40em;opacity:.9}
+@media (max-width:760px){.options{grid-template-columns:1fr}}
+
+footer{padding:40px 0 56px;font-size:14px;color:var(--sub)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between}
+footer p{max-width:44em}
+footer nav{display:flex;gap:20px}
+footer nav a{color:var(--sub)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="#top" rel="home"><img src="img/icon.webp" alt="" width="30" height="30">NewSwipe</a>
+    <nav aria-label="페이지 안내">
+      <a href="#input">밀어서 입력</a>
+      <a href="#correct">자동 수정</a>
+      <a href="#modes">모드</a>
+      <a href="#privacy">개인정보</a>
+    </nav>
+    <a class="cta" href="#get">받기</a>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1>밀어서 입력하는<br>한국어 키보드</h1>
+      <p class="lead">NewSwipe는 안드로이드용 한국어 입력기입니다. 쌍자음은 키를 아래로 밀어 입력하고, 입력한 글은 기기 밖으로 보내지 않습니다.</p>
+      <div class="acts">
+        <a class="btn main" href="https://github.com/TechTree-Alt/NewSwipe/releases/latest">GitHub에서 무료로 받기</a>
+        <a class="btn sub" href="https://play.google.com/store/apps/details?id=com.alternative_studios.newswipe">Google Play</a>
+      </div>
+      <p class="facts"><span>앱 크기 <b>3MB 미만</b></span><span>사용 중 램 <b>90MB 미만</b></span><span><b>Apache 2.0</b> 오픈소스</span></p>
+    </div>
+    <figure class="board">
+      <div class="kb">
+      <img class="lt" src="img/kb-light.webp" width="1233" height="780" alt="NewSwipe 단모음 자판. 키마다 밀어서 입력할 글자가 작게 적혀 있습니다.">
+      <img class="dk" src="img/kb-dark.webp" width="1233" height="780" alt="NewSwipe 단모음 자판, 다크 모드" loading="lazy">
+      <div class="pop" aria-hidden="true"><span>ㄸ</span><i></i></div>
+      </div>
+      <figcaption>ㄷ 키를 아래로 밀면 ㄸ이 입력됩니다.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="why" aria-labelledby="why-h">
+  <div class="wrap">
+    <h2 id="why-h">하루 종일 켜져 있는 앱, 키보드</h2>
+    <p class="lead">메시지, 검색어, 비밀번호까지 휴대폰에 적는 모든 글이 키보드를 지나갑니다. 그런데도 대부분은 원래 깔려 있던 키보드를 별생각 없이 계속 씁니다.</p>
+    <dl>
+      <div class="row">
+        <dt>무거운 키보드</dt>
+        <dd>많은 키보드가 화면에 띄우지 않을 때도 램을 200~300MB씩 차지합니다. 소형 LLM, GIF 검색, 각종 애니메이션이 더해지면서 정작 입력 반응은 느려집니다. 입력기는 늘 백그라운드에 머물기 때문에 배터리와 기기 전체 속도에도 영향을 줍니다.</dd>
+      </div>
+      <div class="row">
+        <dt>밖으로 나가는 입력</dt>
+        <dd>Gboard는 입력한 내용을 '기능 향상'을 위해 서버로 보내는 설정이 처음부터 켜져 있습니다. 그 안에 개인적인 대화나 비밀번호가 섞여 있는지, 어디서 어떻게 쓰이는지는 사용자가 직접 알아봐야 합니다.</dd>
+      </div>
+      <div class="row">
+        <dt>아쉬운 기본기</dt>
+        <dd>키 간격이나 길게 눌러 넣을 기호처럼 기본적인 설정조차 바꿀 수 없는 경우가 많습니다. 삼성 키보드는 Keys Cafe로 세세하게 바꿀 수 있지만 그만큼 더 무거워집니다. 가벼운 키보드는 오래된 코드 탓에 최신 이모지나 다크 모드를 지원하지 않는 일이 흔합니다.</dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<section aria-labelledby="light-h">
+  <div class="wrap">
+    <h2 id="light-h">처음부터 가볍게 만든 입력기</h2>
+    <p class="lead">NewSwipe는 설계 단계부터 반응 속도를 먼저 생각했습니다. 화면을 최소한으로 그리고 외부 라이브러리를 쓰지 않습니다.</p>
+    <div class="nums">
+      <p><b>3<small>MB 미만</small></b><span>설치되는 앱 전체 크기</span></p>
+      <p><b>90<small>MB 미만</small></b><span>키보드를 쓰는 동안의 램 사용량</span></p>
+    </div>
+    <div class="ram" role="img" aria-label="램 사용량 비교. 다른 키보드는 띄우지 않았을 때도 200에서 300MB, NewSwipe는 사용 중 90MB 미만.">
+      <div class="bar other"><span>다른 키보드 (띄우지 않았을 때)</span><div class="track"><div class="fill" style="width:66.6%"><em>200~300MB</em></div><div class="range"></div></div></div>
+      <div class="bar"><span>NewSwipe (쓰는 중)</span><div class="track"><div class="fill" style="width:30%"><em>90MB 미만</em></div></div></div>
+    </div>
+    <p class="note" style="margin-top:14px">NewSwipe 수치는 안드로이드 16, 램 16GB 기기에서 잰 값입니다.</p>
+
+    <ul class="modern">
+      <li><b>Material 3 Expressive</b><span>최신 안드로이드 디자인에서 영감을 받은 화면</span></li>
+      <li><b>다크 모드</b><span>키보드와 설정 화면 모두</span></li>
+      <li><b>Emoji 18.0</b><span>한글·영어 검색, 앞뒤 단어로 이모지 추천</span></li>
+      <li><b>Predictive Back</b><span>뒤로 가기 동작을 미리 보여 주는 화면 전환</span></li>
+      <li><b>시스템 자동 완성</b><span>안드로이드 Autofill 제안을 키보드에서 바로</span></li>
+      <li><b>태블릿·폴더블</b><span>분리 자판, 플로팅 모드, 한 손 모드</span></li>
+    </ul>
+    <figure class="split">
+      <img src="img/split.webp" width="1400" height="442" alt="태블릿 화면에서 양쪽으로 나뉜 NewSwipe 분리 자판" loading="lazy">
+      <figcaption>큰 화면에서는 자판을 양손 쪽으로 나눠 씁니다.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="swipe" id="input" aria-labelledby="input-h">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h2 id="input-h">아래로 밀어 쓰는 쌍자음과 이중모음</h2>
+        <p class="lead">NewSwipe는 단모음 자판에 맞춰 만든 입력기입니다. 쌍자음과 이중모음은 Shift 없이 키를 아래로 밀거나 길게 눌러 입력합니다.</p>
+      </div>
+      <div class="pairs" aria-label="밀어서 입력하는 글자">
+        <ul>
+          <li><span class="from">ㅂ</span><span class="arr"></span><span class="to">ㅃ</span></li>
+          <li><span class="from">ㅈ</span><span class="arr"></span><span class="to">ㅉ</span></li>
+          <li><span class="from">ㄷ</span><span class="arr"></span><span class="to">ㄸ</span></li>
+          <li><span class="from">ㄱ</span><span class="arr"></span><span class="to">ㄲ</span></li>
+          <li><span class="from">ㅅ</span><span class="arr"></span><span class="to">ㅆ</span></li>
+        </ul>
+        <ul>
+          <li><span class="from">ㅏ</span><span class="arr"></span><span class="to">ㅑ</span></li>
+          <li><span class="from">ㅓ</span><span class="arr"></span><span class="to">ㅕ</span></li>
+          <li><span class="from">ㅗ</span><span class="arr"></span><span class="to">ㅛ</span></li>
+          <li><span class="from">ㅜ</span><span class="arr"></span><span class="to">ㅠ</span></li>
+          <li><span class="from">ㅐ</span><span class="arr"></span><span class="to">ㅒ</span></li>
+          <li><span class="from">ㅔ</span><span class="arr"></span><span class="to">ㅖ</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="typo">
+      <p class="line"><span>같은 키를 두 번 눌러 쌍자음을 만드는 자판</span><span class="keys"><span class="k">ㅎ</span><span class="k">ㅏ</span><span class="k">ㄱ</span><span class="k">ㄱ</span><span class="k">ㅛ</span></span><span class="to-sign" aria-hidden="true">→</span><span class="res bad">하꾜</span></p>
+      <p class="line"><span>NewSwipe</span><span class="keys"><span class="k">ㅎ</span><span class="k">ㅏ</span><span class="k">ㄱ</span><span class="k">ㄱ</span><span class="k">ㅛ</span></span><span class="to-sign" aria-hidden="true">→</span><span class="res">학교</span></p>
+      <p class="note">ㄲ는 ㄱ를 아래로 밀어서 따로 입력하므로 받침과 다음 글자의 초성이 뒤섞이지 않습니다. 같은 키를 두 번 누를 일이 줄어 타자 리듬도 빨라집니다.</p>
+    </div>
+
+    <div class="layouts">
+      <figure>
+        <img src="img/layout-danmoeum.webp" width="720" height="466" alt="단모음 배열 자판" loading="lazy">
+        <figcaption><b>단모음</b><span>익숙한 기본 단모음 배열</span></figcaption>
+      </figure>
+      <figure>
+        <img src="img/layout-newswipe.webp" width="720" height="466" alt="NewSwipe 단모음 배열 자판" loading="lazy">
+        <figcaption><b>NewSwipe 단모음</b><span>양손 균형을 생각해 새로 만든 배열</span></figcaption>
+      </figure>
+      <figure>
+        <img src="img/layout-balance.webp" width="720" height="466" alt="균형 배열 자판" loading="lazy">
+        <figcaption><b>균형 배열</b><span>자음은 왼손, 모음은 오른손</span></figcaption>
+      </figure>
+    </div>
+    <p class="note" style="margin-top:28px">천지인, 나랏글, 모아키 같은 다른 한글 입력 방식은 지원하지 않습니다. 개발자가 직접 쓰고 확인하는 방식만 넣기 때문입니다.</p>
+  </div>
+</section>
+
+<section class="fix" id="correct" aria-labelledby="correct-h">
+  <div class="wrap">
+    <div>
+      <h2 id="correct-h">한국어에 맞춘 단어 추천과 자동 수정</h2>
+      <p class="lead">영어를 기준으로 만든 추천 방식은 조사와 어미가 붙는 한국어와 잘 맞지 않습니다. NewSwipe는 어간과 어미를 나눠 사전을 만들어서, 어간만 쳐도 알맞게 활용된 단어를 추천합니다.</p>
+      <div class="pairs-fix">
+        <div>
+          <h3>소리 나는 대로 쓴 말</h3>
+          <p><s>재밋네요</s><span class="to-sign" aria-label="고침">→</span><b>재밌네요</b></p>
+          <p><s>됬다</s><span class="to-sign" aria-label="고침">→</span><b>됐다</b></p>
+        </div>
+        <div>
+          <h3>겹모음·겹받침을 치다 깨진 글자</h3>
+          <p><s>고ㅔㄴ찮아요</s><span class="to-sign" aria-label="고침">→</span><b>괜찮아요</b></p>
+          <p><s>엊ㅅ이</s><span class="to-sign" aria-label="고침">→</span><b>없이</b></p>
+        </div>
+        <div>
+          <h3>옆 키를 잘못 누른 오타</h3>
+          <p><s>감사헤요</s><span class="to-sign" aria-label="고침">→</span><b>감사해요</b></p>
+        </div>
+      </div>
+      <p class="note" style="margin-top:32px">고칠 단어는 추천란에 굵게 미리 보여 주고, 원하지 않으면 ⌫를 눌러 바로 되돌릴 수 있습니다.</p>
+    </div>
+    <figure class="shot">
+      <img src="img/suggest.webp" width="900" height="716" alt="'감사헤요'를 입력하자 추천란에 '감사해요', '감소해요', '감사해야'가 뜬 실제 화면" loading="lazy">
+      <figcaption>실제 기기 화면. 추천란 첫 칸이 고쳐질 단어입니다.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="act-sec" id="custom" aria-labelledby="custom-h">
+  <div class="wrap">
+    <div>
+      <h2 id="custom-h">누르고, 길게 누르고, 네 방향으로 미는 키</h2>
+      <p class="lead">모든 키와 영역마다 누를 때, 길게 누를 때, 위아래·양옆으로 밀 때 할 일을 따로 정할 수 있습니다. 영역 높이와 여백, 키 간격은 미리보기에서 손잡이를 끌어 맞춥니다.</p>
+      <ul class="moves">
+        <li><span>클립보드 버튼을 아래로 밀면</span><b>최근 복사한 내용 입력</b></li>
+        <li><span>키보드를 두 손가락으로 밀면</span><b>실행 취소</b></li>
+        <li><span>스페이스바를 길게 누르면</span><b>텍스트 선택</b></li>
+        <li><span>지우기 키를 왼쪽으로 밀면</span><b>단어 지우기</b></li>
+      </ul>
+      <p class="note">어디서부터 바꿀지 모르겠다면, 기본 상태에서 키를 이리저리 밀고 눌러 보세요. 금방 손에 익습니다.</p>
+    </div>
+    <figure class="shot">
+      <img src="img/swipe-settings.webp" width="800" height="611" alt="지우기 키 설정 화면. 위로 밀면 줄 지우기, 왼쪽은 단어 지우기, 오른쪽은 전체 선택, 아래는 실행 취소." loading="lazy">
+      <figcaption>지우기 키의 밀기 동작을 정하는 화면</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="modes" aria-labelledby="modes-h">
+  <div class="wrap">
+    <h2 id="modes-h">키보드와 설정 화면을 함께 바꾸는 모드</h2>
+    <p class="lead">모드는 키 모양만 바꾸지 않습니다. 설정 화면의 항목 구성과 전환 애니메이션, 동작까지 그 디자인에 맞춰 바뀝니다.</p>
+    <div class="modes">
+      <figure>
+        <div class="pic"><img src="img/mode-basic.webp" width="620" height="833" alt="기본 모드 설정 화면" loading="lazy"><img src="img/mode-basic-kb.webp" width="620" height="392" alt="기본 모드 키보드, 다크" loading="lazy"></div>
+        <figcaption><h3>기본</h3><p>Material 3 Expressive에서 영감을 받은 모드</p></figcaption>
+      </figure>
+      <figure>
+        <div class="pic"><img src="img/mode-neu.webp" width="620" height="833" alt="Neumorphism 모드 설정 화면" loading="lazy"><img src="img/mode-neu-kb.webp" width="620" height="392" alt="Neumorphism 모드 키보드, 다크" loading="lazy"></div>
+        <figcaption><h3>Neumorphism</h3><p>빛과 그림자로 키가 바탕에서 솟아오른 듯한 입체감</p></figcaption>
+      </figure>
+      <figure>
+        <div class="pic"><img src="img/mode-metro.webp" width="620" height="833" alt="Metro 모드 설정 화면" loading="lazy"><img src="img/mode-metro-kb.webp" width="620" height="392" alt="Metro 모드 키보드, 다크" loading="lazy"></div>
+        <figcaption><h3>Metro</h3><p>Windows Phone의 피벗과 턴스타일 전환</p></figcaption>
+      </figure>
+      <figure>
+        <div class="pic"><img src="img/mode-nothing.webp" width="620" height="833" alt="Nothing 모드 설정 화면" loading="lazy"><img src="img/mode-nothing-kb.webp" width="620" height="392" alt="Nothing 모드 키보드, 다크" loading="lazy"></div>
+        <figcaption><h3>Nothing</h3><p>단색과 점 행렬, 모노크롬 타이포그래피</p></figcaption>
+      </figure>
+    </div>
+
+    <div class="mine">
+      <div>
+        <h3>나만의 키보드, 내 테마</h3>
+        <p>영역마다 키 모양과 색, 테두리를 정할 수 있습니다. 추천 스타일 23개 중 하나에서 시작해도 되고, 강조색 하나만 고르면 나머지 색은 어울리게 맞춰 줍니다. 라이트 모드와 다크 모드 색도 따로 정합니다.</p>
+      </div>
+      <div class="themes">
+        <img src="img/theme-1.webp" width="560" height="354" alt="분홍색 테마 자판" loading="lazy">
+        <img src="img/theme-2.webp" width="560" height="354" alt="검정 바탕에 초록 테두리 테마 자판" loading="lazy">
+        <img src="img/theme-3.webp" width="560" height="354" alt="베이지 키캡 테마 자판" loading="lazy">
+        <img src="img/theme-4.webp" width="560" height="354" alt="검정 테마 영어 자판" loading="lazy">
+        <img src="img/theme-5.webp" width="560" height="354" alt="하늘색 테마 영어 자판" loading="lazy">
+        <img src="img/theme-6.webp" width="560" height="354" alt="남색 테마 영어 자판" loading="lazy">
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="privacy" id="privacy" aria-labelledby="privacy-h">
+  <div class="wrap">
+    <h2 id="privacy-h">기기 밖으로 나가지 않는 입력</h2>
+    <p class="lead">NewSwipe는 입력한 내용을 수집하지 않습니다. 사용자가 직접 요청할 때가 아니면 어떤 정보도 밖으로 보내지 않습니다.</p>
+    <div class="ledger">
+      <div>
+        <h3>직접 쓸 때만 보내는 것</h3>
+        <ul class="out">
+          <li><b>번역 줄에 적은 글</b><span>고른 번역 엔진</span></li>
+          <li><b>이미지 검색어</b><span>DuckDuckGo</span></li>
+          <li><b>업데이트, 사전·언어 팩, 테마 갤러리 받기</b><span>내려받을 때만</span></li>
+        </ul>
+      </div>
+      <div class="never">
+        <h3>절대 보내지 않는 것</h3>
+        <ul>
+          <li>입력한 글</li>
+          <li>학습한 단어</li>
+          <li>클립보드 기록</li>
+          <li>설정</li>
+        </ul>
+      </div>
+    </div>
+    <div class="more">
+      <div>
+        <h4>인터넷을 아예 끄고 싶다면</h4>
+        <p>[정보 > 인터넷 연결 권한]에서 '인터넷 연결 허용'을 끄면 어떤 연결도 하지 않습니다. 인터넷 권한 자체가 없는 NewSwipe 오프라인도 GitHub에서 받을 수 있습니다. 인터넷을 쓰는 기능만 빠지고 나머지는 같습니다.</p>
+      </div>
+      <div>
+        <h4>기기 안에만 남는 기록</h4>
+        <p>학습한 단어, 클립보드 기록, 번역 API 키는 앱 전용 저장소에만 남고 시스템 백업이나 새 폰으로의 이전에 포함되지 않습니다. 비밀번호·이메일 입력란과 시크릿 모드에서는 단어를 배우지 않고, 민감 정보로 표시된 복사 내용은 저장하지 않습니다.</p>
+      </div>
+      <div>
+        <h4>누구나 확인할 수 있는 코드</h4>
+        <p>NewSwipe의 코드는 Apache License 2.0으로 모두 공개되어 있습니다. 위 내용이 사실인지 <a href="https://github.com/TechTree-Alt/NewSwipe">GitHub</a>에서 직접 확인할 수 있습니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="made" aria-labelledby="made-h">
+  <div class="wrap">
+    <div>
+      <h2 id="made-h">AI와 함께 만드는 방식</h2>
+      <p class="lead">NewSwipe는 비전공 개발자가 Claude Code로 만든 앱입니다. 아이디어와 방향은 개발자가 정하고, AI가 짠 코드는 개발자가 직접 써 보고 확인한 뒤에 내보냅니다.</p>
+    </div>
+    <ol>
+      <li><b>직접 써 본 기능만</b><span>개발자가 확인하거나 써 보지 않은 기능은 넣지 않습니다. 천지인 같은 다른 입력 방식을 지원하지 않는 것도 같은 이유입니다.</span></li>
+      <li><b>다른 기능과 부딪히지 않게</b><span>기능 하나를 넣을 때도 기존 기능과 충돌이 없는지 살피고, 버그가 확실히 고쳐진 다음에 정식으로 냅니다.</span></li>
+      <li><b>요청이 많은 기능은 실험실부터</b><span>직접 확인하기 어려운 기능은 '실험실'에 먼저 넣어 사용자 의견을 듣고, 다듬은 뒤 정식 기능으로 옮깁니다.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section class="get" id="get" aria-labelledby="get-h">
+  <div class="wrap">
+    <h2 id="get-h">NewSwipe 받기</h2>
+    <p class="lead">어디서 받아도 기능은 같습니다. 써 보시고 버그나 아쉬운 점이 있으면 GitHub Issues로 알려 주세요.</p>
+    <div class="options">
+      <div class="opt">
+        <h3>GitHub</h3>
+        <span class="price">무료</span>
+        <p>최신 버전 APK를 바로 받을 수 있습니다. 인터넷 권한이 없는 NewSwipe 오프라인도 여기서 받습니다.</p>
+        <a class="btn" href="https://github.com/TechTree-Alt/NewSwipe/releases/latest">GitHub에서 받기</a>
+      </div>
+      <div class="opt">
+        <h3>Google Play</h3>
+        <span class="price">2,900원</span>
+        <p>GitHub 버전과 기능 차이는 없고, Google Play에서 자동으로 업데이트됩니다. 오래 써 보고 마음에 드셨다면 구매로 개발자를 응원해 주세요.</p>
+        <a class="btn" href="https://play.google.com/store/apps/details?id=com.alternative_studios.newswipe">Google Play에서 보기</a>
+      </div>
+    </div>
+    <p class="thanks">NewSwipe는 무료로 공개된 앱인데도 Google Play에서 50번 넘게 구매되었습니다. 처음부터 응원해 주신 분들, 그리고 앞으로 NewSwipe를 쓰실 모든 분께 감사드립니다.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>© 2026 Alternative. 소스 코드는 Apache License 2.0을 따릅니다. "NewSwipe"라는 이름과 로고는 이 라이선스에 포함되지 않습니다.</p>
+    <nav aria-label="바깥 링크">
+      <a href="https://github.com/TechTree-Alt/NewSwipe">GitHub</a>
+      <a href="https://github.com/TechTree-Alt/NewSwipe/issues">문의</a>
+      <a href="https://play.google.com/store/apps/details?id=com.alternative_studios.newswipe">Google Play</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>
