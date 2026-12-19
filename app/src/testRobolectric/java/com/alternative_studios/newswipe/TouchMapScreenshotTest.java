@@ -38,6 +38,17 @@ public class TouchMapScreenshotTest {
     @Test
     public void english() throws Exception { shoot(KeyboardPreview.TAB_ENGLISH, "touch_map_english"); }
 
+    @Test
+    public void neumorphism() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putBoolean(Prefs.NEUMORPHISM, true).putInt(Prefs.ACCENT_COLOR, 0xFFF39C12).commit();
+        try {
+            shoot(KeyboardPreview.TAB_KOREAN, "touch_map_neumorphism_orange");
+        } finally {
+            new Prefs(context).raw().edit().remove(Prefs.NEUMORPHISM).remove(Prefs.ACCENT_COLOR).commit();
+        }
+    }
+
     private static void shoot(int tab, String name) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         Prefs prefs = new Prefs(context);

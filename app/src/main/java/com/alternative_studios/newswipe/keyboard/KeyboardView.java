@@ -3,6 +3,7 @@ package com.alternative_studios.newswipe.keyboard;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -3228,8 +3229,9 @@ public final class KeyboardView extends View {
     private final Paint touchMapPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     /**
-     * 인식 범위 보기를 켠다 (설정 화면 미리보기). 원래 키 대신 학습한 대로 판정되는 자리는 테마 색으로 옅게 칠하고, 판정이 바뀌는
-     * 경계는 테마 색 선으로, 키마다 평균적으로 누른 자리는 키 가운데에서 이어지는 점으로 그린다.
+     * 인식 범위 보기를 켠다 (설정 화면 미리보기). 키마다 그 키로 판정되는 전체 자리를 칠해 보여 준다: 이웃한 키끼리는 번갈아
+     * 다른 옅기로 칠하고 경계에 선을 긋는다. 학습으로 넓어진 자리(원래는 옆 키였던 자리)는 더 진하게, 키마다 평균적으로 누른
+     * 자리는 키 가운데에서 이어지는 점으로 그린다.
      */
     public void setTouchMap(boolean on) {
         touchMap = on;
@@ -3244,76 +3246,114 @@ public final class KeyboardView extends View {
         invalidate();
     }
 
+    /** 인식 범위 보기의 칠: 번갈아 칠하는 두 무리, 학습으로 넓어진 자리. */
+    private Path touchMapFillB, touchMapExtra;
+
     private void drawTouchMap(Canvas c) {
         TouchGeometry g = touchGeometry();
         if (g == null) return;
         if (touchMapFill == null || touchMapVersion != touchVersion || touchMapGen != g.generation) buildTouchMap(g);
         int accent = theme.accent;
         touchMapPaint.setStyle(Paint.Style.FILL);
-        touchMapPaint.setColor(accent & 0x00FFFFFF | 0x40000000);
+        touchMapPaint.setColor(accent & 0x00FFFFFF | 0x2E000000);
         c.drawPath(touchMapFill, touchMapPaint);
+        touchMapPaint.setColor(accent & 0x00FFFFFF | 0x0C000000);
+        c.drawPath(touchMapFillB, touchMapPaint);
+        touchMapPaint.setColor(accent & 0x00FFFFFF | 0x5C000000);
+        c.drawPath(touchMapExtra, touchMapPaint);
         touchMapPaint.setStyle(Paint.Style.STROKE);
         touchMapPaint.setStrokeWidth(dp(1));
-        touchMapPaint.setColor(accent & 0x00FFFFFF | 0xC0000000);
+        touchMapPaint.setStrokeJoin(Paint.Join.ROUND);
+        touchMapPaint.setColor(accent & 0x00FFFFFF | 0x90000000);
         c.drawPath(touchMapLines, touchMapPaint);
-        // 평균적으로 누른 자리: 키 가운데에서 그 자리까지 선과 점. 데이터가 적은 키는 흐리게.
+        // 평균적으로 누른 자리: 키 가운데에서 그 자리까지 선과 점. 데이터가 적은 키는 키 색 쪽으로 옅게 (반투명이 아니라
+        // 섞은 색이라 어두운 테두리 위에서도 검게 보이지 않는다). 테두리는 키 색이라 테마 색 키(엔터) 위에서도 보인다.
         for (int i = 0; i < g.count; i++) {
             float x0 = touchMapDots[i * 5], y0 = touchMapDots[i * 5 + 1], x1 = touchMapDots[i * 5 + 2], y1 = touchMapDots[i * 5 + 3];
-            int alpha = Math.round(70 + 185 * touchMapDots[i * 5 + 4]);
-            touchMapPaint.setColor(accent & 0x00FFFFFF | alpha << 24);
+            // 테마 색 키(엔터 등) 위에서는 그 키의 글자 색으로, 테두리는 테마 색으로 바꿔 그린다.
+            boolean onAccent = i < touchKeys.length && faceColor(touchKeys[i]) == accent;
+            int ring = onAccent ? accent : theme.key, ink = onAccent ? theme.accentText : accent;
+            int col = mix(ring, ink, 0.35f + 0.65f * touchMapDots[i * 5 + 4]);
             touchMapPaint.setStyle(Paint.Style.STROKE);
             touchMapPaint.setStrokeWidth(dp(1.5f));
+            touchMapPaint.setColor(col);
             if (Math.hypot(x1 - x0, y1 - y0) >= 1f) c.drawLine(x0, y0, x1, y1, touchMapPaint);
-            // 테마 색으로 칠한 키(엔터 등) 위에서도 보이게 테마 색 위 글자 색으로 테두리를 두른다.
             touchMapPaint.setStyle(Paint.Style.FILL);
-            int dot = touchMapPaint.getColor();
-            touchMapPaint.setColor(theme.onAccent);
+            touchMapPaint.setColor(ring);
             c.drawCircle(x1, y1, dp(4.5f), touchMapPaint);
-            touchMapPaint.setColor(dot);
+            touchMapPaint.setColor(col);
             c.drawCircle(x1, y1, dp(3), touchMapPaint);
         }
     }
 
+    /** a에서 b로 t만큼 섞은 불투명한 색. */
+    private static int mix(int a, int b, float t) {
+        int r = Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * t);
+        int gr = Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * t);
+        int bl = Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t);
+        return Color.rgb(r, gr, bl);
+    }
+
     /**
-     * 판정을 3dp 격자로 훑어 그림을 만든다 (학습 값이나 배치가 바뀔 때만). 키보드 한 장에 약 1만 번 판정하지만, 설정 화면에서만
+     * 판정을 2dp 격자로 훑어 그림을 만든다 (학습 값이나 배치가 바뀔 때만). 키보드 한 장에 2만여 번 판정하지만, 설정 화면에서만
      * 하고 키보드 자체는 그리지 않는다.
      */
     private void buildTouchMap(TouchGeometry g) {
         touchMapVersion = touchVersion;
         touchMapGen = g.generation;
         touchMapFill = new Path();
+        touchMapFillB = new Path();
+        touchMapExtra = new Path();
         touchMapLines = new Path();
-        float step = Math.max(2f, dp(3));
+        // 번갈아 칠할 무리: 줄 번호 + 줄 안의 차례가 짝수인지 (옆 키끼리 다르다).
+        java.util.IdentityHashMap<Key, Integer> group = new java.util.IdentityHashMap<>();
+        for (int ri = 0; ri < layout.rows.length; ri++) {
+            int col = 0;
+            for (Key k : layout.rows[ri].keys) {
+                if (k.type == Key.SPACER || k.type == Key.GAP) continue;
+                group.put(k, (ri + col++) % 2);
+            }
+        }
+        float step = Math.max(2f, dp(2));
         int cols = (int) Math.ceil(getWidth() / step), rows = (int) Math.ceil(getHeight() / step);
-        int[] prev = new int[cols], cur = new int[cols];
+        Key[] prev = new Key[cols], cur = new Key[cols];
+        boolean[] prevChanged = new boolean[cols], curChanged = new boolean[cols];
         for (int r = 0; r < rows; r++) {
-            float y = (r + 0.5f) * step;
-            int runStart = -1;
+            float y = (r + 0.5f) * step, top = r * step, bottom = (r + 1) * step;
             for (int col = 0; col < cols; col++) {
                 float x = (col + 0.5f) * step;
-                Key raw = keyAtRaw(x, y);
                 Key got = keyAt(x, y);
-                cur[col] = got == null ? -1 : System.identityHashCode(got);
-                boolean changed = got != raw;
-                if (changed && runStart < 0) runStart = col;
-                if ((!changed || col == cols - 1) && runStart >= 0) {
-                    int end = changed ? col + 1 : col;
-                    touchMapFill.addRect(runStart * step, r * step, end * step, (r + 1) * step, Path.Direction.CW);
-                    runStart = -1;
+                cur[col] = got;
+                curChanged[col] = got != null && got != keyAtRaw(x, y);
+            }
+            // 같은 칠이 이어지는 칸을 한 사각형으로 묶는다.
+            int start = 0;
+            for (int col = 1; col <= cols; col++) {
+                if (col < cols && cur[col] == cur[start] && curChanged[col] == curChanged[start]) continue;
+                Key k = cur[start];
+                if (k != null) {
+                    Integer grp = group.get(k);
+                    Path to = curChanged[start] ? touchMapExtra : grp != null && grp == 1 ? touchMapFillB : touchMapFill;
+                    to.addRect(start * step, top, col * step, bottom, Path.Direction.CW);
                 }
-                // 판정이 바뀐 칸과 맞닿은 경계만 선으로 (원래 키 경계는 키 모양이 이미 보여 준다).
-                if (col > 0 && cur[col] != cur[col - 1] && (changed || keyAt(x - step, y) != keyAtRaw(x - step, y))) {
-                    touchMapLines.moveTo(col * step, r * step);
-                    touchMapLines.lineTo(col * step, (r + 1) * step);
+                start = col;
+            }
+            for (int col = 0; col < cols; col++) {
+                if (col > 0 && cur[col] != cur[col - 1]) {
+                    touchMapLines.moveTo(col * step, top);
+                    touchMapLines.lineTo(col * step, bottom);
                 }
-                if (r > 0 && cur[col] != prev[col] && (changed || keyAt(x, y - step) != keyAtRaw(x, y - step))) {
-                    touchMapLines.moveTo(col * step, r * step);
-                    touchMapLines.lineTo((col + 1) * step, r * step);
+                if (r > 0 && cur[col] != prev[col]) {
+                    touchMapLines.moveTo(col * step, top);
+                    touchMapLines.lineTo((col + 1) * step, top);
                 }
             }
-            int[] t = prev;
+            Key[] t = prev;
             prev = cur;
             cur = t;
+            boolean[] tc = prevChanged;
+            prevChanged = curChanged;
+            curChanged = tc;
         }
         touchMapDots = new float[g.count * 5];
         for (int i = 0; i < g.count; i++) {
