@@ -139,7 +139,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private LinearLayout body, column, sideStrip;
     private View liftSpace;
     /**
-     * 떠 있는 키보드(실험실): root = [floatTop | body | liftSpace], body = [floatLeft | column | floatRight] (빈 곳은 모두 투명),
+     * 떠 있는 키보드: root = [floatTop | body | liftSpace], body = [floatLeft | column | floatRight] (빈 곳은 모두 투명),
      * column 맨 아래에 손잡이(floatHandle). 키보드 창은 상태 표시줄 아래부터 화면 아래까지 늘 같은 높이이고(root 최소 높이),
      * 세로 자리는 liftSpace 높이로 정하며 floatTop이 남는 위쪽을 채운다. 끄는 동안에는 translation·scale만 바꿔
      * 창 크기도 레이아웃도 바뀌지 않는다. 터치는 column 영역만 받는다 (onComputeInsets).
@@ -1845,7 +1845,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         keyboard.applyHints(prefs);
         keyboard.setRepeatChars(prefs.repeatChars());
         keyboard.setVowelSwipeHold(prefs.swipeDownVowel());   // ㅜ↓에서 멈추면 ㅠㅠㅠ
-        keyboard.setGlide(cfgGlide, prefs.glideTrail(), prefs.glideDistancePct(), prefs.glideEnglishOnly());
+        keyboard.setGlide(cfgGlide, prefs.glideTrail(), prefs.glideDistancePct(), prefs.glideKorean(), prefs.glideEnglish());
         applySuggestLead();
         keyboard.setHitShrink(prefs.deleteHitShrink() ? prefs.deleteHitShrinkPct() / 100f : 0f,
                 prefs.spaceHitShrink() ? prefs.spaceHitShrinkPct() / 100f : 0f,
@@ -1992,7 +1992,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return oneHandState();
     }
 
-    /** 이 화면의 한 손 모드 상태 ('상태를 방향마다 기억'을 켰으면 떠 있는 키보드인지는 화면마다 따로다). */
+    /** 이 화면의 한 손 모드 상태 (떠 있는 키보드인지는 화면마다 따로다). */
     private String oneHandState() {
         return prefs.oneHand(prefs.floatScreen(this));
     }
@@ -2248,20 +2248,20 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     /**
-     * 떠 있는 키보드의 키 높이 (보통 키 높이의 %). '상태를 방향마다 기억'을 켰으면 화면마다 정한 비율,
-     * 껐으면 모든 화면이 함께 쓰는 키 한 줄 높이(dp)를 이 화면의 비율로 바꾼 값 (정하기 전에는 비율 값).
+     * 떠 있는 키보드의 키 높이 (보통 키 높이의 %). 이 화면에서 정한 비율. 정하기 전에는 예전에 모든 화면이 함께 쓰던 키 한 줄 높이(dp)를
+     * 이 화면의 비율로 바꾼 값, 그것도 없으면 한 손 모드 값.
      */
     private float floatHeightPct() {
         Prefs p = prefs.profileView(profile());
-        int rowDp = prefs.floatPerScreen() ? -1 : prefs.floatRowDp();
+        int rowDp = prefs.floatSizeSet(prefs.floatScreen(this)) ? -1 : prefs.floatRowDp();
         if (rowDp <= 0) return p.floatHeight(prefs.floatScreen(this));
         return Math.max(Prefs.FLOAT_HEIGHT_MIN, Math.min(Prefs.FLOAT_HEIGHT_MAX, rowDp * 100f / baseRowDp(p)));
     }
 
-    /** 떠 있는 키보드의 자판 폭 (화면 폭의 %). '상태를 방향마다 기억'을 껐으면 함께 쓰는 폭(dp)을 이 화면의 비율로 바꾼다. */
+    /** 떠 있는 키보드의 자판 폭 (화면 폭의 %). 이 화면에서 정하기 전에는 예전에 함께 쓰던 폭(dp)을 이 화면의 비율로 바꾼다. */
     private float floatWidthPct() {
         Prefs p = prefs.profileView(profile());
-        int widthDp = prefs.floatPerScreen() ? -1 : prefs.floatWidthDp();
+        int widthDp = prefs.floatSizeSet(prefs.floatScreen(this)) ? -1 : prefs.floatWidthDp();
         if (widthDp <= 0) return p.floatWidth(prefs.floatScreen(this));
         float density = getResources().getDisplayMetrics().density;
         int screenPx = body != null && body.getWidth() > 0 ? body.getWidth() : getResources().getDisplayMetrics().widthPixels;
@@ -2555,12 +2555,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         float density = getResources().getDisplayMetrics().density;
         floatHeightHint = Math.round(newH);   // 새 높이가 놓이기 전에 띄운 높이를 옛 높이로 줄이지 않게
         int liftDp = Math.round(Math.max(0, lift) / density);
-        if (prefs.floatPerScreen()) {
-            p.setFloatGeometry(prefs.floatScreen(this), Math.round(resizeWidthPct), Math.round(resizeHeightPct), x, liftDp);
-        } else {
-            // 모든 화면이 함께 쓰는 크기는 dp로 저장한다 (화면 폭·키보드 높이 설정이 다른 화면에서도 같은 크기로 보이게).
-            p.setFloatGeometryDp(Math.round(newW / density), Math.round(baseRowDp(p) * resizeHeightPct / 100f), x, liftDp);
-        }
+        p.setFloatGeometry(prefs.floatScreen(this), Math.round(resizeWidthPct), Math.round(resizeHeightPct), x, liftDp);
         keyboard.cancelAll();
         applySettings();   // 키 높이·글자 크기·자판 폭을 새 크기로 (applyOneHand 포함)
         resetFloatPreviewAfterLayout();
@@ -3499,9 +3494,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         typeText(text, false);
     }
 
-    // ---------------------------------------------------------------- 그어 쓰기 (실험실)
+    // ---------------------------------------------------------------- 그어 쓰기
 
-    /** 실험실 '그어 쓰기'를 켰는지. */
+    /** '그어 쓰기'를 켰는지. */
     private boolean cfgGlide;
     /**
      * 방금 그어 넣은 단어. 커서 바로 앞에 그대로 있는 동안 추천란에 함께 찾은 다른 후보를 보이고(골라 바꾼다), ⌫ 한 번으로
@@ -3531,9 +3526,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return Character.isLetterOrDigit(c) || ".,!?;:)]}…~".indexOf(c) >= 0;
     }
 
-    /** 지금 자판에서 그어 쓰기를 받는지 (영어 자판, '영어 자판에서만 쓰기'를 껐으면 한글 자판도). */
+    /** 지금 자판에서 그어 쓰기를 받는지 ('사용할 자판'에서 고른 한글·영어 자판). */
     private boolean glideLayout() {
-        return layoutKind == KeyboardLayout.ENGLISH || (layoutKind == KeyboardLayout.KOREAN && !prefs.glideEnglishOnly());
+        return layoutKind == KeyboardLayout.ENGLISH && prefs.glideEnglish() || layoutKind == KeyboardLayout.KOREAN && prefs.glideKorean();
     }
 
     /** 문장 첫 글자를 대문자로 써도 되는 입력란인지 (글 입력란이되 주소·이메일·비밀번호·거르기 칸이 아니다). */

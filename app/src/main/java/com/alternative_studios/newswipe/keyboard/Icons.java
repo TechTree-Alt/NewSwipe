@@ -76,6 +76,8 @@ public final class Icons {
     public static final int REFRESH = 69;
     /** 키보드 사용자화 목록의 영역 아이콘: 도구 막대(버튼 셋이 든 긴 띠), 숫자 줄(123), 글자 키(ㄱ/A 키), 기능키(엔터 키). */
     public static final int MENU_TOOLBAR = 70, MENU_NUMBER_ROW = 71, MENU_LETTER_KEY = 72, MENU_FUNCTION_KEY = 73;
+    /** 그어 쓰기 (왼쪽 아래에서 물결치며 오른쪽 위로 그은 자취와 그 끝의 손가락 점). */
+    public static final int MENU_GLIDE = 74;
     /** 위쪽을 향한 겹친 꺾쇠 (돌리기 전의 모양). 패키지 밖에서 쓰지 않는다 (MetroIcons도 그린다). */
     static final int WORD_UP = 1001;
 
@@ -588,6 +590,16 @@ public final class Icons {
                     path.lineTo(16, 11);
                 }
                 c.drawPath(path, p);
+                break;
+            case MENU_GLIDE:
+                // 왼쪽 아래에서 시작해 한 번 꺾였다가 오른쪽 위로 올라가는 자취, 그 끝에 손가락 점.
+                path.moveTo(4, 18.5f);
+                path.cubicTo(6, 9, 10, 8, 11.5f, 13);
+                path.cubicTo(13, 18, 16.5f, 15, 18, 8.5f);
+                c.drawPath(path, p);
+                p.setStyle(Paint.Style.FILL);
+                c.drawCircle(18.5f, 6, 2.2f, p);
+                p.setStyle(Paint.Style.STROKE);
                 break;
             case MENU_LAB:
                 // 좁은 목 아래로 넓어지는 삼각 플라스크, 입구 테두리와 안에 담긴 액체의 수면.

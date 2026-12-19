@@ -201,10 +201,12 @@ public final class Prefs {
     /** 떠 있는 키보드의 값은 모두 이 말로 시작한다 (폴더블 내부 화면 값은 large_ + 이 말). */
     public static final String FLOAT_PREFIX = "float_";
     /**
-     * 실험실 '상태를 방향마다 기억' (기본 꺼짐). 켜면 떠 있는 키보드가 켜져 있는지를 화면(세로·가로, 폴더블 내부 화면 세로·가로)마다
-     * 따로 기억한다 ({@link #FLOAT_ON_PREFIX}). 끄면 한 손 모드 상태(ONE_HAND)에 함께 둔다.
+     * 예전 실험실 '상태를 방향마다 기억' 스위치. 이제 늘 켜져 있다: 떠 있는 키보드가 켜져 있는지와 크기·자리를 화면(세로·가로,
+     * 폴더블 내부 화면 세로·가로)마다 따로 기억한다 ({@link #FLOAT_ON_PREFIX}). 남은 값은 {@link #migrateFloatPerScreen}이 지운다.
      */
-    public static final String FLOAT_PER_SCREEN = "float_per_screen";
+    static final String FLOAT_PER_SCREEN = "float_per_screen";
+    /** 떠 있는 키보드 상태를 기억하는 화면 ({@link #floatScreen}이 돌려주는 값). */
+    static final String[] FLOAT_SCREENS = {"port", "land", "large_port", "large_land"};
     /**
      * 정보 '인터넷 연결 권한' (온라인 판에만 보임, 기본 켜짐). 끄면 온라인 판도 오프라인 판과 똑같이 동작한다: 온라인 기능은
      * 모두 숨고 인터넷을 쓰지 않으며, 업데이트·팩은 웹 브라우저로 릴리스 페이지를 연다. 직접 읽지 말고 {@link Edition#online}으로 묻는다.
@@ -217,7 +219,7 @@ public final class Prefs {
     public static final String MEMORY_LOG = "memory_log";
     /** 화면마다 떠 있는 키보드를 켰는지: 이 말 + {@link #floatScreen}. */
     public static final String FLOAT_ON_PREFIX = "float_on_";
-    /** 예전 실험실 '떠 있는 키보드' 스위치. 이제 쓰지 않는다 (남은 값은 실험실 되돌리기가 지운다). */
+    /** 예전 실험실 '떠 있는 키보드' 스위치. 이제 쓰지 않는다 (남은 값은 {@link #migrateFloatPerScreen}이 지운다). */
     public static final String FLOAT_KEYBOARD = "float_keyboard";
     /** 도구 막대의 떠 있는 키보드 버튼 (기본 감춤). */
     public static final String TOOL_FLOAT = "tool_float";
@@ -251,8 +253,8 @@ public final class Prefs {
     /** 떠 있는 키보드만의 키 높이 (보통 키 높이의 %). 정하기 전에는 한 손 모드 키 높이를 따른다. */
     public static final String FLOAT_POS_HEIGHT = FLOAT_POS_PREFIX + "height";
     /**
-     * '상태를 방향마다 기억'을 껐을 때 모든 화면이 함께 쓰는 크기: 자판 폭(dp)과 키 한 줄 높이(dp). 비율이 아니라 고정값이라
-     * 화면이 달라도 떠 있는 키보드의 크기가 같다. 정하기 전에는 그 화면의 비율 값(한 손 모드 값)을 따른다.
+     * 예전에 '상태를 방향마다 기억'을 끄고 정한, 모든 화면이 함께 쓰던 크기: 자판 폭(dp)과 키 한 줄 높이(dp). 이제 새로 적지 않고,
+     * 그 화면에서 크기를 정하기 전에만 따른다 (업데이트 전과 같은 크기로 보이게).
      */
     public static final String FLOAT_WIDTH_DP = FLOAT_POS_PREFIX + "width_dp", FLOAT_ROW_DP = FLOAT_POS_PREFIX + "row_dp";
     public static final int FLOAT_WIDTH_MIN = 20, FLOAT_WIDTH_MAX = 100, FLOAT_HEIGHT_MIN = 50, FLOAT_HEIGHT_MAX = 130;
@@ -443,7 +445,7 @@ public final class Prefs {
     public static final String DELETE_PRESS_MS = "delete_press_ms";       // 기능키 길게 누르기 시간 200~800 (옛 이름 그대로 저장)
     /** 실험실 '스와이프 방향 판정': 세로 움직임이 가로 움직임의 몇 %를 넘어야 아래·위로 치는지 (100~300). */
     public static final String SWIPE_DOWN_RATIO = "swipe_down_ratio", SWIPE_UP_RATIO = "swipe_up_ratio";
-    /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어 입력 (기본 꺼짐), 그은 자취 보이기 (기본 켜짐). */
+    /** 메인 메뉴 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어 입력 (기본 꺼짐), 그은 자취 보이기 (기본 켜짐). */
     public static final String GLIDE_TYPING = "glide_typing", GLIDE_TRAIL = "glide_trail";
     /**
      * 그어 쓰기: 긋기 민감도 (%, 50~200, 기본 100). 긋기로 볼 거리는 글자 키 두 칸 × 민감도 (50%면 한 칸, 100%면 두 칸,
@@ -451,8 +453,11 @@ public final class Prefs {
      */
     public static final String GLIDE_SENSITIVITY = "glide_sense";
     public static final int GLIDE_SENSITIVITY_MIN = 50, GLIDE_SENSITIVITY_MAX = 200, GLIDE_SENSITIVITY_DEFAULT = 100;
-    /** 그어 쓰기를 영어 자판에서만 쓴다 (기본 꺼짐: 한글 자판에서도). */
+    /** 예전 '영어 자판에서만 쓰기' 스위치. '사용할 자판'을 고르기 전에는 이 값을 따른다 (켜 두었으면 영어). */
     public static final String GLIDE_ENGLISH_ONLY = "glide_english_only";
+    /** 그어 쓰기 '사용할 자판': GLIDE_BOARDS_KOREAN·ENGLISH·BOTH (기본 둘 다). 값은 드롭다운의 차례와 같다. */
+    public static final String GLIDE_BOARDS = "glide_boards";
+    public static final int GLIDE_BOARDS_KOREAN = 0, GLIDE_BOARDS_ENGLISH = 1, GLIDE_BOARDS_BOTH = 2;
     /** 그어 쓰기: 그은 단어 뒤에 글자를 치면 먼저 띄어 쓴다 (기본 꺼짐: 조사를 붙여 칠 수 있게). 다음 단어를 그으면 늘 띄운다. */
     public static final String GLIDE_SPACE_AFTER = "glide_space_after";
     /** 그어 쓰기: ⌫ 한 번으로 그은 단어를 통째로 지운다 (기본 켜짐). */
@@ -498,6 +503,23 @@ public final class Prefs {
         migrateLabDubeolsik();
         migrateVibrateOff();
         migrateSwipeHint();
+        migrateFloatPerScreen();
+    }
+
+    /**
+     * '상태를 방향마다 기억'은 이제 모든 사용자에게 켜져 있다. 끈 채로 떠 있는 키보드를 쓰던 사용자는 한 손 모드 상태(ONE_HAND)에
+     * 떠 있음이 적혀 있으므로, 모든 화면에서 떠 있게 옮겨 업데이트 뒤에도 키보드가 그대로 떠 있게 한다. 예전 스위치 값은 지운다.
+     * 함께 쓰던 크기(dp)와 자리는 그대로 두고, 화면마다 정하기 전에는 그 값을 따른다.
+     */
+    void migrateFloatPerScreen() {
+        boolean floating = ONE_HAND_FLOAT.equals(sp.getString(ONE_HAND, null));
+        if (!floating && !sp.contains(FLOAT_PER_SCREEN) && !sp.contains(FLOAT_KEYBOARD)) return;
+        SharedPreferences.Editor e = sp.edit().remove(FLOAT_PER_SCREEN).remove(FLOAT_KEYBOARD);
+        if (floating) {
+            for (String screen : FLOAT_SCREENS) e.putBoolean(FLOAT_ON_PREFIX + screen, true);
+            e.putString(ONE_HAND, ONE_HAND_OFF);
+        }
+        e.apply();
     }
 
     /** 잠시 쓰였던 표시: 이 표시를 남긴 빌드는 기존 사용자의 밀기 힌트를 꺼 두었다 (migrateSwipeHint가 되돌린다). */
@@ -733,22 +755,17 @@ public final class Prefs {
     }
 
     /**
-     * 이 화면({@link #floatScreen})에서 쓰는 한 손 모드 상태. '상태를 방향마다 기억'을 켰으면 떠 있는 키보드인지는 화면마다 따로
-     * 기억한 값을 따르고, 그 화면에서 꺼져 있으면 저장된 한 손 모드(왼쪽·오른쪽·끔)를 쓴다.
+     * 이 화면({@link #floatScreen})에서 쓰는 한 손 모드 상태. 떠 있는 키보드인지는 화면마다 따로 기억한 값을 따르고,
+     * 그 화면에서 꺼져 있으면 저장된 한 손 모드(왼쪽·오른쪽·끔)를 쓴다.
      */
     public String oneHand(String screen) {
-        String v = oneHand();
-        if (!floatPerScreen()) return v;
         if (sp.getBoolean(FLOAT_ON_PREFIX + screen, false)) return ONE_HAND_FLOAT;
+        String v = oneHand();
         return ONE_HAND_FLOAT.equals(v) ? ONE_HAND_OFF : v;
     }
 
-    /** 이 화면의 한 손 모드 상태를 바꾼다. '상태를 방향마다 기억'을 켰으면 떠 있는 키보드인지는 이 화면에만 저장한다. */
+    /** 이 화면의 한 손 모드 상태를 바꾼다. 떠 있는 키보드인지는 이 화면에만 저장한다. */
     public void setOneHand(String screen, String side) {
-        if (!floatPerScreen()) {
-            setOneHand(side);
-            return;
-        }
         SharedPreferences.Editor e = sp.edit().putBoolean(FLOAT_ON_PREFIX + screen, ONE_HAND_FLOAT.equals(side));
         if (!ONE_HAND_FLOAT.equals(side)) {
             e.putString(ONE_HAND, side);
@@ -757,30 +774,11 @@ public final class Prefs {
         e.apply();
     }
 
-    /** 실험실 '상태를 방향마다 기억'. */
-    public boolean floatPerScreen() { return sp.getBoolean(FLOAT_PER_SCREEN, false); }
-
     /** 정보 '인터넷 연결 권한' (온라인 판). */
     public boolean internet() { return sp.getBoolean(INTERNET, true); }
 
     /** 정보 › 메모리 사용량의 '기록 켜기'. */
     public boolean memoryLog() { return sp.getBoolean(MEMORY_LOG, false); }
-
-    /**
-     * '상태를 방향마다 기억'을 켜고 끈다. 켤 때 떠 있는 키보드였으면 지금 화면에서만 켜 두고, 끌 때는 지금 화면의 상태를 모든 화면에 쓴다.
-     */
-    public void setFloatPerScreen(String screen, boolean on) {
-        if (on == floatPerScreen()) return;
-        String now = oneHand(screen);
-        SharedPreferences.Editor e = sp.edit().putBoolean(FLOAT_PER_SCREEN, on);
-        if (on) {
-            e.putBoolean(FLOAT_ON_PREFIX + screen, ONE_HAND_FLOAT.equals(now));
-            if (ONE_HAND_FLOAT.equals(now)) e.putString(ONE_HAND, ONE_HAND_OFF);
-        } else {
-            e.putString(ONE_HAND, now);
-        }
-        e.apply();
-    }
 
     /**
      * 떠 있는 키보드 상태를 기억하는 화면: 세로·가로와, 화면의 짧은 쪽 폭이 '폴더블 내부 화면 판정 기준' 이상이면 내부 화면.
@@ -793,11 +791,11 @@ public final class Prefs {
         return (large ? "large_" : "") + (land ? "land" : "port");
     }
 
-    // 떠 있는 키보드의 자리(가로 비율·띄운 높이)와 크기(자판 폭·키 높이). '상태를 방향마다 기억'을 켜면 화면({@link #floatScreen})마다
-    // 따로(이름 뒤에 _ + 화면), 끄면 모든 화면이 함께 쓴다. 화면마다 정하기 전에는 함께 쓰는 값을 따른다.
+    // 떠 있는 키보드의 자리(가로 비율·띄운 높이)와 크기(자판 폭·키 높이). 화면({@link #floatScreen})마다 따로(이름 뒤에 _ + 화면) 둔다.
+    // 화면마다 정하기 전에는 예전에 모든 화면이 함께 쓰던 값(이름 그대로)을 따른다.
 
-    private String floatKey(String base, String screen) {
-        return floatPerScreen() ? base + "_" + screen : base;
+    private static String floatKey(String base, String screen) {
+        return base + "_" + screen;
     }
 
     /** 이 화면에서 쓸 값: 화면마다 따로 정한 값, 없으면 함께 쓰는 값, 그것도 없으면 def. */
@@ -832,18 +830,16 @@ public final class Prefs {
                 .putInt(floatKey(FLOAT_POS_LIFT, screen), clamp(liftDp, 0, FLOAT_POS_LIFT_MAX)).apply();
     }
 
-    /** 모든 화면이 함께 쓰는 자판 폭 (dp). 정하지 않았으면 -1. */
+    /** 이 화면에서 떠 있는 키보드 크기를 정했는지. 정하기 전에는 예전에 함께 쓰던 크기(dp)를 따른다. */
+    public boolean floatSizeSet(String screen) {
+        return sp.contains(floatKey(FLOAT_POS_WIDTH, screen)) || sp.contains(floatKey(FLOAT_POS_HEIGHT, screen));
+    }
+
+    /** 예전에 모든 화면이 함께 쓰던 자판 폭 (dp). 정하지 않았으면 -1. */
     public int floatWidthDp() { return sp.getInt(FLOAT_WIDTH_DP, -1); }
 
-    /** 모든 화면이 함께 쓰는 키 한 줄 높이 (dp). 정하지 않았으면 -1. */
+    /** 예전에 모든 화면이 함께 쓰던 키 한 줄 높이 (dp). 정하지 않았으면 -1. */
     public int floatRowDp() { return sp.getInt(FLOAT_ROW_DP, -1); }
-
-    /** '상태를 방향마다 기억'을 껐을 때: 크기는 dp로, 자리는 함께 쓰는 값으로 저장한다. */
-    public void setFloatGeometryDp(int widthDp, int rowDp, int xPermille, int liftDp) {
-        sp.edit().putInt(FLOAT_WIDTH_DP, Math.max(1, widthDp)).putInt(FLOAT_ROW_DP, Math.max(1, rowDp))
-                .putInt(FLOAT_POS_X, clamp(xPermille, 0, 1000))
-                .putInt(FLOAT_POS_LIFT, clamp(liftDp, 0, FLOAT_POS_LIFT_MAX)).apply();
-    }
 
     /** 떠 있는 키보드 자리를 저장한다. */
     public void setFloatPos(String screen, int xPermille, int liftDp) {
@@ -926,7 +922,7 @@ public final class Prefs {
         return clamp(sp.getInt(SWIPE_UP_RATIO, SWIPE_UP_RATIO_DEFAULT), SWIPE_RATIO_MIN, SWIPE_RATIO_MAX) / 100f;
     }
     public int swipeDownRatioPct() { return Math.round(swipeDownRatio() * 100); }
-    /** 실험실 '그어 쓰기'. */
+    /** 메인 메뉴 '그어 쓰기'. */
     public boolean glideTyping() { return sp.getBoolean(GLIDE_TYPING, false); }
     public boolean glideTrail() { return sp.getBoolean(GLIDE_TRAIL, true); }
     public int glideSensitivity() {
@@ -945,7 +941,23 @@ public final class Prefs {
     }
     public boolean glideSpaceAfter() { return sp.getBoolean(GLIDE_SPACE_AFTER, false); }
     public boolean glideDeleteWord() { return sp.getBoolean(GLIDE_DELETE_WORD, true); }
-    public boolean glideEnglishOnly() { return sp.getBoolean(GLIDE_ENGLISH_ONLY, false); }
+    /** 그어 쓰기 '사용할 자판' (GLIDE_BOARDS_*). 고르기 전에는 예전 '영어 자판에서만 쓰기' 스위치를 따른다. */
+    public int glideBoards() {
+        if (!sp.contains(GLIDE_BOARDS)) return sp.getBoolean(GLIDE_ENGLISH_ONLY, false) ? GLIDE_BOARDS_ENGLISH : GLIDE_BOARDS_BOTH;
+        int v = sp.getInt(GLIDE_BOARDS, GLIDE_BOARDS_BOTH);
+        return v == GLIDE_BOARDS_KOREAN || v == GLIDE_BOARDS_ENGLISH ? v : GLIDE_BOARDS_BOTH;
+    }
+
+    /** 그어 쓰기 '사용할 자판'을 고른다. 예전 스위치 값은 지운다. */
+    public void setGlideBoards(int boards) {
+        sp.edit().putInt(GLIDE_BOARDS, boards).remove(GLIDE_ENGLISH_ONLY).apply();
+    }
+
+    /** 한글 자판에서 그어 쓰기를 받는지. */
+    public boolean glideKorean() { return glideBoards() != GLIDE_BOARDS_ENGLISH; }
+
+    /** 영어 자판에서 그어 쓰기를 받는지. */
+    public boolean glideEnglish() { return glideBoards() != GLIDE_BOARDS_KOREAN; }
     public int swipeUpRatioPct() { return Math.round(swipeUpRatio() * 100); }
 
     /** 실험실 '폴더블 내부 화면 별도 키보드' (기본 꺼짐). */
@@ -1012,8 +1024,10 @@ public final class Prefs {
         MENU_KEYS.put("words", keys(SHORTCUTS_ENABLED, SUGGEST_WORDS, SUGGEST_FULL_BAR, SUGGEST_SPACE, PREDICT_NEXT, AUTO_CORRECT, LEARN_WORDS,
                 CONFIRM_LEARNED_DELETE, AUTOFILL_INLINE));
         // 실험실: 폴더블 내부 화면 별도 키보드(large_)와 판정 기준은 키보드 사용자화의 '폴더블 설정'으로 옮겼다.
+        // 떠 있는 키보드 섹션은 없앴으므로 그 값(켜짐 상태·크기·자리)은 되돌리지 않는다. 그어 쓰기는 메인 메뉴로 옮겼다.
         MENU_KEYS.put("lab", keys(SWIPE_DOWN_RATIO, SWIPE_UP_RATIO));
-        MENU_PREFIXES.put("lab", keys(HW_PREFIX, CJK_PREFIX, FLOAT_PREFIX, LARGE_PREFIX + FLOAT_PREFIX, GLIDE_PREFIX));
+        MENU_PREFIXES.put("lab", keys(HW_PREFIX, CJK_PREFIX));
+        MENU_PREFIXES.put("glide", keys(GLIDE_PREFIX));
         MENU_KEYS.put("onehand", keys(ONE_HAND_WIDTH, ONE_HAND_WIDTH_LAND, ONE_HAND_HEIGHT, ONE_HAND_HEIGHT + LANDSCAPE_SUFFIX,
                 ONE_HAND_LIFT, ONE_HAND_LIFT + LANDSCAPE_SUFFIX));
         MENU_PREFIXES.put("onehand", keys(LARGE_PREFIX + "one_hand_"));

@@ -514,7 +514,7 @@ public final class WordSuggester {
     }
 
     /**
-     * 실험실 '그어 쓰기': 그은 자취 xs·ys[0..n)(키 단위, keys와 같은 잣대)에 맞는 단어를 그럴듯한 차례로 최대 max개 (화면 스레드용).
+     * '그어 쓰기': 그은 자취 xs·ys[0..n)(키 단위, keys와 같은 잣대)에 맞는 단어를 그럴듯한 차례로 최대 max개 (화면 스레드용).
      * 사전을 읽지 않았으면 빈 배열. prev = 바로 앞 단어 (한국어 순위에 쓴다, 없으면 null). 영어는 소문자로 돌려준다.
      */
     public String[] glideIfLoaded(GlideKeys keys, float[] xs, float[] ys, int n, String prev, boolean korean, int max) {
