@@ -62,14 +62,16 @@ public class KeyboardScreenshotTest {
 
     private static void shootSwipeHints(int tab, String name, boolean styled) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
-        new Prefs(context).raw().edit().putBoolean(Prefs.SWIPE_HINT, true).putBoolean(Prefs.SWIPE_HINT_KEY_COLOR, styled)
+        new Prefs(context).raw().edit().putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), true)
+                .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_ENGLISH), true).putBoolean(Prefs.SWIPE_HINT_KEY_COLOR, styled)
                 .putBoolean(Prefs.SWIPE_HINT_LARGE, styled).putInt(Prefs.POPUP_HINT_POSITION, Prefs.HINT_POS_TOP)
                 .putBoolean(Prefs.DUBEOLSIK_HINT, true).putInt(Prefs.DUBEOLSIK_HINT_POSITION, Prefs.HINT_POS_LEFT)
                 .putBoolean(Prefs.ENGLISH_SWIPE_UPPER, true).commit();
         try {
             shoot(tab, name);
         } finally {
-            new Prefs(context).raw().edit().remove(Prefs.SWIPE_HINT).remove(Prefs.SWIPE_HINT_KEY_COLOR).remove(Prefs.SWIPE_HINT_LARGE)
+            new Prefs(context).raw().edit().remove(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN))
+                    .remove(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_ENGLISH)).remove(Prefs.SWIPE_HINT_KEY_COLOR).remove(Prefs.SWIPE_HINT_LARGE)
                     .remove(Prefs.POPUP_HINT_POSITION).remove(Prefs.DUBEOLSIK_HINT).remove(Prefs.DUBEOLSIK_HINT_POSITION)
                     .remove(Prefs.ENGLISH_SWIPE_UPPER).commit();
         }

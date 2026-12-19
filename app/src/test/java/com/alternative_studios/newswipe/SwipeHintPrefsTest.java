@@ -28,30 +28,30 @@ public class SwipeHintPrefsTest {
 
     @Test
     public void onByDefaultForEveryone() {
-        assertTrue(prefs().swipeHint());
+        for (int l = 0; l < 3; l++) assertTrue(prefs().swipeHint(l));
         Prefs existing = prefs(Prefs.SETUP_DONE, true, Prefs.ONBOARDING_DONE, true);
         existing.migrateSwipeHint();
-        assertTrue(existing.swipeHint());
+        assertTrue(existing.swipeHint(Prefs.HINT_LAYOUT_KOREAN));
     }
 
     @Test
     public void undoesOffWrittenByEarlierBuildOnce() {
         Prefs p = prefs(Prefs.SETUP_DONE, true, Prefs.SWIPE_HINT, false, Prefs.SWIPE_HINT_DEFAULT_DONE, true);
         p.migrateSwipeHint();
-        assertTrue(p.swipeHint());
+        assertTrue(p.swipeHint(Prefs.HINT_LAYOUT_KOREAN));
         assertFalse(p.raw().contains(Prefs.SWIPE_HINT_DEFAULT_DONE));
         // 그 뒤에 직접 끈 값은 그대로
         p.raw().edit().putBoolean(Prefs.SWIPE_HINT, false).apply();
         p.migrateSwipeHint();
-        assertFalse(p.swipeHint());
+        assertFalse(p.swipeHint(Prefs.HINT_LAYOUT_KOREAN));
     }
 
     @Test
     public void offKeepsPositions() {
         Prefs p = prefs(Prefs.SWIPE_HINT, false, Prefs.POPUP_HINT_POSITION, Prefs.HINT_POS_TOP,
                 Prefs.DUBEOLSIK_HINT_POSITION, Prefs.HINT_POS_LEFT);
-        assertFalse(p.swipeHint());
-        assertEquals(Prefs.HINT_POS_TOP, p.popupHintPosition());
+        assertFalse(p.swipeHint(Prefs.HINT_LAYOUT_ENGLISH));
+        assertEquals(Prefs.HINT_POS_TOP, p.popupHintPosition(Prefs.HINT_LAYOUT_ENGLISH));
         assertEquals(Prefs.HINT_POS_LEFT, p.dubeolsikHintPosition());
     }
 
@@ -59,8 +59,8 @@ public class SwipeHintPrefsTest {
     public void swipeHintMovesHintsToCornersWithoutChangingSavedValue() {
         Prefs p = prefs(Prefs.SWIPE_HINT, true, Prefs.POPUP_HINT_POSITION, Prefs.HINT_POS_TOP,
                 Prefs.DUBEOLSIK_HINT_POSITION, Prefs.HINT_POS_LEFT);
-        assertTrue(p.swipeHint());
-        assertEquals(Prefs.HINT_POS_TOP_RIGHT, p.popupHintPosition());
+        assertTrue(p.swipeHint(Prefs.HINT_LAYOUT_ENGLISH));
+        assertEquals(Prefs.HINT_POS_TOP_RIGHT, p.popupHintPosition(Prefs.HINT_LAYOUT_ENGLISH));
         assertEquals(Prefs.HINT_POS_TOP, p.popupHintPositionRaw());
         assertEquals(Prefs.HINT_POS_TOP_LEFT, p.dubeolsikHintPosition());
         assertEquals(Prefs.HINT_POS_LEFT, p.dubeolsikHintPositionRaw());
@@ -71,11 +71,47 @@ public class SwipeHintPrefsTest {
         // 위쪽 가운데 → 오른쪽 위, 오른쪽 중간 → 오른쪽 아래: 겹치지 않는다
         Prefs p = prefs(Prefs.SWIPE_HINT, true, Prefs.POPUP_HINT_POSITION, Prefs.HINT_POS_TOP,
                 Prefs.DUBEOLSIK_HINT_POSITION, Prefs.HINT_POS_TOP_RIGHT);
-        assertEquals(Prefs.HINT_POS_TOP_RIGHT, p.popupHintPosition());
+        assertEquals(Prefs.HINT_POS_TOP_RIGHT, p.popupHintPosition(Prefs.HINT_LAYOUT_ENGLISH));
         assertEquals(Prefs.HINT_POS_BOTTOM_LEFT, p.dubeolsikHintPosition());
         // 길게 누르기 힌트를 숨기면 그 자리를 써도 된다
         Prefs hidden = prefs(Prefs.SWIPE_HINT, true, Prefs.POPUP_HINT_HIDDEN, true,
                 Prefs.DUBEOLSIK_HINT_POSITION, Prefs.HINT_POS_TOP);
         assertEquals(Prefs.HINT_POS_TOP_RIGHT, hidden.dubeolsikHintPosition());
+    }
+
+    @Test
+    public void hintsAreSetPerLayout() {
+        Prefs p = prefs(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false, Prefs.popupHintHiddenKey(Prefs.HINT_LAYOUT_SYMBOLS), true,
+                Prefs.POPUP_HINT_POSITION, Prefs.HINT_POS_TOP);
+        assertFalse(p.swipeHint(Prefs.HINT_LAYOUT_KOREAN));
+        assertTrue(p.swipeHint(Prefs.HINT_LAYOUT_ENGLISH));
+        assertTrue(p.swipeHint(Prefs.HINT_LAYOUT_SYMBOLS));
+        assertFalse(p.popupHintHidden(Prefs.HINT_LAYOUT_KOREAN));
+        assertFalse(p.popupHintHidden(Prefs.HINT_LAYOUT_ENGLISH));
+        assertTrue(p.popupHintHidden(Prefs.HINT_LAYOUT_SYMBOLS));
+        // 밀기 힌트를 끈 한글 자판만 위쪽 가운데에, 나머지는 꼭짓점으로
+        assertEquals(Prefs.HINT_POS_TOP, p.popupHintPosition(Prefs.HINT_LAYOUT_KOREAN));
+        assertEquals(Prefs.HINT_POS_TOP_RIGHT, p.popupHintPosition(Prefs.HINT_LAYOUT_ENGLISH));
+    }
+
+    @Test
+    public void sharedValuesMoveToEveryLayoutOnce() {
+        Prefs p = prefs(Prefs.POPUP_HINT_HIDDEN, true, Prefs.SWIPE_HINT, false,
+                Prefs.swipeHintKey(Prefs.HINT_LAYOUT_SYMBOLS), true);
+        p.migrateHintsPerLayout();
+        for (int l = 0; l < 3; l++) assertTrue(p.popupHintHidden(l));
+        assertFalse(p.swipeHint(Prefs.HINT_LAYOUT_KOREAN));
+        assertFalse(p.swipeHint(Prefs.HINT_LAYOUT_ENGLISH));
+        assertTrue(p.swipeHint(Prefs.HINT_LAYOUT_SYMBOLS));   // 이미 따로 정한 값은 그대로
+        assertFalse(p.raw().contains(Prefs.POPUP_HINT_HIDDEN));
+        assertFalse(p.raw().contains(Prefs.SWIPE_HINT));
+    }
+
+    @Test
+    public void keyboardKindsMapToHintLayouts() {
+        assertEquals(Prefs.HINT_LAYOUT_KOREAN, Prefs.hintLayoutOf(com.alternative_studios.newswipe.keyboard.KeyboardLayout.KOREAN));
+        assertEquals(Prefs.HINT_LAYOUT_ENGLISH, Prefs.hintLayoutOf(com.alternative_studios.newswipe.keyboard.KeyboardLayout.ENGLISH));
+        assertEquals(Prefs.HINT_LAYOUT_SYMBOLS, Prefs.hintLayoutOf(com.alternative_studios.newswipe.keyboard.KeyboardLayout.SYMBOLS));
+        assertEquals(Prefs.HINT_LAYOUT_SYMBOLS, Prefs.hintLayoutOf(com.alternative_studios.newswipe.keyboard.KeyboardLayout.SYMBOLS_2));
     }
 }

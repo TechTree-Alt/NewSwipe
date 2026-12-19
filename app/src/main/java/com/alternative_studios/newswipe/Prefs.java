@@ -320,14 +320,35 @@ public final class Prefs {
     /** 글자 자판의 스페이스바에 지금 언어 이름(한국어·English·日本語·中文)을 띄운다 (기본 꺼짐). */
     public static final String SPACE_LANG_LABEL = "space_lang_label";
     public static final String NUMBER_HINT_HIDDEN = "number_hint_hidden";     // 숫자 키만 길게 눌러 입력할 문자 힌트 없애기
-    public static final String POPUP_HINT_HIDDEN = "popup_hint_hidden";       // 글자 키(한글·영어)의 힌트 없애기 (설정 화면에는 '길게 누르기 힌트 표시'로 뒤집어 보인다)
+    /**
+     * 글자 키의 길게 누르기 힌트 없애기 (설정 화면에는 '길게 누르기 힌트 표시'로 뒤집어 보인다). 이제는 자판마다 따로 저장하고
+     * (popupHintHiddenKey), 이 키는 예전에 세 자판이 함께 쓰던 값이다 (migrateHintsPerLayout이 자판마다 옮긴다).
+     */
+    public static final String POPUP_HINT_HIDDEN = "popup_hint_hidden";
+    /** 길게 누르기·밀기 힌트를 따로 정하는 자판: 한글, 영어, 기호 (HINT_LAYOUT_SUFFIX의 차례). */
+    public static final int HINT_LAYOUT_KOREAN = 0, HINT_LAYOUT_ENGLISH = 1, HINT_LAYOUT_SYMBOLS = 2;
+    static final String[] HINT_LAYOUT_SUFFIX = {"_ko", "_en", "_sym"};
+    /** 자판(HINT_LAYOUT_*)의 길게 누르기 힌트 없애기 키. */
+    public static String popupHintHiddenKey(int layout) { return POPUP_HINT_HIDDEN + HINT_LAYOUT_SUFFIX[layout]; }
+    /** 자판(HINT_LAYOUT_*)의 밀기 힌트 표시 키. */
+    public static String swipeHintKey(int layout) { return SWIPE_HINT + HINT_LAYOUT_SUFFIX[layout]; }
+    /** 키보드 자판 종류(KeyboardLayout.KOREAN 등)가 따르는 힌트 자판: 기호 자판 둘은 기호, 한글은 한글, 나머지 글자 자판은 영어. */
+    public static int hintLayoutOf(int keyboardKind) {
+        if (keyboardKind == com.alternative_studios.newswipe.keyboard.KeyboardLayout.KOREAN) return HINT_LAYOUT_KOREAN;
+        if (keyboardKind == com.alternative_studios.newswipe.keyboard.KeyboardLayout.SYMBOLS
+                || keyboardKind == com.alternative_studios.newswipe.keyboard.KeyboardLayout.SYMBOLS_2) return HINT_LAYOUT_SYMBOLS;
+        return HINT_LAYOUT_ENGLISH;
+    }
     /** 길게 누르기 힌트의 자리: 키의 왼쪽 위부터 시계 방향으로 여덟 곳 (HINT_POS_*). */
     public static final String POPUP_HINT_POSITION = "popup_hint_position";
     /** 길게 누르기 힌트를 흐린 힌트 색 대신 그 키의 글자 색으로 그린다. */
     public static final String POPUP_HINT_KEY_COLOR = "popup_hint_key_color";
     /** 길게 누르기 힌트를 더 크게 그린다. */
     public static final String POPUP_HINT_LARGE = "popup_hint_large";
-    /** 글자 키를 위·아래·왼쪽·오른쪽으로 밀었을 때 입력되는 글자를 키의 네 변 가운데에 작게 그린다 (기본 켜짐). 켜면 다른 힌트는 꼭짓점에만 둔다. */
+    /**
+     * 글자 키를 위·아래·왼쪽·오른쪽으로 밀었을 때 입력되는 글자를 키의 네 변 가운데에 작게 그린다 (기본 켜짐). 켜면 다른 힌트는 꼭짓점에만 둔다.
+     * 이제는 자판마다 따로 저장하고(swipeHintKey), 이 키는 예전에 세 자판이 함께 쓰던 값이다.
+     */
     public static final String SWIPE_HINT = "swipe_hint";
     /** 밀어서 기호 입력: 글자 키를 위·아래로 밀면 그 키의 길게 누르기 첫 번째 기호를 입력한다 (SWIPE_SYMBOL_*). */
     public static final String SWIPE_SYMBOL = "swipe_symbol";
@@ -503,6 +524,7 @@ public final class Prefs {
         migrateLabDubeolsik();
         migrateVibrateOff();
         migrateSwipeHint();
+        migrateHintsPerLayout();
         migrateFloatPerScreen();
     }
 
@@ -532,6 +554,21 @@ public final class Prefs {
     void migrateSwipeHint() {
         if (!sp.contains(SWIPE_HINT_DEFAULT_DONE)) return;
         sp.edit().remove(SWIPE_HINT_DEFAULT_DONE).remove(SWIPE_HINT).apply();
+    }
+
+    /**
+     * 길게 누르기·밀기 힌트 표시는 한글·영어·기호 자판이 따로 정한다. 예전에 함께 쓰던 값이 있으면 아직 따로 정하지 않은 자판에
+     * 그 값을 적고 예전 값은 지운다 (가져온 예전 설정도 다음에 Prefs를 만들 때 옮긴다).
+     */
+    void migrateHintsPerLayout() {
+        boolean popup = sp.contains(POPUP_HINT_HIDDEN), swipe = sp.contains(SWIPE_HINT);
+        if (!popup && !swipe) return;
+        SharedPreferences.Editor e = sp.edit();
+        for (int l = 0; l < HINT_LAYOUT_SUFFIX.length; l++) {
+            if (popup && !sp.contains(popupHintHiddenKey(l))) e.putBoolean(popupHintHiddenKey(l), sp.getBoolean(POPUP_HINT_HIDDEN, false));
+            if (swipe && !sp.contains(swipeHintKey(l))) e.putBoolean(swipeHintKey(l), sp.getBoolean(SWIPE_HINT, true));
+        }
+        e.remove(POPUP_HINT_HIDDEN).remove(SWIPE_HINT).apply();
     }
 
     /** 폴더블 내부 화면 세로·가로를 나누고, 한 손 모드가 가로 모드 값을 따르지 않게 바꾼 것을 옮겼다는 표시. */
@@ -1094,14 +1131,17 @@ public final class Prefs {
                     SWIPE_HINT_LARGE, SWIPE_THRESHOLD, SWIPE_SYMBOL, PORTRAIT_PREFIX + SPLIT_REACH_COLUMN),
                     keys(AREA_PAD_PREFIX + PAD_AREAS[2] + "_", "swipe_kb_", PORTRAIT_PREFIX + "balanced_",
                             PORTRAIT_PREFIX + SPLIT_REACH_COLUMN + "_")),
-            new EditorScope(SCOPE_LETTERS_KO, L.t("한글 글자 키 (자판 배열·상세 배열·쌍자음·이중모음 입력)", "Korean letter keys (layout · advanced layout · double consonant and Y-vowel input)"), keys(KOREAN_LAYOUT,
+            new EditorScope(SCOPE_LETTERS_KO, L.t("한글 글자 키 (자판 배열·상세 배열·쌍자음·이중모음 입력·힌트 표시)", "Korean letter keys (layout · advanced layout · double consonant and Y-vowel input · hints)"), keys(KOREAN_LAYOUT,
+                    popupHintHiddenKey(HINT_LAYOUT_KOREAN), swipeHintKey(HINT_LAYOUT_KOREAN),
                     DOUBLE_TAP_VOWEL, DOUBLE_TAP_CONSONANT, DOUBLE_TAP_CONSONANT_MS, SWIPE_DOWN_CONSONANT, SWIPE_DOWN_VOWEL,
                     LONG_PRESS_CONSONANT, LONG_PRESS_VOWEL,
                     PORTRAIT_SPLIT),
                     keys(BALANCED_LAYOUT)),
-            new EditorScope(SCOPE_LETTERS_EN, L.t("영어 글자 키 (상세 배열·자동 대문자·대문자 밀기·이메일 입력란·두벌식 자모 힌트)", "English letter keys (advanced layout · auto-capitalize · swipe for capitals · email fields · Dubeolsik hints)"), keys(AUTO_CAP,
+            new EditorScope(SCOPE_LETTERS_EN, L.t("영어 글자 키 (상세 배열·자동 대문자·대문자 밀기·이메일 입력란·힌트 표시·두벌식 자모 힌트)", "English letter keys (advanced layout · auto-capitalize · swipe for capitals · email fields · hints · Dubeolsik hints)"), keys(AUTO_CAP,
+                    popupHintHiddenKey(HINT_LAYOUT_ENGLISH), swipeHintKey(HINT_LAYOUT_ENGLISH),
                     ENGLISH_FIELDS, ENGLISH_SWIPE_UPPER, DUBEOLSIK_HINT, DUBEOLSIK_HINT_POSITION, DUBEOLSIK_HINT_KEY_COLOR, DUBEOLSIK_HINT_LARGE, ENGLISH_BALANCED, ENGLISH_DETAIL), NONE),
-            new EditorScope(SCOPE_LETTERS_SYM, L.t("기호 글자 키 (상세 배열)", "Symbol keys (advanced layout)"), keys(SYMBOLS_DETAIL), NONE),
+            new EditorScope(SCOPE_LETTERS_SYM, L.t("기호 글자 키 (상세 배열·힌트 표시)", "Symbol keys (advanced layout · hints)"), keys(SYMBOLS_DETAIL,
+                    popupHintHiddenKey(HINT_LAYOUT_SYMBOLS), swipeHintKey(HINT_LAYOUT_SYMBOLS)), NONE),
             new EditorScope(AREA_SCOPES[3], L.t("기능키", "Function keys"), concat(BOTTOM_KEY_VALUES, FN_ROW_HEIGHT, GRID_LAYOUT, GRID_DETAIL, DELETE_PRESS_MS,
                     FN_SWIPE_THRESHOLD, PORTRAIT_PREFIX + SPLIT_SPACE_JOIN, PORTRAIT_PREFIX + SPLIT_FN_WIDTH,
                     PORTRAIT_PREFIX + FN_FOLLOW_BLOCKS),
@@ -1795,22 +1835,26 @@ public final class Prefs {
         return sp.getBoolean(SWIPE_PICK_SUGGESTION, false) ? PICK_LETTER : PICK_NONE;
     }
 
-    public boolean popupHintHidden() { return sp.getBoolean(POPUP_HINT_HIDDEN, false); }
+    /** 자판(HINT_LAYOUT_*)의 길게 누르기 힌트를 숨기는지. 따로 정하지 않았으면 예전에 함께 쓰던 값을 따른다. */
+    public boolean popupHintHidden(int layout) {
+        return sp.getBoolean(popupHintHiddenKey(layout), sp.getBoolean(POPUP_HINT_HIDDEN, false));
+    }
     /** 저장된 길게 누르기 힌트의 자리 (밀기 힌트 때문에 꼭짓점으로 옮기기 전의 값). */
     public int popupHintPositionRaw() { return clamp(sp.getInt(POPUP_HINT_POSITION, HINT_POS_TOP_RIGHT), 0, 7); }
     /**
-     * 길게 누르기 힌트를 실제로 그릴 자리 (HINT_POS_*, 기본 오른쪽 위). 밀기 힌트가 네 변 가운데를 쓰면 꼭짓점으로 옮긴다
+     * 자판(HINT_LAYOUT_*)에서 길게 누르기 힌트를 실제로 그릴 자리 (HINT_POS_*, 기본 오른쪽 위). 그 자판의 밀기 힌트가 네 변 가운데를 쓰면 꼭짓점으로 옮긴다
      * (저장된 값은 그대로 두어 밀기 힌트를 끄면 원래 자리로 돌아간다).
      */
-    public int popupHintPosition() {
+    public int popupHintPosition(int layout) {
         int p = popupHintPositionRaw();
-        return swipeHint() ? cornerHintPosition(p) : p;
+        return swipeHint(layout) ? cornerHintPosition(p) : p;
     }
     /** 키의 네 변 가운데 자리(위·오른쪽·아래·왼쪽)를 시계 방향으로 바로 다음 꼭짓점으로 옮긴다. 꼭짓점은 그대로. */
     public static int cornerHintPosition(int p) { return p % 2 == 0 ? p : (p + 1) % 8; }
     /** 꼭짓점 자리인지 (왼쪽 위·오른쪽 위·오른쪽 아래·왼쪽 아래). */
     public static boolean isCornerHintPosition(int p) { return p % 2 == 0; }
-    public boolean swipeHint() { return sp.getBoolean(SWIPE_HINT, true); }
+    /** 자판(HINT_LAYOUT_*)의 밀기 힌트를 그리는지. 따로 정하지 않았으면 예전에 함께 쓰던 값을 따른다. */
+    public boolean swipeHint(int layout) { return sp.getBoolean(swipeHintKey(layout), sp.getBoolean(SWIPE_HINT, true)); }
     /** 밀어서 기호 입력 (SWIPE_SYMBOL_OFF·UP·DOWN, 기본 사용 안 함). */
     public int swipeSymbolMode() { return clamp(sp.getInt(SWIPE_SYMBOL, SWIPE_SYMBOL_OFF), SWIPE_SYMBOL_OFF, SWIPE_SYMBOL_DOWN); }
     /** 밀어서 기호 입력이 쓰는 방향 (Key.SWIPE_UP·SWIPE_DOWN). 사용 안 함이면 -1. */
@@ -1830,16 +1874,16 @@ public final class Prefs {
     public int dubeolsikHintPositionRaw() { return clamp(sp.getInt(DUBEOLSIK_HINT_POSITION, HINT_POS_BOTTOM_LEFT), 0, 7); }
     /**
      * 두벌식 자모 힌트를 실제로 그릴 자리. 길게 누르기 힌트가 보이고 저장된 자리가 그 자리와 같으면(가져온 설정 등) 맞은편에 둔다.
-     * 밀기 힌트가 켜져 있으면 꼭짓점에만 둔다 (꼭짓점의 맞은편도 꼭짓점이다).
+     * 밀기 힌트가 켜져 있으면 꼭짓점에만 둔다 (꼭짓점의 맞은편도 꼭짓점이다). 두벌식 자모 힌트는 영어 자판에만 있어 영어 자판의 힌트 설정을 본다.
      */
     public int dubeolsikHintPosition() {
         int p = dubeolsikHintPositionBase();
-        return !popupHintHidden() && p == popupHintPosition() ? (p + 4) % 8 : p;
+        return !popupHintHidden(HINT_LAYOUT_ENGLISH) && p == popupHintPosition(HINT_LAYOUT_ENGLISH) ? (p + 4) % 8 : p;
     }
     /** 두벌식 자모 힌트의 자리를 밀기 힌트에 맞춘 값: 밀기 힌트가 켜져 있으면 꼭짓점으로 옮긴다 (길게 누르기 힌트와 겹치는지는 따지지 않는다). */
     public int dubeolsikHintPositionBase() {
         int p = dubeolsikHintPositionRaw();
-        return swipeHint() ? cornerHintPosition(p) : p;
+        return swipeHint(HINT_LAYOUT_ENGLISH) ? cornerHintPosition(p) : p;
     }
     /** 키보드에 넘길 두벌식 자모 힌트 자리: 꺼져 있으면 -1. */
     public int dubeolsikHintShown() { return dubeolsikHint() ? dubeolsikHintPosition() : -1; }
