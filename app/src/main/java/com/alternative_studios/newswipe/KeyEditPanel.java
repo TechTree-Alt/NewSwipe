@@ -982,13 +982,15 @@ final class KeyEditPanel {
                 prefs.doubleSpacePeriod(), on -> put(Prefs.DOUBLE_SPACE_PERIOD, on)));
         View shrink = subGroup(slider(L.t("줄이는 정도", "Amount"), Prefs.SPACE_HIT_SHRINK_PCT, prefs.spaceHitShrinkPct(), 5, 50, 5, "%"));
         shrink.setVisibility(prefs.spaceHitShrink() ? View.VISIBLE : View.GONE);
-        press.addView(toggle(L.t("인식 범위 좁히기", "Shrink touch area"),
+        View shrinkToggle = toggle(L.t("인식 범위 좁히기", "Shrink touch area"),
                 L.t("스페이스바 위쪽 가장자리를 윗줄 키로 인식해 잘못 누르는 일을 줄입니다.", "Taps on the top edge of the space bar count as the key above, so you hit the space bar by mistake less often."),
                 prefs.spaceHitShrink(), on -> {
                     put(Prefs.SPACE_HIT_SHRINK, on);
                     Ui.setVisibleAnimated(shrink, on);
-                }));
+                });
+        press.addView(shrinkToggle);
         press.addView(shrink);
+        adaptiveHitShrink(press, shrinkToggle, shrink);
         press.addView(toggle(L.t("언어 이름 보이기", "Show language name"), L.t("스페이스바에 지금 쓰는 언어를 작게 보여 줍니다.", "Shows the current language small on the space bar."),
                 prefs.spaceLangLabel(), on -> {
                     put(Prefs.SPACE_LANG_LABEL, on);
@@ -996,18 +998,33 @@ final class KeyEditPanel {
                 }));
     }
 
+    /**
+     * 실험실 '적응형 인식 범위'를 켰으면 수동 '인식 범위 좁히기'는 쓰지 않는다: 스위치를 흐리게 두고(눌러도 바뀌지 않는다)
+     * 줄이는 정도는 감춘 뒤 까닭을 알린다. 켰으면 true.
+     */
+    private boolean adaptiveHitShrink(LinearLayout press, View toggleRow, View shrink) {
+        if (!prefs.touchAdapt()) return false;
+        SettingsWidgets.dimToggle(toggleRow);
+        shrink.setVisibility(View.GONE);
+        press.addView(note(L.t("실험실의 '적응형 인식 범위'가 켜져 있어 이 키의 인식 범위도 학습한 대로 자동으로 맞춥니다. 직접 좁히려면 그 기능을 끄세요.",
+                "Labs 'Adaptive touch areas' is on, so this key's touch area adjusts automatically from what it learns. Turn that off to shrink it by hand.")));
+        return true;
+    }
+
     /** ⌫ 누르기: 인식 범위. */
     private void buildDeletePress() {
         LinearLayout press = section(L.t("누르기", "Tap"));
         View shrink = subGroup(slider(L.t("줄이는 정도", "Amount"), Prefs.DELETE_HIT_SHRINK_PCT, prefs.deleteHitShrinkPct(), 5, 50, 5, "%"));
         shrink.setVisibility(prefs.deleteHitShrink() ? View.VISIBLE : View.GONE);
-        press.addView(toggle(L.t("인식 범위 좁히기", "Shrink touch area"),
+        View shrinkToggle = toggle(L.t("인식 범위 좁히기", "Shrink touch area"),
                 L.t("⌫ 가장자리를 옆 키로 인식해 잘못 지우는 일을 줄입니다. 아래쪽 가장자리는 아랫줄이 글자 키일 때만 적용됩니다.", "Taps on the edges of ⌫ count as the neighboring key, so you delete by mistake less often. The bottom edge applies only when the row below has letter keys."),
                 prefs.deleteHitShrink(), on -> {
                     put(Prefs.DELETE_HIT_SHRINK, on);
                     Ui.setVisibleAnimated(shrink, on);
-                }));
+                });
+        press.addView(shrinkToggle);
         press.addView(shrink);
+        adaptiveHitShrink(press, shrinkToggle, shrink);
     }
 
     /**
@@ -1017,13 +1034,15 @@ final class KeyEditPanel {
     private void addShiftHitShrink(LinearLayout press) {
         View shrink = subGroup(slider(L.t("줄이는 정도", "Amount"), Prefs.SHIFT_HIT_SHRINK_PCT, prefs.shiftHitShrinkPct(), 5, 50, 5, "%"));
         shrink.setVisibility(prefs.shiftHitShrink() ? View.VISIBLE : View.GONE);
-        press.addView(toggle(L.t("인식 범위 좁히기", "Shrink touch area"),
+        View shrinkToggle = toggle(L.t("인식 범위 좁히기", "Shrink touch area"),
                 L.t("Shift(Fn) 가장자리를 옆 키로 인식해 잘못 누르는 일을 줄입니다. 아래쪽 가장자리는 아랫줄이 글자 키일 때만 적용됩니다.", "Taps on the edges of Shift (Fn) count as the neighboring key, so you hit Shift by mistake less often. The bottom edge applies only when the row below has letter keys."),
                 prefs.shiftHitShrink(), on -> {
                     put(Prefs.SHIFT_HIT_SHRINK, on);
                     Ui.setVisibleAnimated(shrink, on);
-                }));
+                });
+        press.addView(shrinkToggle);
         press.addView(shrink);
+        adaptiveHitShrink(press, shrinkToggle, shrink);
     }
 
     /**
@@ -1033,13 +1052,15 @@ final class KeyEditPanel {
     private void addBottomHitShrink(LinearLayout press, String id) {
         View shrink = subGroup(slider(L.t("줄이는 정도", "Amount"), Prefs.hitShrinkPctKey(id), prefs.hitShrinkPct(id), 5, 50, 5, "%"));
         shrink.setVisibility(prefs.hitShrink(id) ? View.VISIBLE : View.GONE);
-        press.addView(toggle(L.t("인식 범위 좁히기", "Shrink touch area"),
+        View shrinkToggle = toggle(L.t("인식 범위 좁히기", "Shrink touch area"),
                 L.t("이 키의 위쪽 가장자리를 윗줄 키로 인식해 잘못 누르는 일을 줄입니다.", "Taps on the top edge of this key count as the key above, so you hit this key by mistake less often."),
                 prefs.hitShrink(id), on -> {
                     put(Prefs.hitShrinkKey(id), on);
                     Ui.setVisibleAnimated(shrink, on);
-                }));
+                });
+        press.addView(shrinkToggle);
         press.addView(shrink);
+        adaptiveHitShrink(press, shrinkToggle, shrink);
     }
 
     /** Fn 키: 누르기·길게 누르기·네 방향 밀기를 모두 직접 정한다. */

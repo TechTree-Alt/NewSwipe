@@ -116,7 +116,7 @@ public final class Key {
 
     /** 자판 뷰가 배치할 때 채우는 위치. */
     public final RectF rect = new RectF();
-    /** '오타에 맞춘 키 인식'(실험실)에서 이 키의 번호 (TouchGeometry). 글자 키가 아니거나 쓰지 않으면 -1. */
+    /** '적응형 인식 범위'(실험실)에서 이 키의 번호 (TouchGeometry). 글자 키가 아니거나 쓰지 않으면 -1. */
     int touchIndex = -1;
 
     Key(int type, String label, String output, String shifted, String swipeDown, String[] popup, float weight) {

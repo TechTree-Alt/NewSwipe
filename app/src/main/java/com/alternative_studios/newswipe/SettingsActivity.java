@@ -3551,11 +3551,12 @@ public final class SettingsActivity extends Activity {
     }
 
     /**
-     * 실험실 '오타에 맞춘 키 인식': 고쳐 친 기록으로 키마다 실제로 누르는 자리를 배워 글자 키의 인식 범위를 조금씩 옮긴다.
+     * 실험실 '적응형 인식 범위': 고쳐 친 기록으로 키마다 실제로 누르는 자리를 배워 키(글자 키와 기능키)의 인식 범위를 조금씩
+     * 옮긴다. 켜면 기능키의 수동 '인식 범위 좁히기'는 쓰지 않는다.
      * 배운 결과는 미리보기에 겹쳐 그린다 (화면·자세를 골라 본다). 밀기 방향 판정과 미는 거리도 배운 만큼 보여 준다.
      */
     private void addTouchAdapt() {
-        LinearLayout box = section(L.t("오타에 맞춘 키 인식", "Adaptive key targets"));
+        LinearLayout box = section(L.t("적응형 인식 범위", "Adaptive touch areas"));
         com.alternative_studios.newswipe.keyboard.TouchModel model =
                 com.alternative_studios.newswipe.keyboard.TouchModel.shared(getFilesDir());
         model.load();   // 작은 파일 하나 (키보드가 이미 읽었으면 바로 끝난다)
@@ -3616,13 +3617,17 @@ public final class SettingsActivity extends Activity {
                                 "When you redo a swipe in another direction, or swap a tap and a swipe, the swipe direction and distance adjust a little."),
                         Prefs.TOUCH_ADAPT_SWIPE, prefs.touchAdaptSwipe()),
                 map);
-        box.addView(toggle(L.t("오타에 맞춘 키 인식", "Adaptive key targets"),
-                L.t("⌫로 고쳐 친 기록과 자동 수정으로 키마다 실제로 누르는 자리를 배워, 글자 키의 인식 범위를 그쪽으로 조금씩 옮깁니다. 키 모양은 바뀌지 않습니다.",
-                        "Learns where you actually tap each key from your corrections, and gently shifts letter-key touch areas toward it. Keys look the same."),
-                Prefs.TOUCH_ADAPT, prefs.touchAdapt(), sub));
+        box.addView(toggle(L.t("적응형 인식 범위", "Adaptive touch areas"),
+                L.t("⌫로 고쳐 친 기록과 자동 수정으로 키마다 실제로 누르는 자리를 배워, 글자 키와 기능키의 인식 범위를 그쪽으로 조금씩 옮깁니다. 키 모양은 바뀌지 않습니다.",
+                        "Learns where you actually tap each key from your corrections, and gently shifts the touch areas of letter and function keys toward it. Keys look the same."),
+                prefs.touchAdapt(), on -> {
+                    prefs.raw().edit().putBoolean(Prefs.TOUCH_ADAPT, on).apply();
+                    Ui.setVisibleAnimated(sub, on);
+                }));
+        sub.setVisibility(prefs.touchAdapt() ? View.VISIBLE : View.GONE);
         box.addView(sub);
-        box.addView(note(L.t("키 가운데는 언제나 그 키로 입력되고, 인식 범위는 키 크기의 '보정 세기'만큼만 옮겨 갑니다. 보정 세기는 인식 범위가 옮겨 갈 수 있는 거리를 키 크기에 대한 비율로 정합니다. 기능키는 바뀌지 않습니다. 배운 값은 화면 방향·한 손 모드·자판 배열마다 따로 기기 안에만 저장하며, 입력한 글자는 저장하지 않습니다. 비밀번호 칸에서는 배우지 않습니다.",
-                "The center of each key always types that key, and touch areas move by at most the strength (a share of the key size). Function keys never change. Values are kept separately per orientation, one-hand mode and layout, only on this device, and never include what you typed. Nothing is learned in password fields.")));
+        box.addView(note(L.t("키 가운데는 언제나 그 키로 입력되고, 인식 범위는 키 크기의 '보정 세기'만큼만 옮겨 갑니다. 보정 세기는 인식 범위가 옮겨 갈 수 있는 거리를 키 크기에 대한 비율로 정합니다. ⌫·Shift·스페이스바 같은 기능키도 같은 방식으로 맞추며, 이 기능을 켜 두면 키 편집의 '인식 범위 좁히기'는 쓰지 않습니다. 스페이스바처럼 넓은 키는 위아래로만 옮깁니다. 배운 값은 화면 방향·한 손 모드·자판 배열마다 따로 기기 안에만 저장하며, 입력한 글자는 저장하지 않습니다. 비밀번호 칸에서는 배우지 않습니다.",
+                "The center of each key always types that key, and touch areas move by at most the strength (a share of the key size). Function keys such as ⌫, Shift and the space bar adjust the same way, and while this is on the manual 'Shrink touch area' options are not used. Wide keys like the space bar only move up or down. Values are kept separately per orientation, one-hand mode and layout, only on this device, and never include what you typed. Nothing is learned in password fields.")));
         refresh.run();
     }
 

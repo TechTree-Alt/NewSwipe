@@ -25,7 +25,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 
 /**
- * 실험실 '오타에 맞춘 키 인식'의 '인식 범위 보기': 키 아래쪽·오른쪽으로 치우쳐 누르는 사용자를 흉내 내 배운 뒤 미리보기에
+ * 실험실 '적응형 인식 범위'의 '인식 범위 보기': 키 아래쪽·오른쪽으로 치우쳐 누르는 사용자를 흉내 내 배운 뒤 미리보기에
  * 겹쳐 그린 모습을 PNG로 남긴다 (app/build/screenshots/touch_map_*.png).
  */
 @RunWith(RobolectricTestRunner.class)

@@ -1,14 +1,15 @@
 package com.alternative_studios.newswipe.keyboard;
 
 /**
- * '오타에 맞춘 키 인식'(실험실)이 보는 글자 키들의 자리 (px). 자판을 배치할 때마다 새로 만든다.
+ * '적응형 인식 범위'(실험실)이 보는 글자 키들의 자리 (px). 자판을 배치할 때마다 새로 만든다.
  * 순수 Java라 단위 테스트에서 RectF 없이 쓴다.
  *
  * <p>판정 방식: 그리는 키는 그대로 두고, 판정할 때만 키마다 학습한 오프셋({@link #ox}, {@link #oy})만큼 옮긴 사각형으로 비교한다.
  * <ul>
  *   <li>오프셋이 모두 0이면 지금까지의 판정과 똑같다 (옮긴 사각형이 서로 겹치지 않는다).</li>
  *   <li>고정 영역: 원래 판정된 키의 가운데 부분(폭·높이의 {@link #ANCHOR})을 누르면 늘 그 키다.</li>
- *   <li>글자 키끼리만 바꾼다. 기능키로 판정된 터치는 손대지 않는다 (KeyboardView가 글자 키일 때만 부른다).</li>
+ *   <li>기능키(⌫·Shift·스페이스바 등)도 같은 방식으로 옮긴다. 다만 스페이스바처럼 넓은 키({@link #wide})는 키의 어느 쪽을
+ *       눌러도 되므로 가로로는 옮기지 않고 세로로만 옮긴다.</li>
  * </ul>
  */
 public final class TouchGeometry {
@@ -16,8 +17,11 @@ public final class TouchGeometry {
     public static final float ANCHOR = 0.5f;
     /** 이웃 키로 보는 거리: 두 키 사이가 작은 키 폭(높이)의 이 비율 안이다. */
     static final float NEIGHBOR_GAP = 0.5f;
-    /** 고쳐 친 이웃 키로 다시 배울 때: 누른 자리가 그 키 사각형에서 키 크기의 이 비율 안이어야 한다 (경계 근처의 실수만). */
-    static final float RELABEL_REACH = 0.5f;
+    /**
+     * 고쳐 친 이웃 키로 다시 배울 때: 누른 자리가 그 키 사각형에서 키 크기의 이 비율 안이어야 한다 (경계 근처의 실수만).
+     * 고정 영역 밖의 띠(키 크기의 25%)와 키 사이 간격을 조금 넘는 정도.
+     */
+    static final float RELABEL_REACH = 0.3f;
 
     private static int nextGeneration = 1;
 
@@ -31,6 +35,9 @@ public final class TouchGeometry {
     final float[] ox, oy;
     /** 같은 배치인지 가리는 번호 (배치할 때마다 새 번호). */
     final int generation;
+    /** 넓은 키 (보통 키 폭의 WIDE배 넘게 넓다: 스페이스바 등). 가로로는 배우지도 옮기지도 않는다. */
+    final boolean[] wide;
+    static final float WIDE = 1.6f;
 
     public TouchGeometry(float width, float height, float[] l, float[] t, float[] r, float[] b, int[] row,
                          String[] slot, String[] output) {
@@ -49,6 +56,18 @@ public final class TouchGeometry {
         synchronized (TouchGeometry.class) {
             this.generation = nextGeneration++;
         }
+        // 보통 키 폭: 키 폭의 가운데 값 (자판 대부분이 글자 키라 글자 키 폭이 된다).
+        float[] widths = new float[count];
+        for (int i = 0; i < count; i++) widths[i] = r[i] - l[i];
+        java.util.Arrays.sort(widths);
+        float normal = count == 0 ? 0f : widths[count / 2];
+        this.wide = new boolean[count];
+        for (int i = 0; i < count; i++) wide[i] = normal > 0f && r[i] - l[i] > normal * WIDE;
+    }
+
+    /** 넓은 키인지 (가로로는 옮기지 않는다). */
+    public boolean wide(int i) {
+        return wide[i];
     }
 
     float cx(int i) {
@@ -156,7 +175,7 @@ public final class TouchGeometry {
 
     /** 키 i의 가운데에서 (x, y)까지 (키 크기에 대한 비율). out[0] 가로, out[1] 세로. */
     void relative(int i, float x, float y, float[] out) {
-        out[0] = (x - cx(i)) / w(i);
+        out[0] = wide[i] ? 0f : (x - cx(i)) / w(i);   // 넓은 키는 어디를 눌러도 되니 가로 치우침을 재지 않는다
         out[1] = (y - cy(i)) / h(i);
     }
 }

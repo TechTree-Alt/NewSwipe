@@ -225,7 +225,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private UserDictionary userWords;
     /** 한국어 단어와 이어 쓴 단어의 기록 (추천 순서를 내 말버릇에 맞춘다). */
     private UsageHistory usageHistory;
-    /** 실험실 '오타에 맞춘 키 인식'의 학습 값 (설정 화면과 같이 쓴다). 기능을 켜야 읽는다. */
+    /** 실험실 '적응형 인식 범위'의 학습 값 (설정 화면과 같이 쓴다). 기능을 켜야 읽는다. */
     private com.alternative_studios.newswipe.keyboard.TouchModel touchModel;
     private String[] suggestions = new String[0];
     /** 지금 추천란의 단어가 앞 단어만 보고 예측한 다음 단어인지 (누르면 지우지 않고 커서 자리에 넣는다). */
@@ -1850,9 +1850,14 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         keyboard.setVowelSwipeHold(prefs.swipeDownVowel());   // ㅜ↓에서 멈추면 ㅠㅠㅠ
         keyboard.setGlide(cfgGlide, prefs.glideTrail(), prefs.glideDistancePct(), prefs.glideEnglishOnly());
         applySuggestLead();
-        keyboard.setHitShrink(prefs.deleteHitShrink() ? prefs.deleteHitShrinkPct() / 100f : 0f,
-                prefs.spaceHitShrink() ? prefs.spaceHitShrinkPct() / 100f : 0f,
-                prefs.shiftHitShrink() ? prefs.shiftHitShrinkPct() / 100f : 0f, prefs.bottomHitShrinks());
+        if (prefs.touchAdapt()) {
+            // 실험실 '적응형 인식 범위'가 기능키의 인식 범위도 맞춘다: 수동 '인식 범위 좁히기'는 쓰지 않는다.
+            keyboard.setHitShrink(0f, 0f, 0f, java.util.Collections.emptyMap());
+        } else {
+            keyboard.setHitShrink(prefs.deleteHitShrink() ? prefs.deleteHitShrinkPct() / 100f : 0f,
+                    prefs.spaceHitShrink() ? prefs.spaceHitShrinkPct() / 100f : 0f,
+                    prefs.shiftHitShrink() ? prefs.shiftHitShrinkPct() / 100f : 0f, prefs.bottomHitShrinks());
+        }
         keyboard.setPickSwipe(prefs.swipePickMode());
         applyTouchAdapt();
         keyboard.setKeyboardSwipes(KeyboardSwipes.load(prefs));
@@ -1991,7 +1996,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     /**
-     * 실험실 '오타에 맞춘 키 인식'을 자판에 알린다. 학습 값은 화면(세로·가로·대화면)과 자세(한 손 모드 왼쪽·오른쪽,
+     * 실험실 '적응형 인식 범위'을 자판에 알린다. 학습 값은 화면(세로·가로·대화면)과 자세(한 손 모드 왼쪽·오른쪽,
      * 떠 있는 키보드)마다 따로 둔다. 학습 값은 켤 때 처음 읽는다 (읽기 전에는 배운 것이 없는 것처럼 판정한다).
      */
     private void applyTouchAdapt() {

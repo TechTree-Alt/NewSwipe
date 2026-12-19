@@ -5,27 +5,41 @@ import com.alternative_studios.newswipe.suggest.TypoModel;
 import java.util.ArrayList;
 
 /**
- * 입력 흐름에서 '어느 키를 노렸는지'를 알아내 {@link TouchModel}에 알려 준다 (실험실 '오타에 맞춘 키 인식').
+ * 입력 흐름에서 '어느 키를 노렸는지'를 알아내 {@link TouchModel}에 알려 준다 (실험실 '적응형 인식 범위').
  *
+ * <p>글자 키
  * <ul>
  *   <li>확정한 단어: ⌫ 없이 친 단어를 띄어쓰기·엔터 등으로 끝냈고 자동 수정도 없었다 → 각 터치는 판정된 키 (비중 1).</li>
  *   <li>⌫로 고쳐 치기: A로 판정 → ⌫ 한 번 → 곧바로 A의 이웃 B → 첫 터치는 B를 노렸다 (비중 3). 첫 터치가 A와 B의
- *       경계 근처였을 때만 믿는다.</li>
+ *       경계 근처였을 때만 믿는다. B가 스페이스바 같은 기능키여도 같다.</li>
  *   <li>자동 수정·추천 선택: 친 글자와 고친 단어가 이웃 키 글자 하나만 다르면 그 터치는 고친 쪽 키 (비중 2).
  *       자동 수정을 ⌫로 되돌리면 친 그대로가 맞았다.</li>
- *   <li>밀기({@link #swipe}): 시작 키를 고쳐 다시 민 것은 위처럼 배우고, 같은 키를 다른 방향으로 다시 밀거나 누르기·밀기를
- *       바꿔 친 것으로 밀기 판정 비율과 미는 거리를 조금씩 고친다.</li>
  * </ul>
- * 터치 기록은 지금 단어와 바로 앞 단어 것만 메모리에 둔다 (파일에는 남기지 않는다). 화면 스레드에서만 쓴다.
+ * 기능키
+ * <ul>
+ *   <li>스페이스바·엔터: 바로 ⌫로 지우고 이웃 글자 키를 쳤으면 그 글자를 노렸다. 지우지 않았으면 맞게 누른 것.</li>
+ *   <li>⌫: 지운 글자를 곧바로 다시 치고 ⌫의 이웃 키를 쳤으면 ⌫가 아니라 그 키를 노렸다 (실수로 지웠다).
+ *       그 밖의 ⌫는 맞게 누른 것.</li>
+ *   <li>Shift: 켠 뒤 잠시 후 다시 눌러 끄고 곧바로 이웃 글자 키를 쳤으면 그 글자를 노렸다 (빠르게 두 번은 Caps Lock이라 뺀다).
+ *       그 밖의 Shift는 맞게 누른 것.</li>
+ *   <li>그 밖의 기능키(자판 바꾸기 등): 누르면 맞게 누른 것으로 본다. 글자를 지운 뒤 누른 기능키는 위의 '고쳐 치기'처럼 배운다.</li>
+ * </ul>
+ * 밀기({@link #swipe}): 시작 키를 고쳐 다시 민 것은 위처럼 배우고, 같은 키를 다른 방향으로 다시 밀거나 누르기·밀기를 바꿔 친
+ * 것으로 밀기 판정 비율과 미는 거리를 조금씩 고친다.
+ *
+ * <p>터치 기록은 지금 단어와 바로 앞 단어 것만 메모리에 둔다 (파일에는 남기지 않는다). 화면 스레드에서만 쓴다.
  */
 public final class TouchLearner {
     static final float W_CONFIRMED = 1f, W_CORRECTED = 2f, W_RETYPED = 3f;
     /** ⌫ 뒤 이만큼 안에 다시 쳐야 고쳐 친 것으로 본다. */
     static final long RETYPE_MS = 1500;
+    /** Shift를 이보다 빨리 두 번 누르면 Caps Lock (입력기와 같은 값), 이보다 늦게 다시 누르면 끈 것으로 본다. */
+    static final long SHIFT_DOUBLE_MS = 350, SHIFT_UNDO_MS = 2000;
     /** 한 단어에서 기억하는 터치 수. */
     static final int MAX_RECORDS = 48;
 
-    static final int TAP = 0, SWIPE = 1, OTHER = 2;
+    /** 기록 종류: 글자 키 누르기, 글자 키 밀기, 키가 아닌 방법으로 넣은 글자, 기능키 누르기. */
+    static final int TAP = 0, SWIPE = 1, OTHER = 2, FN = 3;
 
     static final class Record {
         int kind;
@@ -42,6 +56,11 @@ public final class TouchLearner {
         float dx, dy;
         /** 그때의 미는 거리와 판정 비율 (보정 뒤). */
         float threshold, ratio;
+        /** 기능키: 글자를 넣는 키인지 (스페이스바·엔터: ⌫로 지울 수 있다). */
+        boolean textual;
+        /** ⌫ 기록: 그 ⌫가 지운 기록의 키 (없으면 -1), 지운 글자를 다시 쳤는지. */
+        int removedIdx = -1;
+        boolean restored;
     }
 
     private final TouchModel model;
@@ -55,6 +74,12 @@ public final class TouchLearner {
     private Record deleted;
     private long deletedTime;
     private int deleteRun;
+    /** 아직 맞았는지 모르는 기능키 누르기 (다음 일을 보고 정한다). */
+    private Record pendingFn;
+    /** 아직 맞았는지 모르는 ⌫ 누르기. */
+    private Record pendingDelete;
+    /** 아직 맞았는지 모르는 Shift 누르기, 그리고 다시 눌러 끈 Shift (다음 글자를 보고 정한다). */
+    private Record pendingShift, undoneShift;
     private final float[] rel = new float[2];
 
     public TouchLearner(TouchModel model) {
@@ -81,6 +106,7 @@ public final class TouchLearner {
         undoNoted = false;
         deleted = null;
         deleteRun = 0;
+        pendingFn = pendingDelete = pendingShift = undoneShift = null;
     }
 
     // ---------------------------------------------------------------- 키보드 뷰가 알려 주는 것
@@ -91,16 +117,20 @@ public final class TouchLearner {
         if (!enabled || geo == null || idx < 0 || idx >= geo.count) return;
         if (settle() && !letter(geo.output[idx])) {
             // 이 문장 부호가 자동 수정을 일으켰다: 수정과 한 묶음이라 (⌫ 한 번에 함께 되돌려진다) 따로 기록하지 않는다.
+            resolvePending();
             deleted = null;
             deleteRun = 0;
             return;
         }
+        resolveFn();
+        resolveShiftBefore(geo, idx, x, y, now);
+        boolean deleteRelabeled = resolveDeleteOnTap(geo, idx, now);
         Record r = record(TAP, board, geo, profile, idx, x, y, now);
         r.move = move;
         r.threshold = threshold;
         Record d = retypeTarget(geo, now);
-        if (d != null) {
-            if (d.kind == TAP && d.idx != idx) relabel(d, idx, W_RETYPED);
+        if (d != null && !deleteRelabeled) {
+            if ((d.kind == TAP || d.kind == FN) && d.idx != idx) relabel(d, idx, W_RETYPED);
             else if (d.kind == SWIPE && d.idx == idx && tuneSwipes && d.move < d.threshold * 1.6f) {
                 model.tuneDistance(d.profile, true);   // 밀었다가 지우고 같은 키를 눌렀다: 미는 거리가 너무 짧다
             }
@@ -116,6 +146,7 @@ public final class TouchLearner {
                       float dx, float dy, float length, float threshold, float ratio, long now) {
         if (!enabled || geo == null || idx < 0 || idx >= geo.count) return;
         settle();
+        resolvePending();
         Record r = record(SWIPE, board, geo, profile, idx, x, y, now);
         r.dir = dir;
         r.dx = dx;
@@ -140,6 +171,7 @@ public final class TouchLearner {
     public void otherChar(long now) {
         if (!enabled) return;
         settle();
+        resolvePending();
         Record r = new Record();
         r.kind = OTHER;
         r.time = now;
@@ -148,34 +180,94 @@ public final class TouchLearner {
         push(r);
     }
 
-    /** ⌫를 한 번 눌렀다. */
-    public void delete(long now) {
+    /**
+     * 기능키 idx(스페이스바·엔터·자판 바꾸기 등, ⌫·Shift는 따로)를 눌렀다. endsWord면 단어가 끝난다 (Fn 키는 끊지 않는다).
+     * textual이면 글자를 넣는 키라 ⌫로 지울 수 있다 (스페이스바·엔터). idx가 -1이면 자리를 모르는 키 (배우지 않는다).
+     */
+    public void functionTap(TouchModel.Board board, TouchGeometry geo, String profile, int idx, float x, float y,
+                            boolean textual, boolean endsWord, long now) {
         if (!enabled) return;
+        settle();
+        resolvePending();
+        Record d = geo == null ? null : retypeTarget(geo, now);
+        deleted = null;
+        deleteRun = 0;
+        if (endsWord) closeWord(null, null);
+        if (geo == null || idx < 0 || idx >= geo.count) return;
+        if (d != null && d.kind == TAP && d.idx != idx) relabel(d, idx, W_RETYPED);   // 글자를 지우고 이 키를 눌렀다
+        Record r = record(FN, board, geo, profile, idx, x, y, now);
+        r.textual = textual;
+        pendingFn = r;
+    }
+
+    /** Shift(또는 Fn) idx를 눌렀다. 단어는 이어진다. */
+    public void shiftTap(TouchModel.Board board, TouchGeometry geo, String profile, int idx, float x, float y, long now) {
+        if (!enabled || geo == null || idx < 0 || idx >= geo.count) return;
+        settle();
+        resolveFn();
+        resolveDelete(true);
+        Record r = record(FN, board, geo, profile, idx, x, y, now);
+        Record prev = pendingShift;
+        pendingShift = r;
+        undoneShift = null;
+        if (prev == null) return;
+        long gap = now - prev.time;
+        if (prev.idx == idx && prev.geo == geo && gap > SHIFT_DOUBLE_MS && gap <= SHIFT_UNDO_MS) {
+            // 켰다가 잠시 뒤 다시 눌러 껐다: 앞의 Shift는 실수였을 수 있다 (다음 글자를 보고 정한다). 지금 누른 것은 맞다.
+            undoneShift = prev;
+            learnAsIs(r);
+            pendingShift = null;
+        } else {
+            learnAsIs(prev);
+        }
+    }
+
+    /** ⌫를 한 번 눌렀다. idx·x·y는 ⌫ 키의 번호와 닿은 자리 (자리를 모르면 idx -1). */
+    public void delete(TouchModel.Board board, TouchGeometry geo, String profile, int idx, float x, float y, long now) {
+        if (!enabled) return;
+        resolveShift();
+        Record del = geo != null && idx >= 0 && idx < geo.count ? record(FN, board, geo, profile, idx, x, y, now) : null;
         if (undoNoted) {
-            // 자동 수정을 되돌렸다: 친 그대로가 맞았다.
+            // 자동 수정을 되돌렸다: 친 그대로가 맞았다. 이 ⌫도 일부러 누른 것이다.
             undoNoted = false;
             lastCorrected = null;
             finishLastWord();
+            pendingFn = null;   // 수정과 함께 넣은 띄어쓰기는 되돌리며 사라졌다
+            resolveDelete(true);
+            if (del != null) learnAsIs(del);
             deleted = null;
             deleteRun = 0;
             return;
         }
         settle();
+        resolveDelete(true);   // ⌫를 잇달아 누르면 앞의 ⌫는 일부러 누른 것이다
         deleteRun++;
-        if (!word.isEmpty()) {
-            Record r = word.remove(word.size() - 1);
-            deleted = deleteRun == 1 ? r : null;
-            deletedTime = now;
+        Record removed = null;
+        if (pendingFn != null && !pendingFn.textual) resolveFn();   // 글자를 넣지 않는 기능키: 맞게 누른 것
+        if (pendingFn != null) {
+            // 방금 누른 스페이스바·엔터를 지웠다.
+            removed = pendingFn;
+            pendingFn = null;
+            lastWord = null;   // 끝낸 단어로 돌아간다: 그 단어가 맞았는지 모른다
+        } else if (!word.isEmpty()) {
+            removed = word.remove(word.size() - 1);
         } else {
-            deleted = null;
             lastWord = null;   // 끝낸 단어를 고치는 중: 그 단어가 맞았는지 모른다
+        }
+        deleted = deleteRun == 1 ? removed : null;
+        deletedTime = now;
+        if (del != null) {
+            del.removedIdx = removed != null && removed.geo == geo ? removed.idx : -1;
+            if (del.removedIdx < 0) learnAsIs(del);   // 지울 기록이 없었다: 앞의 글을 일부러 지우는 중
+            else pendingDelete = del;
         }
     }
 
-    /** 띄어쓰기·엔터·자판 바꾸기처럼 단어가 끝났다. */
+    /** 띄어쓰기·엔터·자판 바꾸기처럼 단어가 끝났다 (기능키 자리를 모를 때). */
     public void boundary() {
         if (!enabled) return;
         settle();
+        resolvePending();
         closeWord(null, null);
         deleted = null;
         deleteRun = 0;
@@ -185,6 +277,7 @@ public final class TouchLearner {
     public void flush() {
         if (!enabled) return;
         settle();
+        resolvePending();
         closeWord(null, null);
         finishLastWord();
         reset();
@@ -203,6 +296,74 @@ public final class TouchLearner {
     public void correctionUndone() {
         if (!enabled) return;
         undoNoted = true;
+    }
+
+    // ---------------------------------------------------------------- 기능키의 맞고 틀림
+
+    /** 다음 일이 글자 입력이 아니면: 기다리던 기능키·⌫·Shift를 맞게 누른 것으로 정한다 (다시 친 ⌫는 버린다). */
+    private void resolvePending() {
+        resolveFn();
+        resolveDelete(true);
+        resolveShift();
+    }
+
+    /** 기다리던 기능키 누르기: ⌫로 지우지 않았으니 맞게 누른 것이다. */
+    private void resolveFn() {
+        if (pendingFn == null) return;
+        learnAsIs(pendingFn);
+        pendingFn = null;
+    }
+
+    /** 기다리던 ⌫: 지운 글자를 다시 치지 않았으면 맞게 누른 것, 다시 쳤으면(restored) 무엇을 노렸는지 모르니 버린다. */
+    private void resolveDelete(boolean asIs) {
+        Record d = pendingDelete;
+        pendingDelete = null;
+        if (d != null && asIs && !d.restored) learnAsIs(d);
+    }
+
+    /** 기다리던 Shift: 맞게 누른 것이다. 다시 눌러 끈 Shift는 무엇을 노렸는지 모르니 버린다. */
+    private void resolveShift() {
+        if (pendingShift != null) learnAsIs(pendingShift);
+        pendingShift = null;
+        undoneShift = null;
+    }
+
+    /** 글자 키 idx를 치기 직전: Shift를 켰다 끈 바로 뒤라면 그 Shift는 이 글자를 노렸다. */
+    private void resolveShiftBefore(TouchGeometry geo, int idx, float x, float y, long now) {
+        Record u = undoneShift;
+        undoneShift = null;
+        if (pendingShift != null) learnAsIs(pendingShift);   // Shift를 켜고 글자를 쳤다: 맞게 누른 것
+        pendingShift = null;
+        if (u != null && u.geo == geo && now - u.time <= SHIFT_UNDO_MS + RETYPE_MS) relabel(u, idx, W_RETYPED);
+    }
+
+    /**
+     * 글자 키 idx를 칠 때 기다리던 ⌫를 정한다. 지운 글자를 그대로 다시 치면 기다리고(restored), 그다음 ⌫의 이웃 키를 치면
+     * ⌫ 터치는 그 키를 노린 것이다. 다른 글자를 치면 ⌫는 맞게 누른 것 (고쳐 치는 중). 다시 배웠으면 true.
+     */
+    private boolean resolveDeleteOnTap(TouchGeometry geo, int idx, long now) {
+        Record d = pendingDelete;
+        if (d == null) return false;
+        if (d.geo != geo || now - d.time > RETYPE_MS * 2) {
+            resolveDelete(!d.restored);
+            return false;
+        }
+        if (!d.restored) {
+            if (idx == d.removedIdx) {
+                d.restored = true;   // 지운 글자를 그대로 다시 쳤다: ⌫는 실수였을 수 있다
+                return true;         // 이 글자는 '고쳐 친' 것이 아니다
+            }
+            resolveDelete(true);
+            return false;
+        }
+        pendingDelete = null;
+        relabel(d, idx, W_RETYPED);
+        return false;
+    }
+
+    private void learnAsIs(Record r) {
+        if (r == null || r.board == null || r.geo == null || r.idx < 0) return;
+        model.learn(r.board, r.geo.slot[r.idx], r.geo.row[r.idx], r.u, r.v, W_CONFIRMED);
     }
 
     // ---------------------------------------------------------------- 내부
@@ -238,7 +399,7 @@ public final class TouchLearner {
     /** 기록 d가 사실은 키 target을 노렸다고 배운다 (이웃이고, 누른 자리가 그 키 가까이일 때만). */
     private void relabel(Record d, int target, float weight) {
         TouchGeometry g = d.geo;
-        if (!g.neighbors(d.idx, target) || g.distToRect(target, d.x, d.y) > TouchGeometry.RELABEL_REACH) return;
+        if (g == null || !g.neighbors(d.idx, target) || g.distToRect(target, d.x, d.y) > TouchGeometry.RELABEL_REACH) return;
         g.relative(target, d.x, d.y, rel);
         model.learn(d.board, g.slot[target], g.row[target], rel[0], rel[1], weight);
     }
@@ -319,7 +480,7 @@ public final class TouchLearner {
             Record r = w.get(i);
             if (r.kind != TAP) continue;
             if (i == fix) relabel(r, target, W_CORRECTED);
-            else model.learn(r.board, r.geo.slot[r.idx], r.geo.row[r.idx], r.u, r.v, W_CONFIRMED);
+            else learnAsIs(r);
         }
         lastTyped = lastCorrected = null;
     }
@@ -330,13 +491,12 @@ public final class TouchLearner {
      */
     static int[] alignOne(ArrayList<Record> w, String typed, String corrected) {
         StringBuilder sb = new StringBuilder();
-        int[] owner = new int[w.size() * 4 + 4];
-        int n = 0;
+        ArrayList<Integer> owner = new ArrayList<>();
         for (int i = 0; i < w.size(); i++) {
             Record r = w.get(i);
             if (r.kind == OTHER || r.out == null) return null;
             String part = split(r.out);
-            for (int k = 0; k < part.length() && n < owner.length; k++) owner[n++] = i;
+            for (int k = 0; k < part.length(); k++) owner.add(i);
             sb.append(part);
         }
         String keys = sb.toString();
@@ -350,11 +510,11 @@ public final class TouchLearner {
             diff = i;
         }
         if (diff < 0) return new int[]{-1, -1};
-        Record r = w.get(owner[diff]);
+        Record r = w.get(owner.get(diff));
         if (r.kind != TAP || split(r.out).length() != 1) return null;
         int target = r.geo.indexOfOutput(String.valueOf(fixed.charAt(diff)));
         if (target < 0 || !r.geo.neighbors(r.idx, target)) return null;
-        return new int[]{owner[diff], target};
+        return new int[]{owner.get(diff), target};
     }
 
     /** 키 하나로 넣는 단위로 푼다: 한글 음절은 자모로, 겹모음·겹받침은 두 자모로 (ㅘ → ㅗㅏ, ㄺ → ㄹㄱ). */

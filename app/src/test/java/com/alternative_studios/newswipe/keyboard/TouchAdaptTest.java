@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * 실험실 '오타에 맞춘 키 인식': 판정(TouchGeometry), 학습 값(TouchModel), 학습 신호(TouchLearner).
+ * 실험실 '적응형 인식 범위': 판정(TouchGeometry), 학습 값(TouchModel), 학습 신호(TouchLearner).
  * 학습 전에는 지금과 같게 판정하는지, 고정 영역·이동 한도를 지키는지, 배치가 바뀌면 어떻게 따라가는지, 치우친 사용자의
  * 오타가 실제로 줄어드는지 본다.
  */
@@ -251,7 +251,7 @@ public class TouchAdaptTest {
 
         void delete() {
             now += 150;
-            learner.delete(now);
+            learner.delete(board, geo, "", -1, 0f, 0f, now);
         }
     }
 
@@ -480,7 +480,7 @@ public class TouchAdaptTest {
             learner.tap(board, g, "", got, x, y, 0f, 50f, now[0]);
             if (got != aim) {
                 now[0] += 200;
-                learner.delete(now[0]);
+                learner.delete(board, g, "", -1, 0f, 0f, now[0]);
                 now[0] += 200;
                 learner.tap(board, g, "", aim, g.cx(aim), g.cy(aim), 0f, 50f, now[0]);
             }
@@ -525,6 +525,203 @@ public class TouchAdaptTest {
             if (decide(g, aimX(g, aim, rnd), aimY(g, aim, rnd)) != aim) wrong++;
         }
         return wrong / (float) n;
+    }
+
+    // ---------------------------------------------------------------- 기능키
+
+    /** 쿼티 글자 줄 + Shift·⌫(셋째 줄 양 끝), 스페이스바·엔터(맨 아래 줄). 키 폭 100, 높이 150. */
+    static TouchGeometry qwertyWithFunctions() {
+        TouchGeometry q = qwerty(100, 150);
+        int n = q.count + 4;
+        float[] l = new float[n], t = new float[n], r = new float[n], b = new float[n];
+        int[] row = new int[n];
+        String[] slot = new String[n], out = new String[n];
+        for (int i = 0; i < q.count; i++) {
+            l[i] = q.l[i];
+            t[i] = q.t[i];
+            r[i] = q.r[i];
+            b[i] = q.b[i];
+            row[i] = q.row[i];
+            slot[i] = q.slot[i];
+            out[i] = q.output[i];
+        }
+        Object[][] extra = {
+                {0f, 300f, 150f, 450f, 2, "shift"}, {850f, 300f, 1000f, 450f, 2, "delete"},
+                {250f, 450f, 750f, 600f, 3, "space"}, {750f, 450f, 1000f, 600f, 3, "enter"},
+        };
+        for (int k = 0; k < extra.length; k++) {
+            int i = q.count + k;
+            l[i] = (float) extra[k][0];
+            t[i] = (float) extra[k][1];
+            r[i] = (float) extra[k][2];
+            b[i] = (float) extra[k][3];
+            row[i] = (int) extra[k][4];
+            slot[i] = (String) extra[k][5];
+        }
+        return new TouchGeometry(1000, 600, l, t, r, b, row, slot, out);
+    }
+
+    private static int slotIdx(TouchGeometry g, String name) {
+        for (int i = 0; i < g.count; i++) if (name.equals(g.slot(i))) return i;
+        return -1;
+    }
+
+    private static final class FnRig {
+        final TouchModel model = new TouchModel(null);
+        final TouchGeometry geo = qwertyWithFunctions();
+        final TouchModel.Board board = model.board("", "fn", geo, 0);
+        final TouchLearner learner = new TouchLearner(model);
+        long now = 1000;
+
+        FnRig() {
+            learner.setEnabled(true, false);
+        }
+
+        int i(String name) {
+            return slotIdx(geo, name);
+        }
+
+        void tap(String key, float x, float y) {
+            now += 200;
+            learner.tap(board, geo, "", i(key), x, y, 0f, 50f, now);
+        }
+
+        void tapCenter(String key) {
+            tap(key, geo.cx(i(key)), geo.cy(i(key)));
+        }
+
+        void fn(String key, float x, float y, boolean textual) {
+            now += 200;
+            learner.functionTap(board, geo, "", i(key), x, y, textual, true, now);
+        }
+
+        void delete(float x, float y) {
+            now += 200;
+            learner.delete(board, geo, "", i("delete"), x, y, now);
+        }
+
+        void deleteCenter() {
+            delete(geo.cx(i("delete")), geo.cy(i("delete")));
+        }
+
+        void shift(float x, float y, long after) {
+            now += after;
+            learner.shiftTap(board, geo, "", i("shift"), x, y, now);
+        }
+
+        float samples(String key) {
+            return model.samples(board, key);
+        }
+    }
+
+    @Test
+    public void wideKeysNeverMoveSideways() {
+        FnRig r = new FnRig();
+        int space = r.i("space");
+        assertTrue(r.geo.wide(space));
+        assertFalse(r.geo.wide(r.i("shift")));   // 1.5칸: 넓은 키가 아니다
+        for (int k = 0; k < 300; k++) r.model.learn(r.board, "space", 3, 0.5f, -0.3f, 1f);
+        r.model.fillOffsets(r.board, r.geo, 0.25f);
+        assertEquals(0f, r.geo.ox[space], 0f);
+        assertTrue(r.geo.oy[space] < 0f);
+        // 넓은 키는 가로 치우침을 재지 않는다.
+        float[] rel = new float[2];
+        r.geo.relative(space, r.geo.r[space] - 5, r.geo.cy(space), rel);
+        assertEquals(0f, rel[0], 0f);
+    }
+
+    @Test
+    public void spaceHitInsteadOfLetterAbove() {
+        FnRig r = new FnRig();
+        r.tapCenter("h");
+        // b를 노렸는데 스페이스바 위쪽 끝이 눌렸다 → ⌫ → b.
+        int b = r.i("b");
+        r.fn("space", r.geo.cx(b), r.geo.t[r.i("space")] + 8, true);
+        r.deleteCenter();
+        r.tapCenter("b");
+        assertTrue("b가 아래로 치우친 터치를 배운다", r.samples("b") >= TouchLearner.W_RETYPED);
+        assertEquals("스페이스바는 맞게 누른 것으로 배우지 않는다", 0f, r.samples("space"), 0f);
+        assertTrue("⌫는 일부러 누른 것", r.samples("delete") >= TouchLearner.W_CONFIRMED);
+    }
+
+    @Test
+    public void spaceKeptIsConfirmed() {
+        FnRig r = new FnRig();
+        r.tapCenter("h");
+        r.fn("space", r.geo.cx(r.i("space")), r.geo.cy(r.i("space")), true);
+        r.tapCenter("i");
+        assertEquals(TouchLearner.W_CONFIRMED, r.samples("space"), 1e-3f);
+    }
+
+    @Test
+    public void letterHitInsteadOfSpace() {
+        FnRig r = new FnRig();
+        int b = r.i("b");
+        r.tap("b", r.geo.cx(b), r.geo.b[b] - 8);   // b 아래쪽 끝
+        r.deleteCenter();
+        r.fn("space", r.geo.cx(r.i("space")), r.geo.cy(r.i("space")), true);
+        assertTrue(r.samples("space") >= TouchLearner.W_RETYPED);
+    }
+
+    @Test
+    public void deleteHitInsteadOfNeighbor() {
+        FnRig r = new FnRig();
+        r.tapCenter("n");
+        // m을 노렸는데 ⌫ 왼쪽 끝이 눌려 n이 지워졌다 → n을 다시 치고 → m.
+        int del = r.i("delete");
+        r.delete(r.geo.l[del] + 6, r.geo.cy(del));
+        r.tapCenter("n");
+        r.tapCenter("m");
+        assertTrue("m이 오른쪽으로 치우친 터치를 배운다", r.samples("m") >= TouchLearner.W_RETYPED);
+        assertEquals("실수한 ⌫는 맞게 누른 것으로 배우지 않는다", 0f, r.samples("delete"), 0f);
+    }
+
+    @Test
+    public void ordinaryDeleteIsConfirmed() {
+        FnRig r = new FnRig();
+        r.tapCenter("n");
+        r.deleteCenter();
+        r.tapCenter("m");
+        assertEquals(TouchLearner.W_CONFIRMED, r.samples("delete"), 1e-3f);
+    }
+
+    @Test
+    public void shiftTurnedOffThenNeighborLetter() {
+        FnRig r = new FnRig();
+        int shift = r.i("shift");
+        float x = r.geo.r[shift] - 6, y = r.geo.cy(shift);   // Shift 오른쪽 끝 (z 쪽)
+        r.shift(x, y, 100);
+        r.shift(r.geo.cx(shift), y, 700);   // 잠시 뒤 다시 눌러 껐다
+        r.tapCenter("z");
+        assertTrue(r.samples("z") >= TouchLearner.W_RETYPED);
+        assertEquals("끈 Shift만 맞게 누른 것", TouchLearner.W_CONFIRMED, r.samples("shift"), 1e-3f);
+    }
+
+    @Test
+    public void quickDoubleShiftIsCapsLock() {
+        FnRig r = new FnRig();
+        int shift = r.i("shift");
+        r.shift(r.geo.r[shift] - 6, r.geo.cy(shift), 100);
+        r.shift(r.geo.cx(shift), r.geo.cy(shift), 200);   // Caps Lock
+        r.tapCenter("z");
+        assertEquals("Caps Lock은 실수가 아니다: z로 다시 배우지 않는다", 0f, r.samples("z"), 0f);
+        assertEquals(2 * TouchLearner.W_CONFIRMED, r.samples("shift"), 1e-3f);
+    }
+
+    @Test
+    public void fnKeyKeepsWordAndDeletePopsLetter() {
+        FnRig r = new FnRig();
+        int h = r.i("h");
+        r.tap("h", r.geo.cx(h), r.geo.t[h] + 6);   // h 위쪽 끝 (y 쪽)
+        now(r, 100);
+        r.learner.functionTap(r.board, r.geo, "", r.i("enter"), 900, 500, false, false, r.now);   // 단어를 끊지 않는 기능키
+        r.deleteCenter();
+        r.tapCenter("y");
+        assertTrue("⌫는 h를 지웠다: h 터치는 y를 노린 것", r.samples("y") >= TouchLearner.W_RETYPED);
+    }
+
+    private static void now(FnRig r, long add) {
+        r.now += add;
     }
 
     @Test

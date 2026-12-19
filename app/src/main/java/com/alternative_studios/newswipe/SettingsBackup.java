@@ -84,7 +84,7 @@ public final class SettingsBackup {
         root.put("version", VERSION);
         root.put("launcher_icon_shown", launcherShown(context));
         root.put("settings", settings);
-        // 실험실 '오타에 맞춘 키 인식'의 학습 값: 키마다 누르는 자리의 비율과 밀기 보정 값뿐이라 (입력한 글자가 없다) 늘 담는다.
+        // 실험실 '적응형 인식 범위'의 학습 값: 키마다 누르는 자리의 비율과 밀기 보정 값뿐이라 (입력한 글자가 없다) 늘 담는다.
         com.alternative_studios.newswipe.keyboard.TouchModel touch =
                 com.alternative_studios.newswipe.keyboard.TouchModel.shared(context.getFilesDir());
         touch.load();

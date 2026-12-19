@@ -16,7 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 실험실 '오타에 맞춘 키 인식'의 학습 값. 키마다 '실제로 누르는 자리'가 키 가운데에서 얼마나 떨어져 있는지를
+ * 실험실 '적응형 인식 범위'의 학습 값. 키마다 '실제로 누르는 자리'가 키 가운데에서 얼마나 떨어져 있는지를
  * 키 폭·높이에 대한 비율로 기억한다 (픽셀이 아니므로 키보드 높이·여백·키 간격을 바꿔도 그대로 쓴다).
  *
  * <ul>
@@ -251,7 +251,7 @@ public final class TouchModel {
                 continue;
             }
             estimate(b, geo.slot[i], geo.row[i], e);
-            geo.ox[i] = clamp(e[0], -limit, limit) * geo.w(i);
+            geo.ox[i] = geo.wide[i] ? 0f : clamp(e[0], -limit, limit) * geo.w(i);
             geo.oy[i] = clamp(e[1], -limit, limit) * geo.h(i);
         }
     }

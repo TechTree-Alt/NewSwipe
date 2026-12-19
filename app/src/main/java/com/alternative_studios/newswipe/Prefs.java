@@ -459,7 +459,7 @@ public final class Prefs {
     public static final String GLIDE_DELETE_WORD = "glide_delete_word";
     static final String GLIDE_PREFIX = "glide_";
     /**
-     * 실험실 '오타에 맞춘 키 인식': 오타를 고친 기록으로 키마다 실제로 누르는 자리를 배워 글자 키의 인식 범위를 조금씩 옮긴다
+     * 실험실 '적응형 인식 범위': 오타를 고친 기록으로 키마다 실제로 누르는 자리를 배워 글자 키의 인식 범위를 조금씩 옮긴다
      * (기본 꺼짐). 보정 세기는 이동 한도(키 크기의 %), 밀기 보정은 밀기 방향 판정 비율과 미는 거리도 배워 고칠지 (기본 켜짐).
      */
     public static final String TOUCH_ADAPT = "touch_adapt", TOUCH_ADAPT_STRENGTH = "touch_adapt_strength",
@@ -933,7 +933,7 @@ public final class Prefs {
         return clamp(sp.getInt(SWIPE_UP_RATIO, SWIPE_UP_RATIO_DEFAULT), SWIPE_RATIO_MIN, SWIPE_RATIO_MAX) / 100f;
     }
     public int swipeDownRatioPct() { return Math.round(swipeDownRatio() * 100); }
-    /** 실험실 '오타에 맞춘 키 인식'. */
+    /** 실험실 '적응형 인식 범위'. */
     public boolean touchAdapt() { return sp.getBoolean(TOUCH_ADAPT, false); }
     public int touchAdaptStrength() {
         return clamp(sp.getInt(TOUCH_ADAPT_STRENGTH, TOUCH_ADAPT_STRENGTH_DEFAULT), TOUCH_ADAPT_STRENGTH_MIN, TOUCH_ADAPT_STRENGTH_MAX);

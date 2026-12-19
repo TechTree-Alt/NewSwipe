@@ -1037,12 +1037,11 @@ public final class KeyboardView extends View {
     }
 
     /**
-     * 손가락이 닿은 자리의 키. 실험실 '오타에 맞춘 키 인식'을 켰으면 글자 키끼리는 학습한 대로 다시 판정한다
-     * (기능키로 판정된 자리는 손대지 않는다).
+     * 손가락이 닿은 자리의 키. 실험실 '적응형 인식 범위'를 켰으면 학습한 대로 다시 판정한다 (글자 키와 기능키 모두).
      */
     private Key keyAt(float x, float y) {
         Key k = keyAtRaw(x, y);
-        if (!touchAdapt || touchGeo == null || k == null || k.type != Key.CHAR || k.touchIndex < 0) return k;
+        if (!touchAdapt || touchGeo == null || k == null || k.touchIndex < 0) return k;
         ensureTouch();
         int i = touchGeo.resolve(k.touchIndex, x, y);
         return i == k.touchIndex || i < 0 ? k : touchKeys[i];
@@ -2988,7 +2987,7 @@ public final class KeyboardView extends View {
         invalidate();
     }
 
-    // ---------------------------------------------------------------- 오타에 맞춘 키 인식 (실험실)
+    // ---------------------------------------------------------------- 적응형 인식 범위 (실험실)
 
     private TouchModel touchModel;
     private TouchLearner touchLearner;
@@ -3009,7 +3008,7 @@ public final class KeyboardView extends View {
     private boolean touchViewOnly;
 
     /**
-     * 실험실 '오타에 맞춘 키 인식'을 정한다. model이 null이거나 on이 false면 지금까지와 똑같이 판정한다.
+     * 실험실 '적응형 인식 범위'을 정한다. model이 null이거나 on이 false면 지금까지와 똑같이 판정한다.
      * strengthPct는 이동 한도(키 크기의 %), swipes는 밀기 방향·미는 거리도 배워 고칠지, profile은 화면·자세 이름.
      */
     public void setTouchAdapt(TouchModel model, boolean on, int strengthPct, boolean swipes, String profile) {
@@ -3078,7 +3077,7 @@ public final class KeyboardView extends View {
         sb.append(l.kind).append('/').append(l.columns);
         for (KeyboardLayout.Row row : l.rows) {
             sb.append('/');
-            for (Key k : row.keys) if (k.type == Key.CHAR && !k.isJoystick()) sb.append(k.slot()).append('\u001f');
+            for (Key k : row.keys) if (touchable(k)) sb.append(k.type).append(':').append(k.slot()).append('\u001f');
         }
         // 이름이 길어지지 않게 64비트 해시로 줄인다 (FNV-1a).
         long h = 0xcbf29ce484222325L;
@@ -3089,7 +3088,12 @@ public final class KeyboardView extends View {
         return Long.toHexString(h);
     }
 
-    /** 배치가 끝난 자판에서 글자 키 자리를 모으고 세트를 정한다. 기능을 껐으면 비운다. */
+    /** 인식 범위를 배우는 키: 그리지 않는 빈 자리·빈틈과 조이스틱을 뺀 모든 키 (글자 키와 기능키). */
+    private static boolean touchable(Key k) {
+        return k.type != Key.SPACER && k.type != Key.GAP && !k.isJoystick();
+    }
+
+    /** 배치가 끝난 자판에서 키 자리를 모으고 세트를 정한다. 기능을 껐으면 비운다. */
     private void rebuildTouch() {
         if (layout != null) {
             for (KeyboardLayout.Row row : layout.rows) for (Key k : row.keys) k.touchIndex = -1;
@@ -3103,7 +3107,7 @@ public final class KeyboardView extends View {
         java.util.ArrayList<Integer> rows = new java.util.ArrayList<>();
         for (int ri = 0; ri < layout.rows.length; ri++) {
             for (Key k : layout.rows[ri].keys) {
-                if (k.type != Key.CHAR || k.isJoystick() || k.rect.width() <= 0f) continue;
+                if (!touchable(k) || k.rect.width() <= 0f) continue;
                 keys.add(k);
                 rows.add(ri);
             }
@@ -3181,9 +3185,12 @@ public final class KeyboardView extends View {
                         tl.otherChar(now);
                     }
                 } else if (k.type == Key.DELETE) {
-                    tl.delete(now);
+                    tl.delete(touchBoard, touchGeo, touchProfile, k.touchIndex, p.downX, p.downY, now);
                 } else if (k.type != Key.SHIFT) {
-                    tl.boundary();   // 스페이스·엔터·자판 바꾸기 등
+                    // 스페이스·엔터·자판 바꾸기 등: 단어가 끝난다. 스페이스·엔터는 ⌫로 지울 수 있는 글자를 넣는다.
+                    // Fn 키는 정한 기능이 무엇이든 단어를 끊지 않는다 (한글 자판의 Shift 자리).
+                    tl.functionTap(touchBoard, touchGeo, touchProfile, k.touchIndex, p.downX, p.downY,
+                            k.type == Key.SPACE || k.type == Key.ENTER, k.type != Key.FUNCTION, now);
                 }
                 break;
             case SWIPED:
@@ -3202,7 +3209,9 @@ public final class KeyboardView extends View {
                 tl.otherChar(now);
                 break;
             case CONSUMED:
-                break;   // Shift 등: 단어가 이어진다
+                // Shift: 누르는 순간 입력됐다. 다른 키와 함께 누른 Shift(chord)는 배우지 않는다. 단어는 이어진다.
+                if (k.type == Key.SHIFT && !p.chord) tl.shiftTap(touchBoard, touchGeo, touchProfile, k.touchIndex, p.downX, p.downY, now);
+                break;
             default:
                 tl.reset();   // 그어 쓰기, 커서 이동, 연속 입력, 기능 실행: 입력 흐름이 끊겼다
                 break;
@@ -3255,7 +3264,12 @@ public final class KeyboardView extends View {
             touchMapPaint.setStyle(Paint.Style.STROKE);
             touchMapPaint.setStrokeWidth(dp(1.5f));
             if (Math.hypot(x1 - x0, y1 - y0) >= 1f) c.drawLine(x0, y0, x1, y1, touchMapPaint);
+            // 테마 색으로 칠한 키(엔터 등) 위에서도 보이게 테마 색 위 글자 색으로 테두리를 두른다.
             touchMapPaint.setStyle(Paint.Style.FILL);
+            int dot = touchMapPaint.getColor();
+            touchMapPaint.setColor(theme.onAccent);
+            c.drawCircle(x1, y1, dp(4.5f), touchMapPaint);
+            touchMapPaint.setColor(dot);
             c.drawCircle(x1, y1, dp(3), touchMapPaint);
         }
     }
