@@ -954,7 +954,7 @@ public final class SettingsActivity extends Activity {
             {"words", L.t("학습하지 않는 단어 보기", "View blocked words"), L.t("학습 제외 차단 지운 단어 다시 학습", "blocked excluded deleted words learn again")},
             {"words", L.t("학습한 단어 모두 지우기", "Delete all learned words"), L.t("사용자 사전 초기화 삭제", "personal dictionary reset clear")},
             {"words", L.t("적응형 인식 범위", "Adaptive touch areas"), L.t("오타 터치 학습 누르는 자리 키 영역 확장 히트 타깃 밀기 방향 미는 거리", "typos touch learning tap position key area hit target swipe direction distance")},
-            {"words", L.t("배운 터치 지우기", "Clear learned touches"), L.t("적응형 인식 범위 초기화 삭제", "adaptive touch areas reset clear")},
+            {"words", L.t("학습된 인식 범위 지우기", "Clear learned touch areas"), L.t("적응형 인식 범위 초기화 삭제", "adaptive touch areas reset clear")},
             {"words", L.t("자동 완성 제안", "Autofill suggestions"), L.t("오토필 Autofill Google 삼성패스 비밀번호 아이디 계정 칩 인증번호", "autofill google samsung pass passwords username account chips codes")},
             {"feedback", L.t("키 진동", "Key vibration"), L.t("햅틱 진동 켜기 끄기 진동 없음 틱 클릭 묵직한 클릭 시스템 기본 사용자 설정 진동 방식", "haptics vibration on off none tick click heavy click system default custom type")},
             {"feedback", L.t("반복 입력·연속 지우기 진동", "Repeat and hold-delete vibration"), L.t("햅틱 길게 눌러 반복 연속 지우기 틱 클릭", "haptics hold repeat continuous delete tick click")},
@@ -3588,8 +3588,8 @@ public final class SettingsActivity extends Activity {
         plp.topMargin = Ui.dp(this, 8);
         plp.bottomMargin = Ui.dp(this, 8);
         map.addView(preview, plp);
-        map.addView(trashButton(L.t("배운 터치 지우기", "Clear learned touches"), v -> AppTheme.dialogBuilder(this)
-                .setTitle(L.t("배운 터치 지우기", "Clear learned touches"))
+        map.addView(trashButton(L.t("학습된 인식 범위 지우기", "Clear learned touch areas"), v -> AppTheme.dialogBuilder(this)
+                .setTitle(L.t("학습된 인식 범위 지우기", "Clear learned touch areas"))
                 .setMessage(L.t("모든 화면과 자세에서 배운 누르는 자리와 밀기 보정 값을 지웁니다. 되돌릴 수 없습니다.",
                         "Clears where you tend to tap and the swipe adjustments for every screen and posture. This can't be undone."))
                 .setPositiveButton(L.t("지우기", "Clear"), (d, w) -> {
