@@ -1850,7 +1850,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         keyboard.setVowelSwipeHold(prefs.swipeDownVowel());   // ㅜ↓에서 멈추면 ㅠㅠㅠ
         keyboard.setGlide(cfgGlide, prefs.glideTrail(), prefs.glideDistancePct(), prefs.glideEnglishOnly());
         applySuggestLead();
-        if (prefs.touchAdapt()) {
+        if (touchAdaptActive()) {
             // 실험실 '적응형 인식 범위'가 기능키의 인식 범위도 맞춘다: 수동 '인식 범위 좁히기'는 쓰지 않는다.
             keyboard.setHitShrink(0f, 0f, 0f, java.util.Collections.emptyMap());
         } else {
@@ -1996,14 +1996,19 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     /**
-     * 실험실 '적응형 인식 범위'을 자판에 알린다. 학습 값은 화면(세로·가로·대화면)과 자세(한 손 모드 왼쪽·오른쪽,
-     * 떠 있는 키보드)마다 따로 둔다. 학습 값은 켤 때 처음 읽는다 (읽기 전에는 배운 것이 없는 것처럼 판정한다).
+     * 실험실 '적응형 인식 범위'를 자판에 알린다. 학습 값은 화면(세로·가로·대화면)과 한 손 모드(왼쪽·오른쪽)마다 따로 둔다.
+     * 떠 있는 키보드는 위치가 계속 바뀌어 배우지도 쓰지도 않는다 (수동 '인식 범위 좁히기'를 그대로 쓴다).
+     * 학습 값은 켤 때 처음 읽는다 (읽기 전에는 배운 것이 없는 것처럼 판정한다).
      */
     private void applyTouchAdapt() {
-        boolean on = prefs.touchAdapt();
+        boolean on = touchAdaptActive();
         if (on) runIo(touchModel::load);
-        keyboard.setTouchAdapt(touchModel, on, prefs.touchAdaptStrength(), prefs.touchAdaptSwipe(),
-                touchProfile(profile(), activeOneHand()));
+        keyboard.setTouchAdapt(touchModel, on, touchProfile(profile(), activeOneHand()));
+    }
+
+    /** 적응형 인식 범위를 지금 쓰는지 (켰고, 떠 있는 키보드가 아니다). */
+    private boolean touchAdaptActive() {
+        return prefs.touchAdapt() && !Prefs.ONE_HAND_FLOAT.equals(activeOneHand());
     }
 
     /** 학습 값을 나누는 이름: 화면 프로필/한 손 모드 상태. 설정 화면의 시각화도 같은 이름을 쓴다. */

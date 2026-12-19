@@ -33,6 +33,11 @@ public final class TouchModel {
     static final int MAX_BOARDS = 16;
     static final int MAX_KEYS = 160;
     static final int MAX_ROWS = 16;
+    /**
+     * 인식 범위가 옮겨 갈 수 있는 가장 먼 거리 (키 크기에 대한 비율). 키 가운데 50%(고정 영역)는 늘 그 키라, 이웃 키의
+     * 가장자리 25% 띠까지만 가져올 수 있다. 얼마나 옮길지는 배운 값과 데이터 양(묶음 보정)이 정한다.
+     */
+    public static final float LIMIT = 0.25f;
     /** 묶음 값과 섞는 양 (이만큼 터치가 쌓이면 자기 값과 묶음 값을 반씩 믿는다). */
     static final float PRIOR = 20f;
     /** 키마다 셈하는 터치 수의 상한 (넘으면 오래된 것의 비중이 줄어든다). */

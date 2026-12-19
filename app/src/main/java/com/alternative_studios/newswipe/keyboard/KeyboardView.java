@@ -2994,7 +2994,7 @@ public final class KeyboardView extends View {
     /** 학습한 대로 판정할지 (실험실 기능을 켰는지), 밀기 판정도 고칠지, 이 입력란에서 배워도 되는지. */
     private boolean touchAdapt, touchSwipeAdapt, touchLearnAllowed = true;
     /** 이동 한도 (키 크기에 대한 비율). */
-    private float touchLimit = 0.25f;
+    private float touchLimit = TouchModel.LIMIT;
     /** 화면·자세 (학습 값을 따로 두는 단위). */
     private String touchProfile = "";
     /** 지금 자판의 글자 키 자리와 그 키들 (번호는 Key.touchIndex). 쓰지 않으면 null. */
@@ -3008,14 +3008,14 @@ public final class KeyboardView extends View {
     private boolean touchViewOnly;
 
     /**
-     * 실험실 '적응형 인식 범위'을 정한다. model이 null이거나 on이 false면 지금까지와 똑같이 판정한다.
-     * strengthPct는 이동 한도(키 크기의 %), swipes는 밀기 방향·미는 거리도 배워 고칠지, profile은 화면·자세 이름.
+     * 실험실 '적응형 인식 범위'를 정한다. model이 null이거나 on이 false면 지금까지와 똑같이 판정한다.
+     * 켜면 인식 범위와 밀기 방향·미는 거리를 모두 배운다 (사용자가 정할 값이 없다). profile은 화면·자세 이름.
      */
-    public void setTouchAdapt(TouchModel model, boolean on, int strengthPct, boolean swipes, String profile) {
+    public void setTouchAdapt(TouchModel model, boolean on, String profile) {
         touchModel = on ? model : null;
         touchAdapt = on && model != null;
-        touchSwipeAdapt = touchAdapt && swipes;
-        touchLimit = Math.max(0f, Math.min(0.5f, strengthPct / 100f));
+        touchSwipeAdapt = touchAdapt;
+        touchLimit = TouchModel.LIMIT;
         String p = profile == null ? "" : profile;
         boolean profileChanged = !p.equals(touchProfile);
         touchProfile = p;

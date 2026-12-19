@@ -3553,7 +3553,8 @@ public final class SettingsActivity extends Activity {
     /**
      * 실험실 '적응형 인식 범위': 고쳐 친 기록으로 키마다 실제로 누르는 자리를 배워 키(글자 키와 기능키)의 인식 범위를 조금씩
      * 옮긴다. 켜면 기능키의 수동 '인식 범위 좁히기'는 쓰지 않는다.
-     * 배운 결과는 미리보기에 겹쳐 그린다 (화면·자세를 골라 본다). 밀기 방향 판정과 미는 거리도 배운 만큼 보여 준다.
+     * 인식 범위와 밀기 방향 판정·미는 거리는 모두 알아서 배운다 (따로 정할 값이 없다). 떠 있는 키보드에서는 배우지 않는다.
+     * 배운 결과는 기본 자세의 미리보기에 겹쳐 그리고, 밀기 판정 값도 보여 준다.
      */
     private void addTouchAdapt() {
         LinearLayout box = section(L.t("적응형 인식 범위", "Adaptive touch areas"));
@@ -3561,15 +3562,14 @@ public final class SettingsActivity extends Activity {
                 com.alternative_studios.newswipe.keyboard.TouchModel.shared(getFilesDir());
         model.load();   // 작은 파일 하나 (키보드가 이미 읽었으면 바로 끝난다)
 
+        // 미리보기는 기본 자세(한 손 모드가 아닌)의 지금 화면 방향 값을 보여 준다.
         KeyboardPreview preview = KeyboardPreview.display(this, prefs, KeyboardTheme.of(this));
         com.alternative_studios.newswipe.keyboard.KeyboardView kv = preview.keyView();
         kv.setTouchViewOnly(true);
         TextView status = note("");
-        String[] postures = {Prefs.ONE_HAND_OFF, Prefs.ONE_HAND_LEFT, Prefs.ONE_HAND_RIGHT, Prefs.ONE_HAND_FLOAT};
-        int[] posture = {0};
         Runnable refresh = () -> {
-            String profile = NewSwipeIME.touchProfile(prefs.profileFor(this), postures[posture[0]]);
-            kv.setTouchAdapt(model, true, prefs.touchAdaptStrength(), false, profile);
+            String profile = NewSwipeIME.touchProfile(prefs.profileFor(this), Prefs.ONE_HAND_OFF);
+            kv.setTouchAdapt(model, true, profile);
             kv.setTouchMap(true);
             kv.refreshTouchMap();
             status.setText(touchAdaptStatus(model, profile));
@@ -3579,17 +3579,10 @@ public final class SettingsActivity extends Activity {
                     preview.setTab(i);
                     refresh.run();
                 });
-        View postureRow = Ui.choiceRow(this, new String[]{L.t("기본", "Default"), L.t("한 손 왼쪽", "One-hand left"),
-                        L.t("한 손 오른쪽", "One-hand right"), L.t("떠 있는", "Floating")}, 0, accentColor, onAccentColor,
-                textColor, hintColor, 0, i -> {
-                    posture[0] = i;
-                    refresh.run();
-                });
         LinearLayout map = new LinearLayout(this);
         map.setOrientation(LinearLayout.VERTICAL);
-        map.addView(note(L.t("미리보기에서 테마 색으로 칠한 곳은 원래 키 대신 학습한 대로 판정되는 자리입니다. 점은 키마다 평균적으로 누른 자리이고, 흐린 점은 아직 배운 터치가 적은 키입니다. 지금 화면 방향의 값을 보여 줍니다.",
-                "Areas tinted in the theme color are now read as the neighboring key you usually mean. Dots mark where you tend to tap each key; faint dots mean there isn't much data yet. Shows the values for the current screen orientation.")));
-        map.addView(postureRow, matchWrap());
+        map.addView(note(L.t("각 키의 추가적인 인식 범위를 확인할 수 있습니다. 점은 각 키를 평균적으로 누른 자리입니다. 흐린 점은 아직 학습량이 적은 키입니다.",
+                "See each key's extra touch area. Dots mark where you tap each key on average. Faint dots are keys with little data so far.")));
         map.addView(tabs, matchWrap());
         LinearLayout.LayoutParams plp = matchWrap();
         plp.topMargin = Ui.dp(this, 8);
@@ -3609,32 +3602,23 @@ public final class SettingsActivity extends Activity {
                 .setNegativeButton(L.t("취소", "Cancel"), null)
                 .show()));
 
-        View sub = subGroup(
-                slider(L.t("보정 세기", "Strength"), Prefs.TOUCH_ADAPT_STRENGTH, prefs.touchAdaptStrength(),
-                        Prefs.TOUCH_ADAPT_STRENGTH_MIN, Prefs.TOUCH_ADAPT_STRENGTH_MAX, 5, "%", refresh),
-                toggle(L.t("밀기 방향·거리도 보정", "Adjust swipes too"),
-                        L.t("같은 키를 다른 방향으로 다시 밀거나, 누르기와 밀기를 바꿔 다시 치면 밀기 방향 판정과 미는 거리를 조금씩 맞춥니다.",
-                                "When you redo a swipe in another direction, or swap a tap and a swipe, the swipe direction and distance adjust a little."),
-                        Prefs.TOUCH_ADAPT_SWIPE, prefs.touchAdaptSwipe()),
-                map);
+        View sub = subGroup(map);
         box.addView(toggle(L.t("적응형 인식 범위", "Adaptive touch areas"),
-                L.t("⌫로 고쳐 친 기록과 자동 수정으로 키마다 실제로 누르는 자리를 배워, 글자 키와 기능키의 인식 범위를 그쪽으로 조금씩 옮깁니다. 키 모양은 바뀌지 않습니다.",
-                        "Learns where you actually tap each key from your corrections, and gently shifts the touch areas of letter and function keys toward it. Keys look the same."),
+                L.t("입력으로부터 키마다 실제로 누르는 자리를 배워, 키의 인식 범위를 확장합니다.",
+                        "Learns where you actually tap each key as you type, and extends each key's touch area."),
                 prefs.touchAdapt(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.TOUCH_ADAPT, on).apply();
                     Ui.setVisibleAnimated(sub, on);
                 }));
         sub.setVisibility(prefs.touchAdapt() ? View.VISIBLE : View.GONE);
         box.addView(sub);
-        box.addView(note(L.t("키 가운데는 언제나 그 키로 입력되고, 인식 범위는 키 크기의 '보정 세기'만큼만 옮겨 갑니다. 보정 세기는 인식 범위가 옮겨 갈 수 있는 거리를 키 크기에 대한 비율로 정합니다. ⌫·Shift·스페이스바 같은 기능키도 같은 방식으로 맞추며, 이 기능을 켜 두면 키 편집의 '인식 범위 좁히기'는 쓰지 않습니다. 스페이스바처럼 넓은 키는 위아래로만 옮깁니다. 배운 값은 화면 방향·한 손 모드·자판 배열마다 따로 기기 안에만 저장하며, 입력한 글자는 저장하지 않습니다. 비밀번호 칸에서는 배우지 않습니다.",
-                "The center of each key always types that key, and touch areas move by at most the strength (a share of the key size). Function keys such as ⌫, Shift and the space bar adjust the same way, and while this is on the manual 'Shrink touch area' options are not used. Wide keys like the space bar only move up or down. Values are kept separately per orientation, one-hand mode and layout, only on this device, and never include what you typed. Nothing is learned in password fields.")));
         refresh.run();
     }
 
     /** 미리보기 아래에 보일 학습 상태: 이 화면·자세에서 배운 터치 수, 밀기 판정 비율과 미는 거리 (설정 값 → 보정 뒤). */
     private String touchAdaptStatus(com.alternative_studios.newswipe.keyboard.TouchModel model, String profile) {
         long n = model.total(profile);
-        StringBuilder sb = new StringBuilder(L.t("이 화면·자세에서 배운 터치: ", "Touches learned here: ")).append(n);
+        StringBuilder sb = new StringBuilder(L.t("이 화면에서 배운 터치: ", "Touches learned here: ")).append(n);
         float[] t = model.tuning(profile);
         int down = prefs.swipeDownRatioPct(), up = Math.round(prefs.swipeUpRatio() * 100), dist = prefs.swipeThresholdDp();
         sb.append('\n').append(L.t("아래로 밀기 엄격도: ", "Swipe-down strictness: ")).append(down).append("% → ")

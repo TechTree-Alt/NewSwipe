@@ -51,7 +51,7 @@ public class TouchMapScreenshotTest {
         TouchModel model = TouchModel.shared(context.getFilesDir());
         model.clear();
         KeyboardView kv = preview.keyView();
-        kv.setTouchAdapt(model, true, Prefs.TOUCH_ADAPT_STRENGTH_DEFAULT, false, "test");
+        kv.setTouchAdapt(model, true, "test");
         TouchGeometry g = kv.touchGeometry();
         TouchModel.Board board = kv.touchBoard();
         assertNotNull(g);
