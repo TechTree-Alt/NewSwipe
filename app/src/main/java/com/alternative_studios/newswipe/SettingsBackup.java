@@ -84,6 +84,11 @@ public final class SettingsBackup {
         root.put("version", VERSION);
         root.put("launcher_icon_shown", launcherShown(context));
         root.put("settings", settings);
+        // '적응형 인식 범위'의 학습 값: 키마다 누르는 자리의 비율과 밀기 보정 값뿐이라 (입력한 글자가 없다) 늘 담는다.
+        com.alternative_studios.newswipe.keyboard.TouchModel touch =
+                com.alternative_studios.newswipe.keyboard.TouchModel.shared(context.getFilesDir());
+        touch.load();
+        if (touch.total() > 0) root.put("touch_model", touch.serialize());
         if (includeWords) {
             org.json.JSONArray arr = new org.json.JSONArray();
             for (String[] w : UserDictionary.shared(context.getFilesDir()).snapshot()) {
@@ -247,6 +252,8 @@ public final class SettingsBackup {
         java.util.List<String[]> usageRows = readRows(root, "word_usage", UsageHistory.MAX_WORDS
                 + UsageHistory.MAX_PAIRS + UsageHistory.MAX_ENDINGS + UsageHistory.MAX_IGNORED);
         java.util.List<String[]> correctionRows = readRows(root, "picked_corrections", 2000);
+        String touchModel = root.has("touch_model") ? root.optString("touch_model", null) : null;
+        if (touchModel != null && touchModel.length() > 1 << 20) touchModel = null;   // 이상하게 큰 값은 버린다
         java.util.List<String[]> clipEntries = null;
         org.json.JSONArray clipArray = root.optJSONArray("clipboard");
         if (clipArray != null) {
@@ -312,6 +319,7 @@ public final class SettingsBackup {
         if (blockedWords != null) UserDictionary.shared(context.getFilesDir()).replaceBlocked(blockedWords);
         if (usageRows != null) UsageHistory.shared(context.getFilesDir()).replaceAll(usageRows);
         if (correctionRows != null) CorrectionMemory.shared(context.getFilesDir()).replaceAll(correctionRows);
+        if (touchModel != null) com.alternative_studios.newswipe.keyboard.TouchModel.shared(context.getFilesDir()).replaceAll(touchModel);
         if (clipEntries != null) clipboard(context).replaceAll(clipEntries, System.currentTimeMillis());
         return new int[]{keys.size(), words};
     }

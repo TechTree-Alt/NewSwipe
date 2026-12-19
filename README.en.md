@@ -50,6 +50,7 @@ Build an input system that is truly your own, one that fits you perfectly.
 ### ⌨️ Input
 - **Swipe to type** · Swipe to type double consonants (ㄲ ㄸ ㅃ ㅆ ㅉ) and Y-vowels (ㅑ ㅕ ㅛ ㅠ ㅒ ㅖ). This avoids the ambiguity of whether a consonant ends one syllable or starts the next, and makes you type faster.
 - **Long press to type** · Assign any number, symbol, accented letter or phrase to the long press of every letter key.
+- **Adaptive touch areas** · Learns where you actually tap each key from your corrections and autocorrect, and gently shifts the touch areas of letter and function keys toward it. Swipe direction and distance adjust too, and you can see the shifted areas in a preview in settings. Keys look the same, and everything stays on your device.
 - **Text shortcuts** · Type a short combination of letters to bring up a phrase you set. For example, typing 'ㅈㄱㅈ' shows '지금 가는 중' ("on my way") in the suggestions.
 
 ### 🎨 Look & customization

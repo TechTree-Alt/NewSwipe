@@ -7,6 +7,7 @@ For keyboard features, the information below is kept in on-device storage that o
 · Learned words: when 'Learn typed words' is on, words you type often and how many times you typed them
 · Korean typing history: when 'Learn typed words' is on, how often you used Korean words and two-word sequences (previous word, or the last syllable of the previous word → next word), to order suggestions (up to {USAGE_WORDS} words and {USAGE_PAIRS} word pairs; the least recently used are deleted first), and how often you typed something else instead of a shown next-word prediction. Whole sentences are never stored, and this history is not included in settings export files. To favor words repeated in the current conversation, a few dozen recently typed words are kept in memory only and never written to a file.
 · Recent and pinned emoji
+· Learned touches: when 'Adaptive touch areas' in 'Suggestions, learning & autofill' is on, for each orientation, one-hand mode and layout, where you tend to tap each key (as a share of the key size), how many touches were learned, and the swipe direction and distance adjustments. What you type and the order you type it in are never stored; only the touches of the current and previous word are kept in memory and then discarded. Nothing is learned in password fields, in fields marked as not for learning, or on the floating keyboard. Included in settings export files.
 · Japanese and Chinese conversion history: when 'Learn typed words' is on, the readings, the candidates you picked and how often, to show the candidates you pick often first (up to {CJK_LEARN} per language; the least recently used are deleted first). Deleting a language pack deletes that language's history too.
 · Installed language packs: Japanese and Chinese language packs installed in 'Additional languages' (the file you chose, or the pack downloaded from GitHub with 'Get language packs')
 · Imported Korean dictionary pack: the dictionary data from the file you chose in 'Korean dictionary > Import dictionary pack' (the file you chose, or the pack downloaded from GitHub with 'Get dictionary pack')
@@ -37,6 +38,7 @@ On password and email fields, word suggestions, autocorrect and word learning ar
 · Learned words: one by one in 'Suggestions, learning & autofill > View learned words', or all at once with 'Delete all learned words' (Korean typing history and Japanese/Chinese conversion history are deleted too). You can also long-press a word on the suggestion bar to delete it.
 · Clipboard history: 'Clipboard & emoji > Delete all clipboard history'
 · Translation engine API key: 'Remove' in 'Translation > API key'
+· Learned touches: 'Suggestions, learning & autofill > Adaptive touch areas > Clear learned touch areas'
 · All information: System settings > Apps > NewSwipe > Storage > Clear data
 
 ## Backup files

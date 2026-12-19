@@ -484,6 +484,11 @@ public final class Prefs {
     /** 그어 쓰기: ⌫ 한 번으로 그은 단어를 통째로 지운다 (기본 켜짐). */
     public static final String GLIDE_DELETE_WORD = "glide_delete_word";
     static final String GLIDE_PREFIX = "glide_";
+    /**
+     * '적응형 인식 범위': 오타를 고친 기록으로 키마다 실제로 누르는 자리를 배워 글자 키의 인식 범위를 조금씩 옮긴다
+     * (기본 꺼짐). 켜면 밀기 방향 판정 비율과 미는 거리도 함께 배운다 (따로 정할 값이 없다).
+     */
+    public static final String TOUCH_ADAPT = "touch_adapt";
     public static final int SWIPE_DOWN_RATIO_DEFAULT = 150, SWIPE_UP_RATIO_DEFAULT = 120,
             SWIPE_RATIO_MIN = 100, SWIPE_RATIO_MAX = 300;
     public static final String DELETE_HIT_SHRINK = "delete_hit_shrink";           // ⌫의 위·왼쪽 터치 인식 범위 좁히기
@@ -959,6 +964,8 @@ public final class Prefs {
         return clamp(sp.getInt(SWIPE_UP_RATIO, SWIPE_UP_RATIO_DEFAULT), SWIPE_RATIO_MIN, SWIPE_RATIO_MAX) / 100f;
     }
     public int swipeDownRatioPct() { return Math.round(swipeDownRatio() * 100); }
+    /** '적응형 인식 범위'. */
+    public boolean touchAdapt() { return sp.getBoolean(TOUCH_ADAPT, false); }
     /** 메인 메뉴 '그어 쓰기'. */
     public boolean glideTyping() { return sp.getBoolean(GLIDE_TYPING, false); }
     public boolean glideTrail() { return sp.getBoolean(GLIDE_TRAIL, true); }
@@ -1059,7 +1066,7 @@ public final class Prefs {
         MENU_KEYS.put("translate", keys(TRANSLATE_ENGINE, TRANSLATE_TARGETS, TRANSLATE_TARGET,
                 TRANSLATE_MINE, TRANSLATE_THEIRS, TRANSLATE_MODE, TRANSLATE_SELECTION_CHIP));
         MENU_KEYS.put("words", keys(SHORTCUTS_ENABLED, SUGGEST_WORDS, SUGGEST_FULL_BAR, SUGGEST_SPACE, PREDICT_NEXT, AUTO_CORRECT, LEARN_WORDS,
-                CONFIRM_LEARNED_DELETE, AUTOFILL_INLINE));
+                CONFIRM_LEARNED_DELETE, TOUCH_ADAPT, AUTOFILL_INLINE));
         // 실험실: 폴더블 내부 화면 별도 키보드(large_)와 판정 기준은 키보드 사용자화의 '폴더블 설정'으로 옮겼다.
         // 떠 있는 키보드 섹션은 없앴으므로 그 값(켜짐 상태·크기·자리)은 되돌리지 않는다. 그어 쓰기는 메인 메뉴로 옮겼다.
         MENU_KEYS.put("lab", keys(SWIPE_DOWN_RATIO, SWIPE_UP_RATIO));
