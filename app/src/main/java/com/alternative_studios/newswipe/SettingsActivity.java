@@ -2905,7 +2905,7 @@ public final class SettingsActivity extends Activity {
         position.setVisibility(shown ? View.VISIBLE : View.GONE);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.addView(toggle(L.t("길게 누르기 힌트 표시", "Show long-press hints"), L.t("길게 눌러 입력할 문자를 글자 키에 작게 표시합니다. 한글·영어·기호 자판마다 따로 정합니다.", "Shows a small hint on letter keys for the characters you can type by long press. Set separately for the Korean, English, and symbol layouts."), shown, on -> {
+        box.addView(toggle(L.t("길게 누르기 힌트 표시", "Show long-press hints"), L.t("길게 눌러 입력할 문자를 글자 키에 작게 표시합니다.", "Shows a small hint on letter keys for the characters you can type by long press."), shown, on -> {
             prefs.raw().edit().putBoolean(Prefs.popupHintHiddenKey(hl), !on).apply();
             Ui.setVisibleAnimated(position, on);
             updateDubeolsikRow();
@@ -2938,11 +2938,9 @@ public final class SettingsActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.addView(toggle(L.t("밀기 힌트 표시", "Show swipe hints"),
-                L.t("글자 키를 상하좌우로 밀 때 입력되는 문자를 키 가장자리에 작게 표시합니다. 켜면 길게 누르기 힌트는 꼭짓점에만 둘 수 있습니다. "
-                        + "한글·영어·기호 자판마다 따로 정합니다.",
+                L.t("글자 키를 상하좌우로 밀 때 입력되는 문자를 키 가장자리에 작게 표시합니다. 켜면 길게 누르기 힌트는 꼭짓점에만 둘 수 있습니다.",
                         "Shows the characters you type by swiping a letter key up, down, left, or right small on that edge of the key. "
-                        + "While this is on, the long-press hint can only go in a corner of the key. "
-                        + "Set separately for the Korean, English, and symbol layouts."), shown, on -> {
+                        + "While this is on, the long-press hint can only go in a corner of the key."), shown, on -> {
             prefs.raw().edit().putBoolean(Prefs.swipeHintKey(hl), on).apply();
             Ui.setVisibleAnimated(sub, on);
             updatePopupHintRow();
