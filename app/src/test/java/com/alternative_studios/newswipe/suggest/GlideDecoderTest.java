@@ -17,7 +17,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
-/** 실험실 '그어 쓰기': 글자 → 키 차례({@link GlideKeys})와 자취 인식({@link GlideDecoder}). */
+/** '그어 쓰기': 글자 → 키 차례({@link GlideKeys})와 자취 인식({@link GlideDecoder}). */
 public class GlideDecoderTest {
     static final String[][] QWERTY = {
             {"q", "w", "e", "r", "t", "y", "u", "i", "o", "p"},

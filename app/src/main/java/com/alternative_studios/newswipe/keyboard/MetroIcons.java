@@ -388,6 +388,16 @@ final class MetroIcons {
                 c.drawLine(16.5f, 3.5f, 16.5f, 12, p);
                 arrowHead(c, p, 16.5f, 13.5f, 90, 4.6f);
                 break;
+            case Icons.MENU_GLIDE:
+                // 그어 쓰기: 물결치며 오른쪽 위로 그은 자취와 그 끝의 꽉 찬 점.
+                path.moveTo(4, 18.5f);
+                path.cubicTo(6, 9, 10, 8, 11.5f, 13);
+                path.cubicTo(13, 18, 16.5f, 15, 17.8f, 9);
+                c.drawPath(path, p);
+                p.setStyle(Paint.Style.FILL);
+                c.drawCircle(18.5f, 6, 2.5f, p);
+                p.setStyle(Paint.Style.STROKE);
+                break;
             case Icons.MENU_LAB:
                 // 삼각 플라스크: 각진 외곽선과 꽉 찬 액체.
                 path.moveTo(7.5f, 3.5f);

@@ -93,7 +93,7 @@ public final class KeyboardView extends View {
         }
 
         /**
-         * 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그었다. xs·ys[0..n)는 자취를 키 단위로 잰 자리이고(keys와 같은 잣대),
+         * '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그었다. xs·ys[0..n)는 자취를 키 단위로 잰 자리이고(keys와 같은 잣대),
          * keys는 지금 자판의 글자마다 키 가운데 자리다.
          */
         default void onGlide(com.alternative_studios.newswipe.suggest.GlideKeys keys, float[] xs, float[] ys, int n) {
@@ -147,7 +147,7 @@ public final class KeyboardView extends View {
     private static final int SWIPE_REPEAT = 13;
     /** 길게 누른 뒤 밀고 있는 중: 손을 떼면 민 방향에 정한 기능을 실행한다 ('길게 누른 뒤 밀어 기능 실행'). */
     private static final int LONG_SWIPE = 14;
-    /** 실험실 '그어 쓰기': 글자 키 위를 긋고 있는 중 (손을 떼면 그은 자취로 단어를 찾는다). */
+    /** '그어 쓰기': 글자 키 위를 긋고 있는 중 (손을 떼면 그은 자취로 단어를 찾는다). */
     private static final int GLIDE = 15;
 
     private static final class Pointer {
@@ -232,9 +232,10 @@ public final class KeyboardView extends View {
     /** 기능키·키보드를 밀어 기능을 실행하는 거리 ('기능키 미는 거리'). */
     private float fnSwipeThreshold;
     private boolean showPreview = true;
-    private boolean showHints = true;
-    /** 길게 누르기 힌트의 자리 (Prefs.HINT_POS_*: 왼쪽 위부터 시계 방향, 기본 오른쪽 위). */
-    private int hintPosition = 2;
+    /** 힌트 자판(Prefs.HINT_LAYOUT_*: 한글·영어·기호)마다 길게 누르기 힌트를 그리는지. */
+    private final boolean[] showHints = {true, true, true};
+    /** 힌트 자판마다 길게 누르기 힌트의 자리 (Prefs.HINT_POS_*: 왼쪽 위부터 시계 방향, 기본 오른쪽 위). */
+    private final int[] hintPosition = {2, 2, 2};
     /** 길게 누르기 힌트를 키 글자 색으로 그리는지 (아니면 흐린 힌트 색). */
     private boolean hintKeyColor;
     /** 길게 누르기 힌트를 더 크게 그리는지. */
@@ -244,7 +245,7 @@ public final class KeyboardView extends View {
     /** 두벌식 자모 힌트를 키 글자 색으로·더 크게 그리는지 (길게 누르기 힌트와 따로). */
     private boolean dubeolsikKeyColor, dubeolsikLarge;
     /** 글자 키를 네 방향으로 밀었을 때 입력되는 글자를 키의 네 변 가운데에 그리는지 (밀기 힌트). */
-    private boolean swipeHints;
+    private final boolean[] swipeHints = new boolean[3];
     /** 밀기 힌트를 키 글자 색으로·더 크게 그리는지 (길게 누르기 힌트와 따로). */
     private boolean swipeHintKeyColor, swipeHintLarge;
     /** 숫자 키(1~0)의 힌트만 숨긴다. */
@@ -271,7 +272,7 @@ public final class KeyboardView extends View {
     private Pointer deferred, second;
     private float deferredStartX, deferredStartY;
     private float textScale = 1f;
-    /** 실험실 '그어 쓰기'를 쓰는지, 그은 자취를 그리는지. */
+    /** '그어 쓰기'를 쓰는지, 그은 자취를 그리는지. */
     private boolean glideEnabled, glideTrail = true;
     /** 그어 쓰기에 쓰는 지금 자판의 글자 자리 (키 배치가 바뀌면 다시 만든다). */
     private com.alternative_studios.newswipe.suggest.GlideKeys glideKeys;
@@ -736,12 +737,13 @@ public final class KeyboardView extends View {
     /**
      * 글자 키의 작은 글자(길게 눌러 입력할 문자 힌트)를 그릴지와 그 자리. 기호 자판의 키도 포함하고, 숫자 키는 따로 정한다.
      * 길게 눌러 입력하는 기능과는 상관없다.
+     * @param hintLayout 이 값을 쓰는 자판 (Prefs.HINT_LAYOUT_*: 한글·영어·기호).
      * @param position 키 안의 자리 (Prefs.HINT_POS_*: 왼쪽 위부터 시계 방향 여덟 곳). 글자 키가 아닌 키의 힌트는 늘 오른쪽 위다.
      */
-    public void setPopupHints(boolean on, int position) {
-        if (showHints != on || hintPosition != position) {
-            showHints = on;
-            hintPosition = position;
+    public void setPopupHints(int hintLayout, boolean on, int position) {
+        if (showHints[hintLayout] != on || hintPosition[hintLayout] != position) {
+            showHints[hintLayout] = on;
+            hintPosition[hintLayout] = position;
             invalidate();
         }
     }
@@ -786,12 +788,13 @@ public final class KeyboardView extends View {
     /**
      * 밀기 힌트: 글자 키를 위·아래·왼쪽·오른쪽으로 밀었을 때 입력되는 글자를 키의 네 변 가운데에 작게 그린다.
      * 켜면 길게 누르기·두벌식 자모 힌트의 자리는 꼭짓점이어야 한다 (Prefs가 맞춰 넘긴다).
+     * @param hintLayout 켜고 끄는 자판 (Prefs.HINT_LAYOUT_*: 한글·영어·기호). 색·크기는 세 자판이 함께 쓴다.
      * @param keyColor 흐린 힌트 색 대신 그 키의 글자 색으로 그린다.
      * @param large 보통보다 크게 그린다.
      */
-    public void setSwipeHints(boolean on, boolean keyColor, boolean large) {
-        if (swipeHints != on || swipeHintKeyColor != keyColor || swipeHintLarge != large) {
-            swipeHints = on;
+    public void setSwipeHints(int hintLayout, boolean on, boolean keyColor, boolean large) {
+        if (swipeHints[hintLayout] != on || swipeHintKeyColor != keyColor || swipeHintLarge != large) {
+            swipeHints[hintLayout] = on;
             swipeHintKeyColor = keyColor;
             swipeHintLarge = large;
             invalidate();
@@ -990,8 +993,10 @@ public final class KeyboardView extends View {
 
     /** 설정의 글자 키 힌트(길게 누르기 힌트, 밀기 힌트, 두벌식 자모 힌트, 숫자 힌트)를 따른다. */
     public void applyHints(com.alternative_studios.newswipe.Prefs prefs) {
-        setPopupHints(!prefs.popupHintHidden(), prefs.popupHintPosition());
-        setSwipeHints(prefs.swipeHint(), prefs.swipeHintKeyColor(), prefs.swipeHintLarge());
+        for (int l = 0; l < 3; l++) {
+            setPopupHints(l, !prefs.popupHintHidden(l), prefs.popupHintPosition(l));
+            setSwipeHints(l, prefs.swipeHint(l), prefs.swipeHintKeyColor(), prefs.swipeHintLarge());
+        }
         setPopupHintStyle(prefs.popupHintKeyColor(), prefs.popupHintLarge());
         setDubeolsikHint(prefs.dubeolsikHintShown());
         setDubeolsikHintStyle(prefs.dubeolsikHintKeyColor(), prefs.dubeolsikHintLarge());
@@ -1938,7 +1943,8 @@ public final class KeyboardView extends View {
             drawFlickHints(c, k, r, cx, cy);
             return;
         }
-        if (swipeHints && k.type == Key.CHAR && layout.kind != KeyboardLayout.NUMBER) {
+        int hl = com.alternative_studios.newswipe.Prefs.hintLayoutOf(layout.kind);
+        if (swipeHints[hl] && k.type == Key.CHAR && layout.kind != KeyboardLayout.NUMBER) {
             text.setColor(swipeHintKeyColor ? fg : theme.hint);
             text.setTypeface(monoFace());
             text.setTextSize(swipeHintLarge ? Math.min(spHint * 1.35f, r.width() * 0.3f) : spHint);
@@ -1949,14 +1955,14 @@ public final class KeyboardView extends View {
         }
         String hint = shiftState != 0 && upperCaseLayout() ? k.hintUpper() : k.hint();
         if (hint != null && layout.kind != KeyboardLayout.NUMBER && !isRepeatChar(k)
-                && !(!showHints && isLetterKey(k))
+                && !(!showHints[hl] && isLetterKey(k))
                 && !(numberHintHidden && KeyboardLayout.isDigit(k.label))) {
             boolean letter = isLetterKey(k);
             text.setColor(letter && hintKeyColor ? fg : theme.hint);
             text.setTypeface(monoFace());
             text.setTextSize(letter && hintLarge ? Math.min(spHint * 1.35f, r.width() * 0.3f) : spHint);
             text.getFontMetrics(fm);
-            drawHintAt(c, hint, letter ? hintPosition : 2, r, cx, cy - hintDy, hintDy);
+            drawHintAt(c, hint, letter ? hintPosition[hl] : 2, r, cx, cy - hintDy, hintDy);
         }
         String jamo = dubeolsikHint(k);
         if (jamo != null) {
@@ -1964,7 +1970,7 @@ public final class KeyboardView extends View {
             text.setTypeface(monoFace());
             text.setTextSize(dubeolsikLarge ? Math.min(spHint * 1.35f, r.width() * 0.3f) : spHint);
             int pos = dubeolsikHintPosition;
-            if (showHints && pos == hintPosition) pos = (pos + 4) % 8;   // 길게 누르기 힌트와 겹치지 않게
+            if (showHints[hl] && pos == hintPosition[hl]) pos = (pos + 4) % 8;   // 길게 누르기 힌트와 겹치지 않게
             drawHintAt(c, jamo, pos, r, cx, cy - hintDy, hintDy);
         }
     }
@@ -3389,24 +3395,26 @@ public final class KeyboardView extends View {
         }
     }
 
-    // ---------------------------------------------------------------- 그어 쓰기 (실험실)
+    // ---------------------------------------------------------------- 그어 쓰기
 
-    /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다. trail = 그은 자취를 그린다. */
+    /** '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다. trail = 그은 자취를 그린다. */
     /** distancePct: 긋기로 볼 거리 (글자 키 한 칸의 %, 기본 200). 클수록 길게 밀어도 밀어서 입력으로 본다. */
-    public void setGlide(boolean enabled, boolean trail, int distancePct, boolean englishOnly) {
+    /** korean·english: 그어 쓰기를 받을 자판 (설정 '사용할 자판'). 고르지 않은 자판은 밀어서 입력만. */
+    public void setGlide(boolean enabled, boolean trail, int distancePct, boolean korean, boolean english) {
         glideEnabled = enabled;
         glideTrail = trail;
         glideStart = Math.max(0.5f, distancePct / 100f);
-        glideEnglishOnly = englishOnly;
+        glideKorean = korean;
+        glideEnglish = english;
     }
 
-    /** 그어 쓰기를 영어 자판에서만 받는다 (한글 자판은 밀어서 입력만). */
-    private boolean glideEnglishOnly;
+    /** 한글·영어 자판에서 그어 쓰기를 받는지. */
+    private boolean glideKorean = true, glideEnglish = true;
 
-    /** 지금 자판에서 그어 쓰기를 받는지 (영어 글자 자판, 영어만이 아니면 한글 자판도). */
+    /** 지금 자판에서 그어 쓰기를 받는지 ('사용할 자판'에서 고른 한글·영어 글자 자판). */
     private boolean glideAllowed() {
         return glideEnabled && listener != null && layout != null
-                && (layout.kind == KeyboardLayout.ENGLISH || (layout.kind == KeyboardLayout.KOREAN && !glideEnglishOnly));
+                && (layout.kind == KeyboardLayout.ENGLISH && glideEnglish || layout.kind == KeyboardLayout.KOREAN && glideKorean);
     }
 
     /** 긋기로 들어가는 거리 (글자 키 한 칸 단위, 설정 '긋기로 볼 거리'). 글자를 밀어 넣는 거리(보통 키 반 칸쯤)보다 넉넉히 길다. */

@@ -201,10 +201,12 @@ public final class Prefs {
     /** 떠 있는 키보드의 값은 모두 이 말로 시작한다 (폴더블 내부 화면 값은 large_ + 이 말). */
     public static final String FLOAT_PREFIX = "float_";
     /**
-     * 실험실 '상태를 방향마다 기억' (기본 꺼짐). 켜면 떠 있는 키보드가 켜져 있는지를 화면(세로·가로, 폴더블 내부 화면 세로·가로)마다
-     * 따로 기억한다 ({@link #FLOAT_ON_PREFIX}). 끄면 한 손 모드 상태(ONE_HAND)에 함께 둔다.
+     * 예전 실험실 '상태를 방향마다 기억' 스위치. 이제 늘 켜져 있다: 떠 있는 키보드가 켜져 있는지와 크기·자리를 화면(세로·가로,
+     * 폴더블 내부 화면 세로·가로)마다 따로 기억한다 ({@link #FLOAT_ON_PREFIX}). 남은 값은 {@link #migrateFloatPerScreen}이 지운다.
      */
-    public static final String FLOAT_PER_SCREEN = "float_per_screen";
+    static final String FLOAT_PER_SCREEN = "float_per_screen";
+    /** 떠 있는 키보드 상태를 기억하는 화면 ({@link #floatScreen}이 돌려주는 값). */
+    static final String[] FLOAT_SCREENS = {"port", "land", "large_port", "large_land"};
     /**
      * 정보 '인터넷 연결 권한' (온라인 판에만 보임, 기본 켜짐). 끄면 온라인 판도 오프라인 판과 똑같이 동작한다: 온라인 기능은
      * 모두 숨고 인터넷을 쓰지 않으며, 업데이트·팩은 웹 브라우저로 릴리스 페이지를 연다. 직접 읽지 말고 {@link Edition#online}으로 묻는다.
@@ -217,7 +219,7 @@ public final class Prefs {
     public static final String MEMORY_LOG = "memory_log";
     /** 화면마다 떠 있는 키보드를 켰는지: 이 말 + {@link #floatScreen}. */
     public static final String FLOAT_ON_PREFIX = "float_on_";
-    /** 예전 실험실 '떠 있는 키보드' 스위치. 이제 쓰지 않는다 (남은 값은 실험실 되돌리기가 지운다). */
+    /** 예전 실험실 '떠 있는 키보드' 스위치. 이제 쓰지 않는다 (남은 값은 {@link #migrateFloatPerScreen}이 지운다). */
     public static final String FLOAT_KEYBOARD = "float_keyboard";
     /** 도구 막대의 떠 있는 키보드 버튼 (기본 감춤). */
     public static final String TOOL_FLOAT = "tool_float";
@@ -251,8 +253,8 @@ public final class Prefs {
     /** 떠 있는 키보드만의 키 높이 (보통 키 높이의 %). 정하기 전에는 한 손 모드 키 높이를 따른다. */
     public static final String FLOAT_POS_HEIGHT = FLOAT_POS_PREFIX + "height";
     /**
-     * '상태를 방향마다 기억'을 껐을 때 모든 화면이 함께 쓰는 크기: 자판 폭(dp)과 키 한 줄 높이(dp). 비율이 아니라 고정값이라
-     * 화면이 달라도 떠 있는 키보드의 크기가 같다. 정하기 전에는 그 화면의 비율 값(한 손 모드 값)을 따른다.
+     * 예전에 '상태를 방향마다 기억'을 끄고 정한, 모든 화면이 함께 쓰던 크기: 자판 폭(dp)과 키 한 줄 높이(dp). 이제 새로 적지 않고,
+     * 그 화면에서 크기를 정하기 전에만 따른다 (업데이트 전과 같은 크기로 보이게).
      */
     public static final String FLOAT_WIDTH_DP = FLOAT_POS_PREFIX + "width_dp", FLOAT_ROW_DP = FLOAT_POS_PREFIX + "row_dp";
     public static final int FLOAT_WIDTH_MIN = 20, FLOAT_WIDTH_MAX = 100, FLOAT_HEIGHT_MIN = 50, FLOAT_HEIGHT_MAX = 130;
@@ -318,14 +320,35 @@ public final class Prefs {
     /** 글자 자판의 스페이스바에 지금 언어 이름(한국어·English·日本語·中文)을 띄운다 (기본 꺼짐). */
     public static final String SPACE_LANG_LABEL = "space_lang_label";
     public static final String NUMBER_HINT_HIDDEN = "number_hint_hidden";     // 숫자 키만 길게 눌러 입력할 문자 힌트 없애기
-    public static final String POPUP_HINT_HIDDEN = "popup_hint_hidden";       // 글자 키(한글·영어)의 힌트 없애기 (설정 화면에는 '길게 누르기 힌트 표시'로 뒤집어 보인다)
+    /**
+     * 글자 키의 길게 누르기 힌트 없애기 (설정 화면에는 '길게 누르기 힌트 표시'로 뒤집어 보인다). 이제는 자판마다 따로 저장하고
+     * (popupHintHiddenKey), 이 키는 예전에 세 자판이 함께 쓰던 값이다 (migrateHintsPerLayout이 자판마다 옮긴다).
+     */
+    public static final String POPUP_HINT_HIDDEN = "popup_hint_hidden";
+    /** 길게 누르기·밀기 힌트를 따로 정하는 자판: 한글, 영어, 기호 (HINT_LAYOUT_SUFFIX의 차례). */
+    public static final int HINT_LAYOUT_KOREAN = 0, HINT_LAYOUT_ENGLISH = 1, HINT_LAYOUT_SYMBOLS = 2;
+    static final String[] HINT_LAYOUT_SUFFIX = {"_ko", "_en", "_sym"};
+    /** 자판(HINT_LAYOUT_*)의 길게 누르기 힌트 없애기 키. */
+    public static String popupHintHiddenKey(int layout) { return POPUP_HINT_HIDDEN + HINT_LAYOUT_SUFFIX[layout]; }
+    /** 자판(HINT_LAYOUT_*)의 밀기 힌트 표시 키. */
+    public static String swipeHintKey(int layout) { return SWIPE_HINT + HINT_LAYOUT_SUFFIX[layout]; }
+    /** 키보드 자판 종류(KeyboardLayout.KOREAN 등)가 따르는 힌트 자판: 기호 자판 둘은 기호, 한글은 한글, 나머지 글자 자판은 영어. */
+    public static int hintLayoutOf(int keyboardKind) {
+        if (keyboardKind == com.alternative_studios.newswipe.keyboard.KeyboardLayout.KOREAN) return HINT_LAYOUT_KOREAN;
+        if (keyboardKind == com.alternative_studios.newswipe.keyboard.KeyboardLayout.SYMBOLS
+                || keyboardKind == com.alternative_studios.newswipe.keyboard.KeyboardLayout.SYMBOLS_2) return HINT_LAYOUT_SYMBOLS;
+        return HINT_LAYOUT_ENGLISH;
+    }
     /** 길게 누르기 힌트의 자리: 키의 왼쪽 위부터 시계 방향으로 여덟 곳 (HINT_POS_*). */
     public static final String POPUP_HINT_POSITION = "popup_hint_position";
     /** 길게 누르기 힌트를 흐린 힌트 색 대신 그 키의 글자 색으로 그린다. */
     public static final String POPUP_HINT_KEY_COLOR = "popup_hint_key_color";
     /** 길게 누르기 힌트를 더 크게 그린다. */
     public static final String POPUP_HINT_LARGE = "popup_hint_large";
-    /** 글자 키를 위·아래·왼쪽·오른쪽으로 밀었을 때 입력되는 글자를 키의 네 변 가운데에 작게 그린다 (기본 켜짐). 켜면 다른 힌트는 꼭짓점에만 둔다. */
+    /**
+     * 글자 키를 위·아래·왼쪽·오른쪽으로 밀었을 때 입력되는 글자를 키의 네 변 가운데에 작게 그린다 (기본 켜짐). 켜면 다른 힌트는 꼭짓점에만 둔다.
+     * 이제는 자판마다 따로 저장하고(swipeHintKey), 이 키는 예전에 세 자판이 함께 쓰던 값이다.
+     */
     public static final String SWIPE_HINT = "swipe_hint";
     /** 밀어서 기호 입력: 글자 키를 위·아래로 밀면 그 키의 길게 누르기 첫 번째 기호를 입력한다 (SWIPE_SYMBOL_*). */
     public static final String SWIPE_SYMBOL = "swipe_symbol";
@@ -443,7 +466,7 @@ public final class Prefs {
     public static final String DELETE_PRESS_MS = "delete_press_ms";       // 기능키 길게 누르기 시간 200~800 (옛 이름 그대로 저장)
     /** 실험실 '스와이프 방향 판정': 세로 움직임이 가로 움직임의 몇 %를 넘어야 아래·위로 치는지 (100~300). */
     public static final String SWIPE_DOWN_RATIO = "swipe_down_ratio", SWIPE_UP_RATIO = "swipe_up_ratio";
-    /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어 입력 (기본 꺼짐), 그은 자취 보이기 (기본 켜짐). */
+    /** 메인 메뉴 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어 입력 (기본 꺼짐), 그은 자취 보이기 (기본 켜짐). */
     public static final String GLIDE_TYPING = "glide_typing", GLIDE_TRAIL = "glide_trail";
     /**
      * 그어 쓰기: 긋기 민감도 (%, 50~200, 기본 100). 긋기로 볼 거리는 글자 키 두 칸 × 민감도 (50%면 한 칸, 100%면 두 칸,
@@ -451,8 +474,11 @@ public final class Prefs {
      */
     public static final String GLIDE_SENSITIVITY = "glide_sense";
     public static final int GLIDE_SENSITIVITY_MIN = 50, GLIDE_SENSITIVITY_MAX = 200, GLIDE_SENSITIVITY_DEFAULT = 100;
-    /** 그어 쓰기를 영어 자판에서만 쓴다 (기본 꺼짐: 한글 자판에서도). */
+    /** 예전 '영어 자판에서만 쓰기' 스위치. '사용할 자판'을 고르기 전에는 이 값을 따른다 (켜 두었으면 영어). */
     public static final String GLIDE_ENGLISH_ONLY = "glide_english_only";
+    /** 그어 쓰기 '사용할 자판': GLIDE_BOARDS_KOREAN·ENGLISH·BOTH (기본 둘 다). 값은 드롭다운의 차례와 같다. */
+    public static final String GLIDE_BOARDS = "glide_boards";
+    public static final int GLIDE_BOARDS_KOREAN = 0, GLIDE_BOARDS_ENGLISH = 1, GLIDE_BOARDS_BOTH = 2;
     /** 그어 쓰기: 그은 단어 뒤에 글자를 치면 먼저 띄어 쓴다 (기본 꺼짐: 조사를 붙여 칠 수 있게). 다음 단어를 그으면 늘 띄운다. */
     public static final String GLIDE_SPACE_AFTER = "glide_space_after";
     /** 그어 쓰기: ⌫ 한 번으로 그은 단어를 통째로 지운다 (기본 켜짐). */
@@ -503,6 +529,24 @@ public final class Prefs {
         migrateLabDubeolsik();
         migrateVibrateOff();
         migrateSwipeHint();
+        migrateHintsPerLayout();
+        migrateFloatPerScreen();
+    }
+
+    /**
+     * '상태를 방향마다 기억'은 이제 모든 사용자에게 켜져 있다. 끈 채로 떠 있는 키보드를 쓰던 사용자는 한 손 모드 상태(ONE_HAND)에
+     * 떠 있음이 적혀 있으므로, 모든 화면에서 떠 있게 옮겨 업데이트 뒤에도 키보드가 그대로 떠 있게 한다. 예전 스위치 값은 지운다.
+     * 함께 쓰던 크기(dp)와 자리는 그대로 두고, 화면마다 정하기 전에는 그 값을 따른다.
+     */
+    void migrateFloatPerScreen() {
+        boolean floating = ONE_HAND_FLOAT.equals(sp.getString(ONE_HAND, null));
+        if (!floating && !sp.contains(FLOAT_PER_SCREEN) && !sp.contains(FLOAT_KEYBOARD)) return;
+        SharedPreferences.Editor e = sp.edit().remove(FLOAT_PER_SCREEN).remove(FLOAT_KEYBOARD);
+        if (floating) {
+            for (String screen : FLOAT_SCREENS) e.putBoolean(FLOAT_ON_PREFIX + screen, true);
+            e.putString(ONE_HAND, ONE_HAND_OFF);
+        }
+        e.apply();
     }
 
     /** 잠시 쓰였던 표시: 이 표시를 남긴 빌드는 기존 사용자의 밀기 힌트를 꺼 두었다 (migrateSwipeHint가 되돌린다). */
@@ -515,6 +559,21 @@ public final class Prefs {
     void migrateSwipeHint() {
         if (!sp.contains(SWIPE_HINT_DEFAULT_DONE)) return;
         sp.edit().remove(SWIPE_HINT_DEFAULT_DONE).remove(SWIPE_HINT).apply();
+    }
+
+    /**
+     * 길게 누르기·밀기 힌트 표시는 한글·영어·기호 자판이 따로 정한다. 예전에 함께 쓰던 값이 있으면 아직 따로 정하지 않은 자판에
+     * 그 값을 적고 예전 값은 지운다 (가져온 예전 설정도 다음에 Prefs를 만들 때 옮긴다).
+     */
+    void migrateHintsPerLayout() {
+        boolean popup = sp.contains(POPUP_HINT_HIDDEN), swipe = sp.contains(SWIPE_HINT);
+        if (!popup && !swipe) return;
+        SharedPreferences.Editor e = sp.edit();
+        for (int l = 0; l < HINT_LAYOUT_SUFFIX.length; l++) {
+            if (popup && !sp.contains(popupHintHiddenKey(l))) e.putBoolean(popupHintHiddenKey(l), sp.getBoolean(POPUP_HINT_HIDDEN, false));
+            if (swipe && !sp.contains(swipeHintKey(l))) e.putBoolean(swipeHintKey(l), sp.getBoolean(SWIPE_HINT, true));
+        }
+        e.remove(POPUP_HINT_HIDDEN).remove(SWIPE_HINT).apply();
     }
 
     /** 폴더블 내부 화면 세로·가로를 나누고, 한 손 모드가 가로 모드 값을 따르지 않게 바꾼 것을 옮겼다는 표시. */
@@ -738,22 +797,17 @@ public final class Prefs {
     }
 
     /**
-     * 이 화면({@link #floatScreen})에서 쓰는 한 손 모드 상태. '상태를 방향마다 기억'을 켰으면 떠 있는 키보드인지는 화면마다 따로
-     * 기억한 값을 따르고, 그 화면에서 꺼져 있으면 저장된 한 손 모드(왼쪽·오른쪽·끔)를 쓴다.
+     * 이 화면({@link #floatScreen})에서 쓰는 한 손 모드 상태. 떠 있는 키보드인지는 화면마다 따로 기억한 값을 따르고,
+     * 그 화면에서 꺼져 있으면 저장된 한 손 모드(왼쪽·오른쪽·끔)를 쓴다.
      */
     public String oneHand(String screen) {
-        String v = oneHand();
-        if (!floatPerScreen()) return v;
         if (sp.getBoolean(FLOAT_ON_PREFIX + screen, false)) return ONE_HAND_FLOAT;
+        String v = oneHand();
         return ONE_HAND_FLOAT.equals(v) ? ONE_HAND_OFF : v;
     }
 
-    /** 이 화면의 한 손 모드 상태를 바꾼다. '상태를 방향마다 기억'을 켰으면 떠 있는 키보드인지는 이 화면에만 저장한다. */
+    /** 이 화면의 한 손 모드 상태를 바꾼다. 떠 있는 키보드인지는 이 화면에만 저장한다. */
     public void setOneHand(String screen, String side) {
-        if (!floatPerScreen()) {
-            setOneHand(side);
-            return;
-        }
         SharedPreferences.Editor e = sp.edit().putBoolean(FLOAT_ON_PREFIX + screen, ONE_HAND_FLOAT.equals(side));
         if (!ONE_HAND_FLOAT.equals(side)) {
             e.putString(ONE_HAND, side);
@@ -762,30 +816,11 @@ public final class Prefs {
         e.apply();
     }
 
-    /** 실험실 '상태를 방향마다 기억'. */
-    public boolean floatPerScreen() { return sp.getBoolean(FLOAT_PER_SCREEN, false); }
-
     /** 정보 '인터넷 연결 권한' (온라인 판). */
     public boolean internet() { return sp.getBoolean(INTERNET, true); }
 
     /** 정보 › 메모리 사용량의 '기록 켜기'. */
     public boolean memoryLog() { return sp.getBoolean(MEMORY_LOG, false); }
-
-    /**
-     * '상태를 방향마다 기억'을 켜고 끈다. 켤 때 떠 있는 키보드였으면 지금 화면에서만 켜 두고, 끌 때는 지금 화면의 상태를 모든 화면에 쓴다.
-     */
-    public void setFloatPerScreen(String screen, boolean on) {
-        if (on == floatPerScreen()) return;
-        String now = oneHand(screen);
-        SharedPreferences.Editor e = sp.edit().putBoolean(FLOAT_PER_SCREEN, on);
-        if (on) {
-            e.putBoolean(FLOAT_ON_PREFIX + screen, ONE_HAND_FLOAT.equals(now));
-            if (ONE_HAND_FLOAT.equals(now)) e.putString(ONE_HAND, ONE_HAND_OFF);
-        } else {
-            e.putString(ONE_HAND, now);
-        }
-        e.apply();
-    }
 
     /**
      * 떠 있는 키보드 상태를 기억하는 화면: 세로·가로와, 화면의 짧은 쪽 폭이 '폴더블 내부 화면 판정 기준' 이상이면 내부 화면.
@@ -798,11 +833,11 @@ public final class Prefs {
         return (large ? "large_" : "") + (land ? "land" : "port");
     }
 
-    // 떠 있는 키보드의 자리(가로 비율·띄운 높이)와 크기(자판 폭·키 높이). '상태를 방향마다 기억'을 켜면 화면({@link #floatScreen})마다
-    // 따로(이름 뒤에 _ + 화면), 끄면 모든 화면이 함께 쓴다. 화면마다 정하기 전에는 함께 쓰는 값을 따른다.
+    // 떠 있는 키보드의 자리(가로 비율·띄운 높이)와 크기(자판 폭·키 높이). 화면({@link #floatScreen})마다 따로(이름 뒤에 _ + 화면) 둔다.
+    // 화면마다 정하기 전에는 예전에 모든 화면이 함께 쓰던 값(이름 그대로)을 따른다.
 
-    private String floatKey(String base, String screen) {
-        return floatPerScreen() ? base + "_" + screen : base;
+    private static String floatKey(String base, String screen) {
+        return base + "_" + screen;
     }
 
     /** 이 화면에서 쓸 값: 화면마다 따로 정한 값, 없으면 함께 쓰는 값, 그것도 없으면 def. */
@@ -837,18 +872,16 @@ public final class Prefs {
                 .putInt(floatKey(FLOAT_POS_LIFT, screen), clamp(liftDp, 0, FLOAT_POS_LIFT_MAX)).apply();
     }
 
-    /** 모든 화면이 함께 쓰는 자판 폭 (dp). 정하지 않았으면 -1. */
+    /** 이 화면에서 떠 있는 키보드 크기를 정했는지. 정하기 전에는 예전에 함께 쓰던 크기(dp)를 따른다. */
+    public boolean floatSizeSet(String screen) {
+        return sp.contains(floatKey(FLOAT_POS_WIDTH, screen)) || sp.contains(floatKey(FLOAT_POS_HEIGHT, screen));
+    }
+
+    /** 예전에 모든 화면이 함께 쓰던 자판 폭 (dp). 정하지 않았으면 -1. */
     public int floatWidthDp() { return sp.getInt(FLOAT_WIDTH_DP, -1); }
 
-    /** 모든 화면이 함께 쓰는 키 한 줄 높이 (dp). 정하지 않았으면 -1. */
+    /** 예전에 모든 화면이 함께 쓰던 키 한 줄 높이 (dp). 정하지 않았으면 -1. */
     public int floatRowDp() { return sp.getInt(FLOAT_ROW_DP, -1); }
-
-    /** '상태를 방향마다 기억'을 껐을 때: 크기는 dp로, 자리는 함께 쓰는 값으로 저장한다. */
-    public void setFloatGeometryDp(int widthDp, int rowDp, int xPermille, int liftDp) {
-        sp.edit().putInt(FLOAT_WIDTH_DP, Math.max(1, widthDp)).putInt(FLOAT_ROW_DP, Math.max(1, rowDp))
-                .putInt(FLOAT_POS_X, clamp(xPermille, 0, 1000))
-                .putInt(FLOAT_POS_LIFT, clamp(liftDp, 0, FLOAT_POS_LIFT_MAX)).apply();
-    }
 
     /** 떠 있는 키보드 자리를 저장한다. */
     public void setFloatPos(String screen, int xPermille, int liftDp) {
@@ -933,7 +966,7 @@ public final class Prefs {
     public int swipeDownRatioPct() { return Math.round(swipeDownRatio() * 100); }
     /** '적응형 인식 범위'. */
     public boolean touchAdapt() { return sp.getBoolean(TOUCH_ADAPT, false); }
-    /** 실험실 '그어 쓰기'. */
+    /** 메인 메뉴 '그어 쓰기'. */
     public boolean glideTyping() { return sp.getBoolean(GLIDE_TYPING, false); }
     public boolean glideTrail() { return sp.getBoolean(GLIDE_TRAIL, true); }
     public int glideSensitivity() {
@@ -952,7 +985,23 @@ public final class Prefs {
     }
     public boolean glideSpaceAfter() { return sp.getBoolean(GLIDE_SPACE_AFTER, false); }
     public boolean glideDeleteWord() { return sp.getBoolean(GLIDE_DELETE_WORD, true); }
-    public boolean glideEnglishOnly() { return sp.getBoolean(GLIDE_ENGLISH_ONLY, false); }
+    /** 그어 쓰기 '사용할 자판' (GLIDE_BOARDS_*). 고르기 전에는 예전 '영어 자판에서만 쓰기' 스위치를 따른다. */
+    public int glideBoards() {
+        if (!sp.contains(GLIDE_BOARDS)) return sp.getBoolean(GLIDE_ENGLISH_ONLY, false) ? GLIDE_BOARDS_ENGLISH : GLIDE_BOARDS_BOTH;
+        int v = sp.getInt(GLIDE_BOARDS, GLIDE_BOARDS_BOTH);
+        return v == GLIDE_BOARDS_KOREAN || v == GLIDE_BOARDS_ENGLISH ? v : GLIDE_BOARDS_BOTH;
+    }
+
+    /** 그어 쓰기 '사용할 자판'을 고른다. 예전 스위치 값은 지운다. */
+    public void setGlideBoards(int boards) {
+        sp.edit().putInt(GLIDE_BOARDS, boards).remove(GLIDE_ENGLISH_ONLY).apply();
+    }
+
+    /** 한글 자판에서 그어 쓰기를 받는지. */
+    public boolean glideKorean() { return glideBoards() != GLIDE_BOARDS_ENGLISH; }
+
+    /** 영어 자판에서 그어 쓰기를 받는지. */
+    public boolean glideEnglish() { return glideBoards() != GLIDE_BOARDS_KOREAN; }
     public int swipeUpRatioPct() { return Math.round(swipeUpRatio() * 100); }
 
     /** 실험실 '폴더블 내부 화면 별도 키보드' (기본 꺼짐). */
@@ -1019,8 +1068,10 @@ public final class Prefs {
         MENU_KEYS.put("words", keys(SHORTCUTS_ENABLED, SUGGEST_WORDS, SUGGEST_FULL_BAR, SUGGEST_SPACE, PREDICT_NEXT, AUTO_CORRECT, LEARN_WORDS,
                 CONFIRM_LEARNED_DELETE, TOUCH_ADAPT, AUTOFILL_INLINE));
         // 실험실: 폴더블 내부 화면 별도 키보드(large_)와 판정 기준은 키보드 사용자화의 '폴더블 설정'으로 옮겼다.
+        // 떠 있는 키보드 섹션은 없앴으므로 그 값(켜짐 상태·크기·자리)은 되돌리지 않는다. 그어 쓰기는 메인 메뉴로 옮겼다.
         MENU_KEYS.put("lab", keys(SWIPE_DOWN_RATIO, SWIPE_UP_RATIO));
-        MENU_PREFIXES.put("lab", keys(HW_PREFIX, CJK_PREFIX, FLOAT_PREFIX, LARGE_PREFIX + FLOAT_PREFIX, GLIDE_PREFIX));
+        MENU_PREFIXES.put("lab", keys(HW_PREFIX, CJK_PREFIX));
+        MENU_PREFIXES.put("glide", keys(GLIDE_PREFIX));
         MENU_KEYS.put("onehand", keys(ONE_HAND_WIDTH, ONE_HAND_WIDTH_LAND, ONE_HAND_HEIGHT, ONE_HAND_HEIGHT + LANDSCAPE_SUFFIX,
                 ONE_HAND_LIFT, ONE_HAND_LIFT + LANDSCAPE_SUFFIX));
         MENU_PREFIXES.put("onehand", keys(LARGE_PREFIX + "one_hand_"));
@@ -1087,14 +1138,17 @@ public final class Prefs {
                     SWIPE_HINT_LARGE, SWIPE_THRESHOLD, SWIPE_SYMBOL, PORTRAIT_PREFIX + SPLIT_REACH_COLUMN),
                     keys(AREA_PAD_PREFIX + PAD_AREAS[2] + "_", "swipe_kb_", PORTRAIT_PREFIX + "balanced_",
                             PORTRAIT_PREFIX + SPLIT_REACH_COLUMN + "_")),
-            new EditorScope(SCOPE_LETTERS_KO, L.t("한글 글자 키 (자판 배열·상세 배열·쌍자음·이중모음 입력)", "Korean letter keys (layout · advanced layout · double consonant and Y-vowel input)"), keys(KOREAN_LAYOUT,
+            new EditorScope(SCOPE_LETTERS_KO, L.t("한글 글자 키 (자판 배열·상세 배열·쌍자음·이중모음 입력·힌트 표시)", "Korean letter keys (layout · advanced layout · double consonant and Y-vowel input · hints)"), keys(KOREAN_LAYOUT,
+                    popupHintHiddenKey(HINT_LAYOUT_KOREAN), swipeHintKey(HINT_LAYOUT_KOREAN),
                     DOUBLE_TAP_VOWEL, DOUBLE_TAP_CONSONANT, DOUBLE_TAP_CONSONANT_MS, SWIPE_DOWN_CONSONANT, SWIPE_DOWN_VOWEL,
                     LONG_PRESS_CONSONANT, LONG_PRESS_VOWEL,
                     PORTRAIT_SPLIT),
                     keys(BALANCED_LAYOUT)),
-            new EditorScope(SCOPE_LETTERS_EN, L.t("영어 글자 키 (상세 배열·자동 대문자·대문자 밀기·이메일 입력란·두벌식 자모 힌트)", "English letter keys (advanced layout · auto-capitalize · swipe for capitals · email fields · Dubeolsik hints)"), keys(AUTO_CAP,
+            new EditorScope(SCOPE_LETTERS_EN, L.t("영어 글자 키 (상세 배열·자동 대문자·대문자 밀기·이메일 입력란·힌트 표시·두벌식 자모 힌트)", "English letter keys (advanced layout · auto-capitalize · swipe for capitals · email fields · hints · Dubeolsik hints)"), keys(AUTO_CAP,
+                    popupHintHiddenKey(HINT_LAYOUT_ENGLISH), swipeHintKey(HINT_LAYOUT_ENGLISH),
                     ENGLISH_FIELDS, ENGLISH_SWIPE_UPPER, DUBEOLSIK_HINT, DUBEOLSIK_HINT_POSITION, DUBEOLSIK_HINT_KEY_COLOR, DUBEOLSIK_HINT_LARGE, ENGLISH_BALANCED, ENGLISH_DETAIL), NONE),
-            new EditorScope(SCOPE_LETTERS_SYM, L.t("기호 글자 키 (상세 배열)", "Symbol keys (advanced layout)"), keys(SYMBOLS_DETAIL), NONE),
+            new EditorScope(SCOPE_LETTERS_SYM, L.t("기호 글자 키 (상세 배열·힌트 표시)", "Symbol keys (advanced layout · hints)"), keys(SYMBOLS_DETAIL,
+                    popupHintHiddenKey(HINT_LAYOUT_SYMBOLS), swipeHintKey(HINT_LAYOUT_SYMBOLS)), NONE),
             new EditorScope(AREA_SCOPES[3], L.t("기능키", "Function keys"), concat(BOTTOM_KEY_VALUES, FN_ROW_HEIGHT, GRID_LAYOUT, GRID_DETAIL, DELETE_PRESS_MS,
                     FN_SWIPE_THRESHOLD, PORTRAIT_PREFIX + SPLIT_SPACE_JOIN, PORTRAIT_PREFIX + SPLIT_FN_WIDTH,
                     PORTRAIT_PREFIX + FN_FOLLOW_BLOCKS),
@@ -1788,22 +1842,26 @@ public final class Prefs {
         return sp.getBoolean(SWIPE_PICK_SUGGESTION, false) ? PICK_LETTER : PICK_NONE;
     }
 
-    public boolean popupHintHidden() { return sp.getBoolean(POPUP_HINT_HIDDEN, false); }
+    /** 자판(HINT_LAYOUT_*)의 길게 누르기 힌트를 숨기는지. 따로 정하지 않았으면 예전에 함께 쓰던 값을 따른다. */
+    public boolean popupHintHidden(int layout) {
+        return sp.getBoolean(popupHintHiddenKey(layout), sp.getBoolean(POPUP_HINT_HIDDEN, false));
+    }
     /** 저장된 길게 누르기 힌트의 자리 (밀기 힌트 때문에 꼭짓점으로 옮기기 전의 값). */
     public int popupHintPositionRaw() { return clamp(sp.getInt(POPUP_HINT_POSITION, HINT_POS_TOP_RIGHT), 0, 7); }
     /**
-     * 길게 누르기 힌트를 실제로 그릴 자리 (HINT_POS_*, 기본 오른쪽 위). 밀기 힌트가 네 변 가운데를 쓰면 꼭짓점으로 옮긴다
+     * 자판(HINT_LAYOUT_*)에서 길게 누르기 힌트를 실제로 그릴 자리 (HINT_POS_*, 기본 오른쪽 위). 그 자판의 밀기 힌트가 네 변 가운데를 쓰면 꼭짓점으로 옮긴다
      * (저장된 값은 그대로 두어 밀기 힌트를 끄면 원래 자리로 돌아간다).
      */
-    public int popupHintPosition() {
+    public int popupHintPosition(int layout) {
         int p = popupHintPositionRaw();
-        return swipeHint() ? cornerHintPosition(p) : p;
+        return swipeHint(layout) ? cornerHintPosition(p) : p;
     }
     /** 키의 네 변 가운데 자리(위·오른쪽·아래·왼쪽)를 시계 방향으로 바로 다음 꼭짓점으로 옮긴다. 꼭짓점은 그대로. */
     public static int cornerHintPosition(int p) { return p % 2 == 0 ? p : (p + 1) % 8; }
     /** 꼭짓점 자리인지 (왼쪽 위·오른쪽 위·오른쪽 아래·왼쪽 아래). */
     public static boolean isCornerHintPosition(int p) { return p % 2 == 0; }
-    public boolean swipeHint() { return sp.getBoolean(SWIPE_HINT, true); }
+    /** 자판(HINT_LAYOUT_*)의 밀기 힌트를 그리는지. 따로 정하지 않았으면 예전에 함께 쓰던 값을 따른다. */
+    public boolean swipeHint(int layout) { return sp.getBoolean(swipeHintKey(layout), sp.getBoolean(SWIPE_HINT, true)); }
     /** 밀어서 기호 입력 (SWIPE_SYMBOL_OFF·UP·DOWN, 기본 사용 안 함). */
     public int swipeSymbolMode() { return clamp(sp.getInt(SWIPE_SYMBOL, SWIPE_SYMBOL_OFF), SWIPE_SYMBOL_OFF, SWIPE_SYMBOL_DOWN); }
     /** 밀어서 기호 입력이 쓰는 방향 (Key.SWIPE_UP·SWIPE_DOWN). 사용 안 함이면 -1. */
@@ -1823,16 +1881,16 @@ public final class Prefs {
     public int dubeolsikHintPositionRaw() { return clamp(sp.getInt(DUBEOLSIK_HINT_POSITION, HINT_POS_BOTTOM_LEFT), 0, 7); }
     /**
      * 두벌식 자모 힌트를 실제로 그릴 자리. 길게 누르기 힌트가 보이고 저장된 자리가 그 자리와 같으면(가져온 설정 등) 맞은편에 둔다.
-     * 밀기 힌트가 켜져 있으면 꼭짓점에만 둔다 (꼭짓점의 맞은편도 꼭짓점이다).
+     * 밀기 힌트가 켜져 있으면 꼭짓점에만 둔다 (꼭짓점의 맞은편도 꼭짓점이다). 두벌식 자모 힌트는 영어 자판에만 있어 영어 자판의 힌트 설정을 본다.
      */
     public int dubeolsikHintPosition() {
         int p = dubeolsikHintPositionBase();
-        return !popupHintHidden() && p == popupHintPosition() ? (p + 4) % 8 : p;
+        return !popupHintHidden(HINT_LAYOUT_ENGLISH) && p == popupHintPosition(HINT_LAYOUT_ENGLISH) ? (p + 4) % 8 : p;
     }
     /** 두벌식 자모 힌트의 자리를 밀기 힌트에 맞춘 값: 밀기 힌트가 켜져 있으면 꼭짓점으로 옮긴다 (길게 누르기 힌트와 겹치는지는 따지지 않는다). */
     public int dubeolsikHintPositionBase() {
         int p = dubeolsikHintPositionRaw();
-        return swipeHint() ? cornerHintPosition(p) : p;
+        return swipeHint(HINT_LAYOUT_ENGLISH) ? cornerHintPosition(p) : p;
     }
     /** 키보드에 넘길 두벌식 자모 힌트 자리: 꺼져 있으면 -1. */
     public int dubeolsikHintShown() { return dubeolsikHint() ? dubeolsikHintPosition() : -1; }

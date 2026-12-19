@@ -304,6 +304,8 @@ public final class SettingsActivity extends Activity {
      * 이 화면의 피벗 한 칸으로 연다 (내용은 둘 다 LanguageOrderEditor가 만든다).
      */
     static final String LANGUAGES = "languages";
+    /** 그어 쓰기 화면 (예전에는 실험실 안의 섹션이었다). */
+    static final String GLIDE = "glide";
 
     /** 하위 메뉴 정의: {id, 제목, 설명}. */
     /**
@@ -333,11 +335,12 @@ public final class SettingsActivity extends Activity {
             {"theme", L.t("테마", "Theme"), L.t("모드, 라이트/다크 모드, 강조 색", "Mode, light/dark mode, accent color")},
             {"feedback", L.t("소리 및 진동", "Sound & vibration"), L.t("키를 누를 때의 진동과 소리", "Vibration and sound when you press keys")},
             {"words", L.t("추천, 학습 및 완성", "Suggestions, learning & autofill"), L.t("단어 추천, 학습, 단축어, 자동 완성", "Word suggestions, learning, text shortcuts, autofill")},
+            {GLIDE, L.t("그어 쓰기", "Glide typing"), L.t("글자 키 위를 그어 단어 입력, 민감도, 띄어쓰기", "Slide across letters to type words, sensitivity, spacing")},
             {"clipemoji", L.t("클립보드 및 이모지", "Clipboard & emoji"), L.t("클립보드 기록, 편집 버튼, 이모지 크기·추천", "Clipboard history, edit buttons, emoji size and suggestions")},
             {SECTION_TRANSLATE, L.t("번역", "Translation"), L.t("번역 엔진, API 키, 언어", "Translation engine, API key, languages")},
             {"onehand", L.t("한 손 모드", "One-handed mode"), L.t("자판 폭·키 높이, 아래쪽 여백", "Keyboard width, key height, bottom padding")},
             {"backup", L.t("백업 및 복원", "Backup & restore"), L.t("모든 설정을 파일로 저장하거나 불러오기", "Save all settings to a file or load them")},
-            {"lab", L.t("실험실", "Labs"), L.t("추가 언어 입력, 외장 키보드, 떠 있는 키보드", "Additional languages, physical keyboard, floating keyboard")},
+            {"lab", L.t("실험실", "Labs"), L.t("밀기 방향 판정, 추가 언어 입력, 외장 키보드", "Swipe direction, additional languages, physical keyboard")},
     };
     }
 
@@ -399,6 +402,7 @@ public final class SettingsActivity extends Activity {
             case PRIVACY: buildPrivacy(); break;
             case LICENSES: buildLicenses(); break;
             case HALL_OF_FAME: buildHallOfFame(); break;
+            case GLIDE: addGlideTyping(); break;
             case "lab": buildLab(); break;
             default: buildApp(); break;
         }
@@ -624,6 +628,7 @@ public final class SettingsActivity extends Activity {
             case SECTION_TRANSLATE: return L.t("번역", "translation");
             case "onehand": return L.t("한 손 모드", "one-handed mode");
             case "backup": return L.t("백업 및 복원", "backup & restore");
+            case GLIDE: return L.t("그어 쓰기", "glide typing");
             case "lab": return L.t("실험실", "labs");
             case "app": return L.t("정보", "about");
             default: return null;
@@ -825,7 +830,6 @@ public final class SettingsActivity extends Activity {
                         {L.t("밀기 방향 판정", "Swipe direction"), L.t("밀기 방향 판정", "Swipe direction")},
                         {L.t("추가 언어", "Languages"), L.t("추가 언어 입력", "Additional languages")},
                         {L.t("외장 키보드", "Physical keyboard"), L.t("외장 키보드", "Physical keyboard")},
-                        {L.t("떠 있는 키보드", "Floating keyboard"), L.t("떠 있는 키보드", "Floating keyboard")},
                 };
             default:
                 return null;
@@ -986,11 +990,12 @@ public final class SettingsActivity extends Activity {
             {"lab", L.t("반각 공백 쓰기", "Use half-width spaces"), L.t("일본어 스페이스 전각 공백 반각 공백 띄어쓰기", "japanese space full-width half-width spacing")},
             {"lab", L.t("중국어 자판", "Chinese keyboard"), L.t("중국어 병음 한자 간체 언어 팩 chinese pinyin", "chinese pinyin hanzi simplified language pack")},
             {KEYBOARD, L.t("기호 자판 대신 숫자 패드 사용", "Use number pad instead of symbols"), L.t("숫자 패드 넘버 패드 3×4 숫자 자판 기호 키 ?123 계산기 전화", "number pad numpad 3x4 digits symbol key ?123 calculator phone")},
-            {"lab", L.t("그어 쓰기", "Glide typing"), L.t("글라이드 스와이프 타이핑 긋기 연속 입력 단어 그리기", "glide swipe typing gesture typing shape writing")},
-            {"lab", L.t("긋기 민감도", "Glide sensitivity"), L.t("그어 쓰기 긋기로 볼 거리 밀어서 입력 구분", "glide typing start distance swipe letters")},
-            {"lab", L.t("영어 자판에서만 쓰기", "English keyboard only"), L.t("그어 쓰기 영어만 한글 자판 끄기", "glide typing english only korean keyboard")},
-            {"lab", L.t("단어 뒤에 띄어쓰기", "Space after word"), L.t("그어 쓰기 공백 조사 붙여 쓰기 자동 띄어쓰기", "glide typing space after word auto space")},
-            {"lab", L.t("단어 단위로 지우기", "Delete whole word"), L.t("그어 쓰기 지우기 백스페이스 단어 삭제", "glide typing backspace delete word")},
+            {GLIDE, L.t("그어 쓰기", "Glide typing"), L.t("글라이드 스와이프 타이핑 긋기 연속 입력 단어 그리기", "glide swipe typing gesture typing shape writing")},
+            {GLIDE, L.t("긋기 민감도", "Glide sensitivity"), L.t("그어 쓰기 긋기로 볼 거리 밀어서 입력 구분", "glide typing start distance swipe letters")},
+            {GLIDE, L.t("사용할 자판", "Keyboards to use"), L.t("그어 쓰기 한글 영어 둘 다 자판 고르기", "glide typing korean english both keyboard choose")},
+            {GLIDE, L.t("그은 자취 보이기", "Show glide trail"), L.t("그어 쓰기 자취 선 강조 색", "glide typing trail path line accent color")},
+            {GLIDE, L.t("단어 뒤에 띄어쓰기", "Space after word"), L.t("그어 쓰기 공백 조사 붙여 쓰기 자동 띄어쓰기", "glide typing space after word auto space")},
+            {GLIDE, L.t("단어 단위로 지우기", "Delete whole word"), L.t("그어 쓰기 지우기 백스페이스 단어 삭제", "glide typing backspace delete word")},
             {"lab", L.t("아래로 밀기 엄격도", "Swipe-down strictness"), L.t("스와이프 방향 판정 민감도", "swipe direction detection sensitivity")},
             {"lab", L.t("위로 밀기 엄격도", "Swipe-up strictness"), L.t("스와이프 방향 판정 민감도", "swipe direction detection sensitivity")},
             {KEYBOARD, L.t("폴더블 내부 화면 판정 기준", "Inner screen threshold"), L.t("대화면 폴더블 큰 화면 태블릿 dp 짧은 쪽 폭", "large screen foldable big screen tablet dp shortest width")},
@@ -1106,7 +1111,7 @@ public final class SettingsActivity extends Activity {
     private final android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
 
     /** 검색 목록에 넣을 화면 (개인정보 처리방침 같은 안내문과 학습한 단어는 뺀다). */
-    private static final String[] HARVEST_IDS = {KEYBOARD, EDITOR_PARTS, "theme", MY_THEMES, "feedback", "words", "clipemoji", "onehand", "backup", "lab", "app"};
+    private static final String[] HARVEST_IDS = {KEYBOARD, EDITOR_PARTS, "theme", MY_THEMES, "feedback", "words", GLIDE, "clipemoji", "onehand", "backup", "lab", "app"};
 
     private void ensureSearchIndex() {
         if (searchEntries != null || harvestRunning) return;
@@ -2654,7 +2659,7 @@ public final class SettingsActivity extends Activity {
             }
             case KeyboardPreview.AREA_LETTERS: {
                 // 한글·영어·기호 자판의 글자 키는 따로 다룬다: 그 자판에만 있는 항목(한글 자판 배열·연속 탭, 영어 자동 대문자 등)은
-                // 그 자판의 창에만 둔다. 높이·길게 누르기·밀기·여백은 세 자판이 함께 쓴다.
+                // 그 자판의 창에만 둔다. 높이·길게 누르기·밀기·여백은 세 자판이 함께 쓰되, 길게 누르기·밀기 힌트 표시는 자판마다 따로다.
                 boolean ko = letterTab == KeyboardPreview.TAB_KOREAN, en = letterTab == KeyboardPreview.TAB_ENGLISH;
                 splitHolder = null;
                 balancedHolder = null;
@@ -2858,21 +2863,29 @@ public final class SettingsActivity extends Activity {
     private SettingsWidgets.ValueRow popupHintRow;
 
     private void updatePopupHintRow() {
-        if (popupHintRow != null) popupHintRow.set(Prefs.hintPositionNames()[prefs.popupHintPosition()]);
+        if (popupHintRow != null) popupHintRow.set(Prefs.hintPositionNames()[prefs.popupHintPosition(hintLayout())]);
+    }
+
+    /** 글자 키 창에서 보고 있는 자판의 힌트 자판 (Prefs.HINT_LAYOUT_*): 길게 누르기·밀기 힌트 표시는 자판마다 따로 정한다. */
+    private int hintLayout() {
+        return letterTab == KeyboardPreview.TAB_ENGLISH ? Prefs.HINT_LAYOUT_ENGLISH
+                : letterTab == KeyboardPreview.TAB_SYMBOLS ? Prefs.HINT_LAYOUT_SYMBOLS : Prefs.HINT_LAYOUT_KOREAN;
     }
 
     /**
      * '길게 누르기 힌트 표시' 스위치와, 켜져 있을 때만 보이는 '힌트 위치'·'글자 키 색과 같게'·'더 크게' 줄.
-     * 저장은 예전처럼 '없애기'(POPUP_HINT_HIDDEN)로 뒤집어 한다.
+     * 켜고 끄기는 지금 창의 자판(한글·영어·기호)에만 걸리고, 저장은 예전처럼 '없애기'(popupHintHiddenKey)로 뒤집어 한다.
+     * 위치·색·크기는 세 자판이 함께 쓴다.
      */
     private View popupHintToggle() {
+        int hl = hintLayout();
         SettingsWidgets.ValueRow[] pos = new SettingsWidgets.ValueRow[1];
-        pos[0] = widgets.valueRow(L.t("힌트 위치", "Hint position"), Prefs.hintPositionNames()[prefs.popupHintPosition()], v ->
+        pos[0] = widgets.valueRow(L.t("힌트 위치", "Hint position"), Prefs.hintPositionNames()[prefs.popupHintPosition(hl)], v ->
                 pickHintPosition(p -> {
                     android.content.SharedPreferences.Editor e = prefs.raw().edit().putInt(Prefs.POPUP_HINT_POSITION, p);
-                    // 두벌식 자모 힌트가 그 자리에 있으면 서로 자리를 바꾼다 (두 힌트가 겹치지 않게).
+                    // 두벌식 자모 힌트가 그 자리에 있으면 서로 자리를 바꾼다 (두 힌트가 겹치지 않게). 두벌식 자모 힌트는 영어 자판에만 있다.
                     if (prefs.dubeolsikHintPositionBase() == p) {
-                        e.putInt(Prefs.DUBEOLSIK_HINT_POSITION, prefs.popupHintPosition());
+                        e.putInt(Prefs.DUBEOLSIK_HINT_POSITION, prefs.popupHintPosition(Prefs.HINT_LAYOUT_ENGLISH));
                     }
                     e.apply();
                     updatePopupHintRow();
@@ -2891,12 +2904,12 @@ public final class SettingsActivity extends Activity {
                     refreshLayoutPreview();
                 });
         View position = subGroup(pos[0].view, keyColor, large);
-        boolean shown = !prefs.popupHintHidden();
+        boolean shown = !prefs.popupHintHidden(hl);
         position.setVisibility(shown ? View.VISIBLE : View.GONE);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.addView(toggle(L.t("길게 누르기 힌트 표시", "Show long-press hints"), L.t("길게 눌러 입력할 문자를 글자 키에 작게 표시합니다.", "Shows a small hint on letter keys for the characters you can type by long press."), shown, on -> {
-            prefs.raw().edit().putBoolean(Prefs.POPUP_HINT_HIDDEN, !on).apply();
+            prefs.raw().edit().putBoolean(Prefs.popupHintHiddenKey(hl), !on).apply();
             Ui.setVisibleAnimated(position, on);
             updateDubeolsikRow();
             refreshLayoutPreview();
@@ -2908,8 +2921,10 @@ public final class SettingsActivity extends Activity {
     /**
      * '밀기 힌트 표시' 스위치와, 켜져 있을 때만 보이는 '글자 키 색과 같게'·'더 크게' 줄 (글자 키 창의 '밀기' 섹션 맨 아래).
      * 밀기 힌트는 키의 네 변 가운데를 쓰므로, 켜면 길게 누르기·두벌식 자모 힌트는 꼭짓점으로 옮겨 그린다 (Prefs).
+     * 켜고 끄기는 지금 창의 자판(한글·영어·기호)에만 걸리고, 색·크기는 세 자판이 함께 쓴다.
      */
     private View swipeHintToggle() {
+        int hl = hintLayout();
         View keyColor = toggle(L.t("글자 키 색과 같게", "Same color as key text"), L.t("밀기 힌트를 흐린 색 대신 키 글자 색으로 표시합니다.", "Draws swipe hints in the same color as the key text instead of a faded color."),
                 prefs.swipeHintKeyColor(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.SWIPE_HINT_KEY_COLOR, on).apply();
@@ -2921,7 +2936,7 @@ public final class SettingsActivity extends Activity {
                     refreshLayoutPreview();
                 });
         View sub = subGroup(keyColor, large);
-        boolean shown = prefs.swipeHint();
+        boolean shown = prefs.swipeHint(hl);
         sub.setVisibility(shown ? View.VISIBLE : View.GONE);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -2929,7 +2944,7 @@ public final class SettingsActivity extends Activity {
                 L.t("글자 키를 상하좌우로 밀 때 입력되는 문자를 키 가장자리에 작게 표시합니다. 켜면 길게 누르기 힌트는 꼭짓점에만 둘 수 있습니다.",
                         "Shows the characters you type by swiping a letter key up, down, left, or right small on that edge of the key. "
                         + "While this is on, the long-press hint can only go in a corner of the key."), shown, on -> {
-            prefs.raw().edit().putBoolean(Prefs.SWIPE_HINT, on).apply();
+            prefs.raw().edit().putBoolean(Prefs.swipeHintKey(hl), on).apply();
             Ui.setVisibleAnimated(sub, on);
             updatePopupHintRow();
             updateDubeolsikRow();
@@ -2941,11 +2956,11 @@ public final class SettingsActivity extends Activity {
 
     /**
      * 힌트 자리 고르는 창에서 다른 힌트가 쓰는 자리 (HintPositionPicker의 blocked): 밀기 힌트가 켜져 있으면 네 변 가운데에
-     * 이 키(label)를 그 방향으로 밀어 입력할 글자를 흐리게 보이고 막는다.
+     * 이 키(label)를 그 방향으로 밀어 입력할 글자를 흐리게 보이고 막는다. hintLayout: 밀기 힌트를 볼 자판 (Prefs.HINT_LAYOUT_*).
      */
-    private String[] swipeHintBlocked(boolean korean, String label) {
+    private String[] swipeHintBlocked(int hintLayout, boolean korean, String label) {
         String[] blocked = new String[8];
-        if (!prefs.swipeHint()) return blocked;
+        if (!prefs.swipeHint(hintLayout)) return blocked;
         int[] dirs = {com.alternative_studios.newswipe.keyboard.Key.SWIPE_UP, com.alternative_studios.newswipe.keyboard.Key.SWIPE_RIGHT,
                 com.alternative_studios.newswipe.keyboard.Key.SWIPE_DOWN, com.alternative_studios.newswipe.keyboard.Key.SWIPE_LEFT};   // 위·오른쪽·아래·왼쪽 가운데 (1·3·5·7)
         for (int i = 0; i < 4; i++) {
@@ -3004,9 +3019,9 @@ public final class SettingsActivity extends Activity {
      */
     private void pickDubeolsikHintPosition(java.util.function.IntConsumer onPick) {
         int current = prefs.dubeolsikHintPosition();
-        String[] blocked = swipeHintBlocked(false, "r");
-        boolean popupBlocked = !prefs.popupHintHidden();
-        if (popupBlocked) blocked[prefs.popupHintPosition()] = "4";
+        String[] blocked = swipeHintBlocked(Prefs.HINT_LAYOUT_ENGLISH, false, "r");
+        boolean popupBlocked = !prefs.popupHintHidden(Prefs.HINT_LAYOUT_ENGLISH);
+        if (popupBlocked) blocked[prefs.popupHintPosition(Prefs.HINT_LAYOUT_ENGLISH)] = "4";
         AppDialog[] dialog = new AppDialog[1];
         HintPositionPicker picker = new HintPositionPicker(this,
                 KeyboardTheme.of(this), accentColor, onAccentColor,
@@ -3021,7 +3036,7 @@ public final class SettingsActivity extends Activity {
         box.addView(picker, matchWrap());
         dialog[0] = AppTheme.dialogBuilder(this)
                 .setTitle(L.t("두벌식 자모 힌트 위치", "Dubeolsik hint position"))
-                .setMessage(prefs.swipeHint()
+                .setMessage(prefs.swipeHint(Prefs.HINT_LAYOUT_ENGLISH)
                         ? L.t("힌트를 표시할 자리를 누르세요. 밀기 힌트를 켜 두면 꼭짓점에만 둘 수 있고, 길게 누르기 힌트가 있는 자리는 고를 수 없습니다.",
                                 "Tap where to show the hint. While swipe hints are shown, it can only go in a corner, and the spot with the long-press hint can't be chosen.")
                         : !popupBlocked ? L.t("힌트를 표시할 자리를 누르세요.", "Tap where to show the hint.")
@@ -3042,11 +3057,12 @@ public final class SettingsActivity extends Activity {
      * 밀기 힌트가 켜져 있으면 네 변 가운데는 막고 꼭짓점 네 곳에서만 고른다.
      */
     private void pickHintPosition(java.util.function.IntConsumer onPick) {
-        int current = prefs.popupHintPosition();
+        int hl = hintLayout();
+        int current = prefs.popupHintPosition(hl);
         AppDialog[] dialog = new AppDialog[1];
         HintPositionPicker picker = new HintPositionPicker(this,
                 KeyboardTheme.of(this), accentColor, onAccentColor, "ㄱ", "ㄲ",
-                L.t("길게 누르기 힌트 위치", "Long-press hint position"), current, swipeHintBlocked(true, "ㄱ"), p -> {
+                L.t("길게 누르기 힌트 위치", "Long-press hint position"), current, swipeHintBlocked(hl, true, "ㄱ"), p -> {
                     if (dialog[0] != null) dialog[0].dismiss();
                     if (p != current) onPick.accept(p);
                 });
@@ -3057,7 +3073,7 @@ public final class SettingsActivity extends Activity {
         box.addView(picker, matchWrap());
         dialog[0] = AppTheme.dialogBuilder(this)
                 .setTitle(L.t("힌트 위치", "Hint position"))
-                .setMessage(prefs.swipeHint()
+                .setMessage(prefs.swipeHint(hl)
                         ? L.t("힌트를 표시할 자리를 누르세요. 밀기 힌트를 켜 두면 꼭짓점에만 둘 수 있습니다.",
                                 "Tap where to show the hint. While swipe hints are shown, it can only go in a corner.")
                         : L.t("힌트를 표시할 자리를 누르세요.", "Tap where to show the hint."))
@@ -3546,10 +3562,8 @@ public final class SettingsActivity extends Activity {
                 Prefs.SWIPE_RATIO_MIN, Prefs.SWIPE_RATIO_MAX, 10, "%"));
         direction.addView(note(L.t("세로 이동 거리가 가로 이동 거리의 이 비율을 넘어야 위·아래로 민 것으로 판단합니다. 값이 클수록 좌우로 밀 때 위·아래로 잘못 인식되는 일이 줄어듭니다. 기본값은 아래 150%, 위 120%입니다.", "For a swipe on a letter key to count as up or down, the vertical distance must exceed this percentage of the horizontal distance. Higher values make up and down stricter, so sideways swipes are still recognized when your finger drifts. Defaults are 150% for down and 120% for up.")));
 
-        addGlideTyping();
         addLanguagePacks();
         addHardwareKeyboard();
-        addFloatKeyboard();
     }
 
     /**
@@ -3614,15 +3628,20 @@ public final class SettingsActivity extends Activity {
         refresh.run();
     }
 
-    /** 실험실 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다 (한글·영어). */
+    /** 메인 메뉴 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다 (한글·영어). */
     private void addGlideTyping() {
         LinearLayout box = section(L.t("그어 쓰기", "Glide typing"));
+        String[] boards = glideBoardNames();
+        SettingsWidgets.ValueRow[] boardRow = new SettingsWidgets.ValueRow[1];
+        boardRow[0] = widgets.dropdownRow(L.t("사용할 자판", "Keyboards to use"), boards[prefs.glideBoards()], v ->
+                DropdownMenu.of(v, boards, prefs.glideBoards()).defaultIndex(Prefs.GLIDE_BOARDS_BOTH).show(i -> {
+                    prefs.setGlideBoards(i);
+                    boardRow[0].set(boards[i]);
+                }));
         View sub = subGroup(
+                boardRow[0].view,
                 slider(L.t("긋기 민감도", "Glide sensitivity"), Prefs.GLIDE_SENSITIVITY, prefs.glideSensitivity(),
                         Prefs.GLIDE_SENSITIVITY_MIN, Prefs.GLIDE_SENSITIVITY_MAX, 10, "%"),
-                toggle(L.t("영어 자판에서만 쓰기", "English keyboard only"),
-                        L.t("한글 자판에서는 그어 쓰기를 끕니다.", "The Korean keyboard keeps swipe letters only and doesn't glide."),
-                        Prefs.GLIDE_ENGLISH_ONLY, prefs.glideEnglishOnly()),
                 toggle(L.t("그은 자취 보이기", "Show glide trail"),
                         L.t("긋는 동안 손가락이 지나간 길을 강조 색 선으로 그립니다.", "Draws the path of your finger in the accent color while you glide."),
                         Prefs.GLIDE_TRAIL, prefs.glideTrail()),
@@ -3638,19 +3657,11 @@ public final class SettingsActivity extends Activity {
                         "Enter a word by sliding your finger across its letters without lifting it."),
                 Prefs.GLIDE_TYPING, prefs.glideTyping(), sub));
         box.addView(sub);
-        box.addView(note(L.t("다음 단어를 그으면 띄어쓰기가 자동으로 들어가고, 추천란에서 다른 단어로 바꿀 수 있습니다. 단어는 기기 안의 사전과 학습한 단어에서만 찾습니다.",
-                "A space is added automatically when you glide the next word, and you can pick another candidate in the suggestion bar. "
-                + "Words come only from the on-device dictionary and your learned words; no internet is used. "
-                + "With word learning on, Korean glides prefer the words you use often.")));
     }
 
-    /** 실험실 '떠 있는 키보드': 떠 있는 키보드의 사용 여부·크기·위치를 화면(방향)마다 기억할지. 떠 있는 키보드는 도구 막대 버튼이나 기능으로 켠다. */
-    private void addFloatKeyboard() {
-        LinearLayout box = section(L.t("떠 있는 키보드", "Floating keyboard"));
-        box.addView(toggle(L.t("상태를 방향마다 기억", "Remember state per orientation"),
-                L.t("떠 있는 키보드의 사용 여부와 크기·위치를 화면 방향과 폴더블 화면마다 따로 기억합니다.",
-                        "Remembers whether the keyboard floats, and its size and position, separately for portrait and landscape and for a foldable's inner and outer screens."),
-                prefs.floatPerScreen(), on -> prefs.setFloatPerScreen(prefs.floatScreen(this), on)));
+    /** 그어 쓰기 '사용할 자판'의 이름 (Prefs.GLIDE_BOARDS_* 차례). */
+    private static String[] glideBoardNames() {
+        return new String[]{L.t("한글", "Korean"), L.t("영어", "English"), L.t("둘 다", "Both")};
     }
 
     /**
@@ -6355,6 +6366,7 @@ public final class SettingsActivity extends Activity {
             case SECTION_TRANSLATE: return Icons.TRANSLATE;
             case "feedback": return Icons.MENU_SOUND;
             case "backup": return Icons.MENU_BACKUP;
+            case GLIDE: return Icons.MENU_GLIDE;
             case "lab": return Icons.MENU_LAB;
             default: return Icons.MENU_INFO;
         }
