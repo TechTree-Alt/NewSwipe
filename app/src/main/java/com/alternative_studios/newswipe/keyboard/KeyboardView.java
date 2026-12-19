@@ -3230,8 +3230,8 @@ public final class KeyboardView extends View {
 
     /**
      * 인식 범위 보기를 켠다 (설정 화면 미리보기). 키마다 그 키로 판정되는 전체 자리를 칠해 보여 준다: 이웃한 키끼리는 번갈아
-     * 다른 옅기로 칠하고 경계에 선을 긋는다. 학습으로 넓어진 자리(원래는 옆 키였던 자리)는 더 진하게, 키마다 평균적으로 누른
-     * 자리는 키 가운데에서 이어지는 점으로 그린다.
+     * 다른 옅기로 칠하고 경계에 선을 긋는다 (학습으로 넓어진 자리도 그 키와 같은 칠). 키마다 평균적으로 누른 자리는 키
+     * 가운데에서 이어지는 점으로 그린다.
      */
     public void setTouchMap(boolean on) {
         touchMap = on;
@@ -3246,8 +3246,8 @@ public final class KeyboardView extends View {
         invalidate();
     }
 
-    /** 인식 범위 보기의 칠: 번갈아 칠하는 두 무리, 학습으로 넓어진 자리. */
-    private Path touchMapFillB, touchMapExtra;
+    /** 인식 범위 보기의 칠: 번갈아 칠하는 두 무리 가운데 두 번째. */
+    private Path touchMapFillB;
 
     private void drawTouchMap(Canvas c) {
         TouchGeometry g = touchGeometry();
@@ -3259,8 +3259,6 @@ public final class KeyboardView extends View {
         c.drawPath(touchMapFill, touchMapPaint);
         touchMapPaint.setColor(accent & 0x00FFFFFF | 0x0C000000);
         c.drawPath(touchMapFillB, touchMapPaint);
-        touchMapPaint.setColor(accent & 0x00FFFFFF | 0x5C000000);
-        c.drawPath(touchMapExtra, touchMapPaint);
         touchMapPaint.setStyle(Paint.Style.STROKE);
         touchMapPaint.setStrokeWidth(dp(1));
         touchMapPaint.setStrokeJoin(Paint.Join.ROUND);
@@ -3303,7 +3301,6 @@ public final class KeyboardView extends View {
         touchMapGen = g.generation;
         touchMapFill = new Path();
         touchMapFillB = new Path();
-        touchMapExtra = new Path();
         touchMapLines = new Path();
         // 번갈아 칠할 무리: 줄 번호 + 줄 안의 차례가 짝수인지 (옆 키끼리 다르다).
         java.util.IdentityHashMap<Key, Integer> group = new java.util.IdentityHashMap<>();
@@ -3317,23 +3314,21 @@ public final class KeyboardView extends View {
         float step = Math.max(2f, dp(2));
         int cols = (int) Math.ceil(getWidth() / step), rows = (int) Math.ceil(getHeight() / step);
         Key[] prev = new Key[cols], cur = new Key[cols];
-        boolean[] prevChanged = new boolean[cols], curChanged = new boolean[cols];
         for (int r = 0; r < rows; r++) {
             float y = (r + 0.5f) * step, top = r * step, bottom = (r + 1) * step;
             for (int col = 0; col < cols; col++) {
                 float x = (col + 0.5f) * step;
                 Key got = keyAt(x, y);
                 cur[col] = got;
-                curChanged[col] = got != null && got != keyAtRaw(x, y);
             }
             // 같은 칠이 이어지는 칸을 한 사각형으로 묶는다.
             int start = 0;
             for (int col = 1; col <= cols; col++) {
-                if (col < cols && cur[col] == cur[start] && curChanged[col] == curChanged[start]) continue;
+                if (col < cols && cur[col] == cur[start]) continue;
                 Key k = cur[start];
                 if (k != null) {
                     Integer grp = group.get(k);
-                    Path to = curChanged[start] ? touchMapExtra : grp != null && grp == 1 ? touchMapFillB : touchMapFill;
+                    Path to = grp != null && grp == 1 ? touchMapFillB : touchMapFill;
                     to.addRect(start * step, top, col * step, bottom, Path.Direction.CW);
                 }
                 start = col;
@@ -3351,9 +3346,6 @@ public final class KeyboardView extends View {
             Key[] t = prev;
             prev = cur;
             cur = t;
-            boolean[] tc = prevChanged;
-            prevChanged = curChanged;
-            curChanged = tc;
         }
         touchMapDots = new float[g.count * 5];
         for (int i = 0; i < g.count; i++) {
