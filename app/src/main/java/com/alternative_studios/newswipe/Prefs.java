@@ -453,8 +453,11 @@ public final class Prefs {
      */
     public static final String GLIDE_SENSITIVITY = "glide_sense";
     public static final int GLIDE_SENSITIVITY_MIN = 50, GLIDE_SENSITIVITY_MAX = 200, GLIDE_SENSITIVITY_DEFAULT = 100;
-    /** 그어 쓰기를 영어 자판에서만 쓴다 (기본 꺼짐: 한글 자판에서도). */
+    /** 예전 '영어 자판에서만 쓰기' 스위치. '사용할 자판'을 고르기 전에는 이 값을 따른다 (켜 두었으면 영어). */
     public static final String GLIDE_ENGLISH_ONLY = "glide_english_only";
+    /** 그어 쓰기 '사용할 자판': GLIDE_BOARDS_KOREAN·ENGLISH·BOTH (기본 둘 다). 값은 드롭다운의 차례와 같다. */
+    public static final String GLIDE_BOARDS = "glide_boards";
+    public static final int GLIDE_BOARDS_KOREAN = 0, GLIDE_BOARDS_ENGLISH = 1, GLIDE_BOARDS_BOTH = 2;
     /** 그어 쓰기: 그은 단어 뒤에 글자를 치면 먼저 띄어 쓴다 (기본 꺼짐: 조사를 붙여 칠 수 있게). 다음 단어를 그으면 늘 띄운다. */
     public static final String GLIDE_SPACE_AFTER = "glide_space_after";
     /** 그어 쓰기: ⌫ 한 번으로 그은 단어를 통째로 지운다 (기본 켜짐). */
@@ -938,7 +941,23 @@ public final class Prefs {
     }
     public boolean glideSpaceAfter() { return sp.getBoolean(GLIDE_SPACE_AFTER, false); }
     public boolean glideDeleteWord() { return sp.getBoolean(GLIDE_DELETE_WORD, true); }
-    public boolean glideEnglishOnly() { return sp.getBoolean(GLIDE_ENGLISH_ONLY, false); }
+    /** 그어 쓰기 '사용할 자판' (GLIDE_BOARDS_*). 고르기 전에는 예전 '영어 자판에서만 쓰기' 스위치를 따른다. */
+    public int glideBoards() {
+        if (!sp.contains(GLIDE_BOARDS)) return sp.getBoolean(GLIDE_ENGLISH_ONLY, false) ? GLIDE_BOARDS_ENGLISH : GLIDE_BOARDS_BOTH;
+        int v = sp.getInt(GLIDE_BOARDS, GLIDE_BOARDS_BOTH);
+        return v == GLIDE_BOARDS_KOREAN || v == GLIDE_BOARDS_ENGLISH ? v : GLIDE_BOARDS_BOTH;
+    }
+
+    /** 그어 쓰기 '사용할 자판'을 고른다. 예전 스위치 값은 지운다. */
+    public void setGlideBoards(int boards) {
+        sp.edit().putInt(GLIDE_BOARDS, boards).remove(GLIDE_ENGLISH_ONLY).apply();
+    }
+
+    /** 한글 자판에서 그어 쓰기를 받는지. */
+    public boolean glideKorean() { return glideBoards() != GLIDE_BOARDS_ENGLISH; }
+
+    /** 영어 자판에서 그어 쓰기를 받는지. */
+    public boolean glideEnglish() { return glideBoards() != GLIDE_BOARDS_KOREAN; }
     public int swipeUpRatioPct() { return Math.round(swipeUpRatio() * 100); }
 
     /** 실험실 '폴더블 내부 화면 별도 키보드' (기본 꺼짐). */

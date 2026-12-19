@@ -989,7 +989,7 @@ public final class SettingsActivity extends Activity {
             {KEYBOARD, L.t("기호 자판 대신 숫자 패드 사용", "Use number pad instead of symbols"), L.t("숫자 패드 넘버 패드 3×4 숫자 자판 기호 키 ?123 계산기 전화", "number pad numpad 3x4 digits symbol key ?123 calculator phone")},
             {GLIDE, L.t("그어 쓰기", "Glide typing"), L.t("글라이드 스와이프 타이핑 긋기 연속 입력 단어 그리기", "glide swipe typing gesture typing shape writing")},
             {GLIDE, L.t("긋기 민감도", "Glide sensitivity"), L.t("그어 쓰기 긋기로 볼 거리 밀어서 입력 구분", "glide typing start distance swipe letters")},
-            {GLIDE, L.t("영어 자판에서만 쓰기", "English keyboard only"), L.t("그어 쓰기 영어만 한글 자판 끄기", "glide typing english only korean keyboard")},
+            {GLIDE, L.t("사용할 자판", "Keyboards to use"), L.t("그어 쓰기 한글 영어 둘 다 자판 고르기", "glide typing korean english both keyboard choose")},
             {GLIDE, L.t("그은 자취 보이기", "Show glide trail"), L.t("그어 쓰기 자취 선 강조 색", "glide typing trail path line accent color")},
             {GLIDE, L.t("단어 뒤에 띄어쓰기", "Space after word"), L.t("그어 쓰기 공백 조사 붙여 쓰기 자동 띄어쓰기", "glide typing space after word auto space")},
             {GLIDE, L.t("단어 단위로 지우기", "Delete whole word"), L.t("그어 쓰기 지우기 백스페이스 단어 삭제", "glide typing backspace delete word")},
@@ -3555,12 +3555,17 @@ public final class SettingsActivity extends Activity {
     /** 메인 메뉴 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다 (한글·영어). */
     private void addGlideTyping() {
         LinearLayout box = section(L.t("그어 쓰기", "Glide typing"));
+        String[] boards = glideBoardNames();
+        SettingsWidgets.ValueRow[] boardRow = new SettingsWidgets.ValueRow[1];
+        boardRow[0] = widgets.dropdownRow(L.t("사용할 자판", "Keyboards to use"), boards[prefs.glideBoards()], v ->
+                DropdownMenu.of(v, boards, prefs.glideBoards()).defaultIndex(Prefs.GLIDE_BOARDS_BOTH).show(i -> {
+                    prefs.setGlideBoards(i);
+                    boardRow[0].set(boards[i]);
+                }));
         View sub = subGroup(
+                boardRow[0].view,
                 slider(L.t("긋기 민감도", "Glide sensitivity"), Prefs.GLIDE_SENSITIVITY, prefs.glideSensitivity(),
                         Prefs.GLIDE_SENSITIVITY_MIN, Prefs.GLIDE_SENSITIVITY_MAX, 10, "%"),
-                toggle(L.t("영어 자판에서만 쓰기", "English keyboard only"),
-                        L.t("한글 자판에서는 그어 쓰기를 끕니다.", "The Korean keyboard keeps swipe letters only and doesn't glide."),
-                        Prefs.GLIDE_ENGLISH_ONLY, prefs.glideEnglishOnly()),
                 toggle(L.t("그은 자취 보이기", "Show glide trail"),
                         L.t("긋는 동안 손가락이 지나간 길을 강조 색 선으로 그립니다.", "Draws the path of your finger in the accent color while you glide."),
                         Prefs.GLIDE_TRAIL, prefs.glideTrail()),
@@ -3576,10 +3581,11 @@ public final class SettingsActivity extends Activity {
                         "Enter a word by sliding your finger across its letters without lifting it."),
                 Prefs.GLIDE_TYPING, prefs.glideTyping(), sub));
         box.addView(sub);
-        box.addView(note(L.t("다음 단어를 그으면 띄어쓰기가 자동으로 들어가고, 추천란에서 다른 단어로 바꿀 수 있습니다. 단어는 기기 안의 사전과 학습한 단어에서만 찾습니다.",
-                "A space is added automatically when you glide the next word, and you can pick another candidate in the suggestion bar. "
-                + "Words come only from the on-device dictionary and your learned words; no internet is used. "
-                + "With word learning on, Korean glides prefer the words you use often.")));
+    }
+
+    /** 그어 쓰기 '사용할 자판'의 이름 (Prefs.GLIDE_BOARDS_* 차례). */
+    private static String[] glideBoardNames() {
+        return new String[]{L.t("한글", "Korean"), L.t("영어", "English"), L.t("둘 다", "Both")};
     }
 
     /**

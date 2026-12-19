@@ -205,4 +205,25 @@ public class OneHandPrefsTest {
         p.resetSection("glide");
         assertEquals(false, p.glideTyping());
     }
+
+    @Test
+    public void glideBoardsFollowOldEnglishOnlySwitchUntilChosen() throws Exception {
+        LegacySwipeSettingsTest.MapSp sp = new LegacySwipeSettingsTest.MapSp();
+        Prefs p = view(sp, Prefs.PROFILE_PORTRAIT);
+        assertEquals(Prefs.GLIDE_BOARDS_BOTH, p.glideBoards());
+        assertEquals(true, p.glideKorean());
+        assertEquals(true, p.glideEnglish());
+        // 예전 '영어 자판에서만 쓰기'를 켜 두었으면 영어.
+        sp.m.put(Prefs.GLIDE_ENGLISH_ONLY, true);
+        assertEquals(Prefs.GLIDE_BOARDS_ENGLISH, p.glideBoards());
+        assertEquals(false, p.glideKorean());
+        // 고르면 그 값을 쓰고 예전 스위치는 지운다.
+        p.setGlideBoards(Prefs.GLIDE_BOARDS_KOREAN);
+        assertEquals(Prefs.GLIDE_BOARDS_KOREAN, p.glideBoards());
+        assertEquals(true, p.glideKorean());
+        assertEquals(false, p.glideEnglish());
+        assertEquals(false, sp.m.containsKey(Prefs.GLIDE_ENGLISH_ONLY));
+        p.resetSection("glide");
+        assertEquals(Prefs.GLIDE_BOARDS_BOTH, p.glideBoards());
+    }
 }

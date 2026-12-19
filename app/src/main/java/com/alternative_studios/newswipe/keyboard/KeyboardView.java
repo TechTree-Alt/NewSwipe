@@ -2964,20 +2964,22 @@ public final class KeyboardView extends View {
 
     /** '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다. trail = 그은 자취를 그린다. */
     /** distancePct: 긋기로 볼 거리 (글자 키 한 칸의 %, 기본 200). 클수록 길게 밀어도 밀어서 입력으로 본다. */
-    public void setGlide(boolean enabled, boolean trail, int distancePct, boolean englishOnly) {
+    /** korean·english: 그어 쓰기를 받을 자판 (설정 '사용할 자판'). 고르지 않은 자판은 밀어서 입력만. */
+    public void setGlide(boolean enabled, boolean trail, int distancePct, boolean korean, boolean english) {
         glideEnabled = enabled;
         glideTrail = trail;
         glideStart = Math.max(0.5f, distancePct / 100f);
-        glideEnglishOnly = englishOnly;
+        glideKorean = korean;
+        glideEnglish = english;
     }
 
-    /** 그어 쓰기를 영어 자판에서만 받는다 (한글 자판은 밀어서 입력만). */
-    private boolean glideEnglishOnly;
+    /** 한글·영어 자판에서 그어 쓰기를 받는지. */
+    private boolean glideKorean = true, glideEnglish = true;
 
-    /** 지금 자판에서 그어 쓰기를 받는지 (영어 글자 자판, 영어만이 아니면 한글 자판도). */
+    /** 지금 자판에서 그어 쓰기를 받는지 ('사용할 자판'에서 고른 한글·영어 글자 자판). */
     private boolean glideAllowed() {
         return glideEnabled && listener != null && layout != null
-                && (layout.kind == KeyboardLayout.ENGLISH || (layout.kind == KeyboardLayout.KOREAN && !glideEnglishOnly));
+                && (layout.kind == KeyboardLayout.ENGLISH && glideEnglish || layout.kind == KeyboardLayout.KOREAN && glideKorean);
     }
 
     /** 긋기로 들어가는 거리 (글자 키 한 칸 단위, 설정 '긋기로 볼 거리'). 글자를 밀어 넣는 거리(보통 키 반 칸쯤)보다 넉넉히 길다. */

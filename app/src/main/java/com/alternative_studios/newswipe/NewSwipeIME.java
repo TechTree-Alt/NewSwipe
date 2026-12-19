@@ -1845,7 +1845,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         keyboard.applyHints(prefs);
         keyboard.setRepeatChars(prefs.repeatChars());
         keyboard.setVowelSwipeHold(prefs.swipeDownVowel());   // ㅜ↓에서 멈추면 ㅠㅠㅠ
-        keyboard.setGlide(cfgGlide, prefs.glideTrail(), prefs.glideDistancePct(), prefs.glideEnglishOnly());
+        keyboard.setGlide(cfgGlide, prefs.glideTrail(), prefs.glideDistancePct(), prefs.glideKorean(), prefs.glideEnglish());
         applySuggestLead();
         keyboard.setHitShrink(prefs.deleteHitShrink() ? prefs.deleteHitShrinkPct() / 100f : 0f,
                 prefs.spaceHitShrink() ? prefs.spaceHitShrinkPct() / 100f : 0f,
@@ -3526,9 +3526,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return Character.isLetterOrDigit(c) || ".,!?;:)]}…~".indexOf(c) >= 0;
     }
 
-    /** 지금 자판에서 그어 쓰기를 받는지 (영어 자판, '영어 자판에서만 쓰기'를 껐으면 한글 자판도). */
+    /** 지금 자판에서 그어 쓰기를 받는지 ('사용할 자판'에서 고른 한글·영어 자판). */
     private boolean glideLayout() {
-        return layoutKind == KeyboardLayout.ENGLISH || (layoutKind == KeyboardLayout.KOREAN && !prefs.glideEnglishOnly());
+        return layoutKind == KeyboardLayout.ENGLISH && prefs.glideEnglish() || layoutKind == KeyboardLayout.KOREAN && prefs.glideKorean();
     }
 
     /** 문장 첫 글자를 대문자로 써도 되는 입력란인지 (글 입력란이되 주소·이메일·비밀번호·거르기 칸이 아니다). */
