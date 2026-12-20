@@ -80,9 +80,11 @@ header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue
 .kb{position:relative;container-type:inline-size}
 .pop{position:absolute;left:31.4%;bottom:83.6%;width:11.9%;height:20.4%;transform:translateX(-50%);display:grid;place-items:center;border-radius:2.2cqw;background:var(--key);border:1px solid var(--keyline);box-shadow:0 0 0 1px var(--line);font-size:7.3cqw;font-weight:500;color:var(--ink)}
 .swipe-arrow{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.swipe-arrow .halo{stroke:var(--key);stroke-width:15}
-.swipe-arrow .line{stroke:var(--blue);stroke-width:8}
-.swipe-arrow .dot{fill:var(--blue);stroke:var(--key);stroke-width:4}
+.swipe-arrow .keyfill{fill:var(--blue)}
+.swipe-arrow .keych{fill:var(--blue-ink);font:500 64px "Pretendard Variable",Pretendard,sans-serif;text-anchor:middle}
+.swipe-arrow .out{stroke:var(--blue)}
+.swipe-arrow .in{stroke:#fff}
+.swipe-arrow g{filter:drop-shadow(0 6px 8px rgb(20 40 120 / .28))}
 .board figcaption{margin:14px 4px 2px;font-size:14px;color:var(--sub)}
 @media (max-width:860px){.hero .wrap{grid-template-columns:1fr}}
 
@@ -253,7 +255,7 @@ footer nav a{color:var(--sub)}
       <img class="lt" src="img/kb-light.webp" width="1233" height="780" alt="NewSwipe 단모음 자판. 키마다 밀어서 입력할 글자가 작게 적혀 있습니다.">
       <img class="dk" src="img/kb-dark.webp" width="1233" height="780" alt="NewSwipe 단모음 자판, 다크 모드" loading="lazy">
       <div class="pop" aria-hidden="true">ㄸ</div>
-      <svg class="swipe-arrow" viewBox="0 0 1233 780" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path class="halo" d="M387 238V392M349 356L387 394L425 356"/><path class="line" d="M387 238V392M349 356L387 394L425 356"/></g><circle class="dot" cx="387" cy="238" r="13"/></svg>
+      <svg class="swipe-arrow" viewBox="0 0 1233 780" aria-hidden="true"><rect class="keyfill" x="317" y="134" width="140" height="138" rx="18"/><text class="keych" x="387" y="196">ㄷ</text><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path class="out" stroke-width="34" d="M387 222V376M342 336L387 381L432 336"/><path class="in" stroke-width="15" d="M387 222V376M342 336L387 381L432 336"/></g></svg>
       </div>
       <figcaption>ㄷ 키를 아래로 밀면 ㄸ이 입력됩니다.</figcaption>
     </figure>
