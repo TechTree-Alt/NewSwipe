@@ -234,9 +234,8 @@ header .cta{display:inline-flex;align-items:center;min-height:40px;padding:0 18p
 .modes .pic img+img{border-top:1px solid var(--line)}
 .modes h3{margin-top:18px}
 .modes p{color:var(--sub);font-size:15px;margin-top:4px}
-.mine{margin-top:104px;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:40px 72px;align-items:start}
-.mine h3{font-size:clamp(24px,2.4vw,30px);letter-spacing:-.02em}
-.mine p{color:var(--sub);margin-top:14px}
+.mine{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:40px 72px;align-items:start}
+.mine p{color:var(--sub);margin-top:18px}
 .themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .themes img{border-radius:12px}
 @media (max-width:960px){.modes{grid-template-columns:repeat(2,minmax(0,1fr))}.mine{grid-template-columns:1fr}}
@@ -568,10 +567,14 @@ footer nav a{color:var(--sub)}
         <figcaption><h3>Nothing</h3><p>단색과 점 행렬, 모노크롬 타이포그래피</p></figcaption>
       </figure>
     </div>
+  </div>
+</section>
 
+<section id="themes" aria-labelledby="themes-h">
+  <div class="wrap">
     <div class="mine">
       <div>
-        <h3>나만의 키보드, 내 테마</h3>
+        <h2 id="themes-h">나만의 키보드, 내 테마</h2>
         <p>영역마다 키 모양과 색, 테두리를 정할 수 있습니다. 추천 스타일 23개 중 하나에서 시작해도 되고, 강조색 하나만 고르면 나머지 색은 어울리게 맞춰 줍니다. 라이트 모드와 다크 모드 색도 따로 정합니다.</p>
       </div>
       <div class="themes">
