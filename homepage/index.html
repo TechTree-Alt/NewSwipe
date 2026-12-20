@@ -184,10 +184,8 @@ header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue
 
 /* 개인정보 */
 .privacy{background:#111317;color:#eceef2;--sub:#a3a9b5;--line:#2a2e36}
-.privacy .ledger{margin-top:56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px 72px}
+.privacy .ledger{margin-top:56px;display:grid;gap:56px}
 .privacy h3{font-size:15px;font-weight:600;color:var(--sub);margin-bottom:12px}
-.out li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:16px 0;border-top:1px solid var(--line)}
-.out li span{color:var(--sub);text-align:right}
 .never li{font-size:clamp(26px,3vw,38px);font-weight:700;letter-spacing:-.03em;line-height:1.35}
 .never p{margin-top:16px;color:var(--sub)}
 .privacy .more{margin-top:72px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 48px}
@@ -462,16 +460,8 @@ footer nav a{color:var(--sub)}
 <section class="privacy" id="privacy" aria-labelledby="privacy-h">
   <div class="wrap">
     <h2 id="privacy-h">기기 밖으로 나가지 않는 입력</h2>
-    <p class="lead">NewSwipe는 입력한 내용을 수집하지 않습니다. 사용자가 직접 요청할 때가 아니면 어떤 정보도 밖으로 보내지 않습니다.</p>
+    <p class="lead">NewSwipe는 입력한 내용을 수집, 저장, 전송하지 않습니다. 사용자가 직접 요청할 때가 아니면 어떤 정보도 밖으로 보내지 않습니다.</p>
     <div class="ledger">
-      <div>
-        <h3>직접 쓸 때만 보내는 것</h3>
-        <ul class="out">
-          <li><b>번역 줄에 적은 글</b><span>고른 번역 엔진</span></li>
-          <li><b>이미지 검색어</b><span>DuckDuckGo</span></li>
-          <li><b>업데이트, 사전·언어 팩, 테마 갤러리 받기</b><span>내려받을 때만</span></li>
-        </ul>
-      </div>
       <div class="never">
         <h3>절대 보내지 않는 것</h3>
         <ul>
@@ -480,6 +470,15 @@ footer nav a{color:var(--sub)}
           <li>클립보드 기록</li>
           <li>설정</li>
         </ul>
+      </div>
+      <div class="never">
+        <h3>사용자 요청 시에만 보내는 정보</h3>
+        <ul>
+          <li>번역 줄에 적은 글</li>
+          <li>이미지 검색어</li>
+          <li>업데이트, 사전·언어 팩, 테마 갤러리 받기</li>
+        </ul>
+        <p>번역 줄의 글은 사용자가 고른 번역 엔진으로, 이미지 검색어는 DuckDuckGo로 보냅니다. 내려받기는 해당 기능을 직접 쓸 때만 연결합니다.</p>
       </div>
     </div>
     <div class="more">
