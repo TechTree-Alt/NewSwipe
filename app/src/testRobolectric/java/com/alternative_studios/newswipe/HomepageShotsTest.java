@@ -94,6 +94,7 @@ public class HomepageShotsTest {
         themeShot("숲", KeyboardPreview.TAB_KOREAN, "hp_forest");
         themeShot("그래파이트", KeyboardPreview.TAB_ENGLISH, "hp_graphite");
         themeShot("노트", KeyboardPreview.TAB_KOREAN, "hp_note");
+        themeShot("레트로", KeyboardPreview.TAB_KOREAN, "hp_retro");
     }
 
     private static void themeShot(String name, int tab, String file) throws Exception {
@@ -102,6 +103,9 @@ public class HomepageShotsTest {
         com.alternative_studios.newswipe.keyboard.CustomTheme t = null;
         for (com.alternative_studios.newswipe.keyboard.CustomTheme.Starter st : com.alternative_studios.newswipe.keyboard.CustomTheme.starters()) {
             if (name.equals(st.ko)) t = st.theme;
+        }
+        if ("레트로".equals(name)) {
+            t = t.withBold(true);
         }
         assertTrue(t != null);
         java.util.Map<String, Object> values = new java.util.HashMap<>(new Prefs(context).raw().getAll());
