@@ -64,22 +64,22 @@ header .wrap{display:flex;align-items:center;gap:28px;height:64px}
 nav{display:flex;gap:24px;font-size:15px}
 nav a{text-decoration:none;color:var(--sub)}
 nav a:hover{color:var(--ink)}
-header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue)}
+header .cta{display:inline-flex;align-items:center;min-height:40px;padding:0 18px;border-radius:12px;background:var(--blue);color:var(--blue-ink);font-size:15px;font-weight:600;text-decoration:none}
 @media (max-width:860px){header nav{display:none}}
 
 /* 첫 화면 */
 .hero{padding:clamp(40px,6vw,88px) 0 clamp(64px,8vw,112px)}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,5vw,72px);align-items:center}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(32px,5vw,72px);align-items:center}
 .hero h1{font-size:clamp(38px,5.4vw,68px)}
 .hero .lead{color:var(--sub);margin-top:22px;font-size:clamp(17px,1.6vw,20px)}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:32px}
 .facts{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:28px;font-size:15px;color:var(--sub)}
 .facts b{color:var(--ink);font-weight:600}
-.board{position:relative;background:var(--band);border-radius:28px;padding:clamp(10px,1.6vw,18px)}
+.board{width:100%;max-width:480px;justify-self:end;position:relative;background:var(--band);border-radius:28px;padding:clamp(10px,1.6vw,18px)}
 .board img{border-radius:16px;width:100%}
 .kb{position:relative;container-type:inline-size}
 .board figcaption{margin:14px 4px 2px;font-size:14px;color:var(--sub)}
-@media (max-width:860px){.hero .wrap{grid-template-columns:1fr}}
+@media (max-width:860px){.hero .wrap{grid-template-columns:1fr}.board{justify-self:stretch}}
 
 /* 문제 */
 .why{background:var(--band)}
