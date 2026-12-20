@@ -90,6 +90,36 @@ public class HomepageShotsTest {
         save(b2, "hp_swipecards");
     }
 
+    @Test public void forestAndGraphite() throws Exception {
+        themeShot("숲", KeyboardPreview.TAB_KOREAN, "hp_forest");
+        themeShot("그래파이트", KeyboardPreview.TAB_ENGLISH, "hp_graphite");
+        themeShot("노트", KeyboardPreview.TAB_KOREAN, "hp_note");
+    }
+
+    private static void themeShot(String name, int tab, String file) throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).commit();
+        com.alternative_studios.newswipe.keyboard.CustomTheme t = null;
+        for (com.alternative_studios.newswipe.keyboard.CustomTheme.Starter st : com.alternative_studios.newswipe.keyboard.CustomTheme.starters()) {
+            if (name.equals(st.ko)) t = st.theme;
+        }
+        assertTrue(t != null);
+        java.util.Map<String, Object> values = new java.util.HashMap<>(new Prefs(context).raw().getAll());
+        values.put(Prefs.THEME_CUSTOM, true);
+        values.putAll(t.toValues());
+        KeyboardPreview preview = KeyboardPreview.display(context, Prefs.detached(values),
+                com.alternative_studios.newswipe.keyboard.KeyboardTheme.custom(t));
+        preview.setTab(tab);
+        int width = context.getResources().getDisplayMetrics().widthPixels;
+        preview.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        preview.layout(0, 0, preview.getMeasuredWidth(), preview.getMeasuredHeight());
+        Bitmap b = Bitmap.createBitmap(width, preview.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        c.drawColor(Color.WHITE);
+        preview.draw(c);
+        save(b, file);
+    }
+
     private static void run(String mode, String theme, String name) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         SharedPreferences.Editor e = new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true)
