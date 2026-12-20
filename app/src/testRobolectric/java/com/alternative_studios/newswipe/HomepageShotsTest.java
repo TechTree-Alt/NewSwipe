@@ -158,11 +158,11 @@ public class HomepageShotsTest {
     private static void glide(String theme, String name) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, theme)
-                .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false).commit();
+                .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false).putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_ENGLISH), false).commit();
         AppTheme.of(context);
         KeyboardPreview preview = KeyboardPreview.display(context, new Prefs(context),
                 com.alternative_studios.newswipe.keyboard.KeyboardTheme.of(context));
-        preview.setTab(KeyboardPreview.TAB_KOREAN);
+        preview.setTab(KeyboardPreview.TAB_ENGLISH);
         int width = context.getResources().getDisplayMetrics().widthPixels;
         preview.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         preview.layout(0, 0, preview.getMeasuredWidth(), preview.getMeasuredHeight());
@@ -179,23 +179,48 @@ public class HomepageShotsTest {
         keys.setListener((com.alternative_studios.newswipe.keyboard.KeyboardView.Listener) proxy);
         keys.setGlide(true, true, 200, true, true);
         float top = keys.getTop();
-        // 그어 쓰기 자취: 글자 키 위를 물결처럼 지나간다
-        float ky = -top;
+        // 그어 쓰기 자취: 영어 자판에서 h → e → l → l → o
+        java.lang.reflect.Field lf = com.alternative_studios.newswipe.keyboard.KeyboardView.class.getDeclaredField("layout");
+        lf.setAccessible(true);
+        com.alternative_studios.newswipe.keyboard.KeyboardLayout layout = (com.alternative_studios.newswipe.keyboard.KeyboardLayout) lf.get(keys);
+        java.util.Map<String, float[]> pos = new java.util.HashMap<>();
+        for (com.alternative_studios.newswipe.keyboard.KeyboardLayout.Row row : layout.rows) {
+            for (com.alternative_studios.newswipe.keyboard.Key k : row.keys) {
+                if (k.output != null && k.output.length() == 1) pos.put(k.output, new float[]{k.rect.centerX(), k.rect.centerY()});
+            }
+        }
+        String word = "hello";
+        java.util.List<float[]> pts = new java.util.ArrayList<>();
+        for (int i = 0; i < word.length(); i++) {
+            float[] c = pos.get(String.valueOf(word.charAt(i)));
+            assertTrue("key " + word.charAt(i), c != null);
+            float[] pt = c.clone();
+            if (i == 3) { pt[0] += keysUnit(c, pos) * 0.12f; pt[1] -= keysUnit(c, pos) * 0.1f; }   // 두 번째 l: 같은 키 안에서 살짝 비껴
+            pts.add(pt);
+        }
         long t0 = android.os.SystemClock.uptimeMillis();
-        int n = 60;
         long tt = t0;
-        for (int i = 0; i <= n; i++) {
-            float t = i / (float) n;
-            float x = 100 + 980 * t;
-            float y = 250 + 105 * (float) Math.sin(2 * Math.PI * 1.5 * t);
-            tt += 16;
-            send(keys, tt, i == 0 ? android.view.MotionEvent.ACTION_DOWN : android.view.MotionEvent.ACTION_MOVE, x, y + ky);
+        boolean first = true;
+        for (int s = 0; s < pts.size() - 1; s++) {
+            for (int i = 0; i <= 14; i++) {
+                if (s > 0 && i == 0) continue;
+                float f = i / 14f;
+                tt += 16;
+                send(keys, tt, first ? android.view.MotionEvent.ACTION_DOWN : android.view.MotionEvent.ACTION_MOVE,
+                        pts.get(s)[0] + (pts.get(s + 1)[0] - pts.get(s)[0]) * f, pts.get(s)[1] + (pts.get(s + 1)[1] - pts.get(s)[1]) * f);
+                first = false;
+            }
         }
         Bitmap b = Bitmap.createBitmap(preview.getMeasuredWidth(), preview.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
         cv.drawColor(Color.WHITE);
         preview.draw(cv);
         save(b, name);
+    }
+
+    private static float keysUnit(float[] c, java.util.Map<String, float[]> pos) {
+        float[] q = pos.get("q"), w = pos.get("w");
+        return q != null && w != null ? Math.abs(w[0] - q[0]) : 100f;
     }
 
     private static void send(View v, long time, int action, float x, float y) {
