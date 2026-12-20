@@ -143,6 +143,21 @@ header .cta{display:inline-flex;align-items:center;min-height:40px;padding:0 18p
 .dev img{margin-top:auto;margin-inline:calc(var(--h)*-.05);width:calc(100% + var(--h)*.1);max-width:none;height:auto;border-radius:0}
 .stage .fold img{height:auto}
 .dev.phone img{border-bottom:calc(var(--h)*.045) solid #e7e8ec}
+.dg{width:100%;height:100%;max-height:100%}
+.dg .key,.dg .card{fill:var(--key);stroke:color-mix(in srgb,var(--ink) 28%,transparent);stroke-width:2}
+.dg .tx{fill:var(--ink);font-family:inherit}
+.dg .tx.dim{fill:var(--sub)}
+.dg .lb{fill:var(--ink);font-size:20px;font-weight:600;font-family:inherit}
+.dg .lb.sm{font-size:16px;font-weight:500;fill:var(--sub)}
+.dg .ar{fill:none;stroke:var(--blue);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.dg .fd{fill:var(--blue)}
+.dg .fr{fill:var(--blue);fill-opacity:.18;stroke:var(--blue);stroke-width:2}
+.dg .fr2{fill:none;stroke:var(--blue);stroke-width:2;stroke-opacity:.5}
+.dg .ic{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.dg .icf{fill:var(--ink)}
+.dg .kk rect{fill:var(--bg);stroke:color-mix(in srgb,var(--ink) 22%,transparent);stroke-width:1.5}
+.dg .kk2{fill:var(--bg);stroke:color-mix(in srgb,var(--ink) 22%,transparent);stroke-width:1.5}
+.dg .sel{fill:var(--blue);fill-opacity:.28}
 .compact .stage{height:clamp(220px,36vw,420px)}
 .slide h3{margin-top:22px;font-size:clamp(20px,2vw,24px);letter-spacing:-.02em}
 .slide p{margin-top:4px;color:var(--sub)}
@@ -482,22 +497,52 @@ footer nav a{color:var(--sub)}
     <div class="carousel compact" role="region" aria-roledescription="캐러셀" aria-label="키 동작 예시">
       <ul class="rail" tabindex="0">
         <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="1 / 4">
-          <div class="stage"><img src="img/swipe-settings.webp" width="800" height="611" alt="지우기 키 설정 화면. 위쪽은 줄 지우기, 왼쪽은 단어 지우기, 오른쪽은 전체 선택, 아래쪽은 실행 취소." loading="lazy"></div>
+          <div class="stage"><svg class="dg" viewBox="0 0 640 300" role="img" aria-label="지우기 키를 왼쪽으로 밀면 마지막 단어가 지워지는 모식도">
+<rect class="card" x="30" y="85" width="290" height="110" rx="18"/>
+<text class="tx" x="55" y="148" font-size="26">안녕하세요 </text>
+<text class="tx dim" x="195" y="148" font-size="26" text-decoration="line-through">반갑습니다</text>
+<text class="lb" x="175" y="228" text-anchor="middle">단어 지우기</text>
+<path class="ar" d="M430 140L340 140"/><path class="ar" d="M356 131L340 140L356 149"/>
+<rect class="key" x="440" y="100" width="120" height="80" rx="16"/><g transform="translate(500 140)"><path d="M-16 0L-6 -11H16V11H-6Z" class="ic"/><path d="M0 -5L10 5M10 -5L0 5" class="ic"/></g>
+<circle class="fr" cx="525" cy="162" r="26"/><circle class="fd" cx="525" cy="162" r="13"/>
+<text class="lb" x="500" y="228" text-anchor="middle">왼쪽으로 밀기</text></svg></div>
           <h3>지우기 키를 왼쪽으로 밀면</h3>
           <p>단어 지우기</p>
         </li>
         <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="2 / 4">
-          <div class="stage"><img src="img/act-clip.webp" width="760" height="526" alt="클립보드 기록 화면" loading="lazy"></div>
+          <div class="stage"><svg class="dg" viewBox="0 0 640 300" role="img" aria-label="클립보드 버튼을 아래로 밀면 최근 복사한 내용이 입력되는 모식도">
+<rect class="key" x="80" y="30" width="110" height="80" rx="16"/><g transform="translate(135 70)"><rect x="-11" y="-12" width="22" height="26" rx="4" class="ic"/><rect x="-5" y="-16" width="10" height="7" rx="3" class="icf"/><path d="M-5 0H5M-5 6H3" class="ic"/></g>
+<circle class="fr" cx="158" cy="92" r="26"/><circle class="fd" cx="158" cy="92" r="13"/><path class="ar" d="M135 115L135 200"/><path class="ar" d="M126 184L135 200L144 184"/>
+<text class="lb" x="135" y="250" text-anchor="middle">아래로 밀기</text>
+<path class="ar" d="M215 150L285 150"/><path class="ar" d="M269 159L285 150L269 141"/>
+<rect class="card" x="300" y="95" width="290" height="110" rx="18"/>
+<text class="lb sm" x="322" y="128">최근 복사한 내용 입력</text>
+<text class="tx" x="322" y="170" font-size="26">010-1234-5678</text></svg></div>
           <h3>클립보드 버튼을 아래로 밀면</h3>
           <p>최근 복사한 내용 입력</p>
         </li>
         <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="3 / 4">
-          <div class="stage"><img src="img/act-two.webp" width="760" height="627" alt="두 손가락으로 밀기 설정 화면. 왼쪽은 실행 취소, 오른쪽은 다시 실행." loading="lazy"></div>
+          <div class="stage"><svg class="dg" viewBox="0 0 640 300" role="img" aria-label="키보드를 두 손가락으로 밀면 실행 취소가 되는 모식도">
+<rect class="card" x="50" y="50" width="330" height="190" rx="22"/>
+<g class="kk"><rect x="70" y="70" width="42" height="36" rx="8"/><rect x="122" y="70" width="42" height="36" rx="8"/><rect x="174" y="70" width="42" height="36" rx="8"/><rect x="226" y="70" width="42" height="36" rx="8"/><rect x="278" y="70" width="42" height="36" rx="8"/><rect x="330" y="70" width="42" height="36" rx="8"/><rect x="70" y="116" width="42" height="36" rx="8"/><rect x="122" y="116" width="42" height="36" rx="8"/><rect x="174" y="116" width="42" height="36" rx="8"/><rect x="226" y="116" width="42" height="36" rx="8"/><rect x="278" y="116" width="42" height="36" rx="8"/><rect x="330" y="116" width="42" height="36" rx="8"/><rect x="70" y="162" width="42" height="36" rx="8"/><rect x="122" y="162" width="42" height="36" rx="8"/><rect x="174" y="162" width="42" height="36" rx="8"/><rect x="226" y="162" width="42" height="36" rx="8"/><rect x="278" y="162" width="42" height="36" rx="8"/><rect x="330" y="162" width="42" height="36" rx="8"/></g>
+<rect x="70" y="200" width="254" height="30" rx="8" class="kk2"/>
+<circle class="fr" cx="250" cy="150" r="26"/><circle class="fd" cx="250" cy="150" r="13"/><circle class="fr" cx="310" cy="172" r="26"/><circle class="fd" cx="310" cy="172" r="13"/><path class="ar" d="M215 150L105 150"/><path class="ar" d="M121 141L105 150L121 159"/>
+<text class="lb" x="215" y="272" text-anchor="middle">두 손가락으로 왼쪽으로 밀기</text>
+<path class="ar" d="M405 145L475 145"/><path class="ar" d="M459 154L475 145L459 136"/>
+<rect class="card" x="490" y="100" width="110" height="90" rx="18"/><g transform="translate(545 145) scale(1.5)"><path d="M-10 -4H6A8 8 0 0 1 6 12H-6M-10 -4L-4 -10M-10 -4L-4 2" class="ic"/></g>
+<text class="lb" x="545" y="222" text-anchor="middle">실행 취소</text></svg></div>
           <h3>키보드를 두 손가락으로 밀면</h3>
           <p>실행 취소</p>
         </li>
         <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="4 / 4">
-          <div class="stage"><img src="img/act-edit.webp" width="760" height="555" alt="커서 이동과 선택 버튼이 있는 텍스트 편집 화면" loading="lazy"></div>
+          <div class="stage"><svg class="dg" viewBox="0 0 640 300" role="img" aria-label="스페이스바를 길게 누르면 텍스트가 선택되는 모식도">
+<rect class="card" x="40" y="35" width="560" height="80" rx="18"/>
+<rect x="152" y="55" width="80" height="40" rx="6" class="sel"/>
+<text class="tx" x="65" y="86" font-size="26">오늘은 날씨가 좋아요</text>
+<rect class="key" x="120" y="170" width="400" height="70" rx="16"/>
+<text class="lb sm" x="150" y="212">스페이스바</text>
+<circle class="fr2" cx="320" cy="205" r="38"/><circle class="fr" cx="320" cy="205" r="26"/><circle class="fd" cx="320" cy="205" r="13"/>
+<text class="lb" x="320" y="276" text-anchor="middle">길게 누르기 → 텍스트 선택</text></svg></div>
           <h3>스페이스바를 길게 누르면</h3>
           <p>텍스트 선택</p>
         </li>
