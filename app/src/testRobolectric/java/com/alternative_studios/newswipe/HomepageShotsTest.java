@@ -111,6 +111,8 @@ public class HomepageShotsTest {
         java.util.Map<String, Object> values = new java.util.HashMap<>(new Prefs(context).raw().getAll());
         values.put(Prefs.THEME_CUSTOM, true);
         values.putAll(t.toValues());
+        values.put(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false);
+        values.put(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_ENGLISH), false);
         KeyboardPreview preview = KeyboardPreview.display(context, Prefs.detached(values),
                 com.alternative_studios.newswipe.keyboard.KeyboardTheme.custom(t));
         preview.setTab(tab);
