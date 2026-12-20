@@ -41,7 +41,8 @@ public class HomepageShotsTest {
     private static void run(String mode, String theme, String name) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         SharedPreferences.Editor e = new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true)
-                .putString(Prefs.THEME_MODE, theme);
+                .putString(Prefs.THEME_MODE, theme)
+                .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false);
         if (mode != null) e.putBoolean(mode, true);
         e.commit();
         AppTheme.of(context);

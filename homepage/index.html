@@ -77,10 +77,12 @@ header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue
 .facts b{color:var(--ink);font-weight:600}
 .board{position:relative;background:var(--band);border-radius:28px;padding:clamp(10px,1.6vw,18px)}
 .board img{border-radius:16px;width:100%}
-.kb{position:relative}
-.pop{position:absolute;left:31.3%;top:25.4%;transform:translate(-50%,-112%);display:grid;justify-items:center}
-.pop span{display:grid;place-items:center;width:clamp(52px,7vw,84px);height:clamp(56px,7.4vw,88px);border-radius:16px;background:var(--blue);color:var(--blue-ink);font-size:clamp(28px,3.6vw,44px);font-weight:600;box-shadow:0 10px 24px rgb(20 40 120 / .28)}
-.pop i{width:0;height:0;border:9px solid transparent;border-top-color:var(--blue);border-bottom:0}
+.kb{position:relative;container-type:inline-size}
+.pop{position:absolute;left:31.4%;bottom:83.6%;width:11.9%;height:20.4%;transform:translateX(-50%);display:grid;place-items:center;border-radius:2.2cqw;background:var(--key);border:1px solid var(--keyline);box-shadow:0 0 0 1px var(--line);font-size:7.3cqw;font-weight:500;color:var(--ink)}
+.swipe-arrow{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.swipe-arrow .halo{stroke:var(--key);stroke-width:15}
+.swipe-arrow .line{stroke:var(--blue);stroke-width:8}
+.swipe-arrow .dot{fill:var(--blue);stroke:var(--key);stroke-width:4}
 .board figcaption{margin:14px 4px 2px;font-size:14px;color:var(--sub)}
 @media (max-width:860px){.hero .wrap{grid-template-columns:1fr}}
 
@@ -249,7 +251,8 @@ footer nav a{color:var(--sub)}
       <div class="kb">
       <img class="lt" src="img/kb-light.webp" width="1233" height="780" alt="NewSwipe 단모음 자판. 키마다 밀어서 입력할 글자가 작게 적혀 있습니다.">
       <img class="dk" src="img/kb-dark.webp" width="1233" height="780" alt="NewSwipe 단모음 자판, 다크 모드" loading="lazy">
-      <div class="pop" aria-hidden="true"><span>ㄸ</span><i></i></div>
+      <div class="pop" aria-hidden="true">ㄸ</div>
+      <svg class="swipe-arrow" viewBox="0 0 1233 780" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path class="halo" d="M387 238V392M349 356L387 394L425 356"/><path class="line" d="M387 238V392M349 356L387 394L425 356"/></g><circle class="dot" cx="387" cy="238" r="13"/></svg>
       </div>
       <figcaption>ㄷ 키를 아래로 밀면 ㄸ이 입력됩니다.</figcaption>
     </figure>
@@ -259,7 +262,7 @@ footer nav a{color:var(--sub)}
 <section class="why" aria-labelledby="why-h">
   <div class="wrap">
     <h2 id="why-h">하루 종일 켜져 있는 앱, 키보드</h2>
-    <p class="lead">입력기는 백그라운드에서 항상 돌아가며 메시지, 검색어, 비밀번호까지 스마트폰에 적는 모든 글을 볼 수 있습니다. 그런데도 대부분은 원래 깔려 있던 키보드를 별생각 없이 계속 씁니다.</p>
+    <p class="lead">입력기는 백그라운드에서 항상 돌아가며 메시지, 검색어, 비밀번호까지 스마트폰에 적는 모든 글을 볼 수 있습니다. 그러나 그 중요성을 생각하며 만든 입력기는 흔치 않습니다.</p>
     <dl>
       <div class="row">
         <dt>무거운 키보드</dt>
@@ -360,7 +363,7 @@ footer nav a{color:var(--sub)}
   <div class="wrap">
     <div>
       <h2 id="correct-h">한국어에 맞춘 단어 추천과 자동 수정</h2>
-      <p class="lead">영어를 기준으로 만든 추천 방식은 조사와 어미가 붙는 한국어와 잘 맞지 않습니다. NewSwipe는 어간과 어미를 나눠 사전을 만들어서, 어간만 쳐도 알맞게 활용된 단어를 추천합니다.</p>
+      <p class="lead">영어를 기준으로 만든 추천 방식은 한국어의 특성과 잘 맞지 않습니다. NewSwipe는 어간과 어미를 나눠 사전을 만들어서, 어간만 쳐도 알맞게 활용된 단어를 추천합니다.</p>
       <div class="pairs-fix">
         <div>
           <h3>소리 나는 대로 쓴 말</h3>
@@ -377,7 +380,6 @@ footer nav a{color:var(--sub)}
           <p><s>감사헤요</s><span class="to-sign" aria-label="고침">→</span><b>감사해요</b></p>
         </div>
       </div>
-      <p class="note" style="margin-top:32px">고칠 단어는 추천란에 굵게 미리 보여 주고, 원하지 않으면 ⌫를 눌러 바로 되돌릴 수 있습니다.</p>
     </div>
     <figure class="shot">
       <img src="img/suggest.webp" width="900" height="716" alt="'감사헤요'를 입력하자 추천란에 '감사해요', '감소해요', '감사해야'가 뜬 실제 화면" loading="lazy">
