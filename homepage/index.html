@@ -129,6 +129,9 @@ header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue
 .af img{display:block;width:100%;height:auto}
 .af .bar{position:absolute;left:0;right:0;top:0;height:17.05%;background:#e5e7eb;display:flex;align-items:center;gap:1.4cqw;padding:0 1.2cqw;color:#1b1d21}
 .af .chip{display:flex;flex-direction:column;justify-content:center;height:8.2cqw;padding:0 3.4cqw;border-radius:3.9cqw;background:#fff;white-space:nowrap;line-height:1.15}
+.af .chip:not(.k){flex-direction:row;align-items:center;gap:2cqw;padding-left:2.4cqw}
+.af .fav-w{display:flex}
+.af .fav{width:4.6cqw;height:4.6cqw}
 .af .chip b{font-size:3.6cqw;font-weight:500}
 .af .chip i{font-style:normal;font-size:2.9cqw;color:#6b7280}
 .af .chip.k{padding:0;width:8.2cqw;align-items:center;justify-content:center}
@@ -356,7 +359,7 @@ footer nav a{color:var(--sub)}
         <p>뒤로 가기 동작을 미리 보여 주는 화면 전환</p>
       </li>
       <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="5 / 6">
-        <div class="stage"><div class="af"><img src="img/kb-light.webp" width="1233" height="780" alt="" loading="lazy"><div class="bar" aria-hidden="true"><span class="chip"><b>example@email.com</b></span><span class="chip k"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><circle cx="8" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 12.5L20 4M17 7l3 3M15 9l2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></div></div></div>
+        <div class="stage"><div class="af"><img src="img/kb-light.webp" width="1233" height="780" alt="" loading="lazy"><div class="bar" aria-hidden="true"><span class="chip"><span class="fav-w"><svg class="fav" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#2f62e8"/><path d="M2.5 12h19M12 2.5c3 3 3 16 0 19M12 2.5c-3 3-3 16 0 19" fill="none" stroke="#fff" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="10" ry="4.2" fill="none" stroke="#fff" stroke-width="0"/></svg></span><b>example@email.com</b></span><span class="chip k"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><circle cx="8" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 12.5L20 4M17 7l3 3M15 9l2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></div></div></div>
         <h3>시스템 자동 완성</h3>
         <p>안드로이드 Autofill 제안을 바로 확인하고 사용할 수 있습니다.</p>
       </li>
