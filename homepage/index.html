@@ -178,8 +178,8 @@ header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue
 @media (max-width:860px){.swipe .top{grid-template-columns:1fr}.typo .line{grid-template-columns:1fr;gap:8px}.typo .line .to-sign{display:none}}
 
 /* 자동 수정 */
-.fix .wrap{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:48px 72px;align-items:start}
-.pairs-fix{margin-top:44px;display:grid;gap:30px}
+.fix .shot{max-width:560px;margin:40px 0 0}
+.pairs-fix{margin-top:48px;display:grid;gap:30px}
 .pairs-fix h3{font-size:15px;font-weight:600;color:var(--sub);margin-bottom:8px}
 .pairs-fix p{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;font-size:clamp(22px,2.4vw,30px);letter-spacing:-.02em}
 .pairs-fix s{text-decoration:underline wavy var(--red);text-decoration-thickness:1.5px;text-underline-offset:6px;color:var(--sub)}
@@ -189,7 +189,6 @@ header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue
 .shot{background:var(--band);border-radius:24px;padding:clamp(10px,1.6vw,18px)}
 .shot img{border-radius:14px}
 .shot figcaption{margin:12px 4px 0;font-size:14px;color:var(--sub)}
-@media (max-width:860px){.fix .wrap{grid-template-columns:1fr}.fix .shot{max-width:520px}}
 
 /* 동작 */
 .act-sec{background:var(--band)}
@@ -436,6 +435,9 @@ footer nav a{color:var(--sub)}
     <div>
       <h2 id="correct-h">한국어에 맞춘 단어 추천과 자동 수정</h2>
       <p class="lead">영어를 기준으로 만든 추천 방식은 한국어의 특성과 잘 맞지 않습니다. NewSwipe는 어간과 어미를 나눠 사전을 만들어서, 앞부분만 쳐도 알맞게 활용된 단어를 추천합니다.</p>
+      <figure class="shot">
+        <img src="img/suggest.webp" width="900" height="716" alt="'감사헤요'를 입력하자 추천란에 '감사해요', '감소해요', '감사해야'가 뜬 실제 화면" loading="lazy">
+      </figure>
       <div class="pairs-fix">
         <div>
           <h3>소리 나는 대로 쓴 말</h3>
@@ -453,9 +455,6 @@ footer nav a{color:var(--sub)}
         </div>
       </div>
     </div>
-    <figure class="shot">
-      <img src="img/suggest.webp" width="900" height="716" alt="'감사헤요'를 입력하자 추천란에 '감사해요', '감소해요', '감사해야'가 뜬 실제 화면" loading="lazy">
-    </figure>
   </div>
 </section>
 
