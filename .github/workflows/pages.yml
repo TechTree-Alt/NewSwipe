@@ -1,0 +1,38 @@
+name: Homepage
+
+# 소개 홈페이지(homepage/)를 GitHub Pages에 올린다.
+# - main에 homepage/ 아래 파일이 바뀌어 올라오면 자동으로 배포한다. Actions 탭에서 직접 실행할 수도 있다.
+# - 처음 한 번은 저장소 Settings › Pages › Build and deployment › Source를 'GitHub Actions'로 바꿔야 한다.
+# - 주소: https://techtree-alt.github.io/NewSwipe/ (도메인을 연결하면 homepage/CNAME에 그 도메인을 적는다)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "homepage/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: homepage
+      - id: deployment
+        uses: actions/deploy-pages@v4
