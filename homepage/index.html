@@ -90,7 +90,8 @@ header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue
 
 /* 문제 */
 .why{background:var(--band)}
-.why .sub-h{margin-top:56px;color:var(--blue);font-size:clamp(20px,2vw,24px);letter-spacing:-.02em}
+.sub-h{color:var(--blue);margin:0}
+.why .sub-h{margin-top:56px;font-size:clamp(20px,2vw,24px);letter-spacing:-.02em}
 .why dl{margin-top:20px;display:grid;gap:0}
 .why .row{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:8px 40px;padding:28px 0;border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
 .why dt{font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-.02em}
@@ -111,37 +112,54 @@ header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue
 .ram .fill em{position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);font-style:normal;white-space:nowrap;font-weight:600}
 .ram .other .fill em{left:auto;right:10px;color:var(--ink)}
 .modern-sec{border-top:1px solid var(--line)}
-.modern{margin-top:56px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 40px}
-.modern li b{display:block;font-weight:600}
-.modern li span{color:var(--sub);font-size:15px}
+.carousel{margin-top:48px}
+.rail{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;outline-offset:6px}
+.rail::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.stage{height:clamp(300px,42vw,480px);background:var(--band);border-radius:24px;display:flex;align-items:center;justify-content:center;gap:clamp(12px,2vw,24px);padding:clamp(16px,2.4vw,28px);overflow:hidden}
+.stage>img{height:100%;width:auto;max-width:100%;object-fit:contain;border-radius:14px}
+.stage>img.wide{height:auto;max-height:100%}
+.back{position:relative;height:100%;display:flex;align-items:center}
+.back img{height:100%;width:auto;border-radius:14px}
+.back .front{height:92%;margin-left:-26%;border-radius:26px;box-shadow:0 10px 30px rgb(0 0 0 / .28)}
+.af{width:min(100%,460px);display:grid;gap:10px}
+.af .field{background:var(--key);border-radius:14px;padding:12px 16px;color:var(--sub);font-size:15px}
+.af .chips{display:flex;gap:8px;flex-wrap:wrap}
+.af .chips span{background:var(--key);border-radius:999px;padding:6px 14px;font-size:14px;box-shadow:0 1px 0 var(--keyline)}
+.af img{border-radius:14px}
+.compact .stage{height:clamp(220px,36vw,420px)}
+.slide h3{margin-top:22px;font-size:clamp(20px,2vw,24px);letter-spacing:-.02em}
+.slide p{margin-top:4px;color:var(--sub)}
+.ctrl{margin-top:24px;display:flex;align-items:center;gap:16px}
+.ctrl button{width:48px;height:48px;border-radius:14px;border:0;background:var(--band);color:var(--ink);font:inherit;font-size:20px;cursor:pointer}
+.ctrl button:hover{background:color-mix(in srgb,var(--ink) 14%,var(--band))}
+.ctrl button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.ctrl button:disabled{opacity:.35;cursor:default}
+.count{font-size:15px;color:var(--sub);min-width:4em;text-align:center}
 .split{margin-top:56px;background:var(--band);border-radius:24px;padding:clamp(10px,1.6vw,18px)}
 .split img{border-radius:14px}
 .split figcaption{margin:12px 4px 0;font-size:14px;color:var(--sub)}
-@media (max-width:720px){.nums{grid-template-columns:1fr;gap:28px}.modern{grid-template-columns:1fr 1fr}.ram .bar{grid-template-columns:1fr;gap:6px}}
-@media (max-width:460px){.modern{grid-template-columns:1fr}}
+@media (max-width:720px){.nums{grid-template-columns:1fr;gap:28px}.ram .bar{grid-template-columns:1fr;gap:6px}}
 
 /* 밀어서 입력 */
 .swipe{background:var(--band)}
 .swipe .top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px 72px;align-items:center}
 .pairs{display:grid;gap:22px}
-.pairs ul{display:grid;grid-template-columns:repeat(6,minmax(0,72px));gap:10px}
+.pairs ul{display:grid;grid-template-columns:repeat(4,minmax(0,72px));gap:14px}
 .pairs li{display:grid;justify-items:center}
 .pairs .from{display:grid;place-items:center;width:100%;aspect-ratio:1/1.08;border-radius:12px;background:var(--key);box-shadow:0 1px 0 var(--keyline);font-size:clamp(22px,2.4vw,28px);font-weight:500}
 .pairs .arr{width:2px;height:22px;background:var(--blue);position:relative;margin-top:6px}
 .pairs .arr::after{content:"";position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--blue);border-bottom:0}
 .pairs .to{margin-top:8px;font-size:clamp(22px,2.4vw,28px);font-weight:600;color:var(--blue)}
-.typo{margin-top:72px;display:grid;gap:14px;max-width:880px}
+.sub-h2{margin-top:72px;font-size:clamp(20px,2vw,24px);letter-spacing:-.02em}
+.typo{margin-top:20px;display:grid;gap:14px;max-width:880px}
 .typo .line{display:grid;grid-template-columns:15em max-content max-content max-content;justify-content:start;gap:14px 20px;align-items:center}
 .typo .line>span:first-child{font-size:15px;color:var(--sub)}
 .typo .keys{display:flex;gap:6px;font-size:18px}
 .typo .res{font-size:clamp(24px,2.6vw,32px);font-weight:700;letter-spacing:-.02em}
 .typo .bad{color:var(--red);text-decoration:line-through;text-decoration-thickness:2px}
 .typo .k.sw{color:var(--blue);box-shadow:0 1px 0 var(--keyline),inset 0 -3px 0 var(--blue)}
-.layouts{margin-top:88px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
-.layouts img{border-radius:14px}
-.layouts figcaption{margin-top:14px}
-.layouts figcaption span{display:block;color:var(--sub);font-size:15px;margin-top:2px}
-@media (max-width:860px){.swipe .top{grid-template-columns:1fr}.layouts{grid-template-columns:1fr;max-width:520px}.typo .line{grid-template-columns:1fr;gap:8px}.typo .line .to-sign{display:none}}
+@media (max-width:860px){.swipe .top{grid-template-columns:1fr}.typo .line{grid-template-columns:1fr;gap:8px}.typo .line .to-sign{display:none}}
 
 /* 자동 수정 */
 .fix .wrap{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:48px 72px;align-items:start}
@@ -303,18 +321,46 @@ footer nav a{color:var(--sub)}
   <div class="wrap">
     <h2 id="modern-h">사용자를 위한 현대적인 기능 지원</h2>
     <p class="lead">가볍고 빠르다고 해서 투박할 필요는 없습니다. NewSwipe는 깔끔하고 현대적인 디자인을 갖추고 있으며, 안드로이드의 최신 기능을 적극적으로 지원합니다.</p>
-    <ul class="modern">
-      <li><b>Material 3 Expressive</b><span>최신 안드로이드 디자인에서 영감을 받은 화면</span></li>
-      <li><b>다크 모드</b><span>시스템 설정에 따라 자동으로 바뀌는 테마</span></li>
-      <li><b>Emoji 18.0</b><span>한글·영어 검색, 앞뒤 단어로 이모지 추천</span></li>
-      <li><b>Predictive Back</b><span>뒤로 가기 동작을 미리 보여 주는 화면 전환</span></li>
-      <li><b>시스템 자동 완성</b><span>안드로이드 Autofill 제안을 키보드에서 바로</span></li>
-      <li><b>태블릿·폴더블</b><span>분리 자판, 플로팅 모드, 한 손 모드</span></li>
-    </ul>
-    <figure class="split">
-      <img src="img/split.webp" width="1400" height="442" alt="태블릿 화면에서 양쪽으로 나뉜 NewSwipe 분리 자판" loading="lazy">
-      <figcaption>큰 화면에서는 자판을 양손 쪽으로 나눠 씁니다.</figcaption>
-    </figure>
+    <div class="carousel" role="region" aria-roledescription="캐러셀" aria-label="현대적인 기능">
+      <ul class="rail" tabindex="0">
+      <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="1 / 6">
+        <div class="stage"><img src="img/feat-set-light.webp" width="560" height="801" alt="Material 3 Expressive 스타일의 NewSwipe 설정 화면"></div>
+        <h3>Material 3 Expressive</h3>
+        <p>최신 안드로이드 디자인에서 영감을 받은 화면</p>
+      </li>
+      <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="2 / 6">
+        <div class="stage"><img class="lt" src="img/feat-set-light.webp" width="560" height="801" alt="라이트 모드 설정 화면" loading="lazy"><img src="img/feat-set-dark.webp" width="560" height="801" alt="다크 모드 설정 화면" loading="lazy"></div>
+        <h3>다크 모드</h3>
+        <p>시스템 설정에 따라 자동으로 바뀌는 테마</p>
+      </li>
+      <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="3 / 6">
+        <div class="stage"><img class="wide" src="img/feat-emoji.webp" width="1000" height="647" alt="이모지 검색창과 이모지 목록" loading="lazy"></div>
+        <h3>Emoji 18.0</h3>
+        <p>한글·영어 검색, 앞뒤 단어로 이모지 추천</p>
+      </li>
+      <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="4 / 6">
+        <div class="stage"><div class="back"><img src="img/feat-set-light.webp" width="560" height="801" alt="" loading="lazy"><img class="front" src="img/feat-back-front.webp" width="560" height="734" alt="뒤로 가기 제스처로 줄어들며 이전 화면이 드러나는 모습의 예시 그림" loading="lazy"></div></div>
+        <h3>Predictive Back</h3>
+        <p>뒤로 가기 동작을 미리 보여 주는 화면 전환</p>
+      </li>
+      <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="5 / 6">
+        <div class="stage"><div class="af"><div class="field">아이디</div><div class="chips"><span>example@mail.com</span><span>user_01</span></div><img src="img/kb-light.webp" width="1233" height="780" alt="" loading="lazy"></div></div>
+        <h3>시스템 자동 완성</h3>
+        <p>안드로이드 Autofill 제안을 키보드에서 바로</p>
+      </li>
+      <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="6 / 6">
+        <div class="stage"><img class="wide" src="img/split.webp" width="1400" height="442" alt="태블릿 화면에서 양쪽으로 나뉜 NewSwipe 분리 자판" loading="lazy"></div>
+        <h3>태블릿·폴더블</h3>
+        <p>분리 자판, 플로팅 모드, 한 손 모드</p>
+      </li>
+      </ul>
+      <div class="ctrl">
+        <button type="button" class="prev" aria-label="이전">←</button>
+        <span class="count" aria-live="polite">1 / 6</span>
+        <button type="button" class="next" aria-label="다음">→</button>
+      </div>
+    </div>
+    <p class="note" style="margin-top:12px">Predictive Back과 시스템 자동 완성 화면은 동작을 설명하기 위한 예시 그림입니다.</p>
   </div>
 </section>
 
@@ -327,42 +373,50 @@ footer nav a{color:var(--sub)}
       </div>
       <div class="pairs" aria-label="밀어서 입력하는 글자">
         <ul>
-          <li><span class="from">ㅂ</span><span class="arr"></span><span class="to">ㅃ</span></li>
-          <li><span class="from">ㅈ</span><span class="arr"></span><span class="to">ㅉ</span></li>
           <li><span class="from">ㄷ</span><span class="arr"></span><span class="to">ㄸ</span></li>
-          <li><span class="from">ㄱ</span><span class="arr"></span><span class="to">ㄲ</span></li>
-          <li><span class="from">ㅅ</span><span class="arr"></span><span class="to">ㅆ</span></li>
-        </ul>
-        <ul>
+          <li><span class="from">ㅂ</span><span class="arr"></span><span class="to">ㅃ</span></li>
           <li><span class="from">ㅏ</span><span class="arr"></span><span class="to">ㅑ</span></li>
-          <li><span class="from">ㅓ</span><span class="arr"></span><span class="to">ㅕ</span></li>
-          <li><span class="from">ㅗ</span><span class="arr"></span><span class="to">ㅛ</span></li>
           <li><span class="from">ㅜ</span><span class="arr"></span><span class="to">ㅠ</span></li>
-          <li><span class="from">ㅐ</span><span class="arr"></span><span class="to">ㅒ</span></li>
-          <li><span class="from">ㅔ</span><span class="arr"></span><span class="to">ㅖ</span></li>
         </ul>
       </div>
     </div>
 
+    <h3 class="sub-h sub-h2">밀어서 입력 방식의 장점</h3>
     <div class="typo">
       <p class="line"><span>같은 키를 두 번 눌러 쌍자음을 만드는 자판</span><span class="keys"><span class="k">ㅎ</span><span class="k">ㅏ</span><span class="k">ㄱ</span><span class="k">ㄱ</span><span class="k">ㅛ</span></span><span class="to-sign" aria-hidden="true">→</span><span class="res bad">하꾜</span></p>
       <p class="line"><span>NewSwipe</span><span class="keys"><span class="k">ㅎ</span><span class="k">ㅏ</span><span class="k">ㄱ</span><span class="k">ㄱ</span><span class="k">ㅛ</span></span><span class="to-sign" aria-hidden="true">→</span><span class="res">학교</span></p>
       <p class="note">ㄲ는 ㄱ를 아래로 밀어서 따로 입력하므로 받침과 다음 글자의 초성이 뒤섞이지 않습니다. 같은 키를 두 번 누를 일이 줄어 타자 리듬도 빨라집니다.</p>
     </div>
 
-    <div class="layouts">
-      <figure>
-        <img src="img/layout-danmoeum.webp" width="720" height="466" alt="단모음 배열 자판" loading="lazy">
-        <figcaption><b>단모음</b><span>익숙한 기본 단모음 배열</span></figcaption>
-      </figure>
-      <figure>
-        <img src="img/layout-newswipe.webp" width="720" height="466" alt="NewSwipe 단모음 배열 자판" loading="lazy">
-        <figcaption><b>NewSwipe 단모음</b><span>양손 균형을 생각해 새로 만든 배열</span></figcaption>
-      </figure>
-      <figure>
-        <img src="img/layout-balance.webp" width="720" height="466" alt="균형 배열 자판" loading="lazy">
-        <figcaption><b>균형 배열</b><span>자음은 왼손, 모음은 오른손</span></figcaption>
-      </figure>
+  </div>
+</section>
+
+<section class="layout-sec" aria-labelledby="layout-h">
+  <div class="wrap">
+    <h2 id="layout-h">빠르고 편한 입력에 최적화된 배열</h2>
+    <div class="carousel compact" role="region" aria-roledescription="캐러셀" aria-label="자판 배열">
+      <ul class="rail" tabindex="0">
+        <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="1 / 3">
+          <div class="stage"><img src="img/layout-danmoeum.webp" width="720" height="466" alt="단모음 배열 자판" loading="lazy"></div>
+          <h3>단모음</h3>
+          <p>익숙한 기본 단모음 배열</p>
+        </li>
+        <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="2 / 3">
+          <div class="stage"><img src="img/layout-newswipe.webp" width="720" height="466" alt="NewSwipe 단모음 배열 자판" loading="lazy"></div>
+          <h3>NewSwipe 단모음</h3>
+          <p>양손 균형을 생각해 새로 만든 배열</p>
+        </li>
+        <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="3 / 3">
+          <div class="stage"><img src="img/layout-dubeolsik.webp" width="720" height="455" alt="두벌식 배열 자판" loading="lazy"></div>
+          <h3>두벌식</h3>
+          <p>익숙한 표준 두벌식 배열</p>
+        </li>
+      </ul>
+      <div class="ctrl">
+        <button type="button" class="prev" aria-label="이전">←</button>
+        <span class="count" aria-live="polite">1 / 3</span>
+        <button type="button" class="next" aria-label="다음">→</button>
+      </div>
     </div>
     <p class="note" style="margin-top:28px">천지인, 나랏글, 모아키 같은 다른 한글 입력 방식은 현재 지원하지 않습니다.</p>
   </div>
@@ -545,5 +599,17 @@ footer nav a{color:var(--sub)}
   </div>
 </footer>
 
+<script>
+document.querySelectorAll('.carousel').forEach(root=>{
+const t=root.querySelector('.rail'),p=root.querySelector('.prev'),n=root.querySelector('.next'),c=root.querySelector('.count'),L=t.children.length;
+const idx=()=>Math.round(t.scrollLeft/(t.clientWidth+20));
+const go=i=>t.scrollTo({left:Math.max(0,Math.min(L-1,i))*(t.clientWidth+20)});
+const sync=()=>{const i=idx();c.textContent=(i+1)+' / '+L;p.disabled=i===0;n.disabled=i===L-1};
+p.onclick=()=>go(idx()-1);n.onclick=()=>go(idx()+1);
+t.addEventListener('scroll',sync,{passive:true});
+t.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();go(idx()-1)}if(e.key==='ArrowRight'){e.preventDefault();go(idx()+1)}});
+addEventListener('resize',sync);sync();
+});
+</script>
 </body>
 </html>

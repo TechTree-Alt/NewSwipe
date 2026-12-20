@@ -38,6 +38,15 @@ public class HomepageShotsTest {
     @Test public void nothingLight() throws Exception { run(Prefs.NOTHING, Prefs.THEME_LIGHT, "hp_nothing_light"); }
     @Test public void nothingDark() throws Exception { run(Prefs.NOTHING, Prefs.THEME_DARK, "hp_nothing_dark"); }
 
+    @Test public void dubeolsik() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, Prefs.THEME_LIGHT)
+                .putString(Prefs.KOREAN_LAYOUT, Prefs.KOREAN_LAYOUT_DUBEOLSIK)
+                .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false).commit();
+        AppTheme.of(context);
+        keyboard(context, "hp_dubeolsik_kb");
+    }
+
     private static void run(String mode, String theme, String name) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         SharedPreferences.Editor e = new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true)
