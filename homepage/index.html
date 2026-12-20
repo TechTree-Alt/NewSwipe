@@ -136,6 +136,16 @@ header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue
 .af .cv{font-size:5cqw;color:#6b7280;width:3cqw;text-align:center;line-height:1}
 .af .bar{justify-content:center}
 .af .chip.k{position:absolute;right:1.2cqw;top:50%;transform:translateY(-50%)}
+.fold{--h:clamp(190px,27vw,350px);display:flex;align-items:flex-end;justify-content:center;gap:clamp(16px,3vw,40px)}
+.fold figure{margin:0;display:grid;gap:10px;justify-items:center;text-align:center;font-size:14px;color:var(--sub)}
+.fold figcaption b{display:block;color:var(--ink);font-weight:600;font-size:15px}
+.dev{height:var(--h);background:#f6f7f9;border:3px solid #2b2e35;border-radius:calc(var(--h)*.07);overflow:hidden;display:flex;flex-direction:column;gap:calc(var(--h)*.035);padding:calc(var(--h)*.07) calc(var(--h)*.05) 0;box-shadow:0 8px 24px rgb(0 0 0 / .14)}
+.dev.phone{width:calc(var(--h)*.5)}
+.dev.inner{width:calc(var(--h)*1.12)}
+.dev .ln{display:block;height:calc(var(--h)*.025);border-radius:99px;background:#d6d9df}
+.dev .ln.s{width:60%}
+.dev img{margin-top:auto;margin-inline:calc(var(--h)*-.05);width:calc(100% + var(--h)*.1);max-width:none;height:auto;border-radius:0}
+.stage .fold img{height:auto}
 .compact .stage{height:clamp(220px,36vw,420px)}
 .slide h3{margin-top:22px;font-size:clamp(20px,2vw,24px);letter-spacing:-.02em}
 .slide p{margin-top:4px;color:var(--sub)}
@@ -351,7 +361,10 @@ footer nav a{color:var(--sub)}
         <p>안드로이드 Autofill 제안을 바로 확인하고 사용할 수 있습니다.</p>
       </li>
       <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="6 / 6">
-        <div class="stage"><img class="wide" src="img/split.webp" width="1400" height="442" alt="태블릿 화면에서 양쪽으로 나뉜 NewSwipe 분리 자판" loading="lazy"></div>
+        <div class="stage"><div class="fold" role="img" aria-label="폴더블 모식도. 접은 화면에서는 일반 배열 키보드, 펼친 화면에서는 분리 키보드가 켜집니다.">
+            <figure><div class="dev phone"><i class="ln"></i><i class="ln s"></i><i class="ln"></i><img src="img/kb-light.webp" width="1233" height="780" alt="" loading="lazy"></div><figcaption><b>접은 화면</b>일반 배열</figcaption></figure>
+            <figure><div class="dev inner"><i class="ln"></i><i class="ln s"></i><i class="ln"></i><i class="ln s"></i><img src="img/split.webp" width="1400" height="442" alt="" loading="lazy"></div><figcaption><b>펼친 화면</b>분리 키보드</figcaption></figure>
+          </div></div>
         <h3>태블릿·폴더블</h3>
         <p>대화면을 알맞게 인식하고, 화면에 맞는 레이아웃을 사용해 입력을 편하게 합니다.</p>
       </li>
