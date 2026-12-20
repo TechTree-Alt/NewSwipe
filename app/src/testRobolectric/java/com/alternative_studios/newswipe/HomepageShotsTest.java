@@ -126,6 +126,25 @@ public class HomepageShotsTest {
         save(b, file);
     }
 
+    @Test public void customBasic() throws Exception { custom(null, "hp_c_basic"); }
+    @Test public void customNeu() throws Exception { custom(Prefs.NEUMORPHISM, "hp_c_neu"); }
+    @Test public void customMetro() throws Exception { custom(Prefs.METRO, "hp_c_metro"); }
+    @Test public void customNothing() throws Exception { custom(Prefs.NOTHING, "hp_c_nothing"); }
+
+    private static void custom(String mode, String name) throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        SharedPreferences.Editor e = new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true)
+                .putString(Prefs.THEME_MODE, Prefs.THEME_LIGHT)
+                .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false);
+        if (mode != null) e.putBoolean(mode, true);
+        e.commit();
+        AppTheme.of(context);
+        keyboard(context, name + "_kb");
+        android.content.Intent i = new android.content.Intent(context, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_SECTION, "keyboard");
+        Activity a = Robolectric.buildActivity(SettingsActivity.class, i).setup().get();
+        screen(a, name + "_set");
+    }
+
     private static void run(String mode, String theme, String name) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         SharedPreferences.Editor e = new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true)
