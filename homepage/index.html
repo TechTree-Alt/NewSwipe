@@ -219,6 +219,7 @@ header .cta{display:inline-flex;align-items:center;min-height:40px;padding:0 18p
 @media (max-width:460px){.themes{grid-template-columns:1fr 1fr}}
 
 /* 개인정보 */
+.privacy{background:#111317;color:#eceef2;--sub:#a3a9b5;--line:#2a2e36;border-top:0}
 .privacy .ledger{margin-top:56px;display:grid;gap:56px}
 .privacy h3{font-size:15px;font-weight:600;color:var(--sub);margin-bottom:12px}
 .never li{font-size:clamp(26px,3vw,38px);font-weight:700;letter-spacing:-.03em;line-height:1.35}
@@ -226,7 +227,7 @@ header .cta{display:inline-flex;align-items:center;min-height:40px;padding:0 18p
 .privacy .more{margin-top:72px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 48px}
 .privacy .more h4{margin:0 0 8px;font-size:17px;font-weight:600}
 .privacy .more p{color:var(--sub);font-size:15px}
-.privacy .more a{color:var(--blue)}
+.privacy .more a{color:#9fb8ff}
 @media (max-width:860px){.privacy .ledger,.privacy .more{grid-template-columns:1fr}}
 
 /* 만드는 방식 */
@@ -239,15 +240,16 @@ header .cta{display:inline-flex;align-items:center;min-height:40px;padding:0 18p
 @media (max-width:860px){.made .wrap{grid-template-columns:1fr}}
 
 /* 받기 */
-.get .lead{color:var(--sub)}
+.get{background:var(--blue);color:var(--blue-ink);border-top:0}
+.get .lead{color:inherit;opacity:.85}
 .options{margin-top:48px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-.opt{background:var(--band);border-radius:22px;padding:clamp(24px,3vw,36px);display:flex;flex-direction:column;gap:12px}
+.opt{background:color-mix(in srgb,var(--blue-ink) 10%,transparent);border-radius:22px;padding:clamp(24px,3vw,36px);display:flex;flex-direction:column;gap:12px}
 .opt h3{font-size:24px}
 .opt .brandh{display:flex;align-items:center;gap:10px}
-.opt .price{font-size:15px;color:var(--sub)}
-.opt p{color:var(--sub);font-size:16px}
-.opt .btn{margin-top:auto;align-self:flex-start;background:var(--blue);color:var(--blue-ink)}
-.thanks{margin-top:56px;max-width:40em;color:var(--sub)}
+.opt .price{font-size:15px;opacity:.85}
+.opt p{opacity:.88;font-size:16px}
+.opt .btn{margin-top:auto;align-self:flex-start;background:var(--blue-ink);color:var(--blue)}
+.thanks{margin-top:56px;max-width:40em;opacity:.9}
 @media (max-width:760px){.options{grid-template-columns:1fr}}
 
 footer{border-top:1px solid var(--line);padding:40px 0 56px;font-size:14px;color:var(--sub)}
