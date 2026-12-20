@@ -47,6 +47,15 @@ public class HomepageShotsTest {
         keyboard(context, "hp_dubeolsik_kb");
     }
 
+    @Test public void feedbackScreen() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, Prefs.THEME_LIGHT).commit();
+        AppTheme.of(context);
+        android.content.Intent i = new android.content.Intent(context, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_SECTION, "feedback");
+        Activity a = Robolectric.buildActivity(SettingsActivity.class, i).setup().get();
+        screen(a, "hp_feedback");
+    }
+
     private static void run(String mode, String theme, String name) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         SharedPreferences.Editor e = new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true)
