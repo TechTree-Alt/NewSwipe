@@ -78,13 +78,6 @@ header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue
 .board{position:relative;background:var(--band);border-radius:28px;padding:clamp(10px,1.6vw,18px)}
 .board img{border-radius:16px;width:100%}
 .kb{position:relative;container-type:inline-size}
-.pop{position:absolute;left:31.4%;bottom:83.6%;width:11.9%;height:20.4%;transform:translateX(-50%);display:grid;place-items:center;border-radius:2.2cqw;background:var(--key);border:1px solid var(--keyline);box-shadow:0 0 0 1px var(--line);font-size:7.3cqw;font-weight:500;color:var(--ink)}
-.swipe-arrow{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.swipe-arrow .keyfill{fill:var(--blue)}
-.swipe-arrow .keych{fill:var(--blue-ink);font:500 64px "Pretendard Variable",Pretendard,sans-serif;text-anchor:middle}
-.swipe-arrow .out{stroke:var(--blue)}
-.swipe-arrow .in{stroke:#fff}
-.swipe-arrow g{filter:drop-shadow(0 6px 8px rgb(20 40 120 / .28))}
 .board figcaption{margin:14px 4px 2px;font-size:14px;color:var(--sub)}
 @media (max-width:860px){.hero .wrap{grid-template-columns:1fr}}
 
@@ -286,10 +279,8 @@ footer nav a{color:var(--sub)}
     </div>
     <figure class="board">
       <div class="kb">
-      <img class="lt" src="img/kb-light.webp" width="1233" height="780" alt="NewSwipe 단모음 자판. 키마다 밀어서 입력할 글자가 작게 적혀 있습니다.">
+      <img class="lt" src="img/kb-light.webp" width="1233" height="780" alt="NewSwipe 단모음 자판">
       <img class="dk" src="img/kb-dark.webp" width="1233" height="780" alt="NewSwipe 단모음 자판, 다크 모드" loading="lazy">
-      <div class="pop" aria-hidden="true">ㄸ</div>
-      <svg class="swipe-arrow" viewBox="0 0 1233 780" aria-hidden="true"><rect class="keyfill" x="317" y="134" width="140" height="138" rx="18"/><text class="keych" x="387" y="196">ㄷ</text><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path class="out" stroke-width="34" d="M387 222V376M342 336L387 381L432 336"/><path class="in" stroke-width="15" d="M387 222V376M342 336L387 381L432 336"/></g></svg>
       </div>
     </figure>
   </div>
@@ -329,7 +320,7 @@ footer nav a{color:var(--sub)}
       <div class="bar other"><span>다른 키보드</span><div class="track"><div class="fill" style="width:66.6%"><em>200~300MB</em></div><div class="range"></div></div></div>
       <div class="bar"><span>NewSwipe</span><div class="track"><div class="fill" style="width:30%"><em>90MB 미만</em></div></div></div>
     </div>
-    <p class="note" style="margin-top:14px">NewSwipe 수치는 안드로이드 16, 램 16GB 기기에서 잰 값입니다.</p>
+    <p class="note" style="margin-top:14px">안드로이드 16, 램 16GB 기기에서 잰 값입니다.</p>
   </div>
 </section>
 
