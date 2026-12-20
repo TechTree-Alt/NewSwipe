@@ -45,9 +45,9 @@ section+section{border-top:1px solid var(--line)}
 .k{display:inline-grid;place-items:center;min-width:1.9em;height:1.9em;padding:0 .35em;border-radius:.42em;background:var(--key);box-shadow:0 1px 0 var(--keyline);font-weight:500;line-height:1}
 
 /* 이미지: 라이트·다크 */
-.dk{display:none}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .dk{display:block}:root:not([data-theme=light]) .lt{display:none}}
-:root[data-theme=dark] .dk{display:block}:root[data-theme=dark] .lt{display:none}
+.dk{display:none!important}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .dk{display:block!important}:root:not([data-theme=light]) .lt{display:none!important}}
+:root[data-theme=dark] .dk{display:block!important}:root[data-theme=dark] .lt{display:none!important}
 
 /* 버튼 */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:52px;padding:0 24px;border-radius:14px;font-weight:600;font-size:17px;text-decoration:none;white-space:nowrap}
@@ -120,13 +120,13 @@ header .cta{display:inline-flex;align-items:center;min-height:40px;padding:0 18p
 .back .front{height:92%;margin-left:-26%;border-radius:26px;box-shadow:0 10px 30px rgb(0 0 0 / .28)}
 .af{position:relative;width:min(100%,460px);container-type:inline-size;border-radius:14px;overflow:hidden}
 .af img{display:block;width:100%;height:auto}
-.af .bar{position:absolute;left:0;right:0;top:0;height:17.05%;background:#e5e7eb;display:flex;align-items:center;gap:1.4cqw;padding:0 1.2cqw;color:#1b1d21}
-.af .chip{display:flex;flex-direction:column;justify-content:center;height:8.2cqw;padding:0 3.4cqw;border-radius:3.9cqw;background:#fff;white-space:nowrap;line-height:1.15}
+.af .bar{position:absolute;left:0;right:0;top:0;height:17.05%;background:light-dark(#e6e8ec,#1a1c1e);display:flex;align-items:center;gap:1.4cqw;padding:0 1.2cqw;color:light-dark(#1b1d21,#e8eaed)}
+.af .chip{display:flex;flex-direction:column;justify-content:center;height:8.2cqw;padding:0 3.4cqw;border-radius:3.9cqw;background:light-dark(#fff,#3a3b3f);white-space:nowrap;line-height:1.15}
 .af .chip:not(.keybtn){flex-direction:row;align-items:center;gap:2cqw;padding-left:2.4cqw}
 .af .fav-w{display:flex}
 .af .fav{width:4.6cqw;height:4.6cqw}
 .af .chip b{font-size:3.6cqw;font-weight:500}
-.af .chip i{font-style:normal;font-size:2.9cqw;color:#6b7280}
+.af .chip i{font-style:normal;font-size:2.9cqw;color:light-dark(#6b7280,#a3a9b5)}
 .af .chip.keybtn{padding:0;width:8.2cqw;align-items:center;justify-content:center}
 .af .chip.keybtn svg{width:4.6cqw;height:4.6cqw}
 .af .cv{font-size:5cqw;color:#6b7280;width:3cqw;text-align:center;line-height:1}
@@ -135,14 +135,14 @@ header .cta{display:inline-flex;align-items:center;min-height:40px;padding:0 18p
 .fold{--h:clamp(190px,27vw,350px);display:flex;align-items:flex-end;justify-content:center;gap:clamp(16px,3vw,40px)}
 .fold figure{margin:0;display:grid;gap:10px;justify-items:center;text-align:center;font-size:14px;color:var(--sub)}
 .fold figcaption b{display:block;color:var(--ink);font-weight:600;font-size:15px}
-.dev{height:var(--h);background:#f6f7f9;border:3px solid #2b2e35;border-radius:calc(var(--h)*.07);overflow:hidden;display:flex;flex-direction:column;gap:calc(var(--h)*.035);padding:calc(var(--h)*.07) calc(var(--h)*.05) 0;box-shadow:0 8px 24px rgb(0 0 0 / .14)}
+.dev{height:var(--h);background:light-dark(#f6f7f9,#16181b);border:3px solid light-dark(#2b2e35,#5a5f69);border-radius:calc(var(--h)*.07);overflow:hidden;display:flex;flex-direction:column;gap:calc(var(--h)*.035);padding:calc(var(--h)*.07) calc(var(--h)*.05) 0;box-shadow:0 8px 24px rgb(0 0 0 / .14)}
 .dev.phone{width:calc(var(--h)*.5)}
 .dev.inner{width:calc(var(--h)*1.12)}
-.dev .ln{display:block;height:calc(var(--h)*.025);border-radius:99px;background:#d6d9df}
+.dev .ln{display:block;height:calc(var(--h)*.025);border-radius:99px;background:light-dark(#d6d9df,#3a3e46)}
 .dev .ln.s{width:60%}
 .dev img{margin-top:auto;margin-inline:calc(var(--h)*-.05);width:calc(100% + var(--h)*.1);max-width:none;height:auto;border-radius:0}
 .stage .fold img{height:auto}
-.dev.phone img{border-bottom:calc(var(--h)*.045) solid #e7e8ec}
+.dev.phone img{border-bottom:calc(var(--h)*.045) solid light-dark(#e6e8ec,#1a1c1e)}
 .dg{width:100%;height:100%;max-height:100%}
 .dg .key,.dg .card{fill:var(--key);stroke:color-mix(in srgb,var(--ink) 28%,transparent);stroke-width:2}
 .dg .tx{fill:var(--ink);font-family:inherit}
@@ -219,7 +219,7 @@ header .cta{display:inline-flex;align-items:center;min-height:40px;padding:0 18p
 .shot{background:var(--band);border-radius:24px;padding:clamp(10px,1.6vw,18px)}
 .shot img{border-radius:14px}
 .chat{display:grid;gap:10px}
-.chat .msg{display:flex;align-items:center;gap:10px;background:#fff;color:#15171c;border-radius:999px;padding:8px 8px 8px 20px;min-height:52px}
+.chat .msg{display:flex;align-items:center;gap:10px;background:light-dark(#fff,#3a3b3f);color:light-dark(#15171c,#eceef2);border-radius:999px;padding:8px 8px 8px 20px;min-height:52px}
 .chat .txt{flex:1;font-size:18px}
 .chat .txt{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}
 .chat .caret{display:inline-block;width:2px;height:1.1em;background:var(--blue);margin-left:2px;vertical-align:-.2em}
@@ -364,7 +364,7 @@ footer nav a{color:var(--sub)}
     <div class="carousel" role="region" aria-roledescription="캐러셀" aria-label="현대적인 기능">
       <ul class="rail" tabindex="0">
       <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="1 / 8">
-        <div class="stage"><img src="img/feat-m3.webp" width="560" height="886" alt="토글, 슬라이더, 버튼이 있는 Material 3 Expressive 스타일의 소리 및 진동 설정 화면"></div>
+        <div class="stage"><img class="lt" src="img/feat-m3.webp" width="560" height="886" alt="토글, 슬라이더, 버튼이 있는 Material 3 Expressive 스타일의 소리 및 진동 설정 화면"><img loading="lazy" class="dk" src="img/feat-m3-dark.webp" width="560" height="886" alt="토글, 슬라이더, 버튼이 있는 Material 3 Expressive 스타일의 소리 및 진동 설정 화면, 다크 모드"></div>
         <h3>Material 3 Expressive</h3>
         <p>Google의 최신 안드로이드 디자인에서 영감을 받았습니다.</p>
       </li>
@@ -374,7 +374,7 @@ footer nav a{color:var(--sub)}
         <p>시스템 설정에 따라 자동으로 밝은/어두운 테마를 전환합니다.</p>
       </li>
       <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="3 / 8">
-        <div class="stage"><img class="wide" src="img/feat-emoji.webp" width="1000" height="647" alt="이모지 검색창과 이모지 목록" loading="lazy"></div>
+        <div class="stage"><img class="lt wide" src="img/feat-emoji.webp" width="1000" height="633" alt="이모지 검색창과 이모지 목록" loading="lazy"><img class="dk wide" src="img/feat-emoji-dark.webp" width="1000" height="633" alt="이모지 검색창과 이모지 목록, 다크 모드" loading="lazy"></div>
         <h3>Emoji 18.0</h3>
         <p>최신 이모지 입력을 지원합니다. 이모지를 검색하거나, 문맥에 알맞은 추천을 받을 수 있습니다.</p>
       </li>
@@ -389,19 +389,19 @@ footer nav a{color:var(--sub)}
         <p>손가락을 떼지 않고 글자 키 위를 지나가면 한글과 영어 단어가 한 번에 입력됩니다. 다른 후보는 추천란에서 고를 수 있고, 인식은 기기 안에서만 합니다.</p>
       </li>
       <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="6 / 8">
-        <div class="stage"><div class="back"><img src="img/feat-set-light.webp" width="560" height="801" alt="" loading="lazy"><img class="front" src="img/feat-back-front.webp" width="560" height="734" alt="뒤로 가기 제스처로 줄어들며 이전 화면이 드러나는 모습의 예시 그림" loading="lazy"></div></div>
+        <div class="stage"><div class="back"><img class="lt" src="img/feat-set-light.webp" width="560" height="801" alt="" loading="lazy"><img class="dk" src="img/feat-set-dark.webp" width="560" height="801" alt="" loading="lazy"><img class="lt front" src="img/feat-back-front.webp" width="560" height="753" alt="뒤로 가기 제스처로 줄어들며 이전 화면이 드러나는 모습의 예시 그림" loading="lazy"><img class="dk front" src="img/feat-back-front-dark.webp" width="560" height="753" alt="뒤로 가기 제스처로 줄어들며 이전 화면이 드러나는 모습의 예시 그림, 다크 모드" loading="lazy"></div></div>
         <h3>Predictive Back</h3>
         <p>뒤로 가기 동작을 미리 보여 주어 반응을 예측할 수 있게 합니다.</p>
       </li>
       <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="7 / 8">
-        <div class="stage"><div class="af"><img src="img/kb-light.webp" width="1233" height="780" alt="" loading="lazy"><div class="bar" aria-hidden="true"><span class="chip"><span class="fav-w"><svg class="fav" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#2f62e8"/><path d="M2.5 12h19M12 2.5c3 3 3 16 0 19M12 2.5c-3 3-3 16 0 19" fill="none" stroke="#fff" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="10" ry="4.2" fill="none" stroke="#fff" stroke-width="0"/></svg></span><b>example@email.com</b></span><span class="chip keybtn"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><circle cx="8" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 12.5L20 4M17 7l3 3M15 9l2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></div></div></div>
+        <div class="stage"><div class="af"><img class="lt" src="img/kb-light.webp" width="1233" height="780" alt="" loading="lazy"><img class="dk" src="img/kb-dark.webp" width="1233" height="780" alt="" loading="lazy"><div class="bar" aria-hidden="true"><span class="chip"><span class="fav-w"><svg class="fav" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#2f62e8"/><path d="M2.5 12h19M12 2.5c3 3 3 16 0 19M12 2.5c-3 3-3 16 0 19" fill="none" stroke="#fff" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="10" ry="4.2" fill="none" stroke="#fff" stroke-width="0"/></svg></span><b>example@email.com</b></span><span class="chip keybtn"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><circle cx="8" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 12.5L20 4M17 7l3 3M15 9l2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></div></div></div>
         <h3>시스템 자동 완성</h3>
         <p>안드로이드 Autofill 제안을 바로 확인하고 사용할 수 있습니다.</p>
       </li>
       <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="8 / 8">
         <div class="stage"><div class="fold" role="img" aria-label="폴더블 모식도. 접은 화면에서는 일반 배열 키보드, 펼친 화면에서는 분리 키보드가 켜집니다.">
-            <figure><div class="dev phone"><i class="ln"></i><i class="ln s"></i><i class="ln"></i><img src="img/feat-fold-phone.webp" width="900" height="582" alt="" loading="lazy"></div><figcaption><b>접은 화면</b>일반 배열</figcaption></figure>
-            <figure><div class="dev inner"><i class="ln"></i><i class="ln s"></i><i class="ln"></i><i class="ln s"></i><img src="img/split.webp" width="1400" height="442" alt="" loading="lazy"></div><figcaption><b>펼친 화면</b>분리 키보드</figcaption></figure>
+            <figure><div class="dev phone"><i class="ln"></i><i class="ln s"></i><i class="ln"></i><img class="lt" src="img/feat-fold-phone.webp" width="900" height="569" alt="" loading="lazy"><img class="dk" src="img/feat-fold-phone-dark.webp" width="900" height="569" alt="" loading="lazy"></div><figcaption><b>접은 화면</b>일반 배열</figcaption></figure>
+            <figure><div class="dev inner"><i class="ln"></i><i class="ln s"></i><i class="ln"></i><i class="ln s"></i><img class="lt" src="img/split.webp" width="1400" height="364" alt="" loading="lazy"><img class="dk" src="img/split-dark.webp" width="1400" height="364" alt="" loading="lazy"></div><figcaption><b>펼친 화면</b>분리 키보드</figcaption></figure>
           </div></div>
         <h3>태블릿·폴더블</h3>
         <p>대화면을 알맞게 인식하고, 화면에 맞는 레이아웃을 사용해 입력을 편하게 합니다.</p>
@@ -452,17 +452,17 @@ footer nav a{color:var(--sub)}
     <div class="carousel compact" role="region" aria-roledescription="캐러셀" aria-label="자판 배열">
       <ul class="rail" tabindex="0">
         <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="1 / 3">
-          <div class="stage"><img src="img/layout-danmoeum.webp" width="720" height="466" alt="단모음 배열 자판" loading="lazy"></div>
+          <div class="stage"><img class="lt" src="img/layout-danmoeum.webp" width="720" height="455" alt="단모음 배열 자판" loading="lazy"><img class="dk" src="img/layout-danmoeum-dark.webp" width="720" height="455" alt="단모음 배열 자판, 다크 모드" loading="lazy"></div>
           <h3>단모음</h3>
           <p>익숙한 기본 단모음 배열</p>
         </li>
         <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="2 / 3">
-          <div class="stage"><img src="img/layout-newswipe.webp" width="720" height="466" alt="NewSwipe 단모음 배열 자판" loading="lazy"></div>
+          <div class="stage"><img class="lt" src="img/layout-newswipe.webp" width="720" height="455" alt="NewSwipe 단모음 배열 자판" loading="lazy"><img class="dk" src="img/layout-newswipe-dark.webp" width="720" height="455" alt="NewSwipe 단모음 배열 자판, 다크 모드" loading="lazy"></div>
           <h3>NewSwipe 단모음</h3>
           <p>양손 균형을 생각해 새로 만든 배열</p>
         </li>
         <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="3 / 3">
-          <div class="stage"><img src="img/layout-dubeolsik.webp" width="720" height="455" alt="두벌식 배열 자판" loading="lazy"></div>
+          <div class="stage"><img class="lt" src="img/layout-dubeolsik.webp" width="720" height="455" alt="두벌식 배열 자판" loading="lazy"><img class="dk" src="img/layout-dubeolsik-dark.webp" width="720" height="455" alt="두벌식 배열 자판, 다크 모드" loading="lazy"></div>
           <h3>두벌식</h3>
           <p>익숙한 표준 두벌식 배열</p>
         </li>
@@ -502,7 +502,7 @@ footer nav a{color:var(--sub)}
       </div>
       <figure class="shot chat">
         <div class="msg" aria-hidden="true"><span class="txt">감사헤요<i class="caret"></i></span><span class="send"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
-        <img src="img/suggest-kb.webp" width="900" height="582" alt="'감사헤요'를 입력하자 추천란에 '감사해요', '감소해요', '감사해야'가 뜬 키보드 화면" loading="lazy">
+        <img class="lt" src="img/suggest-kb.webp" width="900" height="569" alt="'감사헤요'를 입력하자 추천란에 '감사해요', '감소해요', '감사해야'가 뜬 키보드 화면" loading="lazy"><img class="dk" src="img/suggest-kb-dark.webp" width="900" height="569" alt="'감사헤요'를 입력하자 추천란에 '감사해요', '감소해요', '감사해야'가 뜬 키보드 화면, 다크 모드" loading="lazy">
       </figure>
       </div>
     </div>
@@ -552,19 +552,19 @@ footer nav a{color:var(--sub)}
     <p class="lead">모드는 키 모양만 바꾸지 않습니다. 설정 화면의 항목 구성과 전환 애니메이션, 동작까지 그 디자인에 맞춰 바뀝니다.</p>
     <div class="modes">
       <figure>
-        <div class="pic"><img src="img/mode-basic.webp" width="620" height="833" alt="NewSwipe 모드의 키보드 사용자화 화면" loading="lazy"><img src="img/mode-basic-kb.webp" width="620" height="392" alt="NewSwipe 모드 키보드" loading="lazy"></div>
+        <div class="pic"><img class="lt" src="img/mode-basic.webp" width="620" height="833" alt="NewSwipe 모드의 키보드 사용자화 화면" loading="lazy"><img class="dk" src="img/mode-basic-dark.webp" width="620" height="833" alt="NewSwipe 모드의 키보드 사용자화 화면, 다크 모드" loading="lazy"><img class="lt" src="img/mode-basic-kb.webp" width="620" height="392" alt="NewSwipe 모드 키보드" loading="lazy"><img class="dk" src="img/mode-basic-kb-dark.webp" width="620" height="392" alt="NewSwipe 모드 키보드, 다크 모드" loading="lazy"></div>
         <figcaption><h3>NewSwipe</h3><p>Material 3 Expressive에서 영감을 받은 기본 모드</p></figcaption>
       </figure>
       <figure>
-        <div class="pic"><img src="img/mode-neu.webp" width="620" height="833" alt="Neumorphism 모드의 키보드 사용자화 화면" loading="lazy"><img src="img/mode-neu-kb.webp" width="620" height="392" alt="Neumorphism 모드 키보드" loading="lazy"></div>
+        <div class="pic"><img class="lt" src="img/mode-neu.webp" width="620" height="833" alt="Neumorphism 모드의 키보드 사용자화 화면" loading="lazy"><img class="dk" src="img/mode-neu-dark.webp" width="620" height="833" alt="Neumorphism 모드의 키보드 사용자화 화면, 다크 모드" loading="lazy"><img class="lt" src="img/mode-neu-kb.webp" width="620" height="392" alt="Neumorphism 모드 키보드" loading="lazy"><img class="dk" src="img/mode-neu-kb-dark.webp" width="620" height="392" alt="Neumorphism 모드 키보드, 다크 모드" loading="lazy"></div>
         <figcaption><h3>Neumorphism</h3><p>빛과 그림자로 키가 바탕에서 솟아오른 듯한 입체감</p></figcaption>
       </figure>
       <figure>
-        <div class="pic"><img src="img/mode-metro.webp" width="620" height="833" alt="Metro 모드의 키보드 사용자화 화면" loading="lazy"><img src="img/mode-metro-kb.webp" width="620" height="392" alt="Metro 모드 키보드" loading="lazy"></div>
+        <div class="pic"><img class="lt" src="img/mode-metro.webp" width="620" height="833" alt="Metro 모드의 키보드 사용자화 화면" loading="lazy"><img class="dk" src="img/mode-metro-dark.webp" width="620" height="833" alt="Metro 모드의 키보드 사용자화 화면, 다크 모드" loading="lazy"><img class="lt" src="img/mode-metro-kb.webp" width="620" height="392" alt="Metro 모드 키보드" loading="lazy"><img class="dk" src="img/mode-metro-kb-dark.webp" width="620" height="392" alt="Metro 모드 키보드, 다크 모드" loading="lazy"></div>
         <figcaption><h3>Metro</h3><p>Windows Phone의 피벗과 턴스타일 전환</p></figcaption>
       </figure>
       <figure>
-        <div class="pic"><img src="img/mode-nothing.webp" width="620" height="833" alt="Nothing 모드의 키보드 사용자화 화면" loading="lazy"><img src="img/mode-nothing-kb.webp" width="620" height="392" alt="Nothing 모드 키보드" loading="lazy"></div>
+        <div class="pic"><img class="lt" src="img/mode-nothing.webp" width="620" height="833" alt="Nothing 모드의 키보드 사용자화 화면" loading="lazy"><img class="dk" src="img/mode-nothing-dark.webp" width="620" height="833" alt="Nothing 모드의 키보드 사용자화 화면, 다크 모드" loading="lazy"><img class="lt" src="img/mode-nothing-kb.webp" width="620" height="392" alt="Nothing 모드 키보드" loading="lazy"><img class="dk" src="img/mode-nothing-kb-dark.webp" width="620" height="392" alt="Nothing 모드 키보드, 다크 모드" loading="lazy"></div>
         <figcaption><h3>Nothing</h3><p>단색과 점 행렬, 모노크롬 타이포그래피</p></figcaption>
       </figure>
     </div>

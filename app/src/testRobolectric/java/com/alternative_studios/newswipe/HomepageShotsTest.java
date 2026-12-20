@@ -47,13 +47,16 @@ public class HomepageShotsTest {
         keyboard(context, "hp_dubeolsik_kb");
     }
 
-    @Test public void feedbackScreen() throws Exception {
+    @Test public void feedbackScreen() throws Exception { feedback(Prefs.THEME_LIGHT, "hp_feedback"); }
+    @Test public void feedbackScreenDark() throws Exception { feedback(Prefs.THEME_DARK, "hp_feedback_dark"); }
+
+    private static void feedback(String theme, String name) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
-        new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, Prefs.THEME_LIGHT).commit();
+        new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, theme).commit();
         AppTheme.of(context);
         android.content.Intent i = new android.content.Intent(context, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_SECTION, "feedback");
         Activity a = Robolectric.buildActivity(SettingsActivity.class, i).setup().get();
-        screen(a, "hp_feedback");
+        screen(a, name);
     }
 
     @Test public void textEditAndSwipes() throws Exception {
@@ -201,6 +204,123 @@ public class HomepageShotsTest {
         e.recycle();
     }
 
+    @Test public void emojiLight() throws Exception { emoji(Prefs.THEME_LIGHT, "hp_emoji_light"); }
+    @Test public void emojiDark() throws Exception { emoji(Prefs.THEME_DARK, "hp_emoji_dark"); }
+    @Test public void suggestLight() throws Exception { suggest(Prefs.THEME_LIGHT, "hp_suggest_light"); }
+    @Test public void suggestDark() throws Exception { suggest(Prefs.THEME_DARK, "hp_suggest_dark"); }
+    @Test public void layoutsLight() throws Exception { layouts(Prefs.THEME_LIGHT, "light"); }
+    @Test public void layoutsDark() throws Exception { layouts(Prefs.THEME_DARK, "dark"); }
+    @Config(qualifiers = "ko-rKR-w1000dp-h640dp-land-xhdpi")
+    @Test public void splitLight() throws Exception { split(Prefs.THEME_LIGHT, "hp_split_light"); }
+    @Config(qualifiers = "ko-rKR-w1000dp-h640dp-land-xhdpi")
+    @Test public void splitDark() throws Exception { split(Prefs.THEME_DARK, "hp_split_dark"); }
+
+    private static void emoji(String theme, String name) throws Exception {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Context c = activity;
+        new Prefs(c).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, theme).commit();
+        AppTheme.of(c);
+        com.alternative_studios.newswipe.emoji.EmojiPanel panel = new com.alternative_studios.newswipe.emoji.EmojiPanel(c,
+                com.alternative_studios.newswipe.keyboard.KeyboardTheme.of(c), com.alternative_studios.newswipe.ui.Ui.dp(c, 44),
+                new com.alternative_studios.newswipe.emoji.EmojiPanel.Listener() {
+                    @Override public void onEmoji(String emoji) {}
+                    @Override public void onEmojiDelete() {}
+                    @Override public void onEmojiBack() {}
+                    @Override public void onEmojiSearch() {}
+                    @Override public void onEmojiKeyPress() {}
+                    @Override public void onEmojiChipPress() {}
+                    @Override public void onEmojiPinToggle(String emoji) {}
+                });
+        int pad = com.alternative_studios.newswipe.ui.Ui.dp(c, 6);
+        panel.setInsets(pad, pad, pad, pad, pad, pad);
+        panel.setBackLabel("ABC");
+        com.alternative_studios.newswipe.emoji.EmojiData[] got = new com.alternative_studios.newswipe.emoji.EmojiData[1];
+        new com.alternative_studios.newswipe.emoji.EmojiRepository(c, Runnable::run).load(d -> got[0] = d);
+        ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
+        assertTrue(got[0] != null);
+        panel.setData(got[0], new java.util.ArrayList<>(), new java.util.ArrayList<>());
+        shootPanel(activity, panel, name);
+    }
+
+    private static void shootPanel(Activity activity, View panel, String name) throws Exception {
+        Context c = activity;
+        android.widget.FrameLayout root = new android.widget.FrameLayout(c);
+        int h = com.alternative_studios.newswipe.ui.Ui.dp(c, 260);
+        root.addView(panel, new android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, h));
+        activity.setContentView(root);
+        View decor = activity.getWindow().getDecorView();
+        int w = c.getResources().getDisplayMetrics().widthPixels;
+        int hh = c.getResources().getDisplayMetrics().heightPixels;
+        for (int i = 0; i < 3; i++) {
+            decor.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(hh, View.MeasureSpec.EXACTLY));
+            decor.layout(0, 0, w, hh);
+            ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
+        }
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        cv.drawColor(Color.WHITE);
+        panel.draw(cv);
+        save(b, name);
+    }
+
+    /** 추천 단어 줄: 도구 막대 왼쪽 버튼 넷 뒤의 자리에 추천 셋을 IME와 같은 글자(16sp, 테마 글자색)로 그린다. */
+    private static void suggest(String theme, String name) throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, theme)
+                .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false).commit();
+        AppTheme.of(context);
+        com.alternative_studios.newswipe.keyboard.KeyboardTheme kt = com.alternative_studios.newswipe.keyboard.KeyboardTheme.of(context);
+        KeyboardPreview preview = KeyboardPreview.display(context, new Prefs(context), kt);
+        preview.setTab(KeyboardPreview.TAB_KOREAN);
+        int width = context.getResources().getDisplayMetrics().widthPixels;
+        preview.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        preview.layout(0, 0, preview.getMeasuredWidth(), preview.getMeasuredHeight());
+        Bitmap b = Bitmap.createBitmap(preview.getMeasuredWidth(), preview.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        cv.drawColor(Color.WHITE);
+        preview.draw(cv);
+        int bg = b.getPixel(width / 2, 4);
+        int left = 495, top = 0, bottom = preview.keyView().getTop() - 4;
+        android.graphics.Paint fill = new android.graphics.Paint();
+        fill.setColor(bg);
+        cv.drawRect(left, top, width, bottom, fill);
+        android.graphics.Paint tp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        tp.setColor(kt.text);
+        tp.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 16, context.getResources().getDisplayMetrics()));
+        tp.setTextAlign(android.graphics.Paint.Align.CENTER);
+        String[] words = {"감사해요", "감소해요", "감사해야"};
+        float cell = (width - left - 12) / 3f;
+        float cy = (top + bottom) / 2f - (tp.descent() + tp.ascent()) / 2f;
+        for (int i = 0; i < 3; i++) cv.drawText(words[i], left + cell * (i + 0.5f), cy, tp);
+        save(b, name);
+    }
+
+    private static void layouts(String theme, String suffix) throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        String[][] list = {{Prefs.KOREAN_LAYOUT_8, "hp_l_danmoeum_"}, {Prefs.KOREAN_LAYOUT_D7, "hp_l_newswipe_"}, {Prefs.KOREAN_LAYOUT_DUBEOLSIK, "hp_l_dubeolsik_"}};
+        for (String[] l : list) {
+            new Prefs(context).raw().edit().clear().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, theme)
+                    .putString(Prefs.KOREAN_LAYOUT, l[0])
+                    .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false).commit();
+            AppTheme.of(context);
+            keyboard(context, l[1] + suffix);
+        }
+        new Prefs(context).raw().edit().clear().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, theme)
+                .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false).commit();
+        new Prefs(context).setDetailMode(Prefs.BOARD_KOREAN, Prefs.DETAIL_BALANCED);
+        AppTheme.of(context);
+        keyboard(context, "hp_l_balanced_" + suffix);
+    }
+
+    private static void split(String theme, String name) throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, theme)
+                .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false).commit();
+        new Prefs(context).setDetailMode(Prefs.BOARD_KOREAN, Prefs.DETAIL_SPLIT);
+        AppTheme.of(context);
+        keyboard(context, name);
+    }
+
     private static void themeShot(String name, int tab, String file) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).commit();
@@ -234,11 +354,17 @@ public class HomepageShotsTest {
     @Test public void customNeu() throws Exception { custom(Prefs.NEUMORPHISM, "hp_c_neu"); }
     @Test public void customMetro() throws Exception { custom(Prefs.METRO, "hp_c_metro"); }
     @Test public void customNothing() throws Exception { custom(Prefs.NOTHING, "hp_c_nothing"); }
+    @Test public void customBasicDark() throws Exception { custom(null, "hp_cd_basic", Prefs.THEME_DARK); }
+    @Test public void customNeuDark() throws Exception { custom(Prefs.NEUMORPHISM, "hp_cd_neu", Prefs.THEME_DARK); }
+    @Test public void customMetroDark() throws Exception { custom(Prefs.METRO, "hp_cd_metro", Prefs.THEME_DARK); }
+    @Test public void customNothingDark() throws Exception { custom(Prefs.NOTHING, "hp_cd_nothing", Prefs.THEME_DARK); }
 
-    private static void custom(String mode, String name) throws Exception {
+    private static void custom(String mode, String name) throws Exception { custom(mode, name, Prefs.THEME_LIGHT); }
+
+    private static void custom(String mode, String name, String theme) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         SharedPreferences.Editor e = new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true)
-                .putString(Prefs.THEME_MODE, Prefs.THEME_LIGHT)
+                .putString(Prefs.THEME_MODE, theme)
                 .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false);
         if (mode != null) e.putBoolean(mode, true);
         e.commit();
