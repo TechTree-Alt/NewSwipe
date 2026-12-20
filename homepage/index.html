@@ -160,12 +160,12 @@ header .cta{display:inline-flex;align-items:center;min-height:40px;padding:0 18p
 /* 밀어서 입력 */
 .swipe .top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px 72px;align-items:center}
 .pairs{display:grid;gap:22px}
-.pairs ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,2vw,28px)}
+.pairs ul{display:grid;grid-template-columns:repeat(4,minmax(0,64px));gap:14px}
 .pairs li{display:grid;justify-items:center}
-.pairs .from{display:grid;place-items:center;width:100%;aspect-ratio:1/1.05;border-radius:16px;background:var(--key);border:1.5px solid color-mix(in srgb,var(--ink) 28%,transparent);font-size:clamp(24px,3vw,40px);font-weight:500}
+.pairs .from{display:grid;place-items:center;width:100%;aspect-ratio:1/1.05;border-radius:12px;background:var(--key);border:1.5px solid color-mix(in srgb,var(--ink) 28%,transparent);font-size:28px;font-weight:500}
 .pairs .arr{width:2px;height:22px;background:var(--blue);position:relative;margin-top:6px}
 .pairs .arr::after{content:"";position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--blue);border-bottom:0}
-.pairs .to{margin-top:8px;font-size:clamp(24px,3vw,40px);font-weight:600;color:var(--blue)}
+.pairs .to{margin-top:8px;font-size:28px;font-weight:600;color:var(--blue)}
 .sub-h2{margin-top:72px;font-size:clamp(20px,2vw,24px);letter-spacing:-.02em}
 .typo{margin-top:24px;display:grid;gap:20px}
 .typo .cmp-t{text-align:center;font-size:clamp(18px,1.8vw,22px);font-weight:600;letter-spacing:-.02em}
