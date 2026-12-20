@@ -194,6 +194,12 @@ header .cta{display:inline-flex;align-items:center;min-height:40px;padding:0 18p
 .pairs-fix p+p{margin-top:4px}
 .shot{background:var(--band);border-radius:24px;padding:clamp(10px,1.6vw,18px)}
 .shot img{border-radius:14px}
+.chat{display:grid;gap:10px}
+.chat .msg{display:flex;align-items:center;gap:10px;background:#fff;color:#15171c;border-radius:999px;padding:8px 8px 8px 20px;min-height:52px}
+.chat .txt{flex:1;font-size:18px}
+.chat .txt{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}
+.chat .caret{display:inline-block;width:2px;height:1.1em;background:var(--blue);margin-left:2px;vertical-align:-.2em}
+.chat .send{flex:none;width:38px;height:38px;border-radius:50%;background:var(--blue);display:grid;place-items:center}
 .shot figcaption{margin:12px 4px 0;font-size:14px;color:var(--sub)}
 
 /* 동작 */
@@ -457,8 +463,9 @@ footer nav a{color:var(--sub)}
           <p><s>감사헤요</s><span class="to-sign" aria-label="고침">→</span><b>감사해요</b></p>
         </div>
       </div>
-      <figure class="shot">
-        <img src="img/suggest.webp" width="900" height="716" alt="'감사헤요'를 입력하자 추천란에 '감사해요', '감소해요', '감사해야'가 뜬 실제 화면" loading="lazy">
+      <figure class="shot chat">
+        <div class="msg" aria-hidden="true"><span class="txt">감사헤요<i class="caret"></i></span><span class="send"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+        <img src="img/suggest-kb.webp" width="900" height="582" alt="'감사헤요'를 입력하자 추천란에 '감사해요', '감소해요', '감사해야'가 뜬 키보드 화면" loading="lazy">
       </figure>
       </div>
     </div>
