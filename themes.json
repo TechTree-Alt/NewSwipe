@@ -3,6 +3,13 @@
  "version": 1,
  "themes": [
   {
+   "id": "221",
+   "github": "Apious",
+   "url": "https://github.com/TechTree-Alt/NewSwipe/issues/221",
+   "name": "202612",
+   "code": "NewSwipe-Theme:eNplkD1SwzAQhXufIgeIM5Yc_xUqOIlHkTZYgywZScZQpqABCrhDhiolJTMcyPEdEGFwTFzuN2_fe7sKOtuJBkJbUQM8dBXUsECBojUQHOEU4YC2rtKGXDVCtzbgYJkRjRNakf55P-wOy8XxaX_8-hx2H8vF8PjSv7327wcUMAPUAT_ZhAiHOApo05R3YOzPcrxKV1FwCixZubkmIUqzLMMoHeENPHga5zmO8XqkW-XhuoiTyJf7gw7uncfjTBkD5QnO8nUen2O04WBKpqW_KCySuCjydOI881FtPWNOa7mhZsa3QkriTAuXcbfkLDKUi9YSdO7kX891Rya_0JKTLZUWppoGSDLOUijwtvl_IEGR5EJkdKv4b6tvqWSxzA"
+  },
+  {
    "id": "202",
    "github": "TechTree-Alt",
    "url": "https://github.com/TechTree-Alt/NewSwipe/issues/202",
@@ -17,5 +24,5 @@
    "code": "NewSwipe-Theme:eNpdkDtOwzAYx3efIhdw5Lh1Uw8eOElk4q80Ik2C4zSwIQRS1S6VYCwIpEqsPDJU4kZ1egdShhhY_4_f98igLuukAFxOpQaFzRRm4AUokzMQ9nlxWO7sy8Y73GztZ2PvN0hWZpprcZIa0Jk0yRyQgjLWSWGSPBPt01370ezf1u1j49nlev_VtK_XdvngOdjRvX13zK5jVwu72voo1iANKEEJHeGAYsKQLIpoDro80gc-8Qn62TGKo9MzgQMWjAbDca-dw5XAjI4DxnttkglMx5xTznrNwKXp2jQkAafDXpZxDFlnUM4JodSNyrUCHcV52t2OQxbSEXOwSZKmwugK_ucvhENoqZKqFG7V7uMqr8Wve_JU_cV0kQJEiL4Bbwepow"
   }
  ],
- "updated": "2026-12-07T02:15:54Z"
+ "updated": "2026-12-20T08:39:59Z"
 }
