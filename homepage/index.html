@@ -118,6 +118,9 @@ header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue
 .slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
 .stage{height:clamp(300px,42vw,480px);background:var(--band);border-radius:24px;display:flex;align-items:center;justify-content:center;gap:clamp(12px,2vw,24px);padding:clamp(16px,2.4vw,28px);overflow:hidden}
 .stage>img{height:100%;width:auto;max-width:100%;object-fit:contain;border-radius:14px}
+.stage.pair{flex-direction:row}
+.stage.pair>img{height:auto;width:calc(50% - 12px)}
+@media (max-width:600px){.stage.pair{flex-direction:column;height:auto}.stage.pair>img{width:100%}}
 .stage>img.wide{height:auto;max-height:100%}
 .back{position:relative;height:100%;display:flex;align-items:center}
 .back img{height:100%;width:auto;border-radius:14px}
@@ -329,7 +332,7 @@ footer nav a{color:var(--sub)}
         <p>Google의 최신 안드로이드 디자인에서 영감을 받았습니다.</p>
       </li>
       <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="2 / 6">
-        <div class="stage"><img class="lt" src="img/feat-set-light.webp" width="560" height="801" alt="라이트 모드 설정 화면" loading="lazy"><img src="img/feat-set-dark.webp" width="560" height="801" alt="다크 모드 설정 화면" loading="lazy"></div>
+        <div class="stage pair"><img src="img/kb-light.webp" width="1233" height="780" alt="라이트 모드 키보드" loading="lazy"><img src="img/kb-dark.webp" width="1233" height="780" alt="다크 모드 키보드" loading="lazy"></div>
         <h3>다크 모드</h3>
         <p>시스템 설정에 따라 자동으로 바뀌는 테마</p>
       </li>
