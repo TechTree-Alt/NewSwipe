@@ -195,19 +195,40 @@ public class HomepageShotsTest {
             float[] c = pos.get(String.valueOf(word.charAt(i)));
             assertTrue("key " + word.charAt(i), c != null);
             float[] pt = c.clone();
-            if (i == 3) { pt[0] += keysUnit(c, pos) * 0.12f; pt[1] -= keysUnit(c, pos) * 0.1f; }   // 두 번째 l: 같은 키 안에서 살짝 비껴
+            if (i == 3) { pt[0] += keysUnit(c, pos) * 0.3f; pt[1] += keysUnit(c, pos) * 0.12f; }   // 두 번째 l: 같은 키 안에서 살짝 비껴
+            if (i == 1) {   // e: 되돌아가는 모서리가 e 키 안에서 둥글게 돌도록 앞뒤로 점을 둔다
+                float u = keysUnit(c, pos);
+                pts.add(new float[]{c[0] + u * 0.12f, c[1] + u * 0.2f});
+                pts.add(new float[]{c[0] - u * 0.18f, c[1] + u * 0.02f});
+                pts.add(new float[]{c[0] + u * 0.1f, c[1] - u * 0.18f});
+                continue;
+            }
             pts.add(pt);
+        }
+        // 손가락이 그린 것처럼 부드럽게: 키 가운데를 꺾어 잇지 않고 모서리를 둥글게 깎는다 (Chaikin)
+        java.util.List<float[]> curve = new java.util.ArrayList<>(pts);
+        for (int round = 0; round < 3; round++) {
+            java.util.List<float[]> next = new java.util.ArrayList<>();
+            next.add(curve.get(0));
+            for (int i = 0; i < curve.size() - 1; i++) {
+                float[] p = curve.get(i), q = curve.get(i + 1);
+                next.add(new float[]{0.8f * p[0] + 0.2f * q[0], 0.8f * p[1] + 0.2f * q[1]});
+                next.add(new float[]{0.2f * p[0] + 0.8f * q[0], 0.2f * p[1] + 0.8f * q[1]});
+            }
+            next.add(curve.get(curve.size() - 1));
+            curve = next;
         }
         long t0 = android.os.SystemClock.uptimeMillis();
         long tt = t0;
         boolean first = true;
-        for (int s = 0; s < pts.size() - 1; s++) {
-            for (int i = 0; i <= 14; i++) {
-                if (s > 0 && i == 0) continue;
-                float f = i / 14f;
+        for (int s = 0; s < curve.size() - 1; s++) {
+            float[] p1 = curve.get(s), p2 = curve.get(s + 1);
+            int steps = Math.max(1, (int) (Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 8f));
+            for (int i = (s == 0 ? 0 : 1); i <= steps; i++) {
+                float f = i / (float) steps;
                 tt += 16;
                 send(keys, tt, first ? android.view.MotionEvent.ACTION_DOWN : android.view.MotionEvent.ACTION_MOVE,
-                        pts.get(s)[0] + (pts.get(s + 1)[0] - pts.get(s)[0]) * f, pts.get(s)[1] + (pts.get(s + 1)[1] - pts.get(s)[1]) * f);
+                        p1[0] + (p2[0] - p1[0]) * f, p1[1] + (p2[1] - p1[1]) * f);
                 first = false;
             }
         }
@@ -342,6 +363,10 @@ public class HomepageShotsTest {
         new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, theme)
                 .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false).commit();
         new Prefs(context).setDetailMode(Prefs.BOARD_KOREAN, Prefs.DETAIL_SPLIT);
+        Prefs pf = new Prefs(context);
+        // 펼친 화면에서 쓰는 실제 모습에 가깝게: 두 묶음을 좁히고 바깥쪽 가장자리 가까이에 둔다
+        pf.raw().edit().putInt(pf.balancedConsonantWidthKey(), 56).putInt(pf.balancedVowelWidthKey(), 56)
+                .putInt(pf.balancedConsonantPosKey(), -44).putInt(pf.balancedVowelPosKey(), 44).commit();
         AppTheme.of(context);
         keyboard(context, name);
     }
