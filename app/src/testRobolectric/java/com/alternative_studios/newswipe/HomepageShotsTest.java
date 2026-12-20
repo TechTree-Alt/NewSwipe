@@ -218,19 +218,34 @@ public class HomepageShotsTest {
             next.add(curve.get(curve.size() - 1));
             curve = next;
         }
+        // 같은 간격으로 100점을 뽑는다 (앱은 가장 오래된 점부터 세 토막으로 옅게 그리므로, 손가락을 댄 자리에서 잠깐 머물다 움직이게
+        // 해서 가장 옅은 토막이 h 앞의 머무른 자리에만 걸치게 한다)
+        float total = 0;
+        for (int i = 0; i < curve.size() - 1; i++) total += (float) Math.hypot(curve.get(i + 1)[0] - curve.get(i)[0], curve.get(i + 1)[1] - curve.get(i)[1]);
+        java.util.List<float[]> samples = new java.util.ArrayList<>();
+        float step = total / 100f, walked = 0, next = 0;
+        for (int i = 0; i < curve.size() - 1; i++) {
+            float[] p1 = curve.get(i), p2 = curve.get(i + 1);
+            float len = (float) Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+            while (next <= walked + len + 1e-3f && samples.size() <= 100) {
+                float f = len == 0 ? 0 : (next - walked) / len;
+                samples.add(new float[]{p1[0] + (p2[0] - p1[0]) * f, p1[1] + (p2[1] - p1[1]) * f});
+                next += step;
+            }
+            walked += len;
+        }
+        samples.add(curve.get(curve.size() - 1));
         long t0 = android.os.SystemClock.uptimeMillis();
         long tt = t0;
-        boolean first = true;
-        for (int s = 0; s < curve.size() - 1; s++) {
-            float[] p1 = curve.get(s), p2 = curve.get(s + 1);
-            int steps = Math.max(1, (int) (Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 8f));
-            for (int i = (s == 0 ? 0 : 1); i <= steps; i++) {
-                float f = i / (float) steps;
-                tt += 16;
-                send(keys, tt, first ? android.view.MotionEvent.ACTION_DOWN : android.view.MotionEvent.ACTION_MOVE,
-                        p1[0] + (p2[0] - p1[0]) * f, p1[1] + (p2[1] - p1[1]) * f);
-                first = false;
-            }
+        float[] st = samples.get(0);
+        send(keys, tt, android.view.MotionEvent.ACTION_DOWN, st[0], st[1]);
+        for (int i = 1; i <= 46; i++) {   // 처음 자리에서 머무름 (몇 픽셀씩 흔들려 점이 쌓이게)
+            tt += 2;
+            send(keys, tt, android.view.MotionEvent.ACTION_MOVE, st[0] + (i % 2 == 0 ? 0.4f : -0.4f), st[1] + (i % 3) * 0.2f);
+        }
+        for (int i = 1; i < samples.size(); i++) {
+            tt += 16;
+            send(keys, tt, android.view.MotionEvent.ACTION_MOVE, samples.get(i)[0], samples.get(i)[1]);
         }
         Bitmap b = Bitmap.createBitmap(preview.getMeasuredWidth(), preview.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
