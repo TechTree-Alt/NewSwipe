@@ -110,7 +110,8 @@ header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue
 .ram .range{position:absolute;inset:0 0 0 66.6%;border-radius:0 8px 8px 0;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 22%,transparent) 0 6px,transparent 6px 10px)}
 .ram .fill em{position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);font-style:normal;white-space:nowrap;font-weight:600}
 .ram .other .fill em{left:auto;right:10px;color:var(--ink)}
-.modern{margin-top:72px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 40px}
+.modern-sec{border-top:1px solid var(--line)}
+.modern{margin-top:56px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 40px}
 .modern li b{display:block;font-weight:600}
 .modern li span{color:var(--sub);font-size:15px}
 .split{margin-top:56px;background:var(--band);border-radius:24px;padding:clamp(10px,1.6vw,18px)}
@@ -297,7 +298,13 @@ footer nav a{color:var(--sub)}
       <div class="bar"><span>NewSwipe</span><div class="track"><div class="fill" style="width:30%"><em>90MB 미만</em></div></div></div>
     </div>
     <p class="note" style="margin-top:14px">NewSwipe 수치는 안드로이드 16, 램 16GB 기기에서 잰 값입니다.</p>
+  </div>
+</section>
 
+<section class="modern-sec" aria-labelledby="modern-h">
+  <div class="wrap">
+    <h2 id="modern-h">사용자를 위한 현대적인 기능 지원</h2>
+    <p class="lead">가볍고 빠르다고 해서 투박할 필요는 없습니다. NewSwipe는 깔끔하고 현대적인 디자인을 갖추고 있으며, 안드로이드의 최신 기능을 적극적으로 지원합니다.</p>
     <ul class="modern">
       <li><b>Material 3 Expressive</b><span>최신 안드로이드 디자인에서 영감을 받은 화면</span></li>
       <li><b>다크 모드</b><span>키보드와 설정 화면 모두</span></li>
