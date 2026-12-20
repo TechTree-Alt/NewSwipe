@@ -97,6 +97,110 @@ public class HomepageShotsTest {
         themeShot("레트로", KeyboardPreview.TAB_KOREAN, "hp_retro");
     }
 
+    @Test public void clipboardLight() throws Exception { clipboard(Prefs.THEME_LIGHT, "hp_clip_light"); }
+    @Test public void clipboardDark() throws Exception { clipboard(Prefs.THEME_DARK, "hp_clip_dark"); }
+    @Test public void glideLight() throws Exception { glide(Prefs.THEME_LIGHT, "hp_glide_light"); }
+    @Test public void glideDark() throws Exception { glide(Prefs.THEME_DARK, "hp_glide_dark"); }
+
+    private static void clipboard(String theme, String name) throws Exception {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Context c = activity;
+        new Prefs(c).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, theme).commit();
+        AppTheme.of(c);
+        com.alternative_studios.newswipe.clipboard.ClipboardPanel panel = new com.alternative_studios.newswipe.clipboard.ClipboardPanel(
+                c, com.alternative_studios.newswipe.keyboard.KeyboardTheme.of(c), com.alternative_studios.newswipe.ui.Ui.dp(c, 44),
+                new com.alternative_studios.newswipe.clipboard.ClipboardPanel.Listener() {
+                    @Override public void onClipPaste(String text) {}
+                    @Override public void onClipPasteImage(com.alternative_studios.newswipe.clipboard.ClipboardHistory.Item item) {}
+                    @Override public void onClipThumbnail(com.alternative_studios.newswipe.clipboard.ClipboardHistory.Item item, java.util.function.Consumer<Bitmap> done) {}
+                    @Override public void onClipBack() {}
+                    @Override public void onClipChipPress() {}
+                    @Override public void onClipPin(com.alternative_studios.newswipe.clipboard.ClipboardHistory.Item item, boolean pinned) {}
+                    @Override public void onClipDelete(com.alternative_studios.newswipe.clipboard.ClipboardHistory.Item item) {}
+                    @Override public void onClipClear() {}
+                    @Override public void onClipMovePinned(com.alternative_studios.newswipe.clipboard.ClipboardHistory.Item item, com.alternative_studios.newswipe.clipboard.ClipboardHistory.Item after, int to) {}
+                });
+        int pad = com.alternative_studios.newswipe.ui.Ui.dp(c, 6);
+        panel.setInsets(pad, pad, pad, pad, pad, pad);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(c);
+        int h = com.alternative_studios.newswipe.ui.Ui.dp(c, 260);
+        root.addView(panel, new android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, h));
+        activity.setContentView(root);
+        File file = File.createTempFile("clip", ".txt");
+        file.delete();
+        file.deleteOnExit();
+        com.alternative_studios.newswipe.clipboard.ClipboardHistory history = new com.alternative_studios.newswipe.clipboard.ClipboardHistory(file);
+        String[] texts = {"안녕하세요, 확인 후 연락드리겠습니다.", "회의 링크 https://example.com/meet", "010-1234-5678",
+                "서울시 중구 세종대로 110", "감사합니다. 좋은 하루 보내세요!", "내일 오후 3시에 만나요"};
+        for (int i = 0; i < texts.length; i++) history.add(texts[i], i + 1);
+        for (String t : new String[]{texts[4], texts[1]}) {
+            for (com.alternative_studios.newswipe.clipboard.ClipboardHistory.Item it : history.items(10)) if (it.text.equals(t)) history.setPinned(it, true);
+        }
+        panel.show(history.items(10), true, null);
+        View decor = activity.getWindow().getDecorView();
+        int w = c.getResources().getDisplayMetrics().widthPixels;
+        int hh = c.getResources().getDisplayMetrics().heightPixels;
+        for (int i = 0; i < 3; i++) {
+            decor.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(hh, View.MeasureSpec.EXACTLY));
+            decor.layout(0, 0, w, hh);
+            ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
+        }
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        cv.drawColor(Color.WHITE);
+        panel.draw(cv);
+        save(b, name);
+    }
+
+    private static void glide(String theme, String name) throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, theme)
+                .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false).commit();
+        AppTheme.of(context);
+        KeyboardPreview preview = KeyboardPreview.display(context, new Prefs(context),
+                com.alternative_studios.newswipe.keyboard.KeyboardTheme.of(context));
+        preview.setTab(KeyboardPreview.TAB_KOREAN);
+        int width = context.getResources().getDisplayMetrics().widthPixels;
+        preview.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        preview.layout(0, 0, preview.getMeasuredWidth(), preview.getMeasuredHeight());
+        com.alternative_studios.newswipe.keyboard.KeyboardView keys = preview.keyView();
+        Class<?> li = com.alternative_studios.newswipe.keyboard.KeyboardView.Listener.class;
+        Object proxy = java.lang.reflect.Proxy.newProxyInstance(li.getClassLoader(), new Class<?>[]{li}, (pr, m, a) -> {
+            Class<?> r = m.getReturnType();
+            if (r == boolean.class) return false;
+            if (r == int.class) return 0;
+            if (r == float.class) return 0f;
+            if (r == long.class) return 0L;
+            return null;
+        });
+        keys.setListener((com.alternative_studios.newswipe.keyboard.KeyboardView.Listener) proxy);
+        keys.setGlide(true, true, 200, true, true);
+        float top = keys.getTop();
+        // 그어 쓰기 자취: 글자 키 위를 물결처럼 지나간다
+        float ky = -top;
+        long t0 = android.os.SystemClock.uptimeMillis();
+        int n = 60;
+        long tt = t0;
+        for (int i = 0; i <= n; i++) {
+            float t = i / (float) n;
+            float x = 100 + 980 * t;
+            float y = 250 + 105 * (float) Math.sin(2 * Math.PI * 1.5 * t);
+            tt += 16;
+            send(keys, tt, i == 0 ? android.view.MotionEvent.ACTION_DOWN : android.view.MotionEvent.ACTION_MOVE, x, y + ky);
+        }
+        Bitmap b = Bitmap.createBitmap(preview.getMeasuredWidth(), preview.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        cv.drawColor(Color.WHITE);
+        preview.draw(cv);
+        save(b, name);
+    }
+
+    private static void send(View v, long time, int action, float x, float y) {
+        android.view.MotionEvent e = android.view.MotionEvent.obtain(time, time, action, x, y, 0);
+        v.dispatchTouchEvent(e);
+        e.recycle();
+    }
+
     private static void themeShot(String name, int tab, String file) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).commit();
