@@ -56,6 +56,40 @@ public class HomepageShotsTest {
         screen(a, "hp_feedback");
     }
 
+    @Test public void textEditAndSwipes() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, Prefs.THEME_LIGHT).commit();
+        AppTheme.of(context);
+        int width = context.getResources().getDisplayMetrics().widthPixels;
+        com.alternative_studios.newswipe.edit.TextEditPanel panel = new com.alternative_studios.newswipe.edit.TextEditPanel(
+                context, com.alternative_studios.newswipe.keyboard.KeyboardTheme.of(context), 120,
+                new com.alternative_studios.newswipe.edit.TextEditPanel.Listener() {
+                    @Override public void onEditBack() {}
+                    @Override public void onEditPress(boolean repeat) {}
+                    @Override public void onEditAction(int action) {}
+                    @Override public void onEditDrag(int dx, int dy) {}
+                });
+        panel.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY));
+        panel.layout(0, 0, width, 900);
+        Bitmap b = Bitmap.createBitmap(width, 900, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        c.drawColor(Color.WHITE);
+        panel.draw(c);
+        save(b, "hp_textedit");
+
+        Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        View cards = KeyboardSwipeCards.create(a, new Prefs(context), (t, v) -> {});
+        android.widget.FrameLayout box = new android.widget.FrameLayout(context);
+        box.setBackgroundColor(0xFFF4F5F8);
+        box.setPadding(36, 36, 36, 36);
+        box.addView(cards);
+        box.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        box.layout(0, 0, width, box.getMeasuredHeight());
+        Bitmap b2 = Bitmap.createBitmap(width, box.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+        box.draw(new Canvas(b2));
+        save(b2, "hp_swipecards");
+    }
+
     private static void run(String mode, String theme, String name) throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         SharedPreferences.Editor e = new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true)

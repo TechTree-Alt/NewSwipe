@@ -185,14 +185,7 @@ header .cta{font-size:15px;font-weight:600;text-decoration:none;color:var(--blue
 
 /* 동작 */
 .act-sec{background:var(--band)}
-.act-sec .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px 72px;align-items:center}
-.act-sec .shot{background:var(--bg)}
-.moves{margin-top:40px;display:grid}
-.moves li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 20px;padding:16px 0;border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
-.moves li span{color:var(--sub)}
-.moves li b{font-weight:600}
-.act-sec .note{margin-top:24px}
-@media (max-width:860px){.act-sec .wrap{grid-template-columns:1fr}.act-sec .shot{order:2;max-width:560px}.moves li{grid-template-columns:1fr}}
+.act-sec .stage{background:var(--bg)}
 
 /* 모드 */
 .modes{margin-top:56px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
@@ -461,21 +454,38 @@ footer nav a{color:var(--sub)}
 
 <section class="act-sec" id="custom" aria-labelledby="custom-h">
   <div class="wrap">
-    <div>
-      <h2 id="custom-h">누르고, 길게 누르고, 네 방향으로 미는 키</h2>
-      <p class="lead">모든 키와 영역마다 누를 때, 길게 누를 때, 위아래·양옆으로 밀 때 동작을 따로 정할 수 있습니다.</p>
-      <ul class="moves">
-        <li><span>클립보드 버튼을 아래로 밀면</span><b>최근 복사한 내용 입력</b></li>
-        <li><span>키보드를 두 손가락으로 밀면</span><b>실행 취소</b></li>
-        <li><span>스페이스바를 길게 누르면</span><b>텍스트 선택</b></li>
-        <li><span>지우기 키를 왼쪽으로 밀면</span><b>단어 지우기</b></li>
+    <h2 id="custom-h">누르고, 길게 누르고, 네 방향으로 미는 키</h2>
+    <p class="lead">모든 키와 영역마다 누를 때, 길게 누를 때, 위아래·양옆으로 밀 때 동작을 따로 정할 수 있습니다.</p>
+    <div class="carousel compact" role="region" aria-roledescription="캐러셀" aria-label="키 동작 예시">
+      <ul class="rail" tabindex="0">
+        <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="1 / 4">
+          <div class="stage"><img src="img/swipe-settings.webp" width="800" height="611" alt="지우기 키 설정 화면. 위쪽은 줄 지우기, 왼쪽은 단어 지우기, 오른쪽은 전체 선택, 아래쪽은 실행 취소." loading="lazy"></div>
+          <h3>지우기 키를 왼쪽으로 밀면</h3>
+          <p>단어 지우기</p>
+        </li>
+        <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="2 / 4">
+          <div class="stage"><img src="img/act-clip.webp" width="760" height="526" alt="클립보드 기록 화면" loading="lazy"></div>
+          <h3>클립보드 버튼을 아래로 밀면</h3>
+          <p>최근 복사한 내용 입력</p>
+        </li>
+        <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="3 / 4">
+          <div class="stage"><img src="img/act-two.webp" width="760" height="627" alt="두 손가락으로 밀기 설정 화면. 왼쪽은 실행 취소, 오른쪽은 다시 실행." loading="lazy"></div>
+          <h3>키보드를 두 손가락으로 밀면</h3>
+          <p>실행 취소</p>
+        </li>
+        <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="4 / 4">
+          <div class="stage"><img src="img/act-edit.webp" width="760" height="555" alt="커서 이동과 선택 버튼이 있는 텍스트 편집 화면" loading="lazy"></div>
+          <h3>스페이스바를 길게 누르면</h3>
+          <p>텍스트 선택</p>
+        </li>
       </ul>
-      <p class="note">어디서부터 바꿀지 모르겠다면, 기본 상태에서 키를 이리저리 밀고 눌러 보세요. 금방 손에 익습니다.</p>
+      <div class="ctrl">
+        <button type="button" class="prev" aria-label="이전">←</button>
+        <span class="count" aria-live="polite">1 / 4</span>
+        <button type="button" class="next" aria-label="다음">→</button>
+      </div>
     </div>
-    <figure class="shot">
-      <img src="img/swipe-settings.webp" width="800" height="611" alt="지우기 키 설정 화면. 위로 밀면 줄 지우기, 왼쪽은 단어 지우기, 오른쪽은 전체 선택, 아래는 실행 취소." loading="lazy">
-      <figcaption>지우기 키의 밀기 동작을 정하는 화면</figcaption>
-    </figure>
+    <p class="note" style="margin-top:20px">어디서부터 바꿀지 모르겠다면, 기본 상태에서 키를 이리저리 밀고 눌러 보세요. 금방 손에 익습니다.</p>
   </div>
 </section>
 
