@@ -84,12 +84,6 @@ header .cta{display:inline-flex;align-items:center;min-height:40px;padding:0 18p
 
 /* 문제 */
 .sub-h{color:var(--blue);margin:0}
-.why .sub-h{margin-top:56px;font-size:clamp(20px,2vw,24px);letter-spacing:-.02em}
-.why dl{margin-top:20px;display:grid;gap:0}
-.why .row{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:8px 40px;padding:28px 0;border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
-.why dt{font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-.02em}
-.why dd{color:var(--sub);max-width:40em}
-@media (max-width:720px){.why .row{grid-template-columns:1fr}}
 
 /* 가벼움 */
 .nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;margin-top:56px;max-width:880px}
@@ -320,32 +314,10 @@ footer nav a{color:var(--sub)}
   </div>
 </section>
 
-<section class="why" aria-labelledby="why-h">
-  <div class="wrap">
-    <h2 id="why-h">하루 종일 켜져 있는 앱, 키보드</h2>
-    <p class="lead">입력기는 백그라운드에서 항상 돌아가며 메시지, 검색어, 비밀번호까지 스마트폰에 적는 모든 글을 볼 수 있습니다. 그러나 그 중요성을 생각하며 만든 입력기는 흔치 않습니다.</p>
-    <h3 class="sub-h">기존 키보드 앱의 문제점</h3>
-    <dl>
-      <div class="row">
-        <dt>무거운 키보드</dt>
-        <dd>많은 키보드가 화면에 띄우지 않을 때도 램을 200~300MB씩 차지합니다. 소형 LLM, GIF 검색, 각종 애니메이션과 같은 부가 기능 때문에 정작 가장 중요한 최적화와 반응성이 나쁩니다. 입력기는 늘 백그라운드에 머물기 때문에 기기의 속도와 배터리 사용량에도 영향을 줍니다.</dd>
-      </div>
-      <div class="row">
-        <dt>외부로 입력 전송</dt>
-        <dd>일부 대기업의 키보드는 '기능 향상'을 위해 입력한 내용을 서버로 보내는 설정이 처음부터 켜져 있습니다. 전송하는 내용에 개인적인 대화나 비밀번호가 섞여 있는지, 그 정보가 어디서 어떻게 쓰이는지는 사용자가 직접 알아봐야 합니다.</dd>
-      </div>
-      <div class="row">
-        <dt>아쉬운 기본기</dt>
-        <dd>키 간격이나 기호 배열처럼 기본적인 설정조차 바꿀 수 없는 경우가 많습니다. 삼성 키보드는 Keys Cafe로 설정을 세세하게 바꿀 수 있지만, 커스터마이징을 추가할수록 자원 소모가 심해집니다. 가벼운 키보드는 오래된 코드 탓에 최신 이모지나 다크 모드를 지원하지 않는 경우가 흔합니다.</dd>
-      </div>
-    </dl>
-  </div>
-</section>
-
 <section aria-labelledby="light-h">
   <div class="wrap">
     <h2 id="light-h">처음부터 가볍게 만든 입력기</h2>
-    <p class="lead">NewSwipe는 설계 단계부터 최적화에 공을 들였습니다.</p>
+    <p class="lead">입력기는 반응성이 중요하기 때문에 최적화의 영향을 많이 받으며, 늘 백그라운드에 머물기 때문에 기기의 전반적인 성능에도 영향을 줍니다. NewSwipe는 설계 단계부터 기능 하나하나까지 최적화를 최우선에 두고 만들었습니다.</p>
     <div class="nums">
       <p><span>설치 후 앱 크기</span><b>3<small>MB 미만</small></b></p>
       <p><span>대부분의 환경에서 램 사용량</span><b>90<small>MB 미만</small></b></p>
@@ -422,7 +394,7 @@ footer nav a{color:var(--sub)}
     <div class="top">
       <div>
         <h2 id="input-h">아래로 밀어 쓰는 쌍자음과 이중모음</h2>
-        <p class="lead">NewSwipe는 단모음 자판에 맞춰 만든 입력기입니다. 쌍자음과 이중모음은 Shift 없이 키를 아래로 밀거나 길게 눌러 입력합니다.</p>
+        <p class="lead">NewSwipe는 단모음 자판에 최적화되어 있습니다. 쌍자음과 이중모음은 Shift 없이 키를 아래로 밀거나 길게 눌러 입력합니다.</p>
       </div>
       <div class="pairs" aria-label="밀어서 입력하는 글자">
         <ul>
@@ -450,6 +422,7 @@ footer nav a{color:var(--sub)}
 <section class="layout-sec" aria-labelledby="layout-h">
   <div class="wrap">
     <h2 id="layout-h">빠르고 편한 한글 자판 배열</h2>
+    <p class="lead">빠르고 편안한 입력을 위해 공들여 만든 배열을 지원합니다.</p>
     <div class="carousel compact" role="region" aria-roledescription="캐러셀" aria-label="자판 배열">
       <ul class="rail" tabindex="0">
         <li class="slide" role="group" aria-roledescription="슬라이드" aria-label="1 / 3">
@@ -635,7 +608,7 @@ footer nav a{color:var(--sub)}
   <div class="wrap">
     <div>
       <h2 id="made-h">AI 사용 고지</h2>
-      <p class="lead">NewSwipe는 비전공 개발자가 Claude Code로 만든 앱입니다. 아이디어와 방향은 개발자가 정하고, AI가 짠 코드는 개발자가 직접 써 보고 확인한 뒤에 내보냅니다.</p>
+      <p class="lead">NewSwipe는 비전공 개발자가 Claude Code로 만든 앱입니다. 아이디어와 방향은 개발자가 정하고, AI가 짠 코드는 개발자가 직접 써 보고 확인한 뒤에 승인합니다.</p>
     </div>
     <ol>
       <li><b>직접 써 본 기능만</b><span>개발자가 직접 확인하거나 써 보지 않은 기능은 넣지 않습니다. 모든 기능을 직접 사용하며 버그가 없고 사용성이 좋은지 확인합니다.</span></li>
