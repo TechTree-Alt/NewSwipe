@@ -78,6 +78,7 @@ public final class Prefs {
     public static final String CLIPBOARD_SPLIT_PINNED = "clipboard_split_pinned";   // 고정 항목을 오른쪽 따로 된 페이지에 모으기
     public static final String CLIPBOARD_CLOSE_ON_USE = "clipboard_close_on_use";   // 클립보드 항목을 입력하면 클립보드 창을 닫기
     public static final String CLIPBOARD_CHIP = "clipboard_chip";     // 방금 복사한 내용을 도구 막대에 칩으로
+    public static final String DELETE_UNDO_CHIP = "delete_undo_chip";   // 한 번에 많이 지우면 도구 막대에 되돌리기 칩
     // 클립보드 고급 설정: 보관 항목 수, 이미지 수, 지우는 시간(시간), 고정 항목 수.
     public static final String CLIPBOARD_MAX_ITEMS = "clipboard_max_items";
     public static final String CLIPBOARD_MAX_IMAGES = "clipboard_max_images";
@@ -1061,7 +1062,7 @@ public final class Prefs {
         // 클립보드 및 이모지: 메인 화면의 따로 된 메뉴.
         MENU_KEYS.put("clipemoji", keys(CLIPBOARD_HISTORY, CLIPBOARD_IMAGES, CLIPBOARD_SENSITIVE, CLIPBOARD_CLOSE_ON_USE, CLIPBOARD_SPLIT_PINNED, CLIPBOARD_CHIP,
                 CLIPBOARD_MAX_ITEMS, CLIPBOARD_MAX_IMAGES, CLIPBOARD_EXPIRE_HOURS, CLIPBOARD_MAX_PINNED,
-                SELECTION_CHIPS, EMOJI_SIZE, EMOJI_SUGGEST));
+                SELECTION_CHIPS, DELETE_UNDO_CHIP, EMOJI_SIZE, EMOJI_SUGGEST));
         // 번역 (온라인 기능): 메인 화면의 따로 된 메뉴. API 키는 설정 파일 밖(TranslateKey)이라 되돌리지 않는다.
         MENU_KEYS.put("translate", keys(TRANSLATE_ENGINE, TRANSLATE_TARGETS, TRANSLATE_TARGET,
                 TRANSLATE_MINE, TRANSLATE_THEIRS, TRANSLATE_MODE, TRANSLATE_SELECTION_CHIP));
@@ -1596,6 +1597,8 @@ public final class Prefs {
     public boolean clipboardSplitPinned() { return sp.getBoolean(CLIPBOARD_SPLIT_PINNED, false); }
     public boolean clipboardCloseOnUse() { return sp.getBoolean(CLIPBOARD_CLOSE_ON_USE, false); }
     public boolean clipboardChip() { return sp.getBoolean(CLIPBOARD_CHIP, true); }
+    /** 한 번에 10자 이상 지우면 도구 막대에 되돌리기 칩을 띄우는지 (기본 켬). */
+    public boolean deleteUndoChip() { return sp.getBoolean(DELETE_UNDO_CHIP, true); }
     /** 클립보드에 보관할 항목 수 (기본 30개, 5개 단위, 최대 100개). */
     public int clipboardMaxItems() {
         return stepped(sp.getInt(CLIPBOARD_MAX_ITEMS, ClipboardHistory.MAX_ITEMS), ClipboardHistory.ITEMS_LIMIT, ClipboardHistory.COUNT_STEP);
