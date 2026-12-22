@@ -75,6 +75,52 @@ public class DeleteUndoTest {
         assertTrue(u.onSelection(8, 8, 20));
     }
 
+    /** 커서 100에서 시작해 한 글자씩 n번 지운다 (50ms마다, 소식은 10ms 뒤). */
+    private void hold(int n) {
+        u.startRun();
+        u.startHold("0123456789abcdefghij", 100);
+        for (int i = 0; i < n; i++) {
+            u.holdTick(i * 50);
+            u.onSelection(99 - i, 99 - i, i * 50 + 10);
+        }
+    }
+
+    @Test
+    public void holdingBackspaceCollectsCharacters() {
+        hold(9);
+        assertFalse(u.active());
+        hold(12);
+        assertEquals("89abcdefghij", u.before());
+        assertFalse(u.onSelection(88, 88, 5000));
+        assertTrue(u.onSelection(50, 50, 5010));   // 손을 뗀 뒤 커서를 앞으로 옮긴 것은 지운 것이 아니다
+        assertFalse(u.active());
+    }
+
+    @Test
+    public void holdingToleratesMergedAndLateNews() {
+        u.startHold("0123456789abcdefghij", 100);
+        u.holdTick(0);
+        u.onSelection(95, 100, 5);   // 지우기 전의 선택 영역
+        u.onSelection(95, 95, 10);   // 첫 번에 선택 영역을 지웠다
+        u.holdTick(300);
+        u.onSelection(89, 89, 350);   // 여러 번 지운 결과가 한 번에 왔다
+        assertEquals("9abcdefghij", u.before());
+    }
+
+    @Test
+    public void holdingBeyondWhatWasReadIsDropped() {
+        hold(21);
+        assertFalse(u.active());
+        assertFalse(u.holding());
+    }
+
+    @Test
+    public void typingWhileHoldingIsDropped() {
+        hold(12);
+        u.onSelection(89, 89, 600);
+        assertFalse(u.active());
+    }
+
     @Test
     public void holdingCollectsWords() {
         u.startRun();

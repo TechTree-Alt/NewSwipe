@@ -22,6 +22,14 @@ public final class DeleteUndo {
     private String run = "";        // 지우기 키를 누르고 있는 동안 이어서 지운 글
     private int runPos = -1;
 
+    /** 한 글자씩 이어서 지우기 시작할 때 읽어 둘 커서 앞 글의 길이. */
+    public static final int HOLD_KEEP = 10_000;
+    /** 마지막으로 지우기 키를 보낸 뒤 이 시간 안에 온 커서 소식은 그 키의 결과로 본다. */
+    static final long HOLD_ECHO_MS = 300;
+    private String holdText;        // 누르기 시작할 때 커서 앞의 글 (null이면 따라가는 중이 아니다)
+    private int holdEnd, holdPos;   // 그때의 커서 위치와, 지금까지 지워진 자리
+    private long holdAt;
+
     public boolean active() {
         return before != null;
     }
@@ -38,6 +46,49 @@ public final class DeleteUndo {
     public void startRun() {
         run = "";
         runPos = -1;
+        holdText = null;
+    }
+
+    /**
+     * 지우기 키를 누르고 있어 한 글자씩 지우기 시작한다 (첫 글자를 지우기 전에 부른다). 키를 받은 앱이 얼마나 지웠는지는
+     * 커서 소식으로만 알 수 있으므로, 처음의 글을 기억해 두고 커서가 물러난 만큼을 지운 글로 본다.
+     * @param text 커서 앞의 글 (선택 영역이 있으면 그것까지)
+     * @param end text가 끝나는 위치
+     */
+    public void startHold(String text, int end) {
+        holdText = text;
+        holdEnd = holdPos = end;
+    }
+
+    /** 한 글자씩 이어서 지우는 것을 따라가는 중인지. */
+    public boolean holding() {
+        return holdText != null;
+    }
+
+    /** 누르고 있는 동안 지우기 키를 한 번 보냈다. */
+    public void holdTick(long now) {
+        holdAt = now;
+    }
+
+    /** 누르고 있는 동안의 커서 소식. 지우기의 결과로 보아 처리했으면 true. */
+    private boolean followHold(int start, int end, long now) {
+        if (holdText == null) return false;
+        if (now - holdAt >= HOLD_ECHO_MS) {   // 손을 뗀 뒤 커서를 옮긴 것이다
+            holdText = null;
+            return false;
+        }
+        if (start != end) return true;   // 지우기 전의 선택 영역 소식이 늦게 왔다
+        int n = holdEnd - start;
+        if (start > holdPos || n > holdText.length()) {   // 지우기로는 갈 수 없는 자리거나, 읽어 둔 글보다 많이 지웠다
+            holdText = null;
+            clear();
+            return true;
+        }
+        holdPos = start;
+        if (n == 0) return true;
+        deleted(holdText.substring(holdText.length() - n), "", start, now);
+        echoed = true;
+        return true;
     }
 
     /**
@@ -71,9 +122,14 @@ public final class DeleteUndo {
         before = after = null;
     }
 
-    /** 앱이 알려 준 커서 위치. 커서가 지운 자리를 떠났으면 기억을 버리고 true. */
+    /**
+     * 앱이 알려 준 커서 위치. 커서가 지운 자리를 떠났으면 기억을 버리고 true.
+     * 한 글자씩 이어서 지우는 중이면 지운 글을 새로 기억하거나 버릴 수도 있다 ({@link #active}로 확인한다).
+     */
     public boolean onSelection(int start, int end, long now) {
-        if (!active() || start < 0 || end < 0) return false;   // 음수: 앱이 위치를 모른다
+        if (start < 0 || end < 0) return false;   // 앱이 위치를 모른다
+        if (followHold(start, end, now)) return false;
+        if (!active()) return false;
         if (pos < 0 && start == end) pos = start;   // 자리를 모르고 지웠다: 처음 알려 준 자리를 기준으로 삼는다
         if (start == pos && end == pos) {
             echoed = true;

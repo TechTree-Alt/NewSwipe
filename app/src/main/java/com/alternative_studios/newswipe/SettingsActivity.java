@@ -5458,7 +5458,7 @@ public final class SettingsActivity extends Activity {
                 .setNegativeButton(L.t("취소", "Cancel"), null)
                 .show()));
         clip.addView(toggle(L.t("지운 내용 되돌리기", "Undo deleted text"),
-                L.t("선택하거나 밀어서 한 번에 10자 이상 지우면 도구 막대에 '삭제 취소' 버튼이 뜹니다. 커서를 옮기거나 입력하면 사라집니다.", "When you delete 10 or more characters at once by selecting or swiping, an \"Undo delete\" button appears on the toolbar. It disappears when you move the cursor or type."),
+                L.t("한 번에 10글자 이상을 지우면 도구 막대에 뜨는 '삭제 취소' 버튼으로 되돌릴 수 있습니다.", "When you delete 10 or more characters at once, you can restore them with the \"Undo delete\" button that appears on the toolbar."),
                 Prefs.DELETE_UNDO_CHIP, prefs.deleteUndoChip()));
 
         LinearLayout emoji = section(L.t("이모지", "Emoji"));

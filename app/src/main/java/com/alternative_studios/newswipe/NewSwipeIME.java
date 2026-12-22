@@ -2786,6 +2786,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (translateText != null) translateText.setCaretActive(false);
         super.onFinishInputView(finishingInput);
         dismissDeleteUndo();   // 지운 글을 붙잡아 두지 않는다
+        deleteUndo.startRun();
         // 내려가 있는 동안 미리보기를 붙잡지 않는다.
         if (panel == PANEL_IMAGES || (panel == PANEL_SEARCH && searchImages)) showPanel(PANEL_KEYBOARD);
         if (keyboard != null) keyboard.cancelAll();
@@ -2807,6 +2808,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         finishComposingOnLeave();
         super.onFinishInput();
         dismissDeleteUndo();
+        deleteUndo.startRun();
         composer.reset();
         resetCjk();
         hadComposing = false;
@@ -3463,6 +3465,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     @Override
     public void onKeyPress(Key key) {
         deleteRepeatChecked = false;
+        heldDeleteRead = false;
         deleteUndo.startRun();
         feedback.onKey(key);
     }
@@ -3755,6 +3758,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             deletingRun = false;
             return;
         }
+        followHeldDelete();
         // 선택 영역 확인(앱에 묻고 기다리는 호출)은 연속 삭제의 첫 번째에서만 한다.
         // 첫 삭제 뒤에는 선택 영역이 사라지므로 이후에는 묻지 않아도 된다.
         handleDelete(deleteRepeatChecked);
@@ -4340,7 +4344,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             offerDeleteUndo(sel, "", selectionStart());
             mirror.forget();
         } else {
-            dismissDeleteUndo();
+            if (!deleteUndo.holding()) dismissDeleteUndo();   // 누르고 있는 동안은 커서 소식을 보고 정한다
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
             mirror.deleteKey();
         }
@@ -5627,7 +5631,50 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     /** 앱이 커서 위치를 알려 왔다: 지운 자리를 떠났으면 칩을 거둔다. */
     private void deleteUndoSelection(int start, int end) {
-        if (deleteUndo.onSelection(start, end, SystemClock.uptimeMillis())) onAutofillChipsChanged();
+        boolean was = deleteUndo.active();
+        deleteUndo.onSelection(start, end, SystemClock.uptimeMillis());
+        if (was != deleteUndo.active()) onAutofillChipsChanged();
+    }
+
+    /** 이번에 지우기 키를 누르는 동안 커서 앞 글을 이미 읽어 보았는지. 키를 누를 때마다 초기화된다. */
+    private boolean heldDeleteRead;
+
+    /**
+     * 지우기 키를 누르고 있어 곧 한 글자를 지운다. 지우는 것은 앱이 하므로(지우기 키를 보낸다), 처음 한 번만 커서 앞 글을
+     * 읽어 두고 그 뒤로는 앱이 알려 주는 커서 위치로 얼마나 지웠는지 안다 (글자마다 앱에 묻지 않는다).
+     */
+    private void followHeldDelete() {
+        if (!heldDeleteRead) {
+            // 자동 수정을 되돌리거나 변환 중인 읽기를 지우는 동안은 글이 바뀌므로 그 뒤에 읽는다.
+            if (barInput() || cjkComposing() || correctedTo != null) return;
+            heldDeleteRead = true;
+            if (passwordField || !prefs.deleteUndoChip()) return;
+            dismissDeleteUndo();
+            readHeldDelete(getCurrentInputConnection());
+        }
+        deleteUndo.holdTick(SystemClock.uptimeMillis());
+    }
+
+    private void readHeldDelete(InputConnection ic) {
+        if (ic == null) return;
+        if (Build.VERSION.SDK_INT >= 31) {   // 글과 위치를 한 번에 받는다
+            try {
+                SurroundingText st = ic.getSurroundingText(DeleteUndo.HOLD_KEEP, 0, 0);
+                if (st != null && st.getOffset() >= 0) {
+                    int end = Math.max(st.getSelectionStart(), st.getSelectionEnd());
+                    deleteUndo.startHold(st.getText().subSequence(0, end).toString(), st.getOffset() + end);
+                    return;
+                }
+            } catch (RuntimeException ignored) {
+                // 이 입력란이 지원하지 않는다
+            }
+        }
+        // 이번에 이미 무언가 지웠으면(deleteRepeatChecked) 알려 준 위치가 옛것일 수 있어 따라가지 않는다.
+        if (deleteRepeatChecked || selStart < 0 || selEnd < 0) return;
+        CharSequence before = ic.getTextBeforeCursor(DeleteUndo.HOLD_KEEP, 0);
+        CharSequence sel = selStart != selEnd ? ic.getSelectedText(0) : "";
+        if (before == null || sel == null) return;
+        deleteUndo.startHold(before.toString() + sel, Math.max(selStart, selEnd));
     }
 
     /** 되돌리기 칩: 지운 글을 그 자리에 다시 넣는다. 키보드가 직접 넣으므로 Ctrl+Z를 지원하지 않는 앱에서도 된다. */
