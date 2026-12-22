@@ -77,7 +77,7 @@ public class DeleteUndoTest {
 
     /** 커서 100에서 시작해 한 글자씩 n번 지운다 (50ms마다, 소식은 10ms 뒤). */
     private void hold(int n) {
-        u.startRun();
+        u.endRun();
         u.startHold("0123456789abcdefghij", 100);
         for (int i = 0; i < n; i++) {
             u.holdTick(i * 50);
@@ -123,7 +123,7 @@ public class DeleteUndoTest {
 
     @Test
     public void holdingCollectsWords() {
-        u.startRun();
+        u.endRun();
         u.deletedInRun("world", 6, 0);
         assertFalse(u.active());
         u.deletedInRun("hello ", 6, 50);   // 커서 소식이 늦어 위치가 옛것이어도 앞 단어에서 센다
@@ -131,8 +131,54 @@ public class DeleteUndoTest {
         assertFalse(u.onSelection(6, 6, 60));
         assertFalse(u.onSelection(0, 0, 70));
         assertFalse(u.settle());
-        u.startRun();
+        u.endRun();
         u.deletedInRun("next", 0, 1000);
         assertFalse(u.active());
+    }
+
+    @Test
+    public void nothingIsKeptAfterHolding() {
+        hold(12);
+        assertTrue(u.holdsRun());
+        assertFalse(u.settle());
+        assertFalse(u.holdsRun());   // 읽어 둔 글은 놓고
+        assertTrue(u.active());      // 칩의 글만 남는다
+        assertTrue(u.onSelection(10, 10, 5000));
+        assertFalse(u.active());
+        assertFalse(u.holdsRun());
+    }
+
+    @Test
+    public void selectingRightAfterHoldingIsDismissedOnSettle() {
+        hold(12);
+        u.onSelection(80, 88, 600);
+        assertTrue(u.settle());
+        assertFalse(u.active());
+    }
+
+    @Test
+    public void clickAfterHoldingIsNotCountedAsDeleting() {
+        hold(12);
+        u.endRun();   // 입력란을 눌렀다
+        assertTrue(u.onSelection(80, 80, 600));
+        assertFalse(u.active());
+    }
+
+    @Test
+    public void wordsAtDifferentPlacesAreNotJoined() {
+        u.deletedInRun("0123456789", 20, 0);
+        assertFalse(u.onSelection(20, 20, 10));
+        assertTrue(u.onSelection(5, 5, 20));
+        u.deletedInRun("word", 1, 200);
+        assertFalse(u.active());
+        assertFalse(u.onSelection(1, 1, 210));
+    }
+
+    @Test
+    public void endingTheRunKeepsTheChip() {
+        u.deletedInRun("0123456789", 20, 0);
+        u.endRun();
+        assertTrue(u.active());
+        assertFalse(u.holdsRun());
     }
 }

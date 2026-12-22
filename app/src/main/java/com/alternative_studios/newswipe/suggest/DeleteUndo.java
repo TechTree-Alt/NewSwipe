@@ -42,8 +42,14 @@ public final class DeleteUndo {
         return after;
     }
 
-    /** 새로 키를 눌렀다: 이어서 지운 글을 처음부터 다시 모은다. */
-    public void startRun() {
+    /** 커서가 지운 자리를 떠났다: 칩의 글도, 이어서 모으던 글도 버린다 (떨어진 자리의 글이 이어 붙지 않게). */
+    private void leave() {
+        clear();
+        endRun();
+    }
+
+    /** 이어서 지우던 것이 끝났다 (새로 키를 눌렀다, 입력했다, 손을 떼고 시간이 지났다 등): 모으던 글을 놓는다. 칩의 글은 그대로다. */
+    public void endRun() {
         run = "";
         runPos = -1;
         holdText = null;
@@ -65,6 +71,11 @@ public final class DeleteUndo {
         return holdText != null;
     }
 
+    /** 이어서 지우는 글을 붙잡고 있는지 (다 끝났으면 놓아야 한다). */
+    boolean holdsRun() {
+        return holdText != null || !run.isEmpty();
+    }
+
     /** 누르고 있는 동안 지우기 키를 한 번 보냈다. */
     public void holdTick(long now) {
         holdAt = now;
@@ -77,14 +88,17 @@ public final class DeleteUndo {
             holdText = null;
             return false;
         }
-        if (start != end) return true;   // 지우기 전의 선택 영역 소식이 늦게 왔다
+        if (start != end) {   // 지우기 전의 선택 영역 소식이 늦게 왔다 (그 뒤로 소식이 없으면 사용자가 선택한 것이다)
+            strayed = true;
+            return true;
+        }
         int n = holdEnd - start;
         if (start > holdPos || n > holdText.length()) {   // 지우기로는 갈 수 없는 자리거나, 읽어 둔 글보다 많이 지웠다
-            holdText = null;
-            clear();
+            leave();
             return true;
         }
         holdPos = start;
+        strayed = false;
         if (n == 0) return true;
         deleted(holdText.substring(holdText.length() - n), "", start, now);
         echoed = true;
@@ -140,14 +154,18 @@ public final class DeleteUndo {
             strayed = true;
             return false;
         }
-        clear();
+        leave();
         return true;
     }
 
-    /** 지운 뒤 {@link #SETTLE_MS}가 지났다. 마지막 소식이 다른 자리였으면 기억을 버리고 true. */
+    /**
+     * 마지막으로 지운 뒤 {@link #SETTLE_MS}가 지났다: 한 글자씩 지우는 것을 따라가려고 읽어 둔 글을 놓는다.
+     * 마지막 소식이 다른 자리였으면 기억을 버리고 true.
+     */
     public boolean settle() {
+        holdText = null;
         if (!active() || !strayed) return false;
-        clear();
+        leave();
         return true;
     }
 }

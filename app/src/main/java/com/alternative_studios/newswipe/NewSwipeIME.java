@@ -402,6 +402,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 if (Prefs.CLIPBOARD_SPLIT_PINNED.equals(key) && clipPanel != null && clipShown()) {
                     refreshClipboard();
                 }
+                if ((key == null || Prefs.DELETE_UNDO_CHIP.equals(key)) && !prefs.deleteUndoChip()) dismissDeleteUndo();
                 // 클립보드 고급 설정(개수·시간 한도)이 바뀌면 기록에 적용하고, 떠 있는 클립보드 창을 다시 그린다.
                 if ((key == null || Prefs.isClipboardLimitKey(key)) && clipHistory != null) {
                     prefs.applyClipboardLimits(clipHistory);
@@ -2786,7 +2787,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (translateText != null) translateText.setCaretActive(false);
         super.onFinishInputView(finishingInput);
         dismissDeleteUndo();   // 지운 글을 붙잡아 두지 않는다
-        deleteUndo.startRun();
         // 내려가 있는 동안 미리보기를 붙잡지 않는다.
         if (panel == PANEL_IMAGES || (panel == PANEL_SEARCH && searchImages)) showPanel(PANEL_KEYBOARD);
         if (keyboard != null) keyboard.cancelAll();
@@ -2808,7 +2808,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         finishComposingOnLeave();
         super.onFinishInput();
         dismissDeleteUndo();
-        deleteUndo.startRun();
         composer.reset();
         resetCjk();
         hadComposing = false;
@@ -3466,7 +3465,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     public void onKeyPress(Key key) {
         deleteRepeatChecked = false;
         heldDeleteRead = false;
-        deleteUndo.startRun();
+        deleteUndo.endRun();
         feedback.onKey(key);
     }
 
@@ -3756,12 +3755,15 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             deletingRun = true;   // 누르고 있는 동안 지운 단어를 모두 모아 되돌린다
             onDeleteWord();
             deletingRun = false;
+            releaseDeleteRunLater();
             return;
         }
         followHeldDelete();
         // 선택 영역 확인(앱에 묻고 기다리는 호출)은 연속 삭제의 첫 번째에서만 한다.
         // 첫 삭제 뒤에는 선택 영역이 사라지므로 이후에는 묻지 않아도 된다.
+        deletingHeld = deleteUndo.holding();
         handleDelete(deleteRepeatChecked);
+        deletingHeld = false;
         deleteRepeatChecked = true;
     }
 
@@ -4344,7 +4346,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             offerDeleteUndo(sel, "", selectionStart());
             mirror.forget();
         } else {
-            if (!deleteUndo.holding()) dismissDeleteUndo();   // 누르고 있는 동안은 커서 소식을 보고 정한다
+            if (!deletingHeld) dismissDeleteUndo();   // 누르고 있는 동안은 커서 소식을 보고 정한다
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
             mirror.deleteKey();
         }
@@ -5582,6 +5584,16 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private final DeleteUndo deleteUndo = new DeleteUndo();
     /** 지우기 키를 누르고 있어 단어를 이어서 지우는 중인지. */
     private boolean deletingRun;
+    /** 지우기 키를 누르고 있어 한 글자씩 지우는 중이고, 지운 글을 커서 소식으로 따라가는 중인지. */
+    private boolean deletingHeld;
+    /** 손을 뗀 뒤 모아 둔 글을 놓기까지의 시간. 단어를 가장 느리게 이어서 지울 때의 간격(1초)보다 길어야 한다. */
+    private static final long DELETE_RUN_RELEASE_MS = 1500;
+    private final Runnable releaseDeleteRun = deleteUndo::endRun;
+
+    private void releaseDeleteRunLater() {
+        main.removeCallbacks(releaseDeleteRun);
+        main.postDelayed(releaseDeleteRun, DELETE_RUN_RELEASE_MS);
+    }
     private final Runnable settleDeleteUndo = () -> {
         if (deleteUndo.settle()) onAutofillChipsChanged();
     };
@@ -5599,6 +5611,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      * @param cursor 지운 뒤의 커서 위치 (모르면 -1)
      */
     private void offerDeleteUndo(CharSequence before, CharSequence after, int cursor) {
+        if (deletingHeld) return;   // 한 글자씩 이어서 지우는 중: 커서 소식을 보고 정한다
         if (before == null || after == null || passwordField || !prefs.deleteUndoChip()) {
             dismissDeleteUndo();
             return;
@@ -5623,6 +5636,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     private void dismissDeleteUndo() {
+        deleteUndo.endRun();   // 칩이 아직 없어도, 이어서 지운 글을 모으던 것은 여기서 끊는다
         if (!deleteUndo.active()) return;
         deleteUndo.clear();
         if (main != null) main.removeCallbacks(settleDeleteUndo);
@@ -5652,7 +5666,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             dismissDeleteUndo();
             readHeldDelete(getCurrentInputConnection());
         }
+        if (!deleteUndo.holding()) return;
         deleteUndo.holdTick(SystemClock.uptimeMillis());
+        main.removeCallbacks(settleDeleteUndo);
+        main.postDelayed(settleDeleteUndo, DeleteUndo.SETTLE_MS);   // 손을 떼면 읽어 둔 글을 놓는다
     }
 
     private void readHeldDelete(InputConnection ic) {
@@ -5662,6 +5679,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 SurroundingText st = ic.getSurroundingText(DeleteUndo.HOLD_KEEP, 0, 0);
                 if (st != null && st.getOffset() >= 0) {
                     int end = Math.max(st.getSelectionStart(), st.getSelectionEnd());
+                    // 커서 소식과 다른 자리를 알려 주는 입력란: 지운 만큼을 잘못 셀 수 있어 따라가지 않는다.
+                    if (!deleteRepeatChecked && st.getOffset() + end != Math.max(selStart, selEnd)) return;
                     deleteUndo.startHold(st.getText().subSequence(0, end).toString(), st.getOffset() + end);
                     return;
                 }
@@ -7324,6 +7343,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     @Override
     public void onViewClicked(boolean focusChanged) {
         super.onViewClicked(focusChanged);
+        deleteUndo.endRun();   // 이제부터의 커서 소식은 지운 것이 아니라 누른 것이다
         if (!isInputViewShown()) return;
         if (panel == PANEL_SEARCH) scheduleCloseBar();
         else if (panel == PANEL_TRANSLATE) setTranslateFocus(false);   // 번역 줄은 그대로, 입력은 입력란으로
