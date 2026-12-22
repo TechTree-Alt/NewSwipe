@@ -31,6 +31,7 @@ public final class ClipChip extends View {
      * 클립보드 아이콘을 그리지 않는다 (글이 없거나 들어갈 자리가 없을 때만 아이콘이 가운데에 보인다).
      */
     private final int lead;
+    private int icon = Icons.CLIPBOARD;
     private String label = "";
     /** 지금 폭에 맞게 줄인 글 (그릴 자리가 없으면 빈 글). */
     private CharSequence fitted = "";
@@ -85,6 +86,13 @@ public final class ClipChip extends View {
     /** 지금 상태의 색: Metro에서 누르는 동안은 강조색 위의 글자 색. */
     private int inkNow(int normal) {
         return Metro.on && pressedInk != 0 && isPressed() ? pressedInk : normal;
+    }
+
+    /** 아이콘을 바꾼다 (Icons의 번호). 처음에는 클립보드 아이콘이다. */
+    public void setIcon(int id) {
+        if (icon == id) return;
+        icon = id;
+        invalidate();
     }
 
     /** 미리보기 글을 바꾼다 (한 줄로 보인다). */
@@ -142,7 +150,7 @@ public final class ClipChip extends View {
         float iconX = text ? padH - iconBlank + iconSize / 2f : getWidth() / 2f;
         iconPaint.setColor(inkNow(iconColorNormal));
         textPaint.setColor(inkNow(textColorNormal));
-        if (!text || lead > 0) Icons.draw(canvas, Icons.CLIPBOARD, iconX, cy, iconSize, iconPaint);
+        if (!text || lead > 0) Icons.draw(canvas, icon, iconX, cy, iconSize, iconPaint);
         if (text) {
             Paint.FontMetrics fm = textPaint.getFontMetrics();
             float baseline = cy - (fm.ascent + fm.descent) / 2f;

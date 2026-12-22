@@ -981,6 +981,7 @@ public final class SettingsActivity extends Activity {
             {"clipemoji", L.t("방금 복사한 내용 붙여넣기", "Paste recently copied content"), L.t("클립보드 칩 도구 막대 이미지", "clipboard chip toolbar image")},
             {"clipemoji", L.t("고정 항목 분리", "Separate pinned items"), L.t("클립보드 고정 핀 페이지 따로", "clipboard pinned pin page separate")},
             {"clipemoji", L.t("선택하면 편집 버튼 보이기", "Show edit buttons on selection"), L.t("잘라내기 복사 붙여넣기 전체 선택 편집 칩", "cut copy paste select all edit chips")},
+            {"clipemoji", L.t("지운 내용 되돌리기", "Undo deleted text"), L.t("되돌리기 칩 실행 취소 삭제 복구 도구 막대", "undo chip restore deleted toolbar")},
             {"clipemoji", L.t("클립보드 기록 모두 지우기", "Delete all clipboard history"), L.t("복사 기록 삭제", "copy history delete clear")},
             {"onehand", L.t("자판 폭", "Keyboard width"), L.t("한 손 모드 너비 가로 세로", "one-handed mode width landscape portrait")},
             {"onehand", L.t("키 높이", "Key height"), L.t("한 손 모드 높이", "one-handed mode height")},
@@ -5456,6 +5457,9 @@ public final class SettingsActivity extends Activity {
                 })
                 .setNegativeButton(L.t("취소", "Cancel"), null)
                 .show()));
+        clip.addView(toggle(L.t("지운 내용 되돌리기", "Undo deleted text"),
+                L.t("한 번에 10글자 이상을 지우면 도구 막대에 뜨는 '삭제 취소' 버튼으로 되돌릴 수 있습니다.", "When you delete 10 or more characters at once, you can restore them with the \"Undo delete\" button that appears on the toolbar."),
+                Prefs.DELETE_UNDO_CHIP, prefs.deleteUndoChip()));
 
         LinearLayout emoji = section(L.t("이모지", "Emoji"));
         emoji.addView(emojiSizeRow());

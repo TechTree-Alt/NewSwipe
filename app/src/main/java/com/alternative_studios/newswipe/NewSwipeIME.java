@@ -73,6 +73,7 @@ import com.alternative_studios.newswipe.ui.Neu;
 import com.alternative_studios.newswipe.ui.SwipeVertical;
 import com.alternative_studios.newswipe.ui.SwipeStrip;
 import com.alternative_studios.newswipe.suggest.Shortcuts;
+import com.alternative_studios.newswipe.suggest.DeleteUndo;
 import com.alternative_studios.newswipe.suggest.TextMirror;
 import com.alternative_studios.newswipe.suggest.UsageHistory;
 import com.alternative_studios.newswipe.suggest.UserDictionary;
@@ -401,6 +402,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 if (Prefs.CLIPBOARD_SPLIT_PINNED.equals(key) && clipPanel != null && clipShown()) {
                     refreshClipboard();
                 }
+                if ((key == null || Prefs.DELETE_UNDO_CHIP.equals(key)) && !prefs.deleteUndoChip()) dismissDeleteUndo();
                 // 클립보드 고급 설정(개수·시간 한도)이 바뀌면 기록에 적용하고, 떠 있는 클립보드 창을 다시 그린다.
                 if ((key == null || Prefs.isClipboardLimitKey(key)) && clipHistory != null) {
                     prefs.applyClipboardLimits(clipHistory);
@@ -419,7 +421,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** 사용할 때마다 설정에서 직접 읽는 값이나 키보드 화면과 상관없는 값은 다시 그릴 필요가 없다. */
     private static boolean affectsKeyboard(String key) {
         return !(Prefs.LANGUAGE.equals(key) || Prefs.RECENT_EMOJI.equals(key) || Prefs.PINNED_EMOJI.equals(key)
-                || Prefs.CLIPBOARD_HISTORY.equals(key) || Prefs.CLIPBOARD_IMAGES.equals(key) || Prefs.CLIPBOARD_SENSITIVE.equals(key) || Prefs.CLIPBOARD_CLOSE_ON_USE.equals(key) || Prefs.CLIPBOARD_SPLIT_PINNED.equals(key) || Prefs.CLIPBOARD_CHIP.equals(key) || Prefs.isClipboardLimitKey(key) || Prefs.AUTO_CAP.equals(key)
+                || Prefs.CLIPBOARD_HISTORY.equals(key) || Prefs.CLIPBOARD_IMAGES.equals(key) || Prefs.CLIPBOARD_SENSITIVE.equals(key) || Prefs.CLIPBOARD_CLOSE_ON_USE.equals(key) || Prefs.CLIPBOARD_SPLIT_PINNED.equals(key) || Prefs.CLIPBOARD_CHIP.equals(key) || Prefs.DELETE_UNDO_CHIP.equals(key) || Prefs.isClipboardLimitKey(key) || Prefs.AUTO_CAP.equals(key)
                 || Prefs.DOUBLE_SPACE_PERIOD.equals(key) || Prefs.CONFIRM_LEARNED_DELETE.equals(key)
                 || Prefs.ONE_HAND_LAST.equals(key) || Prefs.ENGLISH_FIELDS.equals(key) || Prefs.MEMORY_LOG.equals(key)
                 || key.startsWith(Prefs.HW_PREFIX)   // 외장 키보드 설정은 키를 누를 때 읽는다
@@ -1613,7 +1615,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** 추천 단어 앞의 빈 칸. 분리 키보드에서는 남는 폭을 모두 가져 추천 단어 세 개가 오른쪽 끝에 붙는다. */
     private View suggestLead;
 
-    /** 방금 복사한 내용 칩의 자리. 칩은 도구 막대 한가운데에 뜨고(버튼에 밀릴 때만 비켜 간다) 내용이 길면 줄어든다. */
+    /** 방금 복사한 내용 칩의 자리 (많이 지운 뒤의 되돌리기 칩도 이 칩으로 보인다). 칩은 도구 막대 한가운데에 뜨고(버튼에 밀릴 때만 비켜 간다) 내용이 길면 줄어든다. */
     private ClipChip.Slot buildClipChipSlot() {
         ClipChip.Slot slot = new ClipChip.Slot(this);
         slot.setVisibility(View.GONE);
@@ -1622,7 +1624,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (theme.metro) clipChip.setPressedInk(theme.onAccent);   // 누르는 동안 강조색 바탕 위의 글자 색
         clipChip.setOnClickListener(v -> {
             feedback.onToolbar();
-            pasteClipChip();
+            if (deleteUndoShowing()) undoDelete();
+            else pasteClipChip();
         });
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
@@ -2683,6 +2686,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         hwForwarded.clear();
         lineEndAt = -1;   // 줄 맨 뒤로 보낸 자리는 다른 입력란에서는 뜻이 없다
         clearGlide();
+        if (!restarting) dismissDeleteUndo();
+        else deleteUndoSelection(attribute.initialSelStart, attribute.initialSelEnd);
         // 외장 키보드를 쓰면 자판 화면이 뜨지 않아 onStartInputView가 불리지 않는다. 입력란에 맞는 언어는 여기서도 정한다.
         applyFieldLanguage(attribute, restarting);
     }
@@ -2781,6 +2786,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (searchText != null) searchText.setCaretActive(false);
         if (translateText != null) translateText.setCaretActive(false);
         super.onFinishInputView(finishingInput);
+        dismissDeleteUndo();   // 지운 글을 붙잡아 두지 않는다
         // 내려가 있는 동안 미리보기를 붙잡지 않는다.
         if (panel == PANEL_IMAGES || (panel == PANEL_SEARCH && searchImages)) showPanel(PANEL_KEYBOARD);
         if (keyboard != null) keyboard.cancelAll();
@@ -2801,6 +2807,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     public void onFinishInput() {
         finishComposingOnLeave();
         super.onFinishInput();
+        dismissDeleteUndo();
         composer.reset();
         resetCjk();
         hadComposing = false;
@@ -2878,6 +2885,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         boolean hadSelection = selStart >= 0 && selEnd >= 0 && selStart != selEnd;
         selStart = newSelStart;
         selEnd = newSelEnd;
+        deleteUndoSelection(newSelStart, newSelEnd);
         // 줄 맨 뒤로 보낸 자리에서 커서가 떠났다: 나중에 우연히 같은 자리로 와도 다시 시도하지 않게 잊는다.
         if (lineEndAt >= 0 && focusPos() != lineEndAt) lineEndAt = -1;
         if (barInput() && userMovedCursor(oldSelStart, oldSelEnd, newSelStart, newSelEnd)) {
@@ -3201,7 +3209,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return cjkLang == null && !prefs.toolbar() && !toolbarOnlyNow() && !(cfgSuggest && suggestAllowed)
                 && panel == PANEL_KEYBOARD && !autofillShowing() && !editHoldsSlot() && !shortcutHoldsSlot()
                 // '방금 복사한 내용 붙여넣기' 칩이 떠 있는 동안은 도구 막대를 꺼 두었어도 그 줄을 다시 보인다.
-                && !clipChipShowing();
+                && !clipChipShowing() && !deleteUndoHoldsSlot();
     }
 
     /** 단축어의 문장이 추천란에 떠 있는지. 도구 막대·단어 추천을 꺼 두었으면 이 동안만 도구 막대 줄이 나타난다. */
@@ -3211,6 +3219,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     /** 손가락이 자판에 닿아 있는지, 그리고 닿은 순간 선택 편집 칩이 도구 막대 자리를 차지하고 있었는지. */
     private boolean keyboardTouching, editSlotAtTouch;
+    /** 닿은 순간 되돌리기 칩이 도구 막대 자리를 차지하고 있었는지 (editSlotAtTouch와 같은 까닭). */
+    private boolean undoSlotAtTouch;
 
     /**
      * 선택 편집 칩이 도구 막대 자리를 차지하는지. 도구 막대를 아예 없앴으면 칩이 뜰 때 그 줄이 생겨 키보드가 높아지는데,
@@ -3222,15 +3232,23 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return keyboardTouching ? editSlotAtTouch : editShowing();
     }
 
+    /** 되돌리기 칩이 도구 막대 자리를 차지하는지. 자판을 누르고 있는 동안은 {@link #editHoldsSlot}처럼 높이를 바꾸지 않는다. */
+    private boolean deleteUndoHoldsSlot() {
+        return keyboardTouching ? undoSlotAtTouch : deleteUndoShowing();
+    }
+
     private void onKeyboardTouch(int action) {
         if (action == MotionEvent.ACTION_DOWN) {
             editSlotAtTouch = editShowing();
+            undoSlotAtTouch = deleteUndoShowing();
             keyboardTouching = true;
         } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             if (!keyboardTouching) return;
             keyboardTouching = false;
             // 누르는 동안 미뤄 둔 도구 막대 자리를 이제 맞춘다 (자판 처리가 끝난 뒤에).
-            if (editSlotAtTouch != editShowing() && main != null) main.post(this::applyTopSlotVisibility);
+            if ((editSlotAtTouch != editShowing() || undoSlotAtTouch != deleteUndoShowing()) && main != null) {
+                main.post(this::applyTopSlotVisibility);
+            }
         }
     }
 
@@ -3446,6 +3464,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     @Override
     public void onKeyPress(Key key) {
         deleteRepeatChecked = false;
+        heldDeleteRead = false;
+        deleteUndo.endRun();
         feedback.onKey(key);
     }
 
@@ -3625,6 +3645,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
+        dismissDeleteUndo();
         markTyped();
         correctedTo = null;
         commitComposing();
@@ -3676,6 +3697,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         clearGlide();
         if (!there) return false;
         ic.deleteSurroundingText(word.length(), 0);
+        offerDeleteUndo(word, "", cursorAfterDelete(word.length()));
         mirror.replaceTail(word.length(), "");
         scheduleSuggest();
         return true;
@@ -3730,12 +3752,18 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         // 더 지울 것이 없어 커서가 멈췄으면 진동하지 않는다 (지우기 자체는 예전처럼 보낸다).
         if (!nothingToDelete()) feedback.onRepeat(Key.DELETE);
         if (word) {
+            deletingRun = true;   // 누르고 있는 동안 지운 단어를 모두 모아 되돌린다
             onDeleteWord();
+            deletingRun = false;
+            releaseDeleteRunLater();
             return;
         }
+        followHeldDelete();
         // 선택 영역 확인(앱에 묻고 기다리는 호출)은 연속 삭제의 첫 번째에서만 한다.
         // 첫 삭제 뒤에는 선택 영역이 사라지므로 이후에는 묻지 않아도 된다.
+        deletingHeld = deleteUndo.holding();
         handleDelete(deleteRepeatChecked);
+        deletingHeld = false;
         deleteRepeatChecked = true;
     }
 
@@ -3772,6 +3800,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         CharSequence sel = ic.getSelectedText(0);
         if (sel != null && sel.length() > 0) {
             ic.commitText("", 1);
+            offerDeleteUndo(sel, "", selectionStart());
             mirror.forget();
             scheduleSuggest();
             return;
@@ -3783,6 +3812,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         int n = com.alternative_studios.newswipe.suggest.WordBoundary.distance(before, false);
         if (n <= 0) return;
         ic.deleteSurroundingText(n, 0);
+        offerDeleteUndo(before.subSequence(before.length() - n, before.length()), "", cursorAfterDelete(n));
         mirror.replaceTail(n, "");
         scheduleSuggest();
     }
@@ -3811,9 +3841,16 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         CharSequence sel = ic.getSelectedText(0);
         if (sel != null && sel.length() > 0) {   // 선택한 글자가 있으면 그것만 지운다 (단어 지우기와 같다)
             ic.commitText("", 1);
-        } else if (!joinWithPreviousLine(ic)) {
+            offerDeleteUndo(sel, "", selectionStart());
+        } else if (joinWithPreviousLine(ic)) {
+            dismissDeleteUndo();
+        } else {
             int before = charsToLineEdge(ic, true);
-            if (before > 0) ic.deleteSurroundingText(before, 0);
+            if (before > 0) {
+                CharSequence text = ic.getTextBeforeCursor(before, 0);
+                ic.deleteSurroundingText(before, 0);
+                offerDeleteUndo(text, "", cursorAfterDelete(before));
+            }
         }
         mirror.forget();
         scheduleSuggest();
@@ -3886,15 +3923,19 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      * (일부 앱은 끝에서 받은 방향 키로 다른 화면 영역에 포커스를 넘긴다).
      */
     private boolean moveCursor(int direction) {
-        return moveCursor(direction < 0 ? CursorBudget.LEFT : CursorBudget.RIGHT,
+        boolean moved = moveCursor(direction < 0 ? CursorBudget.LEFT : CursorBudget.RIGHT,
                 direction < 0 ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT);
+        if (moved) dismissDeleteUndo();
+        return moved;
     }
 
     /** 커서를 위(-1)/아래(+1)로 한 줄 옮기고, 실제로 움직였는지 돌려준다 ({@link #moveCursor(int)} 참고). */
     private boolean moveCursorVertical(int direction) {
         if (!multiLineField()) return false;
-        return moveCursor(direction < 0 ? CursorBudget.UP : CursorBudget.DOWN,
+        boolean moved = moveCursor(direction < 0 ? CursorBudget.UP : CursorBudget.DOWN,
                 direction < 0 ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN);
+        if (moved) dismissDeleteUndo();
+        return moved;
     }
 
     private boolean moveCursor(int dir, int keyCode) {
@@ -4025,6 +4066,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (barInput()) return false;
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return false;
+        dismissDeleteUndo();
         correctedTo = null;
         commitComposing();
         boolean moves = check && selectionCanMove(ic, backward);
@@ -4059,6 +4101,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** 글자 하나(또는 문자열)를 입력한다. tap = 그냥 탭했는지 (모음·자음 연속 탭 판단용). */
     private void typeText(String s, boolean tap) {
         if (s == null || s.isEmpty()) return;
+        dismissDeleteUndo();
         if (glideSpacePending) spaceAfterGlide(s);
         markTyped();
         correctedTo = null;
@@ -4214,6 +4257,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     private void handleSpace() {
+        dismissDeleteUndo();
         glideSpacePending = false;
         if (cjkComposing()) {
             commitCjk(cjkComposer().space());
@@ -4299,14 +4343,17 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         CharSequence sel = skipSelectionCheck ? null : ic.getSelectedText(0);
         if (sel != null && sel.length() > 0) {
             ic.commitText("", 1);
+            offerDeleteUndo(sel, "", selectionStart());
             mirror.forget();
         } else {
+            if (!deletingHeld) dismissDeleteUndo();   // 누르고 있는 동안은 커서 소식을 보고 정한다
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
             mirror.deleteKey();
         }
     }
 
     private void handleEnter() {
+        dismissDeleteUndo();
         markBarEdit();
         correctedTo = null;
         if (cjkComposing()) {   // 조합 중이면 엔터는 확정만 한다 (줄을 바꾸거나 보내지 않는다)
@@ -5470,15 +5517,15 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 && (prefs.selectionChips() || translateChipAvailable());
     }
 
-    /** 추천 단어 줄은 추천이 있고 자동 완성 칩·선택 편집 칩이 없을 때만 보인다 (칩이 같은 자리를 쓴다). */
+    /** 추천 단어 줄은 추천이 있고 되돌리기 칩·자동 완성 칩·선택 편집 칩이 없을 때만 보인다 (칩이 같은 자리를 쓴다). */
     private void applySuggestBarVisibility() {
         if (suggestBar != null) {
-            suggestBar.setVisibility(suggestions.length > 0 && !autofillShowing() && !editShowing()
+            suggestBar.setVisibility(suggestions.length > 0 && !deleteUndoShowing() && !autofillShowing() && !editShowing()
                     ? View.VISIBLE : View.GONE);
         }
     }
 
-    /** 자동 완성 칩이나 선택 편집 칩이 생기거나 사라졌다: 추천 단어 줄과 도구 버튼, 도구 막대 자리를 다시 맞춘다. */
+    /** 되돌리기 칩이나 자동 완성 칩, 선택 편집 칩이 생기거나 사라졌다: 추천 단어 줄과 도구 버튼, 도구 막대 자리를 다시 맞춘다. */
     private void onAutofillChipsChanged() {
         applySuggestBarVisibility();
         refreshToolbarVisibility();
@@ -5490,20 +5537,22 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (toolbar == null) return;
         // 추천 단어 줄이나 자동 완성 칩 줄이 떠 있는 동안: 오른쪽 버튼들이 접히고 그 줄이 자리를 쓴다.
         boolean candidates = candidatesShown();
-        boolean editing = !candidates && editShowing();   // 조합 중에는 변환 후보가 먼저다
+        // 많이 지운 뒤의 되돌리기 칩은 추천 단어와 다른 칩들보다 먼저다 (입력을 시작하면 사라지므로 변환 후보와는 겹치지 않는다).
+        boolean undoing = !candidates && deleteUndoShowing();
+        boolean editing = !candidates && !undoing && editShowing();   // 조합 중에는 변환 후보가 먼저다
         if (editBar != null) editBar.setVisibility(editing ? View.VISIBLE : View.GONE);
         if (editing) applyEditChips();
-        // 변환 후보가 떠 있는 동안만 자동 완성 칩 줄을 감추고, 후보가 사라지면 되돌린다 (그 밖에는 손대지 않는다).
-        if (autofillBar != null && autofill != null && (candidates || autofillHiddenForCandidates)) {
-            autofillBar.setVisibility(!candidates && autofill.shown() ? View.VISIBLE : View.GONE);
-            autofillHiddenForCandidates = candidates;
+        // 변환 후보나 되돌리기 칩이 떠 있는 동안만 자동 완성 칩 줄을 감추고, 후보가 사라지면 되돌린다 (그 밖에는 손대지 않는다).
+        if (autofillBar != null && autofill != null && (candidates || undoing || autofillHiddenForCandidates)) {
+            autofillBar.setVisibility(!candidates && !undoing && autofill.shown() ? View.VISIBLE : View.GONE);
+            autofillHiddenForCandidates = candidates || undoing;
         }
-        boolean suggesting = (suggestBar != null && suggestBar.getVisibility() == View.VISIBLE) || autofillShowing()
-                || editing || candidates;
+        boolean suggesting = !undoing && ((suggestBar != null && suggestBar.getVisibility() == View.VISIBLE)
+                || autofillShowing() || editing || candidates);
         boolean on = prefs.toolbar() || toolbarOnlyNow();   // 도구 막대만 보일 때는 꺼 두었어도 보인다
         // 방금 복사한 내용 칩은 추천·자동 완성 칩이 없을 때 빈 공간 자리에 뜬다 (도구 버튼은 그대로 보인다).
-        // 도구 막대를 꺼 두었어도 칩만 있는 줄로 뜬다.
-        boolean chip = !suggesting && clipChipShowing();
+        // 되돌리기 칩도 같은 자리에 같은 모습으로 뜬다. 도구 막대를 꺼 두었어도 칩만 있는 줄로 뜬다.
+        boolean chip = undoing || (!suggesting && clipChipShowing());
         toolbar.setVisibility(barShown() || !(on || suggesting || chip) ? View.GONE : View.VISIBLE);
         // 설정에서 '도구 막대 전체를 쓰기'를 켰으면 추천이 떠 있는 동안 왼쪽 버튼들도 사라진다.
         // 선택 편집 칩은 칩 네 개가 넉넉히 들어가도록 언제나 막대 전체를 쓴다.
@@ -5515,7 +5564,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         for (String id : order[1]) toolButtonOf(id).setVisibility(right && prefs.toolShown(id) ? View.VISIBLE : View.GONE);
         toolSpacer.setVisibility(suggesting || chip ? View.GONE : View.VISIBLE);
         if (clipChipSlot != null) {
-            if (chip && clipChipImageMime != null) {
+            clipChip.setIcon(undoing ? Icons.UNDO : Icons.CLIPBOARD);
+            if (undoing) {
+                clipChip.setLabel(L.t("삭제 취소", "Undo delete"));
+                clipChip.setContentDescription(L.t("방금 지운 내용 되돌리기", "Restore deleted text"));
+            } else if (chip && clipChipImageMime != null) {
                 clipChip.setLabel(L.t("이미지", "Image"));
                 clipChip.setContentDescription(L.t("복사한 이미지 붙여넣기", "Paste copied image"));
             } else if (chip) {
@@ -5525,6 +5578,134 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             }
             clipChipSlot.setVisibility(chip ? View.VISIBLE : View.GONE);
         }
+    }
+
+    /** 한 번에 많이 지운 글 (되돌리기 칩). */
+    private final DeleteUndo deleteUndo = new DeleteUndo();
+    /** 지우기 키를 누르고 있어 단어를 이어서 지우는 중인지. */
+    private boolean deletingRun;
+    /** 지우기 키를 누르고 있어 한 글자씩 지우는 중이고, 지운 글을 커서 소식으로 따라가는 중인지. */
+    private boolean deletingHeld;
+    /** 손을 뗀 뒤 모아 둔 글을 놓기까지의 시간. 단어를 가장 느리게 이어서 지울 때의 간격(1초)보다 길어야 한다. */
+    private static final long DELETE_RUN_RELEASE_MS = 1500;
+    private final Runnable releaseDeleteRun = deleteUndo::endRun;
+
+    private void releaseDeleteRunLater() {
+        main.removeCallbacks(releaseDeleteRun);
+        main.postDelayed(releaseDeleteRun, DELETE_RUN_RELEASE_MS);
+    }
+    private final Runnable settleDeleteUndo = () -> {
+        if (deleteUndo.settle()) onAutofillChipsChanged();
+    };
+
+    /** 되돌리기 칩이 떠 있는지 (자판 화면에서, 설정에서 켰을 때). */
+    private boolean deleteUndoShowing() {
+        return deleteUndo.active() && panel == PANEL_KEYBOARD && prefs.deleteUndoChip();
+    }
+
+    /**
+     * 글을 한 번에 지웠다: 충분히 길면 되돌리기 칩을 띄우고, 짧으면 떠 있던 칩을 거둔다.
+     * 비밀번호 입력란에서는 기억하지 않는다 (가린 글자(•)가 올 수도 있어 되돌리면 비밀번호가 망가진다).
+     * @param before 커서 앞(또는 선택 영역)에서 지운 글
+     * @param after 커서 뒤에서 지운 글
+     * @param cursor 지운 뒤의 커서 위치 (모르면 -1)
+     */
+    private void offerDeleteUndo(CharSequence before, CharSequence after, int cursor) {
+        if (deletingHeld) return;   // 한 글자씩 이어서 지우는 중: 커서 소식을 보고 정한다
+        if (before == null || after == null || passwordField || !prefs.deleteUndoChip()) {
+            dismissDeleteUndo();
+            return;
+        }
+        boolean was = deleteUndo.active();
+        long now = SystemClock.uptimeMillis();
+        if (deletingRun) deleteUndo.deletedInRun(before.toString(), cursor, now);
+        else deleteUndo.deleted(before.toString(), after.toString(), cursor, now);
+        main.removeCallbacks(settleDeleteUndo);
+        if (deleteUndo.active()) main.postDelayed(settleDeleteUndo, DeleteUndo.SETTLE_MS);
+        if (was != deleteUndo.active()) onAutofillChipsChanged();
+    }
+
+    /** 선택 영역을 지운 뒤 커서가 놓일 자리 (모르면 -1). */
+    private int selectionStart() {
+        return Math.min(selStart, selEnd);
+    }
+
+    /** 커서 앞 n글자를 지운 뒤 커서가 놓일 자리 (모르면 -1). */
+    private int cursorAfterDelete(int n) {
+        return Math.max(-1, selStart - n);
+    }
+
+    private void dismissDeleteUndo() {
+        deleteUndo.endRun();   // 칩이 아직 없어도, 이어서 지운 글을 모으던 것은 여기서 끊는다
+        if (!deleteUndo.active()) return;
+        deleteUndo.clear();
+        if (main != null) main.removeCallbacks(settleDeleteUndo);
+        onAutofillChipsChanged();
+    }
+
+    /** 앱이 커서 위치를 알려 왔다: 지운 자리를 떠났으면 칩을 거둔다. */
+    private void deleteUndoSelection(int start, int end) {
+        boolean was = deleteUndo.active();
+        deleteUndo.onSelection(start, end, SystemClock.uptimeMillis());
+        if (was != deleteUndo.active()) onAutofillChipsChanged();
+    }
+
+    /** 이번에 지우기 키를 누르는 동안 커서 앞 글을 이미 읽어 보았는지. 키를 누를 때마다 초기화된다. */
+    private boolean heldDeleteRead;
+
+    /**
+     * 지우기 키를 누르고 있어 곧 한 글자를 지운다. 지우는 것은 앱이 하므로(지우기 키를 보낸다), 처음 한 번만 커서 앞 글을
+     * 읽어 두고 그 뒤로는 앱이 알려 주는 커서 위치로 얼마나 지웠는지 안다 (글자마다 앱에 묻지 않는다).
+     */
+    private void followHeldDelete() {
+        if (!heldDeleteRead) {
+            // 자동 수정을 되돌리거나 변환 중인 읽기를 지우는 동안은 글이 바뀌므로 그 뒤에 읽는다.
+            if (barInput() || cjkComposing() || correctedTo != null) return;
+            heldDeleteRead = true;
+            if (passwordField || !prefs.deleteUndoChip()) return;
+            dismissDeleteUndo();
+            readHeldDelete(getCurrentInputConnection());
+        }
+        if (!deleteUndo.holding()) return;
+        deleteUndo.holdTick(SystemClock.uptimeMillis());
+        main.removeCallbacks(settleDeleteUndo);
+        main.postDelayed(settleDeleteUndo, DeleteUndo.SETTLE_MS);   // 손을 떼면 읽어 둔 글을 놓는다
+    }
+
+    private void readHeldDelete(InputConnection ic) {
+        if (ic == null) return;
+        if (Build.VERSION.SDK_INT >= 31) {   // 글과 위치를 한 번에 받는다
+            try {
+                SurroundingText st = ic.getSurroundingText(DeleteUndo.HOLD_KEEP, 0, 0);
+                if (st != null && st.getOffset() >= 0) {
+                    int end = Math.max(st.getSelectionStart(), st.getSelectionEnd());
+                    // 커서 소식과 다른 자리를 알려 주는 입력란: 지운 만큼을 잘못 셀 수 있어 따라가지 않는다.
+                    if (!deleteRepeatChecked && st.getOffset() + end != Math.max(selStart, selEnd)) return;
+                    deleteUndo.startHold(st.getText().subSequence(0, end).toString(), st.getOffset() + end);
+                    return;
+                }
+            } catch (RuntimeException ignored) {
+                // 이 입력란이 지원하지 않는다
+            }
+        }
+        // 이번에 이미 무언가 지웠으면(deleteRepeatChecked) 알려 준 위치가 옛것일 수 있어 따라가지 않는다.
+        if (deleteRepeatChecked || selStart < 0 || selEnd < 0) return;
+        CharSequence before = ic.getTextBeforeCursor(DeleteUndo.HOLD_KEEP, 0);
+        CharSequence sel = selStart != selEnd ? ic.getSelectedText(0) : "";
+        if (before == null || sel == null) return;
+        deleteUndo.startHold(before.toString() + sel, Math.max(selStart, selEnd));
+    }
+
+    /** 되돌리기 칩: 지운 글을 그 자리에 다시 넣는다. 키보드가 직접 넣으므로 Ctrl+Z를 지원하지 않는 앱에서도 된다. */
+    private void undoDelete() {
+        String before = deleteUndo.before(), after = deleteUndo.after();
+        if (before == null || !beginEdit()) return;
+        InputConnection ic = getCurrentInputConnection();
+        ic.beginBatchEdit();
+        if (!before.isEmpty()) ic.commitText(before, 1);
+        if (!after.isEmpty()) ic.commitText(after, 0);   // 커서는 원래 있던 자리(넣은 글 앞)에 둔다
+        ic.endBatchEdit();
+        endEdit();
     }
 
     /** 방금 복사한 내용 칩을 보여 줄 수 있는지 (자판 화면에서, 설정에서 켰을 때). */
@@ -5653,6 +5834,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      */
     private void applySuggestion(int index) {
         if (index >= suggestions.length) return;
+        dismissDeleteUndo();
         String replacement = suggestions[index];
         if (predictionShown) {
             applyPrediction(replacement);
@@ -6017,6 +6199,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      */
     private boolean beginEdit() {
         if (getCurrentInputConnection() == null) return false;
+        dismissDeleteUndo();
         commitComposing();
         typingWord = false;   // 커서 이동·붙여넣기 등은 입력이 아니다: 단축어를 찾지 않는다
         correctedTo = null;
@@ -6469,8 +6652,12 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         int before = charsToLineEdge(ic, true), after = charsToLineEdge(ic, false);
-        if (before + after > 0) ic.deleteSurroundingText(before, after);
-        else if (joinWithPreviousLine(ic)) mirror.forget();
+        if (before + after > 0) {
+            CharSequence head = before > 0 ? ic.getTextBeforeCursor(before, 0) : "";
+            CharSequence tail = after > 0 ? ic.getTextAfterCursor(after, 0) : "";
+            ic.deleteSurroundingText(before, after);
+            offerDeleteUndo(head, tail, cursorAfterDelete(before));
+        } else if (joinWithPreviousLine(ic)) mirror.forget();
     }
 
     /**
@@ -6623,6 +6810,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     @Override
     public void onEmoji(String emoji) {
+        dismissDeleteUndo();
         markBarEdit();
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) {
@@ -7155,6 +7343,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     @Override
     public void onViewClicked(boolean focusChanged) {
         super.onViewClicked(focusChanged);
+        deleteUndo.endRun();   // 이제부터의 커서 소식은 지운 것이 아니라 누른 것이다
         if (!isInputViewShown()) return;
         if (panel == PANEL_SEARCH) scheduleCloseBar();
         else if (panel == PANEL_TRANSLATE) setTranslateFocus(false);   // 번역 줄은 그대로, 입력은 입력란으로
@@ -7983,6 +8172,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     /** 텍스트를 커서 자리에 붙여 넣는다 (키를 누르는 소리·진동은 부르는 쪽이 정한다). */
     private void pasteText(String text) {
+        dismissDeleteUndo();
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) {
             commitComposing();
@@ -8321,6 +8511,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         CharSequence sel = ic.getSelectedText(0);
         if (sel != null && sel.length() > 0) {
             ic.commitText("", 1);
+            offerDeleteUndo(sel, "", selectionStart());
             setEditSelecting(false);
         } else {
             // 커서 뒤 한 글자 (이모지처럼 두 칸짜리 글자면 두 칸). 글을 알려 주지 않는 입력란(터미널 등)에는 Delete 키를 보낸다.
