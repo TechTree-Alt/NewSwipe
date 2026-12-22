@@ -5541,12 +5541,12 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             autofillBar.setVisibility(!candidates && !undoing && autofill.shown() ? View.VISIBLE : View.GONE);
             autofillHiddenForCandidates = candidates || undoing;
         }
-        boolean suggesting = (suggestBar != null && suggestBar.getVisibility() == View.VISIBLE) || autofillShowing()
-                || editing || candidates || undoing;
+        boolean suggesting = !undoing && ((suggestBar != null && suggestBar.getVisibility() == View.VISIBLE)
+                || autofillShowing() || editing || candidates);
         boolean on = prefs.toolbar() || toolbarOnlyNow();   // 도구 막대만 보일 때는 꺼 두었어도 보인다
         // 방금 복사한 내용 칩은 추천·자동 완성 칩이 없을 때 빈 공간 자리에 뜬다 (도구 버튼은 그대로 보인다).
-        // 도구 막대를 꺼 두었어도 칩만 있는 줄로 뜬다.
-        boolean chip = !suggesting && clipChipShowing();
+        // 되돌리기 칩도 같은 자리에 같은 모습으로 뜬다. 도구 막대를 꺼 두었어도 칩만 있는 줄로 뜬다.
+        boolean chip = undoing || (!suggesting && clipChipShowing());
         toolbar.setVisibility(barShown() || !(on || suggesting || chip) ? View.GONE : View.VISIBLE);
         // 설정에서 '도구 막대 전체를 쓰기'를 켰으면 추천이 떠 있는 동안 왼쪽 버튼들도 사라진다.
         // 선택 편집 칩은 칩 네 개가 넉넉히 들어가도록 언제나 막대 전체를 쓴다.
@@ -5560,7 +5560,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (clipChipSlot != null) {
             clipChip.setIcon(undoing ? Icons.UNDO : Icons.CLIPBOARD);
             if (undoing) {
-                clipChip.setLabel(L.t("되돌리기", "Undo"));
+                clipChip.setLabel(L.t("삭제 되돌리기", "Undo delete"));
                 clipChip.setContentDescription(L.t("방금 지운 내용 되돌리기", "Restore deleted text"));
             } else if (chip && clipChipImageMime != null) {
                 clipChip.setLabel(L.t("이미지", "Image"));
@@ -5570,7 +5570,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 clipChip.setLabel(masked ? "••••••" : clipChipPreview);
                 clipChip.setContentDescription(masked ? L.t("복사한 내용 붙여넣기", "Paste copied text") : L.t("붙여넣기: ", "Paste: ") + clipChipPreview);
             }
-            clipChipSlot.setVisibility(chip || undoing ? View.VISIBLE : View.GONE);
+            clipChipSlot.setVisibility(chip ? View.VISIBLE : View.GONE);
         }
     }
 
