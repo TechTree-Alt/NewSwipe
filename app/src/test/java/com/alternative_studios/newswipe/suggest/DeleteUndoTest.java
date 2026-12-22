@@ -181,4 +181,20 @@ public class DeleteUndoTest {
         assertTrue(u.active());
         assertFalse(u.holdsRun());
     }
+
+    @Test
+    public void replacedSelectionRemembersWhatTookItsPlace() {
+        u.replaced("123456789", "a", 6, 0);
+        assertFalse(u.active());
+        assertEquals("", u.inserted());
+        u.replaced("0123456789", "a", 6, 0);
+        assertEquals("a", u.inserted());
+        assertFalse(u.onSelection(5, 15, 5));
+        assertFalse(u.onSelection(6, 6, 10));
+        assertTrue(u.onSelection(7, 7, 20));   // 이어서 입력했다
+        assertEquals("", u.inserted());
+        u.replaced("0123456789", "a", 6, 0);
+        u.deleted("abcdefghij", "", 3, 0);   // 그 뒤에 지우기만 한 것과 섞이지 않는다
+        assertEquals("", u.inserted());
+    }
 }
