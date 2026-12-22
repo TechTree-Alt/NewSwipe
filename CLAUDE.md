@@ -61,6 +61,14 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
 4. **실제 터치·입력 동작**(제스처, 입력 연결, 인셋 등)은 컨테이너에서 확인할 수 없다.
    억지로 확인하려 하지 말고, 변경 내용과 실기기에서 확인할 항목을 정리해 사용자에게 테스트를 요청한다.
 
+## 브랜치 이름
+
+- 작업 브랜치 이름은 기능을 알아볼 수 있게 짓는다: `c/<기능을 나타내는 짧은 영어 소문자, 하이픈으로 연결>`
+  (예: `c/delete-undo-chip`, `c/fix-hangul-composing`).
+- 세션이 시작할 때 `c/vibrant-lovelace-w5wdsz`처럼 기능과 상관없는 이름의 브랜치를 배정받았으면, 첫 커밋을 만들기 전에
+  기능 이름으로 새 브랜치를 만들어(`git switch -c`) 그 브랜치에 커밋하고 푸시한다. 사용자가 이렇게 하도록 허락했다.
+- 같은 이름이 원격에 이미 있으면 덮어쓰지 말고 이름을 더 구체적으로 짓는다. 이미 푸시한 브랜치의 이름은 도중에 바꾸지 않는다.
+
 ## 커밋하면 바로 푸시하고 빌드한다
 
 - 커밋을 만들면 곧바로 작업 브랜치에 `git push` 한다.
@@ -69,3 +77,7 @@ NewSwipe는 Android 키보드(IME) 앱입니다. 빌드 방법은 [BUILDING.md](
   직접 다시 실행하지 않는다. 오프라인 판('Build offline', `build-offline.yml`)과 Google Play 판('Build play', `build-play.yml`)은
   사용자가 요청할 때만 빌드한다.
 - 훅이 알려 준 실행 결과(성공/실패)를 사용자에게 전한다.
+- 빌드를 돌렸으면 답변에 **그 빌드의 실행 페이지 링크**(`https://github.com/<저장소>/actions/runs/<번호>`)를 넣는다. 워크플로 목록
+  페이지 링크로 대신하지 않는다. 훅은 목록 페이지만 알려 주므로, 푸시한 뒤 아래로 `head_sha`가 방금 푸시한 커밋인 실행을 찾는다
+  (목록에 뜨기까지 몇 초 걸릴 수 있다).
+  `gh api "repos/<저장소>/actions/workflows/build.yml/runs?branch=<브랜치>&per_page=3" -q '.workflow_runs[]|[.head_sha,.status,.conclusion,.html_url]|@tsv'`
