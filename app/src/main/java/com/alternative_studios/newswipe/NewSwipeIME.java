@@ -5560,7 +5560,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (clipChipSlot != null) {
             clipChip.setIcon(undoing ? Icons.UNDO : Icons.CLIPBOARD);
             if (undoing) {
-                clipChip.setLabel(L.t("삭제 되돌리기", "Undo delete"));
+                clipChip.setLabel(L.t("삭제 취소", "Undo delete"));
                 clipChip.setContentDescription(L.t("방금 지운 내용 되돌리기", "Restore deleted text"));
             } else if (chip && clipChipImageMime != null) {
                 clipChip.setLabel(L.t("이미지", "Image"));
