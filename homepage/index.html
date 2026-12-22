@@ -111,6 +111,8 @@ header .cta{display:inline-flex;align-items:center;min-height:40px;padding:0 18p
 .slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
 .stage{height:clamp(300px,42vw,480px);background:var(--band);border-radius:24px;display:flex;align-items:center;justify-content:center;gap:clamp(12px,2vw,24px);padding:clamp(16px,2.4vw,28px);overflow:hidden}
 .stage>img{height:100%;width:auto;max-width:100%;object-fit:contain;border-radius:14px}
+/* 그림 배경이 바탕과 비슷해도 모서리가 보이게: 모든 그림에 같은 둥근 모서리와 얇은 테두리를 준다 */
+.stage>img,.back img:not(.front),.af{border-radius:14px;box-shadow:0 0 0 1px light-dark(#c4c9d1,#4b505a)}
 .stage.pair{flex-direction:row}
 .stage.pair>img{height:auto;width:calc(50% - 12px)}
 @media (max-width:600px){.stage.pair{flex-direction:column;height:auto}.stage.pair>img{width:100%}}
