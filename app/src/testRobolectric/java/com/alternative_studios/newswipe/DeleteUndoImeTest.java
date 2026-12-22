@@ -43,6 +43,7 @@ public class DeleteUndoImeTest {
     private InputConnection ic;
     private EditText field;
     private int lastStart, lastEnd;
+    private int deleteKeys, deleteRequests;   // 입력란이 받은 지우기 키와 deleteSurroundingText의 수
 
     @Before
     public void setUp() {
@@ -58,7 +59,7 @@ public class DeleteUndoImeTest {
 
     private void start(String text, int selStart, int selEnd, int inputType) {
         field.setText(text);
-        Selection.setSelection(field.getText(), selStart, selEnd);
+        if (selStart >= 0) Selection.setSelection(field.getText(), selStart, selEnd);
         lastStart = selStart;
         lastEnd = selEnd;
         ic = new BaseInputConnection(field, true) {
@@ -70,6 +71,7 @@ public class DeleteUndoImeTest {
             @Override
             public boolean sendKeyEvent(KeyEvent e) {   // Ctrl+Z는 모르고 지우기 키만 아는 앱
                 if (e.getAction() != KeyEvent.ACTION_DOWN || e.getKeyCode() != KeyEvent.KEYCODE_DEL) return true;
+                deleteKeys++;
                 int at = Selection.getSelectionStart(getEditable());
                 if (at > 0) getEditable().delete(Character.offsetByCodePoints(getEditable(), at, -1), at);
                 tell();
@@ -92,6 +94,7 @@ public class DeleteUndoImeTest {
 
             @Override
             public boolean deleteSurroundingText(int b, int a) {
+                deleteRequests++;
                 boolean ok = super.deleteSurroundingText(b, a);
                 tell();
                 return ok;
@@ -472,5 +475,43 @@ public class DeleteUndoImeTest {
         tapChip();
         assertEquals("helo X 끝", field.getText().toString());
         assertNothingKept();
+    }
+
+    private void backspace() {
+        press();
+        ime.onKeyFunction(null, SwipeAction.BACKSPACE);
+        idle(50);
+    }
+
+    /** 빈 입력란에 지우기 키를 보내면 포커스가 풀리는 앱이 있다: 키 대신 지우기 요청만 보낸다. */
+    @Test
+    public void emptyFieldGetsNoDeleteKey() {
+        start("", 0, 0, TEXT);
+        backspace();
+        hold(3, false);
+        assertEquals(0, deleteKeys);
+        assertEquals(4, deleteRequests);
+
+        start("가나", 2, 2, TEXT);
+        hold(5, false);   // 지우다가 비게 된 뒤로는 키를 보내지 않는다
+        assertEquals("", field.getText().toString());
+        assertEquals(2, deleteKeys);
+
+        start("가나", 0, 2, TEXT);
+        hold(3, false);   // 전체 선택을 지워 비게 된 뒤에도
+        assertEquals("", field.getText().toString());
+        assertEquals(2, deleteKeys);
+    }
+
+    /** 글이나 커서 위치를 알려 주지 않는 입력란은 비었는지 알 수 없으므로 예전처럼 지우기 키를 보낸다. */
+    @Test
+    public void unknownFieldStillGetsDeleteKey() {
+        start("", 0, 0, InputType.TYPE_NULL);
+        backspace();
+        assertEquals(1, deleteKeys);
+        start("", -1, -1, TEXT);
+        backspace();
+        assertEquals(2, deleteKeys);
+        assertEquals(0, deleteRequests);
     }
 }

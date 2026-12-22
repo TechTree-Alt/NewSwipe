@@ -4364,9 +4364,26 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             mirror.forget();
         } else {
             if (!deletingHeld) dismissDeleteUndo();   // 누르고 있는 동안은 커서 소식을 보고 정한다
+            if (emptyBeforeCursor(ic, skipSelectionCheck)) {
+                // 지울 글자가 없을 때 지우기 키를 보내면, 입력란이 처리하지 않은 키가 바깥 화면으로 넘어가 포커스가 풀리는 앱이 있다.
+                // 키 대신 지우기 요청만 보낸다: 보통 입력란은 아무 일도 하지 않고, 빈칸에서의 지우기를 직접 다루는 앱은 이 요청을 받는다.
+                ic.deleteSurroundingText(1, 0);
+                return;
+            }
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
             mirror.deleteKey();
         }
+    }
+
+    /**
+     * 커서 앞에 지울 글자가 없는 것이 확실한지. 커서 소식은 늦게 올 수 있으므로 글자는 앱에 직접 묻는다.
+     * 글이나 커서 위치를 알려 주지 않는 입력란(터미널, 일부 게임 등)은 글이 있어도 빈 글로 답할 수 있어 false로 본다.
+     * @param noSelection 선택 영역이 없는 것을 이미 확인했는지 (연속 삭제 중에는 기억해 둔 선택 영역이 늦을 수 있다).
+     */
+    private boolean emptyBeforeCursor(InputConnection ic, boolean noSelection) {
+        if (!textField() || selStart < 0 || (!noSelection && selStart != selEnd)) return false;
+        CharSequence before = ic.getTextBeforeCursor(1, 0);
+        return before != null && before.length() == 0;
     }
 
     private void handleEnter() {
