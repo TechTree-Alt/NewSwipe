@@ -4102,6 +4102,14 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void typeText(String s, boolean tap) {
         if (s == null || s.isEmpty()) return;
         dismissDeleteUndo();
+        CharSequence replacing = selectionToReplace();
+        insertText(s, tap, replacing != null);
+        // 한글은 아직 조합 중인 글자가 들어가 있다. 일본어·중국어의 읽기는 변환 후보가 칩 자리를 쓰므로 띄우지 않는다.
+        if (!cjkComposing()) offerReplaceUndo(replacing, composer.isEmpty() ? s : composer.getComposing());
+    }
+
+    /** @param replacing 긴 선택 영역을 바꾸는 중인지 (그 앞의 단어까지 자동 수정하면 되돌려도 원래대로가 되지 않아 하지 않는다). */
+    private void insertText(String s, boolean tap, boolean replacing) {
         if (glideSpacePending) spaceAfterGlide(s);
         markTyped();
         correctedTo = null;
@@ -4116,7 +4124,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             syncComposer();
         } else {
             commitComposing();
-            if (s.length() == 1 && CORRECT_PUNCT.indexOf(s.charAt(0)) >= 0 && punctCorrectActive()) {
+            if (!replacing && s.length() == 1 && CORRECT_PUNCT.indexOf(s.charAt(0)) >= 0 && punctCorrectActive()) {
                 // 문장 부호도 스페이스처럼 단어를 끝내므로 앞 단어를 고친다 (굴자. → 글자.). 기호 자판으로 바꿔 친 물음표도.
                 InputConnection ic = getCurrentInputConnection();
                 CharSequence before = ic == null ? null : ic.getTextBeforeCursor(32, 0);
@@ -4258,6 +4266,14 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     private void handleSpace() {
         dismissDeleteUndo();
+        CharSequence replacing = selectionToReplace();
+        String space = japaneseFullWidthSpace() ? "\u3000" : " ";
+        insertSpace(replacing != null);
+        offerReplaceUndo(replacing, space);
+    }
+
+    /** @param replacing 긴 선택 영역을 바꾸는 중인지 ({@link #insertText}와 같다). */
+    private void insertSpace(boolean replacing) {
         glideSpacePending = false;
         if (cjkComposing()) {
             commitCjk(cjkComposer().space());
@@ -4275,7 +4291,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         long now = SystemClock.uptimeMillis();
-        if (prefs.doubleSpacePeriod() && cjkLang == null && lastWasSpace && now - lastSpaceTime < 1200) {
+        if (!replacing && prefs.doubleSpacePeriod() && cjkLang == null && lastWasSpace && now - lastSpaceTime < 1200) {
             // 바로 앞이 스페이스라 고치거나 기억할 단어가 없다. 글자를 바꾸므로 앱에서 직접 읽는다.
             correctedTo = null;
             CharSequence before = ic.getTextBeforeCursor(2, 0);
@@ -4292,7 +4308,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         // 자동 수정은 글자를 바꾸므로 앱에서 직접 읽고(한 번만 읽어 학습에도 쓴다), 학습만 할 때는 따라 적은 글자를 쓴다.
         CharSequence before = null;
-        if (autoCorrectActive()) {
+        if (!replacing && autoCorrectActive()) {
             before = ic.getTextBeforeCursor(32, 0);
             mirror.fill(before, 32);
             if (tryAutoCorrect(ic, before, " ")) return;
@@ -4319,6 +4335,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             return;
         }
         if (!composer.isEmpty()) {
+            if (!deletingHeld) dismissDeleteUndo();
             composer.backspace();
             syncComposer();
             // '숫'→'수'처럼 조합 중인 글자만 바뀌면 커서 위치가 그대로라 앱이 알려 오지 않을 수 있다. 직접 다시 찾는다.
@@ -5620,9 +5637,37 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         long now = SystemClock.uptimeMillis();
         if (deletingRun) deleteUndo.deletedInRun(before.toString(), cursor, now);
         else deleteUndo.deleted(before.toString(), after.toString(), cursor, now);
+        deleteUndoOffered(was);
+    }
+
+    /** 지운 글을 새로 기억했다(또는 짧아서 버렸다). was = 그 전에 칩이 있었는지. */
+    private void deleteUndoOffered(boolean was) {
         main.removeCallbacks(settleDeleteUndo);
         if (deleteUndo.active()) main.postDelayed(settleDeleteUndo, DeleteUndo.SETTLE_MS);
         if (was != deleteUndo.active()) onAutofillChipsChanged();
+    }
+
+    /**
+     * 이제 입력하면 바뀔 선택 영역의 글. 되돌리기 칩을 띄울 만큼 길지 않거나 띄우지 않는 입력란이면 null.
+     * 앱이 알려 준 선택 영역이 충분히 길 때만 앱에 묻는다 (평소 입력에서는 묻지 않는다).
+     */
+    private CharSequence selectionToReplace() {
+        if (selStart < 0 || selEnd < 0 || Math.abs(selEnd - selStart) < DeleteUndo.MIN_CHARS
+                || Math.abs(selEnd - selStart) > DeleteUndo.MAX_LENGTH) return null;
+        if (barInput() || passwordField || !prefs.deleteUndoChip()) return null;
+        InputConnection ic = getCurrentInputConnection();
+        CharSequence sel = ic == null ? null : ic.getSelectedText(0);
+        return sel == null || sel.length() < DeleteUndo.MIN_CHARS ? null : sel;
+    }
+
+    /** 선택한 글 위에 입력해 그 글이 inserted로 바뀌었다: 되돌리기 칩을 띄운다. 커서 앞이 그 글이 아니면(앱이 바꿨다 등) 띄우지 않는다. */
+    private void offerReplaceUndo(CharSequence replaced, String inserted) {
+        InputConnection ic = getCurrentInputConnection();
+        if (replaced == null || ic == null) return;
+        CharSequence before = ic.getTextBeforeCursor(inserted.length(), 0);
+        if (before == null || !inserted.contentEquals(before)) return;
+        deleteUndo.replaced(replaced.toString(), inserted, selectionStart() + inserted.length(), SystemClock.uptimeMillis());
+        deleteUndoOffered(false);
     }
 
     /** 선택 영역을 지운 뒤 커서가 놓일 자리 (모르면 -1). */
@@ -5698,10 +5743,19 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     /** 되돌리기 칩: 지운 글을 그 자리에 다시 넣는다. 키보드가 직접 넣으므로 Ctrl+Z를 지원하지 않는 앱에서도 된다. */
     private void undoDelete() {
-        String before = deleteUndo.before(), after = deleteUndo.after();
+        String before = deleteUndo.before(), after = deleteUndo.after(), inserted = deleteUndo.inserted();
         if (before == null || !beginEdit()) return;
         InputConnection ic = getCurrentInputConnection();
+        if (!inserted.isEmpty()) {   // 선택한 글 대신 들어간 글을 먼저 지운다 (조합 중이던 한글은 위에서 확정했다)
+            CharSequence now = ic.getTextBeforeCursor(inserted.length(), 0);
+            if (now == null || !inserted.contentEquals(now)) {
+                endEdit();
+                notice(L.t("입력란이 바뀌어 되돌릴 수 없습니다", "The field has changed, so it can't be undone"));
+                return;
+            }
+        }
         ic.beginBatchEdit();
+        if (!inserted.isEmpty()) ic.deleteSurroundingText(inserted.length(), 0);
         if (!before.isEmpty()) ic.commitText(before, 1);
         if (!after.isEmpty()) ic.commitText(after, 0);   // 커서는 원래 있던 자리(넣은 글 앞)에 둔다
         ic.endBatchEdit();

@@ -14,6 +14,7 @@ public final class DeleteUndo {
     public static final long SETTLE_MS = 500;
 
     private String before, after;   // 커서 앞·뒤에서 지운 글 (before가 null이면 기억한 것이 없다)
+    private String inserted = "";   // 선택한 글을 지우며 그 자리에 대신 들어간 글 (지우기만 했으면 빈 글)
     private int pos;                // 지운 뒤의 커서 위치 (모르면 -1)
     private long at;
     private boolean echoed;         // 지운 자리의 커서 소식이 왔다
@@ -40,6 +41,20 @@ public final class DeleteUndo {
 
     public String after() {
         return after;
+    }
+
+    /** 되돌릴 때 먼저 지울 글: 선택한 글 대신 들어간 글 (없으면 빈 글). */
+    public String inserted() {
+        return inserted;
+    }
+
+    /**
+     * 선택한 글 위에 입력해 그 글이 inserted로 바뀌었다.
+     * @param cursor 바뀐 뒤의 커서 위치, 곧 inserted의 끝 (모르면 음수)
+     */
+    public void replaced(String text, String inserted, int cursor, long now) {
+        deleted(text, "", cursor, now);
+        if (active()) this.inserted = inserted;
     }
 
     /** 커서가 지운 자리를 떠났다: 칩의 글도, 이어서 모으던 글도 버린다 (떨어진 자리의 글이 이어 붙지 않게). */
@@ -118,6 +133,7 @@ public final class DeleteUndo {
         }
         this.before = before;
         this.after = after;
+        inserted = "";
         pos = Math.max(-1, cursor);
         at = now;
         echoed = false;
@@ -134,6 +150,7 @@ public final class DeleteUndo {
 
     public void clear() {
         before = after = null;
+        inserted = "";
     }
 
     /**

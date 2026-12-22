@@ -393,4 +393,84 @@ public class DeleteUndoImeTest {
         assertTrue(chipShown());
         assertFalse(new Prefs(RuntimeEnvironment.getApplication()).raw().getAll().toString().contains("남으면안되는"));
     }
+
+    private static final String REPLACE = "helo 0123456789abc 끝";   // 5~18이 선택 영역
+    private static final int TEXT = InputType.TYPE_CLASS_TEXT;
+
+    private void assertReplacedAndRestored(String replacedWith) {
+        idle(600);
+        assertEquals("helo " + replacedWith + " 끝", field.getText().toString());
+        assertTrue(chipShown());
+        tapChip();
+        assertEquals(REPLACE, field.getText().toString());
+        assertEquals(18, Selection.getSelectionEnd(field.getText()));
+        assertEquals("조합 영역이 남지 않는다", -1, BaseInputConnection.getComposingSpanStart(field.getText()));
+        assertNothingKept();
+        ime.onKeySwipe(null, "ㅏ");   // 되돌린 뒤의 입력은 앞 글자와 섞이지 않는다
+        idle(50);
+        assertEquals("helo 0123456789abcㅏ 끝", field.getText().toString());
+    }
+
+    @Test
+    public void replacingSelectionByTyping() {
+        start(REPLACE, 5, 18, TEXT);
+        ime.onKeySwipe(null, "ㅎ");   // 조합 중인 한글
+        assertReplacedAndRestored("ㅎ");
+        start(REPLACE, 18, 5, TEXT);   // 거꾸로 선택했다
+        ime.onKeySwipe(null, "a");
+        assertReplacedAndRestored("a");
+        start(REPLACE, 5, 18, TEXT);
+        ime.onKeySwipe(null, ".");
+        assertReplacedAndRestored(".");
+    }
+
+    @Test
+    public void replacingSelectionBySpace() {
+        start(REPLACE, 5, 18, TEXT);
+        ime.onKeyFunction(null, SwipeAction.SPACE);
+        assertReplacedAndRestored(" ");
+    }
+
+    @Test
+    public void replaceChipGoesAwayWhenTypingGoesOn() {
+        start(REPLACE, 5, 18, TEXT);
+        ime.onKeySwipe(null, "ㅎ");
+        assertTrue(chipShown());
+        ime.onKeySwipe(null, "ㅏ");
+        assertFalse(chipShown());
+        assertNothingKept();
+        idle(600);
+        assertEquals("helo 하 끝", field.getText().toString());
+
+        start(REPLACE, 5, 18, TEXT);
+        ime.onKeySwipe(null, "ㅎ");
+        press();
+        ime.onKeyFunction(null, SwipeAction.BACKSPACE);
+        assertFalse(chipShown());
+        assertNothingKept();
+    }
+
+    @Test
+    public void shortOrHiddenSelectionIsNotOffered() {
+        start(REPLACE, 5, 14, TEXT);   // 9자
+        ime.onKeySwipe(null, "a");
+        idle(600);
+        assertNothingKept();
+        start(REPLACE, 5, 18, TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        ime.onKeySwipe(null, "a");
+        idle(600);
+        assertNothingKept();
+    }
+
+    @Test
+    public void replaceUndoLeavesChangedFieldAlone() {
+        start(REPLACE, 5, 18, TEXT);
+        ime.onKeySwipe(null, "a");
+        idle(600);
+        field.getText().replace(5, 6, "X");   // 커서는 그대로인 채 앱이 글자를 바꿨다
+        Selection.setSelection(field.getText(), 6);
+        tapChip();
+        assertEquals("helo X 끝", field.getText().toString());
+        assertNothingKept();
+    }
 }
