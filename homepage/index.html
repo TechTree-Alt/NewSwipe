@@ -289,13 +289,16 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
 footer p{max-width:44em}
 footer nav{display:flex;gap:20px}
 footer nav a{color:var(--sub)}
-/* 큰 이름: 처음에는 크게, 스크롤하면 헤더 크기로 줄어든다. 머리의 높이는 그대로 두고 위쪽이 화면 밖으로 밀려 본문이 흔들리지 않는다 */
-header{display:flow-root;overflow-anchor:none;--p:0;--extra:72px;--big:2.2;top:calc(-1 * var(--extra));height:calc(64px + var(--extra))}
-header .wrap{margin-top:calc(var(--extra) / 2 * (1 + var(--p)))}
-.brand{transform-origin:left center;transform:scale(calc(var(--big) - (var(--big) - 1) * var(--p)))}
-@media (max-width:1100px){header{--big:1.6}}
-@media (max-width:520px){header{--extra:56px;--big:1.6}header .wrap{margin-top:0}.brand{transform:translateY(var(--extra)) scale(calc(var(--big) - (var(--big) - 1) * min(1, var(--p) * 2.5)))}header .lang,header .cta{transform:translateY(calc(var(--extra) * var(--p)))}}
-.hero{padding-top:clamp(16px,3vw,48px)}
+/* 맨 위에서는 머리의 아이콘과 이름이 제목 위(.brand-slot)에 크게 놓이고, 스크롤하면 줄어들며 머리로 들어간다 */
+:root{--big:2}
+.brand{transform-origin:left center}
+.brand-slot{height:calc(30px * var(--big));margin-bottom:clamp(16px,2vw,28px)}
+.hero{padding-top:clamp(0px,2vw,32px)}
+header nav,header .lang,header .cta{transition:opacity .15s,visibility .15s}
+header.top{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+header.top nav,header.top .lang,header.top .cta{opacity:0;visibility:hidden}
+@media (max-width:520px){:root{--big:1.6}}
+@media (prefers-reduced-motion:reduce){header nav,header .lang,header .cta{transition:none}}
 </style>
 </head>
 <body>
@@ -319,6 +322,7 @@ header .wrap{margin-top:calc(var(--extra) / 2 * (1 + var(--p)))}
 <section class="hero">
   <div class="wrap">
     <div>
+      <div class="brand-slot" aria-hidden="true"></div>
       <h1>밀어서 입력하는<br>한국어 키보드</h1>
       <p class="lead">NewSwipe는 가볍고 현대적이며 편안한 입력 시스템입니다.</p>
       <div class="acts">
@@ -334,6 +338,24 @@ header .wrap{margin-top:calc(var(--extra) / 2 * (1 + var(--p)))}
     </figure>
   </div>
 </section>
+<script>
+/* 아이콘과 이름을 제목 위 자리에서 머리로 옮긴다. 본문과 같은 빠르기로 올라가며 줄어든다 */
+(()=>{
+  const h=document.querySelector('header'),b=h.querySelector('.brand'),slot=document.querySelector('.brand-slot');
+  let start=0,big=1,queued=false;
+  const draw=()=>{queued=false;
+    const y=Math.max(0,Math.min(start,start-scrollY)),k=start?y/start:0;
+    b.style.transform=k?`translateY(${y}px) scale(${1+(big-1)*k})`:'';
+    h.classList.toggle('top',k>0)};
+  const measure=()=>{const r=slot.getBoundingClientRect();
+    start=Math.max(0,r.top+scrollY+r.height/2-h.offsetHeight/2);
+    big=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--big'))||1;draw()};
+  addEventListener('scroll',()=>{if(!queued){queued=true;requestAnimationFrame(draw)}},{passive:true});
+  addEventListener('resize',measure);
+  new ResizeObserver(measure).observe(document.querySelector('.hero'));
+  measure();
+})();
+</script>
 
 <section aria-labelledby="light-h">
   <div class="wrap">
@@ -739,14 +761,6 @@ document.querySelectorAll('.why-opt').forEach(d=>{
     a.onfinish=()=>{if(!opening){d.open=false;d.classList.remove('closing');a.cancel()}run=null};
   });
 });
-
-/* 스크롤한 만큼 머리의 큰 이름을 줄인다 */
-(()=>{
-  const h=document.querySelector('header');let queued=false;
-  const set=()=>{queued=false;const extra=h.offsetHeight-64;h.style.setProperty('--p',Math.min(1,Math.max(0,scrollY/extra)).toFixed(3))};
-  addEventListener('scroll',()=>{if(!queued){queued=true;requestAnimationFrame(set)}},{passive:true});
-  addEventListener('resize',set);set();
-})();
 </script>
 </body>
 </html>
