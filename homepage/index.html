@@ -77,14 +77,15 @@ header .lang:hover{border-color:var(--sub)}
 .why-opt summary:hover{border-color:var(--sub)}
 .why-opt p{margin-top:12px;color:var(--sub)}
 .why-opt p{overflow:hidden}
-:root[lang=en] .hero h1{font-size:clamp(32px,4.4vw,56px)}
+:root[lang=en] .hero{--h1:clamp(32px,4.4vw,56px)}
 @media (max-width:520px){header .wrap{gap:12px}header .lang{padding:0 10px}header .cta{padding:0 12px}}
 @media (max-width:860px){header nav{display:none}}
 
 /* 첫 화면 */
 .hero{padding:clamp(40px,6vw,88px) 0 clamp(64px,8vw,112px)}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(32px,5vw,72px);align-items:center}
-.hero h1{font-size:clamp(38px,5.4vw,68px)}
+.hero{--h1:clamp(38px,5.4vw,68px)}
+.hero h1{font-size:var(--h1)}
 .hero .lead{color:var(--sub);margin-top:22px;font-size:clamp(17px,1.6vw,20px)}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:32px}
 .facts{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:28px;font-size:15px;color:var(--sub)}
@@ -290,22 +291,23 @@ footer p{max-width:44em}
 footer nav{display:flex;gap:20px}
 footer nav a{color:var(--sub)}
 /* 맨 위에서는 머리의 아이콘과 이름이 제목 위(.brand-slot)에 크게 놓이고, 스크롤하면 줄어들며 머리로 들어간다 */
-:root{--big:2}
 .brand{transform-origin:left center}
-.brand-slot{height:calc(30px * var(--big));margin-bottom:clamp(16px,2vw,28px)}
+.brand{letter-spacing:-.03em}
+.brand img,.brand span{transform-origin:left center}
+.brand-slot{height:calc(var(--h1) * 1.18)}
 .hero{padding-top:clamp(0px,2vw,32px)}
 header nav,header .lang,header .cta{transition:opacity .15s,visibility .15s}
+header{transition:background-color .15s}
 header.top{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 header.top nav,header.top .lang,header.top .cta{opacity:0;visibility:hidden}
-@media (max-width:520px){:root{--big:1.6}}
-@media (prefers-reduced-motion:reduce){header nav,header .lang,header .cta{transition:none}}
+@media (prefers-reduced-motion:reduce){header,header nav,header .lang,header .cta{transition:none}}
 </style>
 </head>
 <body>
 
 <header>
   <div class="wrap">
-    <a class="brand" href="#top" rel="home"><img src="img/icon.webp" alt="" width="30" height="30">NewSwipe</a>
+    <a class="brand" href="#top" rel="home"><img src="img/icon.webp" alt="" width="30" height="30"><span>NewSwipe</span></a>
     <nav aria-label="페이지 안내">
       <a href="#input">밀어서 입력</a>
       <a href="#correct">자동 수정</a>
@@ -341,15 +343,17 @@ header.top nav,header.top .lang,header.top .cta{opacity:0;visibility:hidden}
 <script>
 /* 아이콘과 이름을 제목 위 자리에서 머리로 옮긴다. 본문과 같은 빠르기로 올라가며 줄어든다 */
 (()=>{
-  const h=document.querySelector('header'),b=h.querySelector('.brand'),slot=document.querySelector('.brand-slot');
+  const h=document.querySelector('header'),b=h.querySelector('.brand'),slot=document.querySelector('.brand-slot'),icon=b.querySelector('img'),name=b.querySelector('span'),title=document.querySelector('.hero h1');
   let start=0,big=1,queued=false;
   const draw=()=>{queued=false;
     const y=Math.max(0,Math.min(start,start-scrollY)),k=start?y/start:0;
     b.style.transform=k?`translateY(${y}px) scale(${1+(big-1)*k})`:'';
+    // 맨 위에서는 아이콘을 글자 높이에 맞추고(30px → 글자 크기 19px) 사이도 그만큼 좁힌다
+    icon.style.transform=k?`scale(${1-11/30*k})`:'';name.style.transform=k?`translateX(${-16*k}px)`:'';
     h.classList.toggle('top',k>0)};
   const measure=()=>{const r=slot.getBoundingClientRect();
     start=Math.max(0,r.top+scrollY+r.height/2-h.offsetHeight/2);
-    big=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--big'))||1;draw()};
+    big=parseFloat(getComputedStyle(title).fontSize)/parseFloat(getComputedStyle(b).fontSize);draw()};
   addEventListener('scroll',()=>{if(!queued){queued=true;requestAnimationFrame(draw)}},{passive:true});
   addEventListener('resize',measure);
   new ResizeObserver(measure).observe(document.querySelector('.hero'));
