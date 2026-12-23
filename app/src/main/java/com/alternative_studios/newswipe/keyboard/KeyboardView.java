@@ -3446,7 +3446,7 @@ public final class KeyboardView extends View {
      * 손가락 p가 (x, y)에 왔을 때 긋기로 들어가는지. 다른 글자 키 위에 있고 다음 중 하나면 긋기다.
      * <ul>
      *   <li>glideStart(기본 키 두 칸, 설정 '긋기 민감도') 넘게 벗어났다.</li>
-     *   <li>민감도와 상관없이: 그쪽으로 밀어서 할 일이 없거나, 도중에 다른 쪽으로 꺾였다 ({@link GlideStart}).</li>
+     *   <li>민감도와 상관없이 (두 키가 모두 글자일 때): 그쪽으로 밀어서 할 일이 없거나, 도중에 다른 쪽으로 꺾였다 ({@link GlideStart}).</li>
      * </ul>
      * atRelease면 손을 떼는 순간이다: 밀어서 넣을 글자가 없어 그냥 탭이 될 손가락이 GLIDE_RELEASE 넘게 움직여 다른 글자 키의
      * 가운데쯤에서 떨어졌으면 두 글자를 그은 것으로 본다 (옆 키로 가는 짧은 단어: we, to).
@@ -3461,15 +3461,18 @@ public final class KeyboardView extends View {
         if (atRelease && d < GLIDE_RELEASE) return false;
         Key k = keyAtRaw(x, y);
         if (k == null || k == p.key || k.type != Key.CHAR || k.hidden) return false;
+        // 숫자 줄·문장 부호 키에서 옆 키로 미끄러진 것을 긋기로 보면 누른 글자가 사라진다
+        boolean letters = isLetterKey(p.key) && isLetterKey(k);
         if (!atRelease) {
             float dx = x - p.downX, dy = y - p.downY;
             boolean glide = d >= glideStart
-                    || d >= GlideStart.FREE_DISTANCE
+                    || letters && d >= GlideStart.FREE_DISTANCE
                     && GlideStart.free(dx, dy, SwipeDirection.of(dx, dy, p.downR, p.upR), takenDirections(p.key))
-                    || GlideStart.bent(p.trailX, p.trailY, p.trailN, glideUnitX, glideUnitY);
+                    || letters && GlideStart.bent(p.trailX, p.trailY, p.trailN, glideUnitX, glideUnitY);
             return glide && listener.glideReady();
         }
-        return listener.glideReady() && Math.abs(x - k.rect.centerX()) < k.rect.width() * 0.4f && Math.abs(y - k.rect.centerY()) < k.rect.height() * 0.4f;
+        return letters && Math.abs(x - k.rect.centerX()) < k.rect.width() * 0.4f
+                && Math.abs(y - k.rect.centerY()) < k.rect.height() * 0.4f && listener.glideReady();
     }
 
     /**
