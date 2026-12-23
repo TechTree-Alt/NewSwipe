@@ -1747,10 +1747,10 @@ final class KeyboardPreview extends FrameLayout {
                         ownSizes() ? Prefs.PROFILE_HEIGHT_MIN : 70, 140);
                 break;
             // 여백은 1dp 단위. 미리보기는 화면 아래에 붙어 위로 자라므로 위·아래 여백은 위로 끌면 늘어난다.
-            case PAD_LEFT: v = clamp(Math.round(dragStart + dx / density), 0, 24); break;
-            case PAD_RIGHT: v = clamp(Math.round(dragStart - dx / density), 0, 24); break;
+            case PAD_LEFT: v = clamp(Math.round(dragStart + dx / density), 0, Prefs.PAD_MAX); break;
+            case PAD_RIGHT: v = clamp(Math.round(dragStart - dx / density), 0, Prefs.PAD_MAX); break;
             case PAD_BOTTOM: v = clamp(Math.round(dragStart - dy / density), 0, prefs.padBottomMax()); break;
-            case PAD_TOP: v = clamp(Math.round(dragStart - dy / density), 0, 24); break;
+            case PAD_TOP: v = clamp(Math.round(dragStart - dy / density), 0, Prefs.PAD_MAX); break;
             case B_LEFT_START:
             case B_LEFT_END:
             case B_RIGHT_START:

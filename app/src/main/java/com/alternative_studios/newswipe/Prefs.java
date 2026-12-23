@@ -107,9 +107,9 @@ public final class Prefs {
      */
     public static final String CJK_JA_FN_ORDER = "cjk_ja_fn_order";
     public static final String JA_FN_ORDER_DEFAULT = "UESL";
-    public static final String PAD_LEFT = "pad_left";                 // dp, 0~24
-    public static final String PAD_RIGHT = "pad_right";               // dp, 0~24
-    public static final String PAD_TOP = "pad_top";                   // dp, 0~24
+    public static final String PAD_LEFT = "pad_left";                 // dp, 0~100
+    public static final String PAD_RIGHT = "pad_right";               // dp, 0~100
+    public static final String PAD_TOP = "pad_top";                   // dp, 0~100
     /**
      * 영역별 여백 (dp, 0~32): "area_pad_" + 영역 이름 + "_" + 방향(l·t·r·b). 키보드 전체 여백 안쪽에 더한다.
      * 영역 차례는 미리보기의 영역 번호와 같다 (도구 막대·숫자 줄·글자 키·기능키). 도구 막대의 위·아래 여백은 막대 자리에 더한다.
@@ -121,7 +121,7 @@ public final class Prefs {
     public static final int SIDE_LEFT = 0, SIDE_TOP = 1, SIDE_RIGHT = 2, SIDE_BOTTOM = 3;
     public static final String KEY_GAP_X = "key_gap_x";               // 키 사이 좌우 간격 dp, 0~12
     public static final String KEY_GAP_Y = "key_gap_y";               // 키 사이 상하 간격 dp, 0~20
-    public static final String PAD_BOTTOM = "pad_bottom";             // dp, 0~48 (가로 모드·폴더블 내부 화면은 padBottomMax)
+    public static final String PAD_BOTTOM = "pad_bottom";             // dp, 0~100 (가로 모드·폴더블 내부 화면은 padBottomMax)
     public static final String COMMA_CHAR = "bottom_comma_char";           // 하단 쉼표 키가 입력하는 한 글자 (기본 ",")
     public static final String PERIOD_CHAR = "bottom_period_char";         // 하단 온점 키가 입력하는 한 글자 (기본 ".")
     /** 기호 자판의 기호 키가 입력하는 한 글자: "symbol_char_<원래 기호>" (바꾸지 않았으면 없다). */
@@ -1634,12 +1634,14 @@ public final class Prefs {
     public boolean englishFields() { return sp.getBoolean(ENGLISH_FIELDS, true); }
     public int keyGapXDp() { return clamp(sp.getInt(KEY_GAP_X, 5), 0, 12); }
     public int keyGapYDp() { return clamp(sp.getInt(KEY_GAP_Y, 9), 0, 20); }
+    /** 키보드 전체의 상하좌우 여백의 최댓값 (dp). */
+    public static final int PAD_MAX = 100;
     /**
      * 키보드 전체의 상하좌우 여백 (dp). 가로 모드·폴더블 내부 화면 보기에서 따로 정했으면 그 값 (정하기 전에는 세로 모드 값).
      */
-    public int padLeftDp() { return padValue(SIDE_LEFT, sp.getInt(PAD_LEFT, 3), 24); }
-    public int padRightDp() { return padValue(SIDE_RIGHT, sp.getInt(PAD_RIGHT, 3), 24); }
-    public int padTopDp() { return padValue(SIDE_TOP, sp.getInt(PAD_TOP, 0), 24); }
+    public int padLeftDp() { return padValue(SIDE_LEFT, sp.getInt(PAD_LEFT, 3), PAD_MAX); }
+    public int padRightDp() { return padValue(SIDE_RIGHT, sp.getInt(PAD_RIGHT, 3), PAD_MAX); }
+    public int padTopDp() { return padValue(SIDE_TOP, sp.getInt(PAD_TOP, 0), PAD_MAX); }
 
     private int padValue(int side, int portraitValue, int max) {
         if (oneHandView) return 0;   // 한 손 모드는 키보드 전체 여백을 쓰지 않는다 (아래쪽 여백은 한 손 모드의 값만)
@@ -1748,11 +1750,10 @@ public final class Prefs {
     public int padBottomDp() { return padValue(SIDE_BOTTOM, sp.getInt(PAD_BOTTOM, 4), padBottomMax()); }
 
     /**
-     * 아래쪽 여백의 최댓값 (dp). 세로 모드는 48. 가로 모드·폴더블 내부 화면은 예전 '세로 위치'(키보드를 화면 아래에서 띄우는
-     * 높이, 최대 160dp)를 아래쪽 여백으로 옮겨 받으므로 그만큼 더 크다 (LegacyLayoutSettings).
+     * 아래쪽 여백의 최댓값 (dp). 세로 모드는 PAD_MAX. 가로 모드·폴더블 내부 화면은 예전 '세로 위치'(키보드를 화면 아래에서 띄우는
+     * 높이, 최대 160dp)를 예전 아래쪽 여백(최대 48dp)에 더해 옮겨 받으므로 그 합까지다 (LegacyLayoutSettings).
      */
-    public int padBottomMax() { return profileSize() ? PAD_BOTTOM_MAX + LEGACY_LIFT_MAX : PAD_BOTTOM_MAX; }
-    public static final int PAD_BOTTOM_MAX = 48;
+    public int padBottomMax() { return profileSize() ? ONE_HAND_LIFT_MAX : PAD_MAX; }
     /** 예전 가로 모드·폴더블 내부 화면 '세로 위치'의 최댓값 (dp). */
     static final int LEGACY_LIFT_MAX = 160;
     public boolean periodComma() { return sp.getBoolean(PERIOD_COMMA, true); }

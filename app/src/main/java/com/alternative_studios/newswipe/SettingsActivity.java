@@ -2570,9 +2570,9 @@ public final class SettingsActivity extends Activity {
         Prefs v = editorView();   // 키보드 여백과 도구 막대·기능키 여백은 세로·가로가 따로 정한다 (가로 모드는 정하기 전에는 세로 모드 값)
         if (area < 0) {
             LinearLayout c = section(L.t("키보드 여백", "Keyboard padding"));
-            c.addView(own(sizeSlider(L.t("왼쪽 여백", "Left padding"), v.padKey(Prefs.SIDE_LEFT), v::padLeftDp, 0, 24, 1, "dp")));
-            c.addView(own(sizeSlider(L.t("오른쪽 여백", "Right padding"), v.padKey(Prefs.SIDE_RIGHT), v::padRightDp, 0, 24, 1, "dp")));
-            c.addView(own(sizeSlider(L.t("위쪽 여백", "Top padding"), v.padKey(Prefs.SIDE_TOP), v::padTopDp, 0, 24, 1, "dp")));
+            c.addView(own(sizeSlider(L.t("왼쪽 여백", "Left padding"), v.padKey(Prefs.SIDE_LEFT), v::padLeftDp, 0, Prefs.PAD_MAX, 1, "dp")));
+            c.addView(own(sizeSlider(L.t("오른쪽 여백", "Right padding"), v.padKey(Prefs.SIDE_RIGHT), v::padRightDp, 0, Prefs.PAD_MAX, 1, "dp")));
+            c.addView(own(sizeSlider(L.t("위쪽 여백", "Top padding"), v.padKey(Prefs.SIDE_TOP), v::padTopDp, 0, Prefs.PAD_MAX, 1, "dp")));
             c.addView(own(sizeSlider(L.t("아래쪽 여백", "Bottom padding"), v.padKey(Prefs.SIDE_BOTTOM), v::padBottomDp, 0, v.padBottomMax(), 1, "dp")));
             c.addView(note(L.t("키보드 바깥쪽 여백입니다. 미리보기 테두리의 손잡이를 끌어서도 바꿀 수 있습니다. 영역별 여백은 각 영역 설정의 '여백'에서 정합니다.",
                     "Padding around the whole keyboard. You can also drag the handles on the outline in the preview below. "
