@@ -3643,6 +3643,8 @@ public final class SettingsActivity extends Activity {
                 boardRow[0].view,
                 slider(L.t("긋기 민감도", "Glide sensitivity"), Prefs.GLIDE_SENSITIVITY, prefs.glideSensitivity(),
                         Prefs.GLIDE_SENSITIVITY_MIN, Prefs.GLIDE_SENSITIVITY_MAX, 10, "%"),
+                note(L.t("밀기 동작이 있는 방향으로 곧게 움직일 때만 적용됩니다. 높을수록 짧게 움직여도 긋기로 인식합니다. 밀기 동작이 없는 방향으로 움직이거나 중간에 방향을 꺾으면 이 값과 상관없이 긋기로 인식합니다. 짧게 곧게 움직여도 다음 글자에서 속도를 줄이며 손을 떼면 긋기로 인식합니다 (we, as, 새 등).",
+                        "Applies only when you move straight in a direction that has a swipe action. Higher values start gliding sooner. Moving in a direction with no swipe action, or turning partway, always counts as gliding. A short straight move also counts if you slow down on the next letter before lifting (we, as, see).")),
                 toggle(L.t("그은 자취 보이기", "Show glide trail"),
                         L.t("긋는 동안 손가락이 지나간 길을 강조 색 선으로 그립니다.", "Draws the path of your finger in the accent color while you glide."),
                         Prefs.GLIDE_TRAIL, prefs.glideTrail()),

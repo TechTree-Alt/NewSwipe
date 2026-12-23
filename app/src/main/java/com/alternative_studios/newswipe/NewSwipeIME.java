@@ -3625,6 +3625,16 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     @Override
+    public boolean glideReady() {
+        return cfgGlide && suggestAllowed && panel == PANEL_KEYBOARD && !barInput() && cjkLang == null && glideLayout();
+    }
+
+    @Override
+    public boolean glideStraightWord(com.alternative_studios.newswipe.suggest.GlideKeys keys, float x0, float y0, float x1, float y1) {
+        return suggester.glideStraightWord(keys, x0, y0, x1, y1, korean);
+    }
+
+    @Override
     public void onGlideKeys(com.alternative_studios.newswipe.suggest.GlideKeys keys) {
         if (!cfgGlide || !suggestAllowed || cjkLang != null || !glideLayout()) {
             return;
@@ -3635,9 +3645,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     @Override
     public void onGlide(com.alternative_studios.newswipe.suggest.GlideKeys keys, float[] xs, float[] ys, int n) {
-        if (!cfgGlide || !suggestAllowed || panel != PANEL_KEYBOARD || barInput() || cjkLang != null || !glideLayout()) {
-            return;
-        }
+        if (!glideReady()) return;
         if (!suggester.isSettled(korean)) {
             warmSuggester();
             notice(L.t("사전을 읽는 중입니다. 잠시 뒤에 다시 그어 주세요", "Loading the dictionary. Try again in a moment"));

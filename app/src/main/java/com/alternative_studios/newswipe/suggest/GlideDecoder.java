@@ -323,6 +323,8 @@ public final class GlideDecoder {
      */
     private static final List<Index> INDEXES = new ArrayList<>();
     private static final int MAX_INDEXES = 3;
+    /** 다 만든 색인들 (INDEXES의 사본). 색인을 만드는 동안 기다리지 않고 볼 때 쓴다 ({@link #straightWord}). */
+    private static volatile Index[] built = new Index[0];
 
     /** dict와 keys의 색인 (없으면 만든다). 다른 스레드가 만드는 중이면 기다린다. */
     static Index index(WordDictionary dict, GlideKeys keys) {
@@ -337,6 +339,7 @@ public final class GlideDecoder {
             Index ix = new Index(dict, keys);
             INDEXES.add(0, ix);
             while (INDEXES.size() > MAX_INDEXES) INDEXES.remove(INDEXES.size() - 1);
+            built = INDEXES.toArray(new Index[0]);
             return ix;
         }
     }
@@ -349,7 +352,7 @@ public final class GlideDecoder {
     /** a·b가 아닌 사전의 색인을 버린다 (사전 팩을 바꿨을 때 예전 사전을 붙들고 있지 않게). */
     public static void keepIndexes(WordDictionary a, WordDictionary b) {
         synchronized (INDEXES) {
-            INDEXES.removeIf(ix -> ix.dict != a && ix.dict != b);
+            if (INDEXES.removeIf(ix -> ix.dict != a && ix.dict != b)) built = INDEXES.toArray(new Index[0]);
         }
     }
 
@@ -357,7 +360,32 @@ public final class GlideDecoder {
     public static void forgetIndexes() {
         synchronized (INDEXES) {
             INDEXES.clear();
+            built = new Index[0];
         }
+    }
+
+    /** 곧게 긋는 단어로 볼 사전 점수의 하한 (err·fcc·bbc 같은 말은 뺀다). */
+    private static final int STRAIGHT_SCORE = 50;
+    /** 곧은 길의 몇 배까지 곧다고 보는지 (사이의 글자 키를 조금 비껴 지나는 것). */
+    private static final float STRAIGHT_LENGTH = 1.15f;
+
+    /**
+     * (x0, y0)의 키에서 (x1, y1)의 키까지 (키 가운데, 키 단위) 곧게 그어 넣는 단어가 사전에 있는지: we, as, 새, 써 등.
+     * 밀기와 구분할 때 화면 스레드에서 부르므로 색인을 아직 만들지 않았으면 기다리지 않고 false.
+     */
+    static boolean straightWord(WordDictionary dict, GlideKeys keys, float x0, float y0, float x1, float y1) {
+        int from = keys.at(x0, y0), to = keys.at(x1, y1);
+        if (dict == null || from < 0 || to < 0 || from == to) return false;
+        for (Index ix : built) {
+            if (ix.dict != dict || !ix.keys.sameAs(keys)) continue;
+            float max = dist(keys, from, to) * STRAIGHT_LENGTH * Index.LEN_SCALE;
+            for (int at = ix.from[from]; at < ix.from[from + 1]; at++) {
+                if (dict.score(ix.word[at]) < STRAIGHT_SCORE) return false;   // 흔한 말부터 늘어놓았다
+                if (ix.last[at] == to && ix.len[at] <= max) return true;
+            }
+            return false;
+        }
+        return false;
     }
 
     /** 앞 단어의 다음 단어 묶음 (없으면 -1). */
