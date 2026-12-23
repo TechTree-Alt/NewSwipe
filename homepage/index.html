@@ -294,7 +294,8 @@ footer nav a{color:var(--sub)}
 .brand{transform-origin:left center}
 .brand{letter-spacing:-.03em}
 .brand img,.brand span{transform-origin:left center}
-.brand-slot{height:calc(var(--h1) * 1.18)}
+/* 아이콘(글자의 1.2배) + 사이(0.2) + 이름 한 줄(1.18) */
+.brand-slot{height:calc(var(--h1) * 2.58)}
 .hero{padding-top:clamp(0px,2vw,32px)}
 header nav,header .lang,header .cta{transition:opacity .15s,visibility .15s}
 header{transition:background-color .15s}
@@ -348,11 +349,13 @@ header.top nav,header.top .lang,header.top .cta{opacity:0;visibility:hidden}
   const draw=()=>{queued=false;
     const y=Math.max(0,Math.min(start,start-scrollY)),k=start?y/start:0;
     b.style.transform=k?`translateY(${y}px) scale(${1+(big-1)*k})`:'';
-    // 맨 위에서는 아이콘을 글자 높이에 맞추고(30px → 글자 크기 19px) 사이도 그만큼 좁힌다
-    icon.style.transform=k?`scale(${1-11/30*k})`:'';name.style.transform=k?`translateX(${-16*k}px)`:'';
+    // 맨 위에서는 아이콘이 이름 위에 놓인다. 내려오는 동안 겹치지 않게 이름이 먼저 오른쪽으로 비키고 아이콘이 그 자리로 내려온다
+    const u=1-k,up=1-Math.max(0,(u-.35)/.65),em=parseFloat(getComputedStyle(b).fontSize);
+    icon.style.transform=k?`translateY(${-1.39*em*up}px) scale(${1+(1.2*em/30-1)*k})`:'';
+    name.style.transform=k?`translateX(${-40*(1-Math.min(1,u*2))}px)`:'';
     h.classList.toggle('top',k>0)};
   const measure=()=>{const r=slot.getBoundingClientRect();
-    start=Math.max(0,r.top+scrollY+r.height/2-h.offsetHeight/2);
+    start=Math.max(0,r.bottom+scrollY-parseFloat(getComputedStyle(title).fontSize)*.59-h.offsetHeight/2);
     big=parseFloat(getComputedStyle(title).fontSize)/parseFloat(getComputedStyle(b).fontSize);draw()};
   addEventListener('scroll',()=>{if(!queued){queued=true;requestAnimationFrame(draw)}},{passive:true});
   addEventListener('resize',measure);
