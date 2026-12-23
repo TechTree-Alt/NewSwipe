@@ -75,6 +75,9 @@ header .lang:hover{border-color:var(--sub)}
 .why-opt[open] summary::after{content:"−"}
 .why-opt summary:hover{border-color:var(--sub)}
 .why-opt p{margin-top:12px;color:var(--sub)}
+.why-opt[open] p{animation:why-in .2s ease-out}
+@keyframes why-in{from{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.why-opt[open] p{animation:none}}
 :root[lang=en] .hero h1{font-size:clamp(32px,4.4vw,56px)}
 @media (max-width:520px){header .wrap{gap:12px}header .lang{padding:0 10px}header .cta{padding:0 12px}}
 @media (max-width:860px){header nav{display:none}}
