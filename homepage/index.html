@@ -274,14 +274,17 @@ header .lang:hover{border-color:var(--sub)}
 
 /* 개인정보 */
 .privacy{background:var(--night);color:#eceef2;--blue:#9fb8ff;--sub:#a3a9b5;--line:#2a2e36;border-top:0}
-.privacy .ledger{margin-top:56px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px 48px}
+.privacy .ledger{margin-top:56px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,4vw,48px)}
+/* 두 목록의 제목 줄 수가 달라도 항목이 같은 높이에서 시작한다 */
+.privacy .ledger>div{display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:0;align-content:start}
+.never li+li{margin-top:.2em}
 .privacy h3{font-size:15px;font-weight:600;color:var(--sub);margin-bottom:12px}
-.never li{font-size:clamp(26px,3vw,38px);font-weight:700;letter-spacing:-.03em;line-height:1.35}
+.never li{font-size:clamp(17px,2.2vw + 10px,38px);font-weight:700;letter-spacing:-.03em;line-height:1.35}
 .privacy .more{margin-top:72px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 48px}
 .privacy .more h4{margin:0 0 8px;font-size:17px;font-weight:600}
 .privacy .more p{color:var(--sub);font-size:15px}
 .privacy .more a{color:var(--blue)}
-@media (max-width:860px){.privacy .ledger,.privacy .more{grid-template-columns:1fr}}
+@media (max-width:860px){.privacy .more{grid-template-columns:1fr}}
 
 /* 만드는 방식 */
 .made .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px 72px}
