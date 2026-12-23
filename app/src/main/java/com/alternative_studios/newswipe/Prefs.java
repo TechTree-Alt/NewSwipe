@@ -470,8 +470,9 @@ public final class Prefs {
     /** 메인 메뉴 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어 입력 (기본 꺼짐), 그은 자취 보이기 (기본 켜짐). */
     public static final String GLIDE_TYPING = "glide_typing", GLIDE_TRAIL = "glide_trail";
     /**
-     * 그어 쓰기: 긋기 민감도 (%, 50~200, 기본 100). 긋기로 볼 거리는 글자 키 두 칸 × 민감도 (50%면 한 칸, 100%면 두 칸,
-     * 150%면 세 칸). 값이 클수록 길게 밀어도 밀어서 입력으로 본다. (뜻이 두 번 바뀌어 저장 키는 glide_start)
+     * 그어 쓰기: 긋기 민감도 (%, 50~200, 기본 100). 밀기가 있는 방향으로 곧게 움직일 때 긋기로 볼 거리를 정한다
+     * ({@link #glideDistancePct(int)}). 높을수록 짧게 그어도 긋기로 본다. 밀기가 없는 방향이거나 도중에 꺾이면 이 값과 상관없이
+     * 긋기다 (keyboard.GlideStart). (뜻이 바뀌어 저장 키는 glide_sense)
      */
     public static final String GLIDE_SENSITIVITY = "glide_sense";
     public static final int GLIDE_SENSITIVITY_MIN = 50, GLIDE_SENSITIVITY_MAX = 200, GLIDE_SENSITIVITY_DEFAULT = 100;

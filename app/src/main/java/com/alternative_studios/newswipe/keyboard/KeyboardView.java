@@ -99,6 +99,11 @@ public final class KeyboardView extends View {
         default void onGlide(com.alternative_studios.newswipe.suggest.GlideKeys keys, float[] xs, float[] ys, int n) {
         }
 
+        /** 지금 그어 쓰기로 단어를 넣을 수 있는지. 없으면(비밀번호 칸, 검색·번역 줄 등) 긋지 않고 여느 누르기·밀기로 받는다. */
+        default boolean glideReady() {
+            return true;
+        }
+
         /** 그어 쓰기의 글자 자리를 새로 만들었다 (자판이 바뀐 뒤 글자 키를 처음 누를 때). 인식에 쓸 색인을 미리 만들 때 쓴다. */
         default void onGlideKeys(com.alternative_studios.newswipe.suggest.GlideKeys keys) {
         }
@@ -3398,7 +3403,7 @@ public final class KeyboardView extends View {
     // ---------------------------------------------------------------- 그어 쓰기
 
     /** '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다. trail = 그은 자취를 그린다. */
-    /** distancePct: 긋기로 볼 거리 (글자 키 한 칸의 %, 기본 200). 클수록 길게 밀어도 밀어서 입력으로 본다. */
+    /** distancePct: 밀기가 있는 방향으로 곧게 움직일 때 긋기로 볼 거리 (글자 키 한 칸의 %, 기본 200). 클수록 길게 밀어도 밀어서 입력으로 본다. */
     /** korean·english: 그어 쓰기를 받을 자판 (설정 '사용할 자판'). 고르지 않은 자판은 밀어서 입력만. */
     public void setGlide(boolean enabled, boolean trail, int distancePct, boolean korean, boolean english) {
         glideEnabled = enabled;
@@ -3417,13 +3422,17 @@ public final class KeyboardView extends View {
                 && (layout.kind == KeyboardLayout.ENGLISH && glideEnglish || layout.kind == KeyboardLayout.KOREAN && glideKorean);
     }
 
-    /** 긋기로 들어가는 거리 (글자 키 한 칸 단위, 설정 '긋기로 볼 거리'). 글자를 밀어 넣는 거리(보통 키 반 칸쯤)보다 넉넉히 길다. */
+    /** 긋기로 들어가는 거리 (글자 키 한 칸 단위, 설정 '긋기 민감도'). 글자를 밀어 넣는 거리(보통 키 반 칸쯤)보다 넉넉히 길다. */
     private float glideStart = 2f;
     /** 손을 뗄 때 다른 글자 키의 가운데쯤에 있으면 긋기로 보는 거리 (밀어서 넣을 글자도, 정한 밀기 기능도 없을 때). */
     private static final float GLIDE_RELEASE = 0.7f;
 
     /**
-     * 손가락 p가 (x, y)에 왔을 때 긋기로 들어가는지. glideStart(기본 키 두 칸) 넘게 벗어나 다른 글자 키 위에 있으면 긋기다.
+     * 손가락 p가 (x, y)에 왔을 때 긋기로 들어가는지. 다른 글자 키 위에 있고 다음 중 하나면 긋기다.
+     * <ul>
+     *   <li>glideStart(기본 키 두 칸, 설정 '긋기 민감도') 넘게 벗어났다.</li>
+     *   <li>민감도와 상관없이: 그쪽으로 밀어서 할 일이 없거나, 도중에 다른 쪽으로 꺾였다 ({@link GlideStart}).</li>
+     * </ul>
      * atRelease면 손을 떼는 순간이다: 밀어서 넣을 글자가 없어 그냥 탭이 될 손가락이 GLIDE_RELEASE 넘게 움직여 다른 글자 키의
      * 가운데쯤에서 떨어졌으면 두 글자를 그은 것으로 본다 (옆 키로 가는 짧은 단어: we, to).
      * 한 손가락으로 누르고 있을 때만 본다 (빠르게 칠 때 두 손가락이 겹치는 것과 구분한다).
@@ -3434,11 +3443,32 @@ public final class KeyboardView extends View {
         if (!ensureGlideKeys()) return false;
         float nx = (x - p.downX) / glideUnitX, ny = (y - p.downY) / (glideUnitY * 1.1f);
         float d = (float) Math.hypot(nx, ny);
-        if (d < (atRelease ? GLIDE_RELEASE : glideStart)) return false;
+        if (atRelease && d < GLIDE_RELEASE) return false;
         Key k = keyAtRaw(x, y);
         if (k == null || k == p.key || k.type != Key.CHAR || k.hidden) return false;
-        if (!atRelease) return true;
-        return Math.abs(x - k.rect.centerX()) < k.rect.width() * 0.4f && Math.abs(y - k.rect.centerY()) < k.rect.height() * 0.4f;
+        if (!atRelease) {
+            float dx = x - p.downX, dy = y - p.downY;
+            boolean glide = d >= glideStart
+                    || d >= GlideStart.FREE_DISTANCE
+                    && GlideStart.free(dx, dy, SwipeDirection.of(dx, dy, p.downR, p.upR), takenDirections(p.key))
+                    || GlideStart.bent(p.trailX, p.trailY, p.trailN, glideUnitX, glideUnitY);
+            return glide && listener.glideReady();
+        }
+        return listener.glideReady() && Math.abs(x - k.rect.centerX()) < k.rect.width() * 0.4f && Math.abs(y - k.rect.centerY()) < k.rect.height() * 0.4f;
+    }
+
+    /** 이 글자 키에서 밀어서 할 일이 있는 방향들 (GlideStart.bit): 밀 글자, 한 손가락 키보드 밀기, 위로 밀어 추천 단어 입력. */
+    private int takenDirections(Key k) {
+        int taken = 0;
+        for (int dir = 0; dir < 4; dir++) {
+            // '커서 자유 이동'은 그어 쓰기를 켠 자판에서 쓰지 않으므로 빼고 본다 (move)
+            String fn = kbSwipes == null ? SwipeAction.NONE : kbSwipes.action(KeyboardSwipes.ONE, dir);
+            if (k.swipeText(dir) != null || !SwipeAction.NONE.equals(fn) && !SwipeAction.FREE_CURSOR.equals(fn)) {
+                taken |= GlideStart.bit(dir);
+            }
+        }
+        if (pickSwipe == PICK_LETTER && listener.suggestionsShown()) taken |= GlideStart.bit(Key.SWIPE_UP);
+        return taken;
     }
 
     private void beginGlide(Pointer p) {
