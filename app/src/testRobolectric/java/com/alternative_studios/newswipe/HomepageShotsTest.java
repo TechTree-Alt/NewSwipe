@@ -93,6 +93,70 @@ public class HomepageShotsTest {
         save(b2, "hp_swipecards");
     }
 
+    @Test public void translateLight() throws Exception { translate(Prefs.THEME_LIGHT, "hp_translate_light"); }
+    @Test public void translateDark() throws Exception { translate(Prefs.THEME_DARK, "hp_translate_dark"); }
+
+    /** 번역 줄: 실제 IME의 입력 화면을 만들어 번역 줄을 열고, 원문을 친 상태로 그린다 (번역 엔진은 부르지 않는다). */
+    private static void translate(String theme, String name) throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, theme)
+                .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_KOREAN), false).commit();
+        AppTheme.of(context);
+        NewSwipeIME ime = Robolectric.buildService(NewSwipeIME.class).create().get();
+        View root = ime.onCreateInputView();
+        call(ime, "showPanel", new Class<?>[]{int.class}, 5);   // PANEL_TRANSLATE
+        com.alternative_studios.newswipe.translate.Translator none = (com.alternative_studios.newswipe.translate.Translator)
+                java.lang.reflect.Proxy.newProxyInstance(HomepageShotsTest.class.getClassLoader(),
+                        new Class<?>[]{com.alternative_studios.newswipe.translate.Translator.class}, (pr, m, a) -> null);
+        java.lang.reflect.Field tf = NewSwipeIME.class.getDeclaredField("translator");
+        tf.setAccessible(true);
+        tf.set(ime, none);   // API 키를 넣은 상태
+        java.lang.reflect.Field sf = NewSwipeIME.class.getDeclaredField("search");
+        sf.setAccessible(true);
+        ((StringBuilder) sf.get(ime)).append("내일 세 시에 만나요");
+        call(ime, "updateTranslate", new Class<?>[0]);
+        call(ime, "updateTranslateChips", new Class<?>[0]);
+        int w = context.getResources().getDisplayMetrics().widthPixels;
+        for (int i = 0; i < 3; i++) {
+            root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            root.layout(0, 0, w, root.getMeasuredHeight());
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        }
+        Bitmap b = Bitmap.createBitmap(w, root.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        cv.drawColor(Color.WHITE);
+        root.draw(cv);
+        save(b, name);
+    }
+
+    private static void call(Object o, String method, Class<?>[] types, Object... args) throws Exception {
+        java.lang.reflect.Method m = o.getClass().getDeclaredMethod(method, types);
+        m.setAccessible(true);
+        m.invoke(o, args);
+    }
+
+    /** 그어 쓰기 그림의 바탕: 자취 없는 영어 자판 (자취는 홈페이지가 앱과 같은 모양의 선으로 그린다). */
+    @Test public void englishLight() throws Exception { english(Prefs.THEME_LIGHT, "hp_english_light"); }
+    @Test public void englishDark() throws Exception { english(Prefs.THEME_DARK, "hp_english_dark"); }
+
+    private static void english(String theme, String name) throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        new Prefs(context).raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).putString(Prefs.THEME_MODE, theme)
+                .putBoolean(Prefs.swipeHintKey(Prefs.HINT_LAYOUT_ENGLISH), false).commit();
+        AppTheme.of(context);
+        KeyboardPreview preview = KeyboardPreview.display(context, new Prefs(context),
+                com.alternative_studios.newswipe.keyboard.KeyboardTheme.of(context));
+        preview.setTab(KeyboardPreview.TAB_ENGLISH);
+        int width = context.getResources().getDisplayMetrics().widthPixels;
+        preview.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        preview.layout(0, 0, preview.getMeasuredWidth(), preview.getMeasuredHeight());
+        Bitmap b = Bitmap.createBitmap(preview.getMeasuredWidth(), preview.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        cv.drawColor(Color.WHITE);
+        preview.draw(cv);
+        save(b, name);
+    }
+
     @Test public void forestAndGraphite() throws Exception {
         themeShot("숲", KeyboardPreview.TAB_KOREAN, "hp_forest");
         themeShot("그래파이트", KeyboardPreview.TAB_ENGLISH, "hp_graphite");
