@@ -4364,8 +4364,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             mirror.forget();
         } else {
             if (!deletingHeld) dismissDeleteUndo();   // 누르고 있는 동안은 커서 소식을 보고 정한다
-            if (emptyBeforeCursor(ic, skipSelectionCheck)) {
-                // 지울 글자가 없을 때 지우기 키를 보내면, 입력란이 처리하지 않은 키가 바깥 화면으로 넘어가 포커스가 풀리는 앱이 있다.
+            if (emptyField(ic, skipSelectionCheck)) {
+                // 빈 입력란에 지우기 키를 보내면, 입력란이 처리하지 않은 키가 바깥 화면으로 넘어가 포커스가 풀리는 앱이 있다.
                 // 키 대신 지우기 요청만 보낸다: 보통 입력란은 아무 일도 하지 않고, 빈칸에서의 지우기를 직접 다루는 앱은 이 요청을 받는다.
                 ic.deleteSurroundingText(1, 0);
                 return;
@@ -4376,14 +4376,21 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     /**
-     * 커서 앞에 지울 글자가 없는 것이 확실한지. 커서 소식은 늦게 올 수 있으므로 글자는 앱에 직접 묻는다.
+     * 지우기 키를 보내지 않을 빈 입력란인지 (앞뒤에 글자가 하나도 없는 것이 확실할 때만). 커서 소식은 늦게 올 수 있으므로 글자는 앱에 직접 묻는다.
      * 글이나 커서 위치를 알려 주지 않는 입력란(터미널, 일부 게임 등)은 글이 있어도 빈 글로 답할 수 있어 false로 본다.
+     *
+     * <p>문단마다 입력란이 따로인 편집기(노션 등)는 문단 맨 앞에서 받은 지우기 키로 윗문단과 합친다. 그래서 커서 뒤에 글자가 있거나,
+     * 웹의 여러 줄 편집 영역이면(빈 문단을 지울 수 있게) 비었어도 false로 보아 키를 보낸다.
      * @param noSelection 선택 영역이 없는 것을 이미 확인했는지 (연속 삭제 중에는 기억해 둔 선택 영역이 늦을 수 있다).
      */
-    private boolean emptyBeforeCursor(InputConnection ic, boolean noSelection) {
+    private boolean emptyField(InputConnection ic, boolean noSelection) {
         if (!textField() || selStart < 0 || (!noSelection && selStart != selEnd)) return false;
+        if (multiLineField() && (getCurrentInputEditorInfo().inputType & InputType.TYPE_MASK_VARIATION)
+                == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT) return false;
         CharSequence before = ic.getTextBeforeCursor(1, 0);
-        return before != null && before.length() == 0;
+        if (before == null || before.length() > 0) return false;
+        CharSequence after = ic.getTextAfterCursor(1, 0);
+        return after != null && after.length() == 0;
     }
 
     private void handleEnter() {

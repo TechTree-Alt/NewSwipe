@@ -514,4 +514,23 @@ public class DeleteUndoImeTest {
         assertEquals(2, deleteKeys);
         assertEquals(0, deleteRequests);
     }
+
+    /** 문단마다 입력란이 따로인 편집기(노션 등)는 문단 맨 앞에서 지우기 키를 받아 윗문단과 합친다. */
+    @Test
+    public void paragraphStartStillGetsDeleteKey() {
+        start("문단", 0, 0, TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        backspace();
+        assertEquals(1, deleteKeys);
+        start("", 0, 0, TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT);
+        backspace();   // 웹 편집기의 빈 문단
+        assertEquals(2, deleteKeys);
+        assertEquals(0, deleteRequests);
+
+        start("", 0, 0, TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        backspace();   // 웹이 아닌 여러 줄 입력란(채팅 등)과 웹의 한 줄 입력란은 비었으면 키를 보내지 않는다
+        start("", 0, 0, TEXT | InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT);
+        backspace();
+        assertEquals(2, deleteKeys);
+        assertEquals(2, deleteRequests);
+    }
 }
