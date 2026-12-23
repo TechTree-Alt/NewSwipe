@@ -210,7 +210,7 @@ header .lang:hover{border-color:var(--sub)}
 .ctrl button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .ctrl button:disabled{opacity:.35;cursor:default}
 .count{font-size:15px;color:var(--sub);min-width:4em;text-align:center}
-@media (max-width:720px){.nums{grid-template-columns:1fr;gap:28px}.ram .bar{grid-template-columns:1fr;gap:6px}}
+@media (max-width:720px){.nums{gap:16px;margin-top:40px}.nums b{font-size:clamp(40px,13.5vw,88px)}.nums span{font-size:15px;min-height:3.3em}.ram{margin-top:44px}.ram .bar{grid-template-columns:7.6em minmax(0,1fr);gap:12px}}
 
 /* 밀어서 입력 */
 .swipe .top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px 72px;align-items:center}
