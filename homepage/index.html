@@ -109,8 +109,8 @@ header .lang:hover{border-color:var(--sub)}
 .ram .bar{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:16px;align-items:center;font-size:15px}
 .ram .track{height:30px;position:relative}
 .ram .fill{position:absolute;inset:0 auto 0 0;border-radius:8px;background:var(--blue)}
-.ram .other .fill{background:color-mix(in srgb,var(--ink) 22%,transparent)}
-.ram .range{position:absolute;inset:0 0 0 66.6%;border-radius:0 8px 8px 0;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 22%,transparent) 0 6px,transparent 6px 10px)}
+/* 200MB까지는 고르게, 200~300MB 구간은 점점 옅어지게 */
+.ram .other .fill{background:linear-gradient(90deg,color-mix(in srgb,var(--ink) 22%,transparent) 66.6%,color-mix(in srgb,var(--ink) 6%,transparent))}
 .ram .fill em{position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);font-style:normal;white-space:nowrap;font-weight:600}
 .ram .other .fill em{left:auto;right:10px;color:var(--ink)}
 .carousel{margin-top:48px}
@@ -373,7 +373,7 @@ header.top nav,header.top .lang,header.top .cta{opacity:0;visibility:hidden}
       <p><span>대부분의 환경에서 램 사용량</span><b>90<small>MB 미만</small></b></p>
     </div>
     <div class="ram" role="img" aria-label="램 사용량 비교. 다른 키보드는 200에서 300MB, NewSwipe는 90MB 미만.">
-      <div class="bar other"><span>다른 키보드</span><div class="track"><div class="fill" style="width:66.6%"><em>200~300MB</em></div><div class="range"></div></div></div>
+      <div class="bar other"><span>다른 키보드</span><div class="track"><div class="fill" style="width:100%"><em>200~300MB</em></div></div></div>
       <div class="bar"><span>NewSwipe</span><div class="track"><div class="fill" style="width:30%"><em>90MB 미만</em></div></div></div>
     </div>
     <p class="note" style="margin-top:14px">안드로이드 16, 램 16GB 기기에서 측정한 값입니다.</p>
