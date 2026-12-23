@@ -12,7 +12,7 @@ uv가 없으면:
 빠진 글자가 있는지만 볼 때는 뒤에 --check를 붙인다. 받아 둔 원본이 있으면 그 파일의 자리를 뒤에 적는다.
 
 만드는 파일
-- font.css: index.html에 나오는 글자와 아래 COMMON. 글꼴을 CSS 안에 넣어(data:) 요청 한 번으로 끝낸다.
+- font.css: index.html에 나오는 글자, 한글 낱자(ㄱ~ㅣ), 아래 COMMON. 글꼴을 CSS 안에 넣어(data:) 요청 한 번으로 끝낸다.
 - extra.woff2: 나머지 KS X 1001 한글. font.css에 없는 글자가 페이지에 있을 때만 브라우저가 받는다. 문구를 바꾸고
   이 스크립트를 돌리지 않았을 때의 대비다.
 
@@ -80,7 +80,7 @@ def check():
 if "--check" not in sys.argv:
     given = [a for a in sys.argv[1:] if not a.startswith("-")]
     source = pathlib.Path(given[0]).read_bytes() if given else urllib.request.urlopen(SRC, timeout=60).read()
-    main = page | set(range(32, 127)) | set(map(ord, COMMON))
+    main = page | set(range(32, 127)) | set(range(0x3131, 0x3164)) | set(map(ord, COMMON))
     font = make(main, "NewSwipe Web", source)
     EXTRA.write_bytes(make(set(map(ord, KS)) - main, "NewSwipe Web Extra", source))
     face = "@font-face{font-family:\"%s\";font-weight:400 700;font-display:swap;src:url(%s) format(\"woff2\")}\n"
