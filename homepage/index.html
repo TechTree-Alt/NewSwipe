@@ -122,12 +122,13 @@ header .lang:hover{border-color:var(--sub)}
 .sub-h{color:var(--blue);margin:0}
 
 /* 가벼움 */
-.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;margin-top:56px}
-.nums b{display:block;color:var(--blue);font-size:clamp(56px,8vw,104px);font-weight:700;letter-spacing:-.05em;line-height:1}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,4vw,40px);margin-top:clamp(40px,5vw,56px)}
+.nums p{display:flex;flex-direction:column;justify-content:space-between}
+.nums b{display:block;color:var(--blue);font-size:clamp(40px,9vw + 10px,104px);font-weight:700;letter-spacing:-.05em;line-height:1}
 .nums b small{font-size:.38em;letter-spacing:-.02em;margin-left:.1em}
-.nums span{display:block;margin-bottom:10px;color:var(--blue)}
-.ram{margin-top:64px;display:grid;gap:18px}
-.ram .bar{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:16px;align-items:center;font-size:15px}
+.nums span{display:block;margin-bottom:10px;color:var(--blue);font-size:clamp(15px,1.9vw,17px);line-height:1.45}
+.ram{margin-top:clamp(40px,5vw,64px);display:grid;gap:18px}
+.ram .bar{display:grid;grid-template-columns:clamp(7.6em,22vw,13em) minmax(0,1fr);gap:clamp(12px,1.6vw,16px);align-items:center;font-size:15px}
 .ram .track{height:30px;position:relative}
 .ram .fill{position:absolute;inset:0 auto 0 0}
 .ram .fill::before{content:"";position:absolute;inset:0;border-radius:8px;background:var(--blue)}
@@ -210,7 +211,6 @@ header .lang:hover{border-color:var(--sub)}
 .ctrl button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .ctrl button:disabled{opacity:.35;cursor:default}
 .count{font-size:15px;color:var(--sub);min-width:4em;text-align:center}
-@media (max-width:720px){.nums{gap:16px;margin-top:40px}.nums b{font-size:clamp(40px,13.5vw,88px)}.nums span{font-size:15px;min-height:3.3em}.ram{margin-top:44px}.ram .bar{grid-template-columns:7.6em minmax(0,1fr);gap:12px}}
 
 /* 밀어서 입력 */
 .swipe .top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px 72px;align-items:center}
