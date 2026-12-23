@@ -289,6 +289,13 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
 footer p{max-width:44em}
 footer nav{display:flex;gap:20px}
 footer nav a{color:var(--sub)}
+/* 큰 이름: 처음에는 크게, 스크롤하면 헤더 크기로 줄어든다. 머리의 높이는 그대로 두고 위쪽이 화면 밖으로 밀려 본문이 흔들리지 않는다 */
+header{display:flow-root;overflow-anchor:none;--p:0;--extra:72px;--big:2.2;top:calc(-1 * var(--extra));height:calc(64px + var(--extra))}
+header .wrap{margin-top:calc(var(--extra) / 2 * (1 + var(--p)))}
+.brand{transform-origin:left center;transform:scale(calc(var(--big) - (var(--big) - 1) * var(--p)))}
+@media (max-width:1100px){header{--big:1.6}}
+@media (max-width:520px){header{--extra:56px;--big:1.6}header .wrap{margin-top:0}.brand{transform:translateY(var(--extra)) scale(calc(var(--big) - (var(--big) - 1) * min(1, var(--p) * 2.5)))}header .lang,header .cta{transform:translateY(calc(var(--extra) * var(--p)))}}
+.hero{padding-top:clamp(16px,3vw,48px)}
 </style>
 </head>
 <body>
@@ -732,6 +739,14 @@ document.querySelectorAll('.why-opt').forEach(d=>{
     a.onfinish=()=>{if(!opening){d.open=false;d.classList.remove('closing');a.cancel()}run=null};
   });
 });
+
+/* 스크롤한 만큼 머리의 큰 이름을 줄인다 */
+(()=>{
+  const h=document.querySelector('header');let queued=false;
+  const set=()=>{queued=false;const extra=h.offsetHeight-64;h.style.setProperty('--p',Math.min(1,Math.max(0,scrollY/extra)).toFixed(3))};
+  addEventListener('scroll',()=>{if(!queued){queued=true;requestAnimationFrame(set)}},{passive:true});
+  addEventListener('resize',set);set();
+})();
 </script>
 </body>
 </html>
