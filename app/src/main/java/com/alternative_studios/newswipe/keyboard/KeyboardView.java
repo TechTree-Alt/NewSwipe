@@ -104,6 +104,11 @@ public final class KeyboardView extends View {
             return true;
         }
 
+        /** 두 글자 키의 가운데(키 단위, keys와 같은 잣대) 사이를 곧게 그어 넣는 단어가 있는지 (we, as, 새 등). */
+        default boolean glideStraightWord(com.alternative_studios.newswipe.suggest.GlideKeys keys, float x0, float y0, float x1, float y1) {
+            return false;
+        }
+
         /** 그어 쓰기의 글자 자리를 새로 만들었다 (자판이 바뀐 뒤 글자 키를 처음 누를 때). 인식에 쓸 색인을 미리 만들 때 쓴다. */
         default void onGlideKeys(com.alternative_studios.newswipe.suggest.GlideKeys keys) {
         }
@@ -188,20 +193,25 @@ public final class KeyboardView extends View {
         float swipeThr, downR, upR;
         /** 그어 쓰기: 글자 키에서 누른 뒤의 자취 (px). 그어 쓰기를 켰을 때 글자 키에서만 모은다. */
         float[] trailX, trailY;
+        /** 자취의 점마다의 시각 (ms, MotionEvent 시각). */
+        long[] trailT;
         int trailN;
 
-        void addTrail(float x, float y) {
+        void addTrail(float x, float y, long t) {
             if (trailX == null) {
                 trailX = new float[64];
                 trailY = new float[64];
+                trailT = new long[64];
             } else if (trailN == trailX.length) {
                 if (trailN >= 4096) return;   // 아주 긴 자취는 더 모으지 않는다
                 trailX = java.util.Arrays.copyOf(trailX, trailN * 2);
                 trailY = java.util.Arrays.copyOf(trailY, trailN * 2);
+                trailT = java.util.Arrays.copyOf(trailT, trailN * 2);
             }
             if (trailN > 0 && trailX[trailN - 1] == x && trailY[trailN - 1] == y) return;
             trailX[trailN] = x;
             trailY[trailN] = y;
+            trailT[trailN] = t;
             trailN++;
         }
     }
@@ -2221,9 +2231,13 @@ public final class KeyboardView extends View {
 
     // ---------------------------------------------------------------- 터치
 
+    /** 지금 처리하는 터치 이벤트의 시각 (ms). */
+    private long eventTime;
+
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         long before = visualState();
+        eventTime = e.getEventTime();
         int action = e.getActionMasked();
         int idx = e.getActionIndex();
         switch (action) {
@@ -2279,6 +2293,7 @@ public final class KeyboardView extends View {
                         pointers.remove(deferred);
                     }
                     if (p == deferred || p == second) deferred = second = null;
+                    if (glidesOnLift(p)) beginGlide(p);
                     release(p);
                     pointers.remove(p);
                 }
@@ -2419,7 +2434,7 @@ public final class KeyboardView extends View {
         float dx = x - p.downX, dy = y - p.downY;
         p.maxMove = Math.max(p.maxMove, (float) Math.hypot(dx, dy));
         if (p.trailX != null) {
-            p.addTrail(x, y);
+            p.addTrail(x, y, eventTime);
             if (p.mode == GLIDE) {
                 if (glideTrail) invalidateTrail();
                 return;
@@ -3457,6 +3472,20 @@ public final class KeyboardView extends View {
         return listener.glideReady() && Math.abs(x - k.rect.centerX()) < k.rect.width() * 0.4f && Math.abs(y - k.rect.centerY()) < k.rect.height() * 0.4f;
     }
 
+    /**
+     * 밀기로 판정된 손가락 p를 뗄 때 긋기로 바꿀지: 다른 글자 키의 가운데쯤에서 속도를 줄이며 뗐고 (GlideStart.slowed),
+     * 두 키 사이를 곧게 그어 넣는 단어가 있다. 단어를 함께 보므로 천천히 미는 사람의 쌍자음 밀기(ㄷ↓)는 긋기가 되지 않는다.
+     * 다음 키를 누르며 앞 손가락을 먼저 입력할 때는 멈춰 있던 것뿐일 수 있어 부르지 않는다 (정말 손을 뗄 때만).
+     */
+    private boolean glidesOnLift(Pointer p) {
+        if (p.trailX == null || p.mode != SWIPED && p.mode != FN_SWIPE && p.mode != PICK_SWIPE) return false;
+        if (!startsGlide(p, p.lastX, p.lastY, true)) return false;
+        if (!GlideStart.slowed(p.trailX, p.trailY, p.trailT, p.trailN, eventTime, glideUnitX, glideUnitY)) return false;
+        RectF a = p.key.rect, b = keyAtRaw(p.lastX, p.lastY).rect;
+        return listener.glideStraightWord(glideKeys, a.centerX() / glideUnitX, a.centerY() / glideUnitY,
+                b.centerX() / glideUnitX, b.centerY() / glideUnitY);
+    }
+
     /** 이 글자 키에서 밀어서 할 일이 있는 방향들 (GlideStart.bit): 밀 글자, 한 손가락 키보드 밀기, 위로 밀어 추천 단어 입력. */
     private int takenDirections(Key k) {
         int taken = 0;
@@ -3495,6 +3524,7 @@ public final class KeyboardView extends View {
 
     // 자취를 모으는 배열: 글자 키를 누를 때마다 새로 만들지 않고, 마지막에 쓴 것을 아무 손가락도 쓰지 않으면 다시 쓴다.
     private float[] spareTrailX, spareTrailY;
+    private long[] spareTrailT;
 
     private void startTrail(Pointer p, float x, float y) {
         boolean inUse = spareTrailX == null;
@@ -3502,11 +3532,13 @@ public final class KeyboardView extends View {
         if (!inUse) {
             p.trailX = spareTrailX;
             p.trailY = spareTrailY;
+            p.trailT = spareTrailT;
             p.trailN = 0;
         }
-        p.addTrail(x, y);
+        p.addTrail(x, y, eventTime);
         spareTrailX = p.trailX;
         spareTrailY = p.trailY;
+        spareTrailT = p.trailT;
     }
 
     /**

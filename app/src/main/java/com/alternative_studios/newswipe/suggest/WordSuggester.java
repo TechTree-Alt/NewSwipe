@@ -539,6 +539,11 @@ public final class WordSuggester {
         return out;
     }
 
+    /** 두 글자 키의 가운데(키 단위) 사이를 곧게 그어 넣는 단어가 있는지. 사전이나 색인이 아직 없으면 기다리지 않고 false. */
+    public boolean glideStraightWord(GlideKeys keys, float x0, float y0, float x1, float y1, boolean korean) {
+        return GlideDecoder.straightWord(korean ? ko : en, keys, x0, y0, x1, y1);
+    }
+
     private static final int[] NO_IDS = new int[0];
 
     /** 그어 쓰기가 볼 학습 내용: 내가 쓴 사전 단어(사전 번호 순)와 횟수, 그어 쓸 수 있는 학습한 단어 (사전에 없는 말). */

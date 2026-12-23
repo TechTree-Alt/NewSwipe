@@ -50,6 +50,14 @@ public final class GlideKeys {
         return count;
     }
 
+    /** 가운데가 (px, py)인 키 번호 (키 단위). 그 자리에 가운데를 둔 글자 키가 없으면 -1. */
+    int at(float px, float py) {
+        for (int i = 0; i < count; i++) {
+            if (Math.abs(x[i] - px) < 0.1f && Math.abs(y[i] - py) < 0.1f) return i;
+        }
+        return -1;
+    }
+
     /** 같은 자판인지 (키 자리와 글자 → 키가 같다). 자판을 다시 그려 새로 만든 글자 자리도 같으면 색인을 그대로 쓴다. */
     public boolean sameAs(GlideKeys o) {
         if (o == this) return true;

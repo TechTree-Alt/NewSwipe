@@ -3630,6 +3630,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     @Override
+    public boolean glideStraightWord(com.alternative_studios.newswipe.suggest.GlideKeys keys, float x0, float y0, float x1, float y1) {
+        return suggester.glideStraightWord(keys, x0, y0, x1, y1, korean);
+    }
+
+    @Override
     public void onGlideKeys(com.alternative_studios.newswipe.suggest.GlideKeys keys) {
         if (!cfgGlide || !suggestAllowed || cjkLang != null || !glideLayout()) {
             return;

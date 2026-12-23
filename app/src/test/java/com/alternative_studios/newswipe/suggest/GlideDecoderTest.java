@@ -252,4 +252,39 @@ public class GlideDecoderTest {
         }
         assertTrue("recognized " + ok + "/" + words.length, ok >= words.length * 0.85);
     }
+
+    private static boolean straight(WordDictionary d, GlideKeys k, char from, char to) {
+        int a = k.key(from), b = k.key(to);
+        return GlideDecoder.straightWord(d, k, k.keyX(a), k.keyY(a), k.keyX(b), k.keyY(b));
+    }
+
+    @Test
+    public void straightWordsBetweenNearbyKeys() {
+        GlideKeys k = GlideKeys.grid(QWERTY, QWERTY_OFFSETS);
+        GlideDecoder.prepare(en, k);
+        assertTrue(straight(en, k, 'w', 'e'));   // we
+        assertTrue(straight(en, k, 'a', 's'));   // as
+        assertFalse(straight(en, k, 'f', 'g'));
+        assertFalse(straight(en, k, 'e', 'r'));  // err는 드물다
+        assertFalse(straight(en, k, 'w', 'a'));  // was는 꺾인다
+        assertFalse(GlideDecoder.straightWord(en, k, 0.5f, -1f, 1.5f, 0.5f));   // 글자 키가 아닌 자리
+    }
+
+    /** 자음 키를 아래로 밀어 쌍자음을 넣을 때 닿는 키와는 곧은 단어가 없다: 천천히 밀어도 긋기가 되지 않는다. */
+    @Test
+    public void noStraightWordBelowConsonants() {
+        GlideKeys k = GlideKeys.grid(DAN8, null);
+        GlideDecoder.prepare(ko, k);
+        assertTrue(straight(ko, k, 'ㅅ', 'ㅓ'));   // 써
+        for (String pair : new String[]{"ㅂㅁ", "ㅈㄴ", "ㄷㅇ", "ㄱㄹ", "ㅅㅎ", "ㅁㅋ", "ㄴㅋ", "ㅇㅌ", "ㄹㅊ", "ㅎㅍ"}) {
+            assertFalse(pair, straight(ko, k, pair.charAt(0), pair.charAt(1)));
+        }
+    }
+
+    @Test
+    public void straightWordDoesNotBuildAnIndex() {
+        GlideDecoder.forgetIndexes();
+        GlideKeys k = GlideKeys.grid(QWERTY, QWERTY_OFFSETS);
+        assertFalse(straight(en, k, 'w', 'e'));
+    }
 }
