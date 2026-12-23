@@ -73,11 +73,10 @@ header .lang:hover{border-color:var(--sub)}
 .why-opt summary::-webkit-details-marker{display:none}
 .why-opt summary::after{content:"+";color:var(--blue);font-size:18px}
 .why-opt[open] summary::after{content:"−"}
+.why-opt.closing summary::after{content:"+"}
 .why-opt summary:hover{border-color:var(--sub)}
 .why-opt p{margin-top:12px;color:var(--sub)}
-.why-opt[open] p{animation:why-in .2s ease-out}
-@keyframes why-in{from{opacity:0;transform:translateY(-6px)}}
-@media (prefers-reduced-motion:reduce){.why-opt[open] p{animation:none}}
+.why-opt p{overflow:hidden}
 :root[lang=en] .hero h1{font-size:clamp(32px,4.4vw,56px)}
 @media (max-width:520px){header .wrap{gap:12px}header .lang{padding:0 10px}header .cta{padding:0 12px}}
 @media (max-width:860px){header nav{display:none}}
@@ -715,6 +714,24 @@ if(l!=='ko'&&l!=='en')l=(navigator.language||'ko').toLowerCase().startsWith('ko'
 set(l,false);
 btn.onclick=()=>{l=l==='en'?'ko':'en';set(l,true)};
 })();
+
+/* 펼침 글: 열고 닫을 때마다 높이와 투명도를 0.2초 동안 바꾼다 (동작 줄이기를 켜면 바로 열고 닫는다) */
+document.querySelectorAll('.why-opt').forEach(d=>{
+  const p=d.querySelector('p');let run;
+  d.querySelector('summary').addEventListener('click',e=>{
+    if(!p.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    e.preventDefault();
+    const opening=!d.open||d.classList.contains('closing');
+    // 움직이는 도중에 다시 누르면 지금 모습에서 이어 간다
+    const now=d.open?{height:p.offsetHeight+'px',marginTop:getComputedStyle(p).marginTop,opacity:getComputedStyle(p).opacity}:{height:'0px',marginTop:'0px',opacity:0};
+    if(run)run.cancel();
+    d.classList.toggle('closing',!opening);
+    d.open=true;
+    const to=opening?{height:p.offsetHeight+'px',marginTop:getComputedStyle(p).marginTop,opacity:1}:{height:'0px',marginTop:'0px',opacity:0};
+    const a=run=p.animate([now,to],{duration:200,easing:'ease-out',fill:opening?'none':'forwards'});
+    a.onfinish=()=>{if(!opening){d.open=false;d.classList.remove('closing');a.cancel()}run=null};
+  });
+});
 </script>
 </body>
 </html>
