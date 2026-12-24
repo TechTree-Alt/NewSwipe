@@ -173,7 +173,7 @@ final class LegacyLayoutSettings {
             e.remove(l[0]);
             if (lift == 0) continue;
             String padKey = Prefs.profilePadKeyFor(l[1], "b");
-            int bottom = clamp(sp.getInt(padKey, portraitBottom), 0, Prefs.PAD_BOTTOM_MAX);
+            int bottom = clamp(sp.getInt(padKey, portraitBottom), 0, Prefs.PAD_MAX);
             e.putInt(padKey, bottom + lift);
         }
     }
@@ -186,7 +186,7 @@ final class LegacyLayoutSettings {
      */
     private static void migrateOneHandBottom(SharedPreferences sp, SharedPreferences.Editor e) {
         int lift = clamp(sp.getInt(Prefs.ONE_HAND_LIFT, Prefs.ONE_HAND_LIFT_DEFAULT), 0, Prefs.LEGACY_LIFT_MAX);
-        int bottom = clamp(sp.getInt(Prefs.PAD_BOTTOM, 4), 0, Prefs.PAD_BOTTOM_MAX);
+        int bottom = clamp(sp.getInt(Prefs.PAD_BOTTOM, 4), 0, Prefs.PAD_MAX);
         if (bottom > 0) e.putInt(Prefs.ONE_HAND_LIFT, lift + bottom);
     }
 

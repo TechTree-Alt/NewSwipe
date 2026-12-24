@@ -106,8 +106,8 @@ public class LegacyLayoutSettingsTest {
         assertEquals(10, view(sp, Prefs.PROFILE_LARGE_LANDSCAPE).padBottomDp());   // 세로 위치가 없던 프로필은 그대로
         assertEquals(10, view(sp, Prefs.PROFILE_PORTRAIT).padBottomDp());
         assertFalse(sp.contains("lift_land"));
-        assertEquals(Prefs.PAD_BOTTOM_MAX, view(sp, Prefs.PROFILE_PORTRAIT).padBottomMax());
-        assertTrue(view(sp, Prefs.PROFILE_LANDSCAPE).padBottomMax() >= Prefs.PAD_BOTTOM_MAX + 160);
+        assertEquals(Prefs.PAD_MAX, view(sp, Prefs.PROFILE_PORTRAIT).padBottomMax());
+        assertTrue(view(sp, Prefs.PROFILE_LANDSCAPE).padBottomMax() >= 48 + 160);
     }
 
     @Test
