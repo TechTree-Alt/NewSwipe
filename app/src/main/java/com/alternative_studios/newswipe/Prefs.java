@@ -230,7 +230,7 @@ public final class Prefs {
     public static final String TOOL_TRANSLATE = "tool_translate";
     /** 도구 막대의 이미지 검색 버튼 (온라인 기능). */
     public static final String TOOL_IMAGE_SEARCH = "tool_image_search";
-    /** 도구 막대의 한자 버튼 (기본 감춤: 한자 팩을 처음 설치할 때 켠다. 팩 없이 누르면 팩이 필요하다고 알린다). */
+    /** 도구 막대의 한자 버튼 (기본 꺼짐: 한자 팩을 설치해도 저절로 켜지 않는다. 팩 없이 누르면 팩이 필요하다고 알린다). */
     public static final String TOOL_HANJA = "tool_hanja";
     /** 번역 (온라인 기능): 번역 엔진 (TranslateEngines: Microsoft Translator 기본, DeepL). 키는 엔진마다 TranslateKey에 둔다. */
     public static final String TRANSLATE_ENGINE = "translate_engine";
@@ -2582,16 +2582,6 @@ public final class Prefs {
     public boolean hanjaInstalled() {
         File dir = filesDir;
         return dir != null && com.alternative_studios.newswipe.cjk.CjkPack.isInstalled(dir, com.alternative_studios.newswipe.cjk.CjkPack.HANJA);
-    }
-
-    /** 한자 팩을 설치했다: 도구 막대의 한자 버튼을 켜고 끈 적이 없으면 보인다. */
-    public void onHanjaInstalled() {
-        if (!sp.contains(TOOL_HANJA)) setToolShown(com.alternative_studios.newswipe.keyboard.ToolbarButtons.HANJA, true);
-    }
-
-    /** 한자 팩을 지웠다: 도구 막대의 한자 버튼을 처음처럼 감춘다. */
-    public void onHanjaRemoved() {
-        sp.edit().remove(TOOL_HANJA).apply();
     }
 
     /** 번역 엔진 (모르는 값이면 기본 엔진). */

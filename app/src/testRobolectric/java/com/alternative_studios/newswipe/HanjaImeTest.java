@@ -71,7 +71,8 @@ public class HanjaImeTest {
         try (InputStream in = new FileInputStream("../dict/packs/hanja-standard.zip")) {
             CjkPack.install(in, context.getFilesDir(), CjkPack.HANJA);
         }
-        prefs.onHanjaInstalled();
+        assertFalse("팩을 설치해도 한자 버튼은 꺼져 있다", prefs.toolShown(ToolbarButtons.HANJA));
+        prefs.setToolShown(ToolbarButtons.HANJA, true);
         CjkLearning.shared(context.getFilesDir(), CjkPack.HANJA).clear();
         controller = Robolectric.buildService(NewSwipeIME.class).create();
         ime = controller.get();
