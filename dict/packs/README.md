@@ -6,7 +6,7 @@
 이 팩을 가져와야 그 자판을 켤 수 있습니다. `cjk-` 태그(`cjk-2026.11.1`)로 릴리스하며(`.github/workflows/cjk-pack.yml`),
 만드는 법은 `dict/build/build_cjk_pack.py` 맨 위에 있습니다.
 
-`hanja-standard.zip`은 실험실의 한자 변환이 쓰는 사전(한글 읽기 → 한자)입니다. 일본어·중국어 팩과 따로 `hanja-` 태그(`hanja-2026.12.2`)로
+`hanja-standard.zip`은 실험실의 한자 변환이 쓰는 사전(한글 읽기 → 한자)입니다. 일본어·중국어 팩과 따로 `hanja-` 태그(`hanja-2026.12.3`)로
 릴리스하며(`.github/workflows/hanja-pack.yml`), 만드는 법은 같은 스크립트 맨 위에 있습니다.
 
 ## 라이선스

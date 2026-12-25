@@ -192,6 +192,20 @@ public class HanjaImeTest {
     /** 도구 막대의 한자 버튼을 누른다. */
     private void tapHanja() {
         ((View) ime("hanjaButton")).performClick();
+        settle();
+    }
+
+    /** 고른 한자의 기록을 백그라운드에서 읽을 때까지 기다린다 (처음 한 번). */
+    private void settle() {
+        for (int i = 0; i < 400 && ((java.util.Set<?>) ime("cjkLoading")).contains(CjkPack.HANJA); i++) {
+            android.os.SystemClock.sleep(1);
+            try {
+                Thread.sleep(5);
+            } catch (InterruptedException e) {
+                throw new AssertionError(e);
+            }
+            idle(1);
+        }
         idle(100);
     }
 
@@ -347,10 +361,63 @@ public class HanjaImeTest {
         Key key = null;
         for (KeyboardLayout.Row r : KeyboardLayout.korean(prefs).rows) for (Key k : r.keys) if (k.type == Key.HANJA) key = k;
         ime.onKeyTap(key);
-        idle(100);
+        settle();
         assertTrue(shown());
         pick("學校");
         assertEquals("學校", text());
+    }
+
+    /** 외장 키보드로 도구 막대만 보일 때는 격자를 펼칠 자리가 없다: 펼치기 단추를 두지 않고 후보를 막대에 그대로 보인다. */
+    @Test
+    public void noExpandButtonWhenOnlyToolbarShows() throws Exception {
+        startText("의사");
+        tapHanja();
+        CandidateView bar = (CandidateView) ime("candidateBar");
+        assertEquals(true, get(bar, CandidateView.class, "expandable"));
+        ((CandidateView.Listener) get(bar, CandidateView.class, "listener")).onExpand();
+        assertEquals(true, ime("candidateGridOpen"));
+        prefs.raw().edit().putBoolean(Prefs.HW_TOOLBAR, true).commit();
+        Field f = NewSwipeIME.class.getDeclaredField("hwKeyboardConnected");
+        f.setAccessible(true);
+        f.set(ime, true);
+        Field typing = NewSwipeIME.class.getDeclaredField("hwTyping");
+        typing.setAccessible(true);
+        typing.set(ime, true);
+        java.lang.reflect.Method m = NewSwipeIME.class.getDeclaredMethod("refreshHwToolbar");
+        m.setAccessible(true);
+        m.invoke(ime);
+        assertTrue(shown());
+        assertEquals(false, get(bar, CandidateView.class, "expandable"));
+        assertEquals(false, ime("candidateGridOpen"));
+        shootKeyboard("hanja_8_toolbar_only");
+    }
+
+    /** 빠르게 넘어가는 후보를 누르면 멈추기만 하고, 멈춘 뒤에 누르면 고른다. */
+    @Test
+    public void tapThatStopsFlingDoesNotPick() throws Exception {
+        startText("구");
+        tapHanja();
+        shootKeyboard("hanja_9_fling");
+        CandidateView bar = (CandidateView) ime("candidateBar");
+        ((android.widget.OverScroller) get(bar, CandidateView.class, "scroller")).fling(0, 0, 9000, 0, 0, 100000, 0, 0);
+        idle(50);
+        tap(bar);
+        assertEquals("구", text());
+        assertTrue(shown());
+        idle(1000);
+        tap(bar);
+        assertFalse(shown());
+        assertFalse("구".equals(text()));
+    }
+
+    private static void tap(View v) {
+        long t = android.os.SystemClock.uptimeMillis();
+        for (int a : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) {
+            android.view.MotionEvent e = android.view.MotionEvent.obtain(t, t + 20 * a, a, 60, v.getHeight() / 2f, 0);
+            v.dispatchTouchEvent(e);
+            e.recycle();
+        }
+        idle(100);
     }
 
     // ---------------------------------------------------------------- 화면

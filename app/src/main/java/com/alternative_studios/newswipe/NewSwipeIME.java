@@ -743,6 +743,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         applySettings();
         setLayoutKind(layoutKind);
         applyTopSlotVisibility();
+        updateCandidates();   // 펼치기 단추
     }
 
     @Override
@@ -4810,6 +4811,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (candidateBar == null) return;
         CjkComposer c = cjkComposer();
         candidateBar.setClosable(hanjaTarget != null);
+        boolean expandable = !toolbarOnlyNow();   // 외장 키보드로 도구 막대만 보일 때는 격자를 펼칠 자리가 없다
+        candidateBar.setExpandable(expandable);
+        if (!expandable) showCandidateGrid(false);
         fillCandidates(candidateBar);
         if (candidateGrid != null) fillCandidates(candidateGrid);
         boolean show = !candidateBar.isEmpty();
@@ -4906,6 +4910,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             notice(L.t("비밀번호 입력란에서는 한자로 바꿀 수 없습니다", "Can't convert to Hanja in password fields"));
             return;
         }
+        if (prefs.learnWords() && !cjkLearnings.containsKey(CjkPack.HANJA)) {
+            loadHanjaLearning();
+            return;
+        }
         if (!beginEdit()) return;
         if (panel != PANEL_KEYBOARD) showPanel(PANEL_KEYBOARD);
         if (hanjaDict == null) hanjaDict = CjkPack.openHanja(getFilesDir());
@@ -4934,6 +4942,23 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         hanjaTail = selected ? null : tail;
         updateCandidates();
         onAutofillChipsChanged();   // 추천 단어 줄을 감추고, 도구 막대를 꺼 두었으면 그 줄을 보인다
+    }
+
+    /**
+     * 고른 한자의 기록을 백그라운드에서 읽고 한자 변환을 이어 간다 (한자를 처음 쓸 때 한 번). 큰 사전을 읽는 중에도
+     * 기다리지 않도록 io와 따로 읽는다.
+     */
+    private void loadHanjaLearning() {
+        if (!cjkLoading.add(CjkPack.HANJA)) return;
+        final File dir = getFilesDir();
+        new Thread(() -> {
+            com.alternative_studios.newswipe.cjk.CjkLearning l = com.alternative_studios.newswipe.cjk.CjkLearning.shared(dir, CjkPack.HANJA);
+            main.post(() -> {
+                cjkLoading.remove(CjkPack.HANJA);
+                cjkLearnings.putIfAbsent(CjkPack.HANJA, l);
+                if (!windowHidden && hanjaTarget == null) toggleHanja();
+            });
+        }, "hanja-learning").start();
     }
 
     /** 고른 한자의 기록 (일본어·중국어 변환 기록처럼 입력란을 떠날 때 저장한다). */

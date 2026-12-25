@@ -16,7 +16,7 @@
   python3 dict/build/build_cjk_pack.py hanja out/hanja-standard.zip --libhangul hanja.txt \\
       --license-file dict/packs/hanja-standard-LICENSE.txt --version 2026.12
   한글 읽기마다 한자를 담고, 한 글자짜리는 글자 뒤에 탭과 뜻·음을 붙인다 ("可\\t옳을 가"). 순서는 원본 순서를 따르고
-  dict/lists/hanja_order.txt에 적은 낱말만 앞으로 옮긴다.
+  dict/lists/hanja_order.txt에 적은 낱말만 앞으로 옮기거나 뺀다. 뜻이 없는 한 글자는 뒤로 모은다.
 
 팩 형식은 app/src/main/java/.../cjk/CjkPack.java, 사전 형식은 cjk/ConversionDictionary.java의 설명을 따른다.
 """
@@ -279,6 +279,10 @@ def build_hanja(a):
         f = line.split()
         if not f or f[0].startswith('#'):
             continue
+        if f[1:] == ['-']:
+            if source.pop(f[0], None) is None:
+                print(f'hanja: 뺄 낱말이 사전에 없음: {f[0]}')
+            continue
         old = source.get(f[0], {})
         for h in f[1:]:
             if len(h) != len(f[0]) or not HANJA.match(h):
@@ -288,11 +292,13 @@ def build_hanja(a):
         source[f[0]] = {**{h: old.get(h, '') for h in f[1:]}, **old}
     for reading, hs in source.items():
         d = entries.setdefault(reading, {})
+        if len(reading) == 1:   # 뜻이 없는 한자(드물게 쓰는 글자)는 뒤로 모은다. 그 밖에는 원본 순서 그대로.
+            hs = {h: meaning_of(source, reading, h) for h in hs}
+            hs = dict(sorted(hs.items(), key=lambda x: not x[1]))
         for i, (h, meaning) in enumerate(hs.items()):
             text = h
             if len(h) == 1:
                 chars += 1
-                meaning = meaning_of(source, reading, h)
                 if meaning:
                     text = h + '\t' + fit(meaning, 254 - len(h.encode('utf-8')))
             else:

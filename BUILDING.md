@@ -151,7 +151,7 @@ git tag dict-2026.10.3 && git push origin dict-2026.10.3
 태그와 팩의 버전이 다르면 멈춥니다. 앱의 '한자 팩 받기'는 이 릴리스가 있어야 받을 수 있습니다.
 
 ```bash
-git tag hanja-2026.12.2 && git push origin hanja-2026.12.2
+git tag hanja-2026.12.3 && git push origin hanja-2026.12.3
 ```
 
 ## 릴리스 서명

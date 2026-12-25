@@ -51,7 +51,7 @@ public final class CandidateView extends View {
     private List<String> items = Collections.emptyList();
     /** 후보마다 작게 곁들이는 글 (한자의 뜻·음). 없으면 빈 목록. */
     private List<String> notes = Collections.emptyList();
-    private boolean closable;
+    private boolean closable, expandable = true;
     private int highlight = -1;
     private boolean expanded;
     private float[] cx = new float[0], cy = new float[0], cw = new float[0], ch = new float[0];
@@ -60,6 +60,8 @@ public final class CandidateView extends View {
     private int pressed = -1;
     private boolean pressedExpand, pressedClose;
     private final float pad, minCell, expandW, rowH;
+    /** 이보다 빠르게(px/초) 넘어가는 중에 누르면 멈추기만 하고 고르지 않는다. */
+    private final float stopSpeed;
 
     public CandidateView(Context context, boolean grid) {
         super(context);
@@ -69,14 +71,16 @@ public final class CandidateView extends View {
         minCell = Ui.dp(context, grid ? 52 : 40);
         expandW = grid ? 0 : Ui.dp(context, 40);
         rowH = Ui.dp(context, 50);
+        stopSpeed = Ui.dp(context, 100);
         scroller = new OverScroller(context);
         gestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onDown(MotionEvent e) {
+                boolean stopping = !scroller.isFinished() && scroller.getCurrVelocity() > stopSpeed;
                 scroller.forceFinished(true);
-                pressedExpand = !grid && e.getX() >= getWidth() - expandW;
+                pressedExpand = !grid && expandable && e.getX() >= getWidth() - expandW;
                 pressedClose = !grid && !pressedExpand && e.getX() >= getWidth() - buttonsWidth();
-                pressed = pressedExpand || pressedClose ? -1 : hit(e.getX(), e.getY());
+                pressed = pressedExpand || pressedClose || stopping ? -1 : hit(e.getX(), e.getY());
                 invalidate();
                 return true;
             }
@@ -133,6 +137,14 @@ public final class CandidateView extends View {
         }
     }
 
+    /** 막대에 펼치기 단추를 둘지 (자판 자리가 없어 격자를 펼칠 수 없으면 두지 않는다). */
+    public void setExpandable(boolean on) {
+        if (expandable != on) {
+            expandable = on;
+            invalidate();
+        }
+    }
+
     /** 격자를 펼친 동안의 한자 막대: 후보는 격자에 있으므로 단추만 둔다. */
     private boolean buttonsOnly() {
         return !grid && expanded && closable;
@@ -140,7 +152,7 @@ public final class CandidateView extends View {
 
     /** 막대 오른쪽 끝의 단추들이 차지하는 폭. */
     private float buttonsWidth() {
-        return closable ? 2 * expandW : expandW;
+        return (closable ? expandW : 0) + (expandable ? expandW : 0);
     }
 
     /** 막대의 펼치기 단추 모양 (격자가 열려 있으면 위를 가리킨다). */
@@ -330,7 +342,7 @@ public final class CandidateView extends View {
         c.restore();
         if (!grid) {
             if (closable) drawClose(c, right);
-            drawExpand(c, getWidth() - expandW);
+            if (expandable) drawExpand(c, getWidth() - expandW);
         }
     }
 

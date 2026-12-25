@@ -141,6 +141,9 @@ public class HanjaTest {
         assertEquals("가족會議|", convert("가족회의|"));
         assertEquals("한국政治家|", convert("한국정치가|"));
         assertEquals("우리銀行은|", convert("우리은행은|"));
+        assertEquals("한국인醫師|", convert("한국인의사|"));   // '인의사'는 어미가 아니다
+        assertEquals("선생님會議|", convert("선생님회의|"));
+        assertNull(convert("의사가많이|"));
     }
 
     @Test
@@ -212,11 +215,26 @@ public class HanjaTest {
         assertFalse(info.licenseText.isEmpty());
         HanjaDictionary d = CjkPack.openHanja(dir);
         String[][] want = {{"의사", "醫師"}, {"역사", "歷史"}, {"여자", "女子"}, {"학교", "學校"}, {"근조", "謹弔"}, {"축결혼", "祝結婚"},
-                {"사필귀정", "事必歸正"}, {"대한민국", "大韓民國"}, {"이유", "理由"}};
+                {"사필귀정", "事必歸正"}, {"대한민국", "大韓民國"}, {"이유", "理由"},
+                {"한국", "韓國"}, {"미국", "美國"}, {"연락", "連絡"}, {"안동", "安東"}};
         for (String[] w : want) assertEquals(w[1], d.lookup(w[0]).get(0).text);
         assertEquals("옳을 가", d.lookup("가").get(0).meaning);
+        String[][] joined = {{"의사가", "醫師가"}, {"한국문화가", "한국文化가"}, {"회사에서회의", "회사에서會議"}, {"대학생인데공부", "대학생인데工夫"},
+                {"시험합격", "시험合格"}, {"한국인의사", "한국인醫師"}, {"감사합니다", "感謝합니다"}, {"공부하세요", "工夫하세요"}, {"공부하기도", "工夫하기도"},
+                {"시작하겠습니다", "始作하겠습니다"}, {"자연스러운", "自然스러운"}, {"부모님께", "父母님께"}, {"경찰이다", "警察이다"}, {"학생들이", "學生들이"},
+                {"전문가", "專門家"}, {"가능한시간", "가능한時間"}, {"결혼한친구", "결혼한親舊"}, {"시간이없어", null}, {"문제가있다", null}, {"연락하는사람", null}};
+        for (String[] w : joined) {
+            HanjaTarget t = HanjaTarget.find(w[0], "", d::contains);
+            assertEquals(w[0], w[1], t == null ? null
+                    : w[0].substring(0, w[0].length() - t.before) + d.lookup(t.reading).get(0).text + t.kept);
+        }
         for (char c = '가'; c <= '힣'; c++) {
             for (HanjaDictionary.Entry e : d.lookup(String.valueOf(c))) assertEquals(1, e.text.codePointCount(0, e.text.length()));
+            boolean none = false;   // 뜻이 없는 한자는 뒤에 모여 있다
+            for (HanjaDictionary.Entry e : d.lookup(String.valueOf(c))) {
+                assertFalse(e.text, none && !e.meaning.isEmpty());
+                none |= e.meaning.isEmpty();
+            }
         }
     }
 }
