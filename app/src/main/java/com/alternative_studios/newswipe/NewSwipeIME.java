@@ -1201,10 +1201,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         bar.addView(undoButton);
         textEditButton = toolButton(Icons.TEXT_EDIT, L.t("텍스트 편집", "Text editing"), v -> toggleTextEdit());
         bar.addView(textEditButton);
-        // 번역 버튼 (온라인 기능): 밀기 기능은 없다 (밀면 도구 막대를 민 것으로 본다).
+        // 번역 버튼 (온라인 기능)
         translateButton = toolButton(Icons.TRANSLATE, L.t("번역", "Translate"), v -> toggleTranslate());
         bar.addView(translateButton);
-        // 이미지 검색 버튼 (온라인 기능): 번역 버튼처럼 밀기 기능은 없다.
+        // 이미지 검색 버튼 (온라인 기능)
         imageSearchButton = toolButton(Icons.IMAGE_SEARCH, L.t("이미지 검색", "Image search"), v -> toggleImageSearch());
         bar.addView(imageSearchButton);
         // 한자 버튼: 기본은 꺼짐. 한자 팩이 없으면 음성 입력 버튼처럼 도구 막대에서 안내한다.
@@ -1249,6 +1249,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         attachToolSwipe(oneHandButton, ToolbarSwipes.ONE_HAND);
         attachToolSwipe(floatButton, ToolbarSwipes.FLOAT);
         attachToolSwipe(textEditButton, ToolbarSwipes.TEXT_EDIT);
+        attachToolSwipe(translateButton, ToolbarSwipes.TRANSLATE);
+        attachToolSwipe(imageSearchButton, ToolbarSwipes.IMAGE_SEARCH);
+        attachToolSwipe(hanjaButton, ToolbarSwipes.HANJA);
         // 기능이 있는 방향은 버튼이 처리하고, 없는 방향은 도구 막대를 그 방향으로 민 것으로 본다.
         // 자동 완성 칩 줄은 좌우로 밀어 스크롤하므로, 그 줄 위의 좌우 밀기는 도구 막대가 가로채지 않는다.
         bar.setSwipeOwner((v, dir) -> v == autofillBar || v == candidateBar
@@ -1496,6 +1499,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (v == oneHandButton) return ToolbarSwipes.ONE_HAND;
         if (v == floatButton) return ToolbarSwipes.FLOAT;
         if (v == textEditButton) return ToolbarSwipes.TEXT_EDIT;
+        if (v == translateButton) return ToolbarSwipes.TRANSLATE;
+        if (v == imageSearchButton) return ToolbarSwipes.IMAGE_SEARCH;
+        if (v == hanjaButton) return ToolbarSwipes.HANJA;
         return -1;
     }
 

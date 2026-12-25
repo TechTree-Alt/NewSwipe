@@ -85,6 +85,34 @@ public class ToolbarSwipesTest {
     }
 
     @Test
+    public void everyToolbarButtonHasASlot() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (int slot = 0; slot < ToolbarSwipes.SPEC.slotCount(); slot++) names.add(ToolbarSwipes.SPEC.slotName(slot));
+        for (String id : ToolbarButtons.ALL) assertTrue(id, names.contains(id));
+        assertEquals("translate", names.get(ToolbarSwipes.TRANSLATE));
+        assertEquals("imagesearch", names.get(ToolbarSwipes.IMAGE_SEARCH));
+        assertEquals("hanja", names.get(ToolbarSwipes.HANJA));
+    }
+
+    @Test
+    public void translateImageSearchAndHanjaButtonsCanBeCustomized() {
+        int[] slots = {ToolbarSwipes.TRANSLATE, ToolbarSwipes.IMAGE_SEARCH, ToolbarSwipes.HANJA};
+        ToolbarSwipes none = with(new HashMap<>());
+        for (int slot : slots) {
+            String name = ToolbarSwipes.SPEC.slotName(slot);
+            for (int dir : SwipeCustom.DIRS) {
+                assertEquals(SwipeAction.NONE, none.action(slot, dir));   // 처음에는 모두 없음 (도구 막대 밀기)
+                Map<String, String> m = new HashMap<>();
+                m.put(name + "_" + SwipeCustom.dirName(dir), SwipeAction.PASTE);
+                assertEquals(SwipeAction.PASTE, with(m).action(slot, dir));
+            }
+            assertEquals(SwipeAction.NONE, ToolbarSwipes.LONG_PRESS.resolve(null, slot, ToolbarSwipes.LONG));
+            assertEquals(SwipeAction.COPY, ToolbarSwipes.LONG_PRESS.resolve(SwipeAction.COPY, slot, ToolbarSwipes.LONG));
+            assertTrue(ToolbarSwipes.SPEC.cardTitle(slot).length() > 0);
+        }
+    }
+
+    @Test
     public void unknownFallsBackToDefaultAndCursorMoveIsKept() {
         Map<String, String> m = new HashMap<>();
         m.put("bar_right", "no_such_action");
