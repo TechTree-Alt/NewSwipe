@@ -3,6 +3,13 @@
  "version": 1,
  "themes": [
   {
+   "id": "242",
+   "github": "TechTree-Alt",
+   "url": "https://github.com/TechTree-Alt/NewSwipe/issues/242",
+   "name": "메리 크리스마스",
+   "code": "NewSwipe-Theme:eNp9k09u00AYxfc-hTmAq_nvyWIWvQAbDhBN7C_EqjMOY7uBHZQsqpQFi3aBFJCQKiqkLsKCFRUHws4dmNQhdqyUjUd6b-b7vXkaG5jn82QGQT7RFuKgmMAUfOwZPQVVfb-uvt37m3f3bqmXt9Xdpft6uiwmmVWnaQHW6CI5By-GPLLJrEgyo-rFj837Rf154Vd3X-qbhf8c5i-2jD_rt359sa5WvzY3K79afqwuPtSrh-rryq_Xv93O-tN1vfxZXV1WV7fPvMiCLiBWBBERYBIQ7unZbHgONt9i6El4grzHvMNoOHqpAsz4ADPSimfwxqmUMoRCvFfHRgVMMMQ432sFvC5UQChtD-soAuPEwUByIVpQZmOwwyhLXQUB5qHESLK9bcrpFukOhR1kkWXpSNsjEcfmafbOwUS6cZR0GTtLIir7kJ3FEKUdTqztWVPSNgAT_NBpmmKSyxD1Dm3rEkhyFLJDY5dbcMLEofNEdU2Gg_4kcYN5b3DTIacEIxb2mPsij15j3yYV_bv_v9J_3J0vRIgwOYo-vmOcpKkqbAn9d_JKtTmsjpMyV7hV3E8XZ3PVyTrK0liNdZpDd9MMOmPSxICbKw-FFIzqPOhHzWaliZtYfwGwb2zA"
+  },
+  {
    "id": "221",
    "github": "Apious",
    "url": "https://github.com/TechTree-Alt/NewSwipe/issues/221",
@@ -24,5 +31,5 @@
    "code": "NewSwipe-Theme:eNpdkDtOwzAYx3efIhdw5Lh1Uw8eOElk4q80Ik2C4zSwIQRS1S6VYCwIpEqsPDJU4kZ1egdShhhY_4_f98igLuukAFxOpQaFzRRm4AUokzMQ9nlxWO7sy8Y73GztZ2PvN0hWZpprcZIa0Jk0yRyQgjLWSWGSPBPt01370ezf1u1j49nlev_VtK_XdvngOdjRvX13zK5jVwu72voo1iANKEEJHeGAYsKQLIpoDro80gc-8Qn62TGKo9MzgQMWjAbDca-dw5XAjI4DxnttkglMx5xTznrNwKXp2jQkAafDXpZxDFlnUM4JodSNyrUCHcV52t2OQxbSEXOwSZKmwugK_ucvhENoqZKqFG7V7uMqr8Wve_JU_cV0kQJEiL4Bbwepow"
   }
  ],
- "updated": "2026-12-20T08:39:59Z"
+ "updated": "2026-12-25T04:43:28Z"
 }
