@@ -39,10 +39,10 @@ public class ExtraBottomKeysTest {
         return c.newInstance(sp, false, profile, false);
     }
 
-    private static final String[] IDS = {BottomKeys.EMOJI, BottomKeys.CLIPBOARD, BottomKeys.CURSOR, BottomKeys.VOICE};
+    private static final String[] IDS = {BottomKeys.EMOJI, BottomKeys.CLIPBOARD, BottomKeys.CURSOR, BottomKeys.VOICE, BottomKeys.HANJA};
     private static final String[] PREF = {Prefs.BOTTOM_EMOJI_KEY, Prefs.BOTTOM_CLIPBOARD_KEY, Prefs.BOTTOM_CURSOR_KEY,
-            Prefs.BOTTOM_VOICE_KEY};
-    private static final int[] TYPES = {Key.EMOJI_KEY, Key.CLIPBOARD, Key.CURSOR_PAD, Key.VOICE};
+            Prefs.BOTTOM_VOICE_KEY, Prefs.BOTTOM_HANJA_KEY};
+    private static final int[] TYPES = {Key.EMOJI_KEY, Key.CLIPBOARD, Key.CURSOR_PAD, Key.VOICE, Key.HANJA};
 
     private static int count(KeyboardLayout l, int type) {
         int n = 0;
@@ -171,8 +171,10 @@ public class ExtraBottomKeysTest {
 
     @Test
     public void extraKeysHaveTheirOwnFunctionSwipeSlots() {
-        int[] slots = {FunctionSwipes.EMOJI_KEY, FunctionSwipes.CLIPBOARD, FunctionSwipes.CURSOR, FunctionSwipes.VOICE};
-        int[] lp = {LongPressActions.EMOJI_KEY, LongPressActions.CLIPBOARD, LongPressActions.CURSOR, LongPressActions.VOICE};
+        int[] slots = {FunctionSwipes.EMOJI_KEY, FunctionSwipes.CLIPBOARD, FunctionSwipes.CURSOR, FunctionSwipes.VOICE,
+                FunctionSwipes.HANJA};
+        int[] lp = {LongPressActions.EMOJI_KEY, LongPressActions.CLIPBOARD, LongPressActions.CURSOR, LongPressActions.VOICE,
+                LongPressActions.HANJA};
         for (int i = 0; i < TYPES.length; i++) {
             assertEquals(slots[i], FunctionSwipes.slotOf(TYPES[i]));
             assertEquals(lp[i], LongPressActions.slotOf(TYPES[i]));
@@ -226,14 +228,14 @@ public class ExtraBottomKeysTest {
         // 모든 키를 켠 설정(가져온 설정 등)이어도 순서상 앞의 8개만 놓는다. Shift·⌫는 세지 않는다.
         FakeSp sp = new FakeSp();
         for (String k : PREF) sp.m.put(k, true);
-        sp.m.put(Prefs.PERIOD_COMMA, false);   // 쉼표 키도 보이기 → 모두 10개
+        sp.m.put(Prefs.PERIOD_COMMA, false);   // 쉼표 키도 보이기 → 모두 11개
         Prefs p = view(sp, Prefs.PROFILE_PORTRAIT);
         for (KeyboardLayout l : all(p)) {
             KeyboardLayout.Row bottom = l.rows[l.rows.length - 1];
             int keys = 0;
             for (Key k : bottom.keys) if (k.type != Key.GAP && k.type != Key.SPACER) keys++;
             assertEquals(8, keys);
-            assertEquals(0, count(l, Key.CURSOR_PAD));   // 기본 순서의 9·10번째 (커서 이동·음성 입력)
+            assertEquals(0, count(l, Key.CURSOR_PAD));   // 기본 순서의 9~11번째 (커서 이동·음성 입력·한자)
             assertEquals(0, count(l, Key.VOICE));
             assertEquals(1, count(l, Key.CLIPBOARD));
         }

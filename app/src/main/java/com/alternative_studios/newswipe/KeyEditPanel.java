@@ -628,6 +628,7 @@ final class KeyEditPanel {
             case Key.CLIPBOARD: return "📋︎";
             case Key.CURSOR_PAD: return "✥";
             case Key.VOICE: return "🎤︎";
+            case Key.HANJA: return "字";
             default: return key.label == null || key.label.isEmpty() ? L.t("키", "Keys") : key.label;
         }
     }

@@ -1206,7 +1206,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         // 이미지 검색 버튼 (온라인 기능): 번역 버튼처럼 밀기 기능은 없다.
         imageSearchButton = toolButton(Icons.IMAGE_SEARCH, L.t("이미지 검색", "Image search"), v -> toggleImageSearch());
         bar.addView(imageSearchButton);
-        // 한자 버튼: 한자 팩을 설치했을 때만 보인다 (Prefs.toolAvailable).
+        // 한자 버튼: 기본은 꺼짐. 한자 팩이 없으면 음성 입력 버튼처럼 도구 막대에서 안내한다.
         hanjaButton = toolButton(Icons.HANJA, L.t("한자 변환", "Convert to Hanja"), v -> toggleHanja());
         bar.addView(hanjaButton);
         toolSpacer = new View(this);
@@ -3569,6 +3569,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             case Key.VOICE:
                 startVoiceInput();
                 break;
+            case Key.HANJA:
+                toggleHanja();
+                break;
             case Key.CURSOR_PAD:
                 break;   // 밀어야 커서가 움직인다 (KeyboardView)
             case Key.CURSOR_LEFT:
@@ -4893,7 +4896,12 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             closeHanja();
             return;
         }
-        if (barInput() || !prefs.hanjaOn()) return;
+        if (barInput()) return;
+        if (!prefs.hanjaInstalled()) {
+            String need = L.t("한자 입력을 위한 한자 팩이 필요합니다.", "Hanja input requires the Hanja pack.");
+            askOnBar(need, need, () -> openSettings("lab", L.t("한자 입력", "Hanja input")));
+            return;
+        }
         if (passwordField) {
             notice(L.t("비밀번호 입력란에서는 한자로 바꿀 수 없습니다", "Can't convert to Hanja in password fields"));
             return;
@@ -6655,7 +6663,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     public void onKeyFunction(Key key, String actionId) {
         if (actionId == null) return;
         if (barInput() && !SEARCH_SAFE.contains(actionId)) return;
-        if (!prefs.actionAvailable(actionId)) return;   // 인터넷 기능을 끄거나 한자 팩을 지운 뒤에 남은 설정
+        if (!prefs.actionAvailable(actionId)) return;   // 인터넷 기능을 끈 뒤에 남은 설정
         switch (actionId) {
             case SwipeAction.HANJA:
                 toggleHanja();

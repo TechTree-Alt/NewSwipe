@@ -230,7 +230,7 @@ public final class Prefs {
     public static final String TOOL_TRANSLATE = "tool_translate";
     /** 도구 막대의 이미지 검색 버튼 (온라인 기능). */
     public static final String TOOL_IMAGE_SEARCH = "tool_image_search";
-    /** 도구 막대의 한자 버튼 (한자 팩이 있을 때만. 기본 감춤: 한자 팩을 처음 설치할 때 켠다). */
+    /** 도구 막대의 한자 버튼 (기본 감춤: 한자 팩을 처음 설치할 때 켠다. 팩 없이 누르면 팩이 필요하다고 알린다). */
     public static final String TOOL_HANJA = "tool_hanja";
     /** 번역 (온라인 기능): 번역 엔진 (TranslateEngines: Microsoft Translator 기본, DeepL). 키는 엔진마다 TranslateKey에 둔다. */
     public static final String TRANSLATE_ENGINE = "translate_engine";
@@ -407,7 +407,7 @@ public final class Prefs {
     public static final String BOTTOM_KEY_ORDER = "bottom_key_order";         // 맨 아래 줄 기능키 순서 (BottomKeys)
     /** 맨 아래 줄에 더할 수 있는 키를 보이는지 (기능키 사용자화, 기본 꺼짐). */
     public static final String BOTTOM_EMOJI_KEY = "bottom_emoji_key", BOTTOM_CLIPBOARD_KEY = "bottom_clipboard_key",
-            BOTTOM_CURSOR_KEY = "bottom_cursor_key", BOTTOM_VOICE_KEY = "bottom_voice_key";
+            BOTTOM_CURSOR_KEY = "bottom_cursor_key", BOTTOM_VOICE_KEY = "bottom_voice_key", BOTTOM_HANJA_KEY = "bottom_hanja_key";
     /**
      * 커서 이동 키의 모드 (BottomKeys.CURSOR_MODE_*): 키 · 조이스틱 · 작은 조이스틱. 조이스틱은 맨 아래 줄에 자리를 차지하지 않고,
      * 순서상 앞뒤 두 키 사이 위에 동그랗게 끼워 넣는다.
@@ -1097,7 +1097,7 @@ public final class Prefs {
     /** 기능키 사용자화 화면의 값. */
     private static final String[] BOTTOM_KEY_VALUES = {BOTTOM_KEY_ORDER, COMMA_CHAR, PERIOD_CHAR, MODE_KEY_HIDDEN, PERIOD_COMMA,
             LANGUAGE_KEY_HIDDEN, SPACE_KEY_HIDDEN, PERIOD_KEY_HIDDEN, ENTER_KEY_HIDDEN, DELETE_KEY_HIDDEN, KOREAN_SHIFT_HIDDEN,
-            DUBEOLSIK_SHIFT_HIDDEN, KOREAN_SHIFT_FN, BOTTOM_EMOJI_KEY, BOTTOM_CLIPBOARD_KEY, BOTTOM_CURSOR_KEY, BOTTOM_VOICE_KEY,
+            DUBEOLSIK_SHIFT_HIDDEN, KOREAN_SHIFT_FN, BOTTOM_EMOJI_KEY, BOTTOM_CLIPBOARD_KEY, BOTTOM_CURSOR_KEY, BOTTOM_VOICE_KEY, BOTTOM_HANJA_KEY,
             SYMBOL_GLOBE_KEY, CURSOR_KEY_MODE};
     /** 도구 막대 버튼 사용자화 화면의 값. */
     private static final String[] TOOL_BUTTON_VALUES = {TOOL_ORDER, TOOL_CLIPBOARD, TOOL_EMOJI, VOICE_KEY, TOOL_UNDO,
@@ -1983,6 +1983,7 @@ public final class Prefs {
             case com.alternative_studios.newswipe.keyboard.BottomKeys.CLIPBOARD: return sp.getBoolean(BOTTOM_CLIPBOARD_KEY, false);
             case com.alternative_studios.newswipe.keyboard.BottomKeys.CURSOR: return sp.getBoolean(BOTTOM_CURSOR_KEY, false);
             case com.alternative_studios.newswipe.keyboard.BottomKeys.VOICE: return sp.getBoolean(BOTTOM_VOICE_KEY, false);
+            case com.alternative_studios.newswipe.keyboard.BottomKeys.HANJA: return sp.getBoolean(BOTTOM_HANJA_KEY, false);
             default: return false;
         }
     }
@@ -2002,6 +2003,7 @@ public final class Prefs {
             case com.alternative_studios.newswipe.keyboard.BottomKeys.CLIPBOARD: key = BOTTOM_CLIPBOARD_KEY; value = shown; break;
             case com.alternative_studios.newswipe.keyboard.BottomKeys.CURSOR: key = BOTTOM_CURSOR_KEY; value = shown; break;
             case com.alternative_studios.newswipe.keyboard.BottomKeys.VOICE: key = BOTTOM_VOICE_KEY; value = shown; break;
+            case com.alternative_studios.newswipe.keyboard.BottomKeys.HANJA: key = BOTTOM_HANJA_KEY; value = shown; break;
             default: return;
         }
         sp.edit().putBoolean(key, value).apply();
@@ -2565,30 +2567,31 @@ public final class Prefs {
 
     /**
      * 이 판·설정에서 쓸 수 있는 버튼인지. 번역·이미지 검색 버튼은 온라인 기능이라 {@link Edition#online}이 null이면(오프라인 판, 인터넷 연결을 끔)
-     * 도구 막대에도, 도구 막대 버튼 사용자화 목록에도 없다. 한자 버튼은 한자 입력을 켰을 때만 있다 ({@link #hanjaOn}).
+     * 도구 막대에도, 도구 막대 버튼 사용자화 목록에도 없다.
      */
     public boolean toolAvailable(String id) {
-        if (com.alternative_studios.newswipe.keyboard.ToolbarButtons.HANJA.equals(id)) return hanjaOn();
         return !com.alternative_studios.newswipe.keyboard.ToolbarButtons.isOnline(id) || Edition.online(this) != null;
     }
 
     /** 밀기·길게 누르기의 기능(SwipeAction ID)을 지금 쓸 수 있는지 ({@link #toolAvailable}과 같은 기준). */
     public boolean actionAvailable(String id) {
-        if (com.alternative_studios.newswipe.keyboard.SwipeAction.HANJA.equals(id)) return hanjaOn();
         return !com.alternative_studios.newswipe.keyboard.SwipeAction.isOnline(id) || Edition.online(this) != null;
     }
 
-    /** 한자 입력을 쓰는지: 실험실에서 켰고 한자 팩도 있다. 켜지 않았으면 파일은 보지 않는다. */
-    public boolean hanjaOn() {
+    /** 한자 팩을 설치해 두었는지. 없으면 한자 버튼·한자 키는 팩이 필요하다고 알린다. */
+    public boolean hanjaInstalled() {
         File dir = filesDir;
-        return cjkEnabled(com.alternative_studios.newswipe.cjk.CjkPack.HANJA) && dir != null
-                && com.alternative_studios.newswipe.cjk.CjkPack.isInstalled(dir, com.alternative_studios.newswipe.cjk.CjkPack.HANJA);
+        return dir != null && com.alternative_studios.newswipe.cjk.CjkPack.isInstalled(dir, com.alternative_studios.newswipe.cjk.CjkPack.HANJA);
     }
 
-    /** 한자 팩을 설치했다: 한자 입력을 켜고, 도구 막대의 한자 버튼을 켜고 끈 적이 없으면 버튼도 보인다. */
-    public void turnOnHanja() {
-        setCjkEnabled(com.alternative_studios.newswipe.cjk.CjkPack.HANJA, true);
+    /** 한자 팩을 설치했다: 도구 막대의 한자 버튼을 켜고 끈 적이 없으면 보인다. */
+    public void onHanjaInstalled() {
         if (!sp.contains(TOOL_HANJA)) setToolShown(com.alternative_studios.newswipe.keyboard.ToolbarButtons.HANJA, true);
+    }
+
+    /** 한자 팩을 지웠다: 도구 막대의 한자 버튼을 처음처럼 감춘다. */
+    public void onHanjaRemoved() {
+        sp.edit().remove(TOOL_HANJA).apply();
     }
 
     /** 번역 엔진 (모르는 값이면 기본 엔진). */

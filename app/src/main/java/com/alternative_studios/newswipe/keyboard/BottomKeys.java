@@ -6,24 +6,24 @@ import java.util.List;
 
 /**
  * 기능키 사용자화: 맨 아래 줄 키들(기호 키, 쉼표, 지구본 키, 스페이스바, 온점, 엔터와, 처음에는 꺼져 있는
- * 이모지·클립보드·커서 이동·음성 입력 키)의 순서와 표시 여부.
+ * 이모지·클립보드·커서 이동·음성 입력·한자 키)의 순서와 표시 여부.
  * 순서는 키 ID를 쉼표로 이은 문자열로 저장한다. 표시 여부는 키마다 따로 저장한다 (Prefs).
  */
 public final class BottomKeys {
     public static final String MODE = "mode", COMMA = "comma", GLOBE = "globe", SPACE = "space",
             PERIOD = "period", ENTER = "enter";
     /** 더할 수 있는 키 (처음에는 꺼져 있다). */
-    public static final String EMOJI = "emoji", CLIPBOARD = "clipboard", CURSOR = "cursor", VOICE = "voice";
+    public static final String EMOJI = "emoji", CLIPBOARD = "clipboard", CURSOR = "cursor", VOICE = "voice", HANJA = "hanja";
     /** 맨 아래 줄에 한꺼번에 켤 수 있는 키의 수 (스페이스바 포함, Shift·⌫ 제외). */
     public static final int MAX_SHOWN = 8;
     /** 기본 순서. 더할 수 있는 키는 뒤에 온다 (예전에 저장한 순서에도 뒤에 붙는다). */
-    public static final String[] DEFAULT_ORDER = {MODE, COMMA, GLOBE, SPACE, PERIOD, ENTER, EMOJI, CLIPBOARD, CURSOR, VOICE};
+    public static final String[] DEFAULT_ORDER = {MODE, COMMA, GLOBE, SPACE, PERIOD, ENTER, EMOJI, CLIPBOARD, CURSOR, VOICE, HANJA};
 
     /**
      * 기호 자판에서 언어 전환 키 자리에 놓을 수 있는 키 (선택 창에 이 차례로 보인다). 맨 앞의 GLOBE는 '그대로'이고,
      * 기본값은 이모지 키(EMOJI)다.
      */
-    public static final String[] SYMBOL_GLOBE_CHOICES = {GLOBE, EMOJI, CLIPBOARD, CURSOR, VOICE};
+    public static final String[] SYMBOL_GLOBE_CHOICES = {GLOBE, EMOJI, CLIPBOARD, CURSOR, VOICE, HANJA};
 
     /** 커서 이동 키의 모드: 맨 아래 줄의 키 (기본), 키 사이에 끼운 조이스틱, 작은 조이스틱. 선택 창에 이 차례로 보인다. */
     public static final String CURSOR_MODE_KEY = "key", CURSOR_MODE_JOYSTICK = "joystick", CURSOR_MODE_SMALL = "small_joystick";
@@ -69,6 +69,7 @@ public final class BottomKeys {
             case CLIPBOARD: return L.t("클립보드 키", "Clipboard key");
             case CURSOR: return L.t("커서 이동 키", "Cursor key");
             case VOICE: return L.t("음성 입력 키", "Voice input key");
+            case HANJA: return L.t("한자 키", "Hanja key");
             default: return id;
         }
     }
@@ -79,7 +80,7 @@ public final class BottomKeys {
         return EMOJI;
     }
 
-    /** '기호 자판에서는'의 선택지 이름: 줄 아래에 한 줄로 들어가도록 짧게 (그대로·이모지·클립보드·커서 이동·음성 입력). */
+    /** '기호 자판에서는'의 선택지 이름: 줄 아래에 한 줄로 들어가도록 짧게 (그대로·이모지·클립보드·커서 이동·음성 입력·한자). */
     public static String symbolGlobeLabel(String id) {
         switch (id) {
             case GLOBE: return L.t("그대로", "Same");
@@ -87,6 +88,7 @@ public final class BottomKeys {
             case CLIPBOARD: return L.t("클립보드", "Clipboard");
             case CURSOR: return L.t("커서 이동", "Cursor");
             case VOICE: return L.t("음성 입력", "Voice input");
+            case HANJA: return L.t("한자", "Hanja");
             default: return label(id);
         }
     }
@@ -104,6 +106,7 @@ public final class BottomKeys {
     public static String hint(String id) {
         switch (id) {
             case CURSOR: return L.t("상하좌우로 밀면 커서가 움직입니다.", "Swipe in any direction to move the cursor.");
+            case HANJA: return L.t("커서 앞의 단어나 선택한 한글을 한자로 바꿉니다.", "Converts the word before the cursor, or the selected Korean text, to Hanja.");
             default: return null;
         }
     }
@@ -128,9 +131,10 @@ public final class BottomKeys {
         return String.join(",", order);
     }
 
-    /** 설정을 바꾸지 않았을 때 보이는지: 쉼표 키와 더할 수 있는 키(이모지·클립보드·커서 이동·음성 입력)는 꺼져 있다. */
+    /** 설정을 바꾸지 않았을 때 보이는지: 쉼표 키와 더할 수 있는 키(이모지·클립보드·커서 이동·음성 입력·한자)는 꺼져 있다. */
     public static boolean shownByDefault(String id) {
-        return !COMMA.equals(id) && !EMOJI.equals(id) && !CLIPBOARD.equals(id) && !CURSOR.equals(id) && !VOICE.equals(id);
+        return !COMMA.equals(id) && !EMOJI.equals(id) && !CLIPBOARD.equals(id) && !CURSOR.equals(id) && !VOICE.equals(id)
+                && !HANJA.equals(id);
     }
 
     /**
@@ -148,6 +152,7 @@ public final class BottomKeys {
             case Key.CLIPBOARD: return CLIPBOARD;
             case Key.CURSOR_PAD: return k.isJoystick() ? null : CURSOR;
             case Key.VOICE: return VOICE;
+            case Key.HANJA: return HANJA;
             case Key.CHAR: {
                 String s = k.slot();
                 return ",".equals(s) ? COMMA : ".".equals(s) ? PERIOD : null;

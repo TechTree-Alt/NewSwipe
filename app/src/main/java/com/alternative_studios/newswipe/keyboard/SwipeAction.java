@@ -25,7 +25,7 @@ public final class SwipeAction {
     public static final String TRANSLATE_OPEN = "translate_open";
     /** 이미지 검색창을 연다 (온라인 기능). 이미 열려 있으면 닫는다. */
     public static final String IMAGE_SEARCH_OPEN = "image_search_open";
-    /** 커서 앞의 단어(또는 선택한 한글)의 한자 후보를 띄운다 (한자 팩이 있을 때만). 이미 떠 있으면 닫는다. */
+    /** 커서 앞의 단어(또는 선택한 한글)의 한자 후보를 띄운다 (한자 팩이 없으면 필요하다고 알린다). 이미 떠 있으면 닫는다. */
     public static final String HANJA = "hanja";
     public static final String LINE_START = "line_start";
     public static final String LINE_END = "line_end";

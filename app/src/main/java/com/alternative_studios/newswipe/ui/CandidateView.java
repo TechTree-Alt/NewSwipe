@@ -5,6 +5,8 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.text.TextPaint;
+import android.text.TextUtils;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
@@ -21,7 +23,8 @@ import java.util.Locale;
  * <ul>
  *   <li>막대(strip): 도구 막대 자리에 한 줄로 놓고 좌우로 밀어 넘긴다. 오른쪽 끝의 펼치기 단추로 격자를 연다.</li>
  *   <li>격자(grid): 자판 자리를 덮어 후보를 여러 줄로 보이고 위아래로 넘긴다.</li>
- *   <li>한자 후보에는 뜻·음(可 옳을 가)을 작게 함께 보이고, 막대에 닫기 단추가 붙는다.</li>
+ *   <li>한자 후보에는 뜻·음(可 옳을 가)을 작게 함께 보이고, 막대에 닫기 단추가 붙는다. 격자에서는 모든 후보가 한 칸씩 차지하고,
+ *       격자를 펼친 동안 막대에는 단추만 남는다 (같은 후보가 두 번 보이지 않게).</li>
  * </ul>
  */
 public final class CandidateView extends View {
@@ -36,7 +39,8 @@ public final class CandidateView extends View {
     }
 
     private final boolean grid;
-    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint.FontMetrics fm = new Paint.FontMetrics();
     private final Path chevron = new Path();
     private final OverScroller scroller;
@@ -129,6 +133,11 @@ public final class CandidateView extends View {
         }
     }
 
+    /** 격자를 펼친 동안의 한자 막대: 후보는 격자에 있으므로 단추만 둔다. */
+    private boolean buttonsOnly() {
+        return !grid && expanded && closable;
+    }
+
     /** 막대 오른쪽 끝의 단추들이 차지하는 폭. */
     private float buttonsWidth() {
         return closable ? 2 * expandW : expandW;
@@ -198,12 +207,15 @@ public final class CandidateView extends View {
             return;
         }
         // 격자: 칸 폭을 기본 폭의 배수로 맞춰 줄마다 세로로 가지런하게 놓는다.
-        int columns = Math.max(1, Math.round(width / Math.max(minCell, Ui.dp(getContext(), 64))));
+        // 한자(뜻·음을 곁들이는 후보)는 모두 한 칸씩: 칸은 가장 넓은 후보에 맞추고, 긴 뜻은 칸에 맞게 줄인다 (drawWithNote).
+        boolean oneCell = !notes.isEmpty();
+        float least = Math.max(minCell, Ui.dp(getContext(), 64));
+        if (oneCell) for (String s : items) least = Math.max(least, text.measureText(s) + 2 * pad);
+        int columns = Math.max(1, oneCell ? (int) (width / least) : Math.round(width / least));
         float unit = width / columns;
         float x = 0, y = 0, rowH = rowHeight();
         for (int i = 0; i < n; i++) {
-            float need = Math.max(text.measureText(items.get(i)), noteW[i]) + 2 * pad;
-            float w = Math.min(width, (float) Math.ceil(need / unit) * unit);
+            float w = oneCell ? unit : Math.min(width, (float) Math.ceil((text.measureText(items.get(i)) + 2 * pad) / unit) * unit);
             if (x > 0 && x + w > width + 0.5f) {
                 x = 0;
                 y += rowH;
@@ -260,6 +272,7 @@ public final class CandidateView extends View {
 
     private int hit(float x, float y) {
         float px = grid ? x : x + scroll, py = grid ? y + scroll : y;
+        if (buttonsOnly()) return -1;
         for (int i = 0; i < cx.length; i++) {
             if (px >= cx[i] && px < cx[i] + cw[i] && py >= cy[i] && py < cy[i] + ch[i]) return i;
         }
@@ -297,7 +310,7 @@ public final class CandidateView extends View {
         float radius = theme.metro ? 0 : Ui.dp(getContext(), 8), inset = Ui.dp(getContext(), 3);
         c.save();
         c.clipRect(0, 0, grid ? getWidth() : right, getHeight());
-        for (int i = 0; i < cx.length; i++) {
+        for (int i = 0; i < cx.length && !buttonsOnly(); i++) {
             float x = grid ? cx[i] : cx[i] - scroll, y = grid ? cy[i] - scroll : 0;
             if (x + cw[i] < 0 || x > right || y + ch[i] < 0 || y > getHeight()) continue;
             if (i == pressed || i == highlight) {
@@ -309,8 +322,9 @@ public final class CandidateView extends View {
             text.setFakeBoldText(i == 0 && highlight < 0 && !grid && notes.isEmpty());   // 스페이스로 들어갈 첫 후보 (한자는 눌러야 들어간다)
             float mid = x + cw[i] / 2f, base = y + ch[i] / 2f - (fm.ascent + fm.descent) / 2f;
             String note = i < notes.size() ? notes.get(i) : "";
-            if (note.isEmpty()) c.drawText(items.get(i), mid, base, text);
-            else drawWithNote(c, items.get(i), note, mid, base);
+            // 격자에서 뜻이 없는 한자도 뜻이 있는 한자와 같은 높이에 놓는다
+            if (note.isEmpty()) c.drawText(items.get(i), mid, grid && ch[i] > rowH ? base - Ui.dp(getContext(), 8) : base, text);
+            else drawWithNote(c, items.get(i), note, mid, base, cw[i]);
         }
         text.setFakeBoldText(false);
         c.restore();
@@ -321,7 +335,7 @@ public final class CandidateView extends View {
     }
 
     /** 후보와 뜻·음: 막대에서는 나란히(可 옳을 가), 격자에서는 글자 아래에 작게. */
-    private void drawWithNote(Canvas c, String item, String note, float mid, float base) {
+    private void drawWithNote(Canvas c, String item, String note, float mid, float base, float cell) {
         float itemX = mid, noteX = mid, noteBase = base;
         if (grid) {
             base -= Ui.dp(getContext(), 8);
@@ -339,6 +353,13 @@ public final class CandidateView extends View {
         text.setFakeBoldText(false);
         text.setTextSize(noteSize());
         text.setColor(theme.hint);
+        if (grid) {   // 칸보다 긴 뜻은 글자를 조금 줄이고, 그래도 넘치면 줄임표로 자른다
+            float room = cell - Ui.dp(getContext(), 6), w = text.measureText(note);
+            if (w > room) {
+                text.setTextSize(Math.max(Ui.dp(getContext(), 9), noteSize() * room / w));
+                note = TextUtils.ellipsize(note, text, room, TextUtils.TruncateAt.END).toString();
+            }
+        }
         c.drawText(note, noteX, noteBase, text);
         text.setTextSize(textSize());
     }

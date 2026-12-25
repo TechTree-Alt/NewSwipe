@@ -1154,7 +1154,7 @@ public final class SettingsActivity extends Activity {
             com.alternative_studios.newswipe.keyboard.Key.LANGUAGE, com.alternative_studios.newswipe.keyboard.Key.EMOJI,
             com.alternative_studios.newswipe.keyboard.Key.EMOJI_KEY, com.alternative_studios.newswipe.keyboard.Key.FUNCTION,
             com.alternative_studios.newswipe.keyboard.Key.CLIPBOARD, com.alternative_studios.newswipe.keyboard.Key.CURSOR_PAD,
-            com.alternative_studios.newswipe.keyboard.Key.VOICE};
+            com.alternative_studios.newswipe.keyboard.Key.VOICE, com.alternative_studios.newswipe.keyboard.Key.HANJA};
     /** 검색 목록에 넣는 글자 키 창: 따로 정할 것(입력할 글자)이 있는 쉼표·온점 자리. */
     private static final String[] HARVEST_CHAR_SLOTS = {",", "."};
 
@@ -3737,7 +3737,7 @@ public final class SettingsActivity extends Activity {
 
     /**
      * 실험실 '한자 입력': 한글을 한자로 바꾸는 한자 팩. 입력 언어가 아니라 한국어 자판의 기능이라 '추가 언어 입력'과 따로 둔다.
-     * 팩이 없거나 끄면 도구 막대 버튼과 '한자 변환' 기능이 어디에도 보이지 않는다 (Prefs.hanjaOn).
+     * 한자 버튼·한자 키·'한자 변환' 기능을 팩 없이 실행하면 키보드가 이 섹션을 열어 준다.
      */
     private void addHanja() {
         LinearLayout box = section(L.t("한자 입력", "Hanja input"));
@@ -3753,18 +3753,15 @@ public final class SettingsActivity extends Activity {
                 return;
             }
         } else {
-            View group = subGroup(note(L.t("단어 뒤에 커서를 두거나 한글을 선택하고 도구 막대의 한자 버튼을 누르면 한자 후보가 나옵니다. 키를 밀거나 길게 누를 때 실행할 기능으로 '한자 변환'을 고를 수도 있습니다.",
-                    "Place the cursor after a word or select Korean text, then tap the Hanja button on the toolbar to see Hanja candidates. You can also assign 'Convert to Hanja' to a key swipe or long press.")));
-            box.addView(toggle(L.t("한자 입력", "Hanja input"), L.t("커서 앞의 단어나 선택한 한글을 한자로 바꿉니다.", "Converts the word before the cursor, or the selected Korean text, to Hanja."),
-                    Prefs.CJK_PREFIX + lang, prefs.cjkEnabled(lang), group));
-            box.addView(group);
+            box.addView(note(L.t("단어 뒤에 커서를 두거나 한글을 선택하고 도구 막대의 한자 버튼을 누르면 한자 후보가 나옵니다. 기능키에 한자 키를 더하거나, 키를 밀거나 길게 누를 때 실행할 기능으로 '한자 변환'을 고를 수도 있습니다.",
+                    "Place the cursor after a word or select Korean text, then tap the Hanja button on the toolbar to see Hanja candidates. You can also add the Hanja key to the function keys, or assign 'Convert to Hanja' to a key swipe or long press.")));
             addPackDetails(box, lang, info);
             box.addView(trashButton(L.t("한자 팩 지우기", "Delete Hanja pack"), v -> AppTheme.dialogBuilder(this)
                     .setTitle(L.t("한자 팩 지우기", "Delete Hanja pack"))
-                    .setMessage(L.t("설치한 한자 팩과 고른 한자의 기록을 지우고 한자 입력을 끕니다. 다시 쓰려면 팩을 다시 설치해야 합니다.",
-                            "Deletes the installed Hanja pack and the history of Hanja you picked, and turns off Hanja input. To use it again, install the pack again."))
+                    .setMessage(L.t("설치한 한자 팩과 고른 한자의 기록을 지우고 도구 막대의 한자 버튼을 감춥니다. 다시 쓰려면 팩을 다시 설치해야 합니다.",
+                            "Deletes the installed Hanja pack and the history of Hanja you picked, and hides the Hanja button on the toolbar. To use it again, install the pack again."))
                     .setPositiveButton(L.t("지우기", "Delete"), (d, w) -> {
-                        prefs.setCjkEnabled(lang, false);
+                        prefs.onHanjaRemoved();
                         com.alternative_studios.newswipe.cjk.CjkPack.remove(getFilesDir(), lang);
                         forgetCjkLearning(lang);
                         Toast.makeText(this, L.t("한자 팩을 지웠습니다", "Hanja pack deleted"), Toast.LENGTH_SHORT).show();
@@ -3937,8 +3934,8 @@ public final class SettingsActivity extends Activity {
             com.alternative_studios.newswipe.cjk.CjkPack.Info info =
                     com.alternative_studios.newswipe.cjk.CjkPack.install(in, getApplicationContext().getFilesDir(), expectLang);
             if (com.alternative_studios.newswipe.cjk.CjkPack.HANJA.equals(info.lang)) {
-                return new PackResult(true, L.t("'" + info.name + "'을 설치해 한자 입력을 켰습니다. 도구 막대의 한자 버튼으로 바꿀 수 있습니다",
-                        "Installed '" + info.name + "' and turned on Hanja input. Use the Hanja button on the toolbar"), info.lang);
+                return new PackResult(true, L.t("'" + info.name + "'을 설치했습니다. 도구 막대의 한자 버튼으로 바꿀 수 있습니다",
+                        "Installed '" + info.name + "'. Use the Hanja button on the toolbar"), info.lang);
             }
             String langName = com.alternative_studios.newswipe.cjk.CjkPack.languageName(info.lang);
             return new PackResult(true, L.t("'" + info.name + "'을 설치해 " + langName + " 자판을 켰습니다. 지구본 키로 바꿀 수 있습니다",
@@ -3956,7 +3953,7 @@ public final class SettingsActivity extends Activity {
     }
 
     private void onLanguagePackInstalled(PackResult r) {
-        if (r.ok && com.alternative_studios.newswipe.cjk.CjkPack.HANJA.equals(r.lang)) prefs.turnOnHanja();
+        if (r.ok && com.alternative_studios.newswipe.cjk.CjkPack.HANJA.equals(r.lang)) prefs.onHanjaInstalled();
         else if (r.ok) prefs.setCjkEnabled(r.lang, true);
         Toast.makeText(getApplicationContext(), r.message, Toast.LENGTH_LONG).show();
         if (r.ok && !isFinishing()) recreateQuietly(false);

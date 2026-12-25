@@ -16,7 +16,7 @@ public final class ToolbarButtons {
     /** 기본 배치. */
     public static final String[] DEFAULT_LEFT = {CLIPBOARD, EMOJI, VOICE, UNDO, TEXT_EDIT, TRANSLATE, IMAGE_SEARCH, HANJA};
     public static final String[] DEFAULT_RIGHT = {ONE_HAND, FLOAT, SETTINGS, HIDE};
-    /** 모든 버튼. 번역·이미지 검색 버튼은 온라인 기능이라 판·설정에 따라 쓸 수 없을 수 있고, 한자 버튼은 한자 팩이 있어야 한다 (Prefs.toolAvailable). */
+    /** 모든 버튼. 번역·이미지 검색 버튼은 온라인 기능이라 판·설정에 따라 쓸 수 없을 수 있다 (Prefs.toolAvailable). */
     public static final String[] ALL = {CLIPBOARD, EMOJI, VOICE, UNDO, TEXT_EDIT, TRANSLATE, IMAGE_SEARCH, HANJA, ONE_HAND, FLOAT, SETTINGS, HIDE};
 
     private ToolbarButtons() {

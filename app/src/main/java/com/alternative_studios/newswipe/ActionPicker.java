@@ -42,7 +42,7 @@ final class ActionPicker {
         Context c = AppTheme.dialogContext(activity);
         AppTheme colors = AppTheme.of(activity);
         AppDialog[] dialog = new AppDialog[1];
-        // 온라인 기능(번역·이미지 검색 열기)은 인터넷 기능을 쓸 수 없으면, 한자 변환은 한자 팩이 없으면 목록에 없다.
+        // 온라인 기능(번역·이미지 검색 열기)은 인터넷 기능을 쓸 수 없으면 목록에 없다.
         Prefs prefs = new Prefs(activity);
         List<String> allowed = new ArrayList<>();
         for (String id : ids) if (prefs.actionAvailable(id)) allowed.add(id);

@@ -71,7 +71,7 @@ public class HanjaImeTest {
         try (InputStream in = new FileInputStream("../dict/packs/hanja-standard.zip")) {
             CjkPack.install(in, context.getFilesDir(), CjkPack.HANJA);
         }
-        prefs.turnOnHanja();
+        prefs.onHanjaInstalled();
         CjkLearning.shared(context.getFilesDir(), CjkPack.HANJA).clear();
         controller = Robolectric.buildService(NewSwipeIME.class).create();
         ime = controller.get();
@@ -312,21 +312,44 @@ public class HanjaImeTest {
     }
 
     @Test
-    public void nothingIsOfferedWithoutPack() {
+    public void asksForPackAndOpensSettings() throws Exception {
+        CjkPack.remove(context.getFilesDir(), CjkPack.HANJA);
         assertTrue(prefs.toolAvailable(ToolbarButtons.HANJA));
         assertTrue(prefs.actionAvailable(SwipeAction.HANJA));
-        prefs.setCjkEnabled(CjkPack.HANJA, false);
-        assertFalse(prefs.toolAvailable(ToolbarButtons.HANJA));
-        assertFalse(prefs.actionAvailable(SwipeAction.HANJA));
-        prefs.setCjkEnabled(CjkPack.HANJA, true);
-        CjkPack.remove(context.getFilesDir(), CjkPack.HANJA);
-        assertFalse(prefs.toolAvailable(ToolbarButtons.HANJA));
         startText("의사");
-        assertEquals(View.GONE, ((View) ime("hanjaButton")).getVisibility());
+        shootKeyboard("hanja_6_before");   // 도구 막대가 화면에 있어야 묻는다
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        View root = (View) ime("root");
+        if (root.getParent() != null) ((android.view.ViewGroup) root.getParent()).removeView(root);
+        host.setContentView(root);
         tapHanja();
         assertFalse(shown());
         assertNull(ime("hanjaDict"));
         assertNull("쓰지 않으면 후보 막대도 만들지 않는다", ime("candidateBar"));
+        View bar = (View) ime("forgetBar");
+        assertEquals(View.VISIBLE, bar.getVisibility());
+        assertEquals("한자 입력을 위한 한자 팩이 필요합니다.", ((android.widget.TextView) ime("forgetText")).getText().toString());
+        shootKeyboard("hanja_6_need_pack");
+        android.widget.TextView t = (android.widget.TextView) ime("forgetText");
+        assertEquals("안내가 잘린다", 0, t.getLayout().getEllipsisCount(0));
+        ((View) ime("forgetOk")).performClick();
+        android.content.Intent i = Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity();
+        assertEquals("lab", i.getStringExtra(SettingsActivity.EXTRA_SECTION));
+        assertEquals("한자 입력", i.getStringExtra(SettingsActivity.EXTRA_HIGHLIGHT));
+    }
+
+    @Test
+    public void hanjaKeyInBottomRow() throws Exception {
+        prefs.setBottomKeyShown(com.alternative_studios.newswipe.keyboard.BottomKeys.HANJA, true);
+        startText("학교");
+        shootKeyboard("hanja_7_key");
+        Key key = null;
+        for (KeyboardLayout.Row r : KeyboardLayout.korean(prefs).rows) for (Key k : r.keys) if (k.type == Key.HANJA) key = k;
+        ime.onKeyTap(key);
+        idle(100);
+        assertTrue(shown());
+        pick("學校");
+        assertEquals("學校", text());
     }
 
     // ---------------------------------------------------------------- 화면
@@ -359,7 +382,7 @@ public class HanjaImeTest {
         shootKeyboard("hanja_0_toolbar");
         tapHanja();
         shootKeyboard("hanja_1_word");
-        startText("가");
+        startText("안");
         tapHanja();
         shootKeyboard("hanja_2_syllable");
         ((CandidateView.Listener) get(ime("candidateBar"), CandidateView.class, "listener")).onExpand();
