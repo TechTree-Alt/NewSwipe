@@ -28,5 +28,5 @@ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 
-NewSwipe가 바꾼 내용: 한글이나 기호가 섞인 항목, 6글자 이상인 단어, 단어의 뜻풀이를 빼고, 일부 단어의 순서를 바로잡고 소수의 단어를 더해 NewSwipe의 변환 사전 형식으로 바꾸었습니다.
-Changes by NewSwipe: dropped entries containing Hangul or symbols, words of 6 or more syllables, and word glosses; corrected the order of some words, added a few words, and converted the result to NewSwipe's conversion dictionary format.
+NewSwipe가 바꾼 내용: 한글이나 기호가 섞인 항목, 6글자 이상인 단어, 단어의 뜻풀이를 빼고, 일부 단어의 순서를 바로잡고, 다른 한자를 가리키는 뜻('歌와 同字' 등)을 그 한자의 뜻으로 바꾸고, 소수의 단어를 더해 NewSwipe의 변환 사전 형식으로 바꾸었습니다.
+Changes by NewSwipe: dropped entries containing Hangul or symbols, words of 6 or more syllables, and word glosses; corrected the order of some words, replaced meanings that only refer to another character with that character's meaning, added a few words, and converted the result to NewSwipe's conversion dictionary format.

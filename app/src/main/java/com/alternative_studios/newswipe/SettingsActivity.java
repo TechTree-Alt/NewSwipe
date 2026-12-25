@@ -340,7 +340,7 @@ public final class SettingsActivity extends Activity {
             {SECTION_TRANSLATE, L.t("번역", "Translation"), L.t("번역 엔진, API 키, 언어", "Translation engine, API key, languages")},
             {"onehand", L.t("한 손 모드", "One-handed mode"), L.t("자판 폭·키 높이, 아래쪽 여백", "Keyboard width, key height, bottom padding")},
             {"backup", L.t("백업 및 복원", "Backup & restore"), L.t("모든 설정을 파일로 저장하거나 불러오기", "Save all settings to a file or load them")},
-            {"lab", L.t("실험실", "Labs"), L.t("밀기 방향 판정, 한자 입력, 추가 언어 입력, 외장 키보드", "Swipe direction, Hanja input, additional languages, physical keyboard")},
+            {"lab", L.t("실험실", "Labs"), L.t("밀기 방향 판정, 한자 변환, 추가 언어 입력, 외장 키보드", "Swipe direction, Hanja conversion, additional languages, physical keyboard")},
     };
     }
 
@@ -828,7 +828,7 @@ public final class SettingsActivity extends Activity {
             case "lab":
                 return new String[][]{
                         {L.t("밀기 방향 판정", "Swipe direction"), L.t("밀기 방향 판정", "Swipe direction")},
-                        {L.t("한자", "Hanja"), L.t("한자 입력", "Hanja input")},
+                        {L.t("한자 변환", "Hanja"), L.t("한자 변환", "Hanja conversion")},
                         {L.t("추가 언어", "Languages"), L.t("추가 언어 입력", "Additional languages")},
                         {L.t("외장 키보드", "Physical keyboard"), L.t("외장 키보드", "Physical keyboard")},
                 };
@@ -987,7 +987,7 @@ public final class SettingsActivity extends Activity {
             {"onehand", L.t("자판 폭", "Keyboard width"), L.t("한 손 모드 너비 가로 세로", "one-handed mode width landscape portrait")},
             {"onehand", L.t("키 높이", "Key height"), L.t("한 손 모드 높이", "one-handed mode height")},
             {"onehand", L.t("아래쪽 여백", "Bottom padding"), L.t("한 손 모드 세로 위치 올리기 띄우기", "one-handed mode vertical position raise lift")},
-            {"lab", L.t("한자 입력", "Hanja input"), L.t("한자 변환 한자 팩 받기 설치하기 한자 버튼 뜻 음 漢字 hanja", "hanja chinese characters korean convert hanja pack get install button")},
+            {"lab", L.t("한자 변환", "Hanja conversion"), L.t("한자 입력 한자 팩 받기 설치하기 한자 버튼 뜻 음 漢字 hanja", "hanja chinese characters korean convert hanja pack get install button")},
             {"lab", L.t("추가 언어 입력", "Additional languages"), L.t("일본어 중국어 외국어 자판 언어 팩 받기 설치하기 사전 팩 japanese chinese", "japanese chinese foreign language keyboard language pack get install dictionary pack")},
             {"lab", L.t("일본어 자판", "Japanese keyboard"), L.t("일본어 히라가나 가타카나 한자 변환 플릭 로마자 언어 팩 japanese", "japanese hiragana katakana kanji conversion flick romaji language pack")},
             {"lab", L.t("반각 공백 쓰기", "Use half-width spaces"), L.t("일본어 스페이스 전각 공백 반각 공백 띄어쓰기", "japanese space full-width half-width spacing")},
@@ -3736,11 +3736,11 @@ public final class SettingsActivity extends Activity {
     }
 
     /**
-     * 실험실 '한자 입력': 한글을 한자로 바꾸는 한자 팩. 입력 언어가 아니라 한국어 자판의 기능이라 '추가 언어 입력'과 따로 둔다.
+     * 실험실 '한자 변환': 한글을 한자로 바꾸는 한자 팩. 입력 언어가 아니라 한국어 자판의 기능이라 '추가 언어 입력'과 따로 둔다.
      * 한자 버튼·한자 키·'한자 변환' 기능을 팩 없이 실행하면 키보드가 이 섹션을 열어 준다.
      */
     private void addHanja() {
-        LinearLayout box = section(L.t("한자 입력", "Hanja input"));
+        LinearLayout box = section(L.t("한자 변환", "Hanja conversion"));
         String lang = com.alternative_studios.newswipe.cjk.CjkPack.HANJA;
         com.alternative_studios.newswipe.cjk.CjkPack.Info info =
                 com.alternative_studios.newswipe.cjk.CjkPack.installed(getFilesDir(), lang);
@@ -3906,7 +3906,7 @@ public final class SettingsActivity extends Activity {
      * 고른 언어 팩을 검사하고, 팩에 적힌 언어로 설치한 뒤 그 언어의 자판을 켠다. 일본어·중국어 팩만 받으며,
      * 한국어 사전 팩은 설치하지 않고 한국어 사전 설정을 안내한다.
      *
-     * @param expectLang 이 팩만 받는다 ('한자 입력'의 한자 팩). null이면 팩에 적힌 언어로 설치한다.
+     * @param expectLang 이 팩만 받는다 ('한자 변환'의 한자 팩). null이면 팩에 적힌 언어로 설치한다.
      */
     private void importLanguagePack(android.net.Uri uri, String expectLang) {
         Toast.makeText(this, L.t(packWord(expectLang) + "을 확인하는 중입니다…", "Checking " + packWord(expectLang) + "…"), Toast.LENGTH_SHORT).show();

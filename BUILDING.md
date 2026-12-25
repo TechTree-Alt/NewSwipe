@@ -146,12 +146,12 @@ git tag dict-2026.10.3 && git push origin dict-2026.10.3
 
 ### 한자 팩
 
-실험실 '한자 입력'의 한자 팩(`dict/packs/hanja-standard.zip`)도 앱에 들어가지 않습니다. `dict/build/build_cjk_pack.py hanja`로 만들고
+실험실 '한자 변환'의 한자 팩(`dict/packs/hanja-standard.zip`)도 앱에 들어가지 않습니다. `dict/build/build_cjk_pack.py hanja`로 만들고
 (명령은 스크립트 맨 위), `--version`에 준 버전으로 `hanja-<버전>` 태그를 올리면 `.github/workflows/hanja-pack.yml`이 릴리스를 게시합니다.
 태그와 팩의 버전이 다르면 멈춥니다. 앱의 '한자 팩 받기'는 이 릴리스가 있어야 받을 수 있습니다.
 
 ```bash
-git tag hanja-2026.12.1 && git push origin hanja-2026.12.1
+git tag hanja-2026.12.2 && git push origin hanja-2026.12.2
 ```
 
 ## 릴리스 서명

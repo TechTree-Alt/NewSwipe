@@ -235,6 +235,31 @@ def fit(s, limit):
     return s
 
 
+CJK_CHAR = re.compile('[\u2e80-\u2fff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003ffff]')
+# 원본이 가리키는 한자가 사전에 없거나 자기 자신을 가리키는 한자: 뜻을 가져올 한자.
+MEANING_FROM = {('강', '繈'): '襁', ('타', '駞'): '駝'}
+
+
+def own_meaning(meaning):
+    """'顏과 同字, 얼굴 안'처럼 다른 한자를 가리키는 부분을 빼고 우리말 뜻만 남긴다. 없으면 빈 문자열."""
+    meaning = re.sub('의 譌字$', '', meaning) if not CJK_CHAR.match(meaning) else meaning   # '비린내 소의 譌字'
+    parts = [p.strip() for p in meaning.split(',')]
+    return ', '.join(p for p in parts if p and not CJK_CHAR.search(p))
+
+
+def meaning_of(source, reading, hanja):
+    """한 글자의 뜻·음. '歌와 同字'처럼 다른 한자만 가리키면 그 한자의 뜻을 가져온다."""
+    raw = source.get(reading, {}).get(hanja, '')
+    meaning = own_meaning(raw)
+    if meaning or not raw:
+        return meaning
+    ref = MEANING_FROM.get((reading, hanja)) or unicodedata.normalize('NFC', CJK_CHAR.search(raw).group())
+    meaning = own_meaning(source.get(reading, {}).get(ref, ''))
+    if not meaning:
+        print(f'hanja: 뜻을 찾지 못해 비움: {reading} {hanja} ({raw})')
+    return meaning
+
+
 def build_hanja(a):
     entries, chars, words = {}, 0, 0
     source = {}
@@ -267,6 +292,7 @@ def build_hanja(a):
             text = h
             if len(h) == 1:
                 chars += 1
+                meaning = meaning_of(source, reading, h)
                 if meaning:
                     text = h + '\t' + fit(meaning, 254 - len(h.encode('utf-8')))
             else:

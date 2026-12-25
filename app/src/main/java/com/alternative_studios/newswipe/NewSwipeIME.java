@@ -4899,7 +4899,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (barInput()) return;
         if (!prefs.hanjaInstalled()) {
             String need = L.t("한자 입력을 위한 한자 팩이 필요합니다.", "Hanja input requires the Hanja pack.");
-            askOnBar(need, need, () -> openSettings("lab", L.t("한자 입력", "Hanja input")));
+            askOnBar(need, need, () -> openSettings("lab", L.t("한자 변환", "Hanja conversion")));
             return;
         }
         if (passwordField) {

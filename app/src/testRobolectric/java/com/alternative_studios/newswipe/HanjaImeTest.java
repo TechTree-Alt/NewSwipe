@@ -335,7 +335,7 @@ public class HanjaImeTest {
         ((View) ime("forgetOk")).performClick();
         android.content.Intent i = Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity();
         assertEquals("lab", i.getStringExtra(SettingsActivity.EXTRA_SECTION));
-        assertEquals("한자 입력", i.getStringExtra(SettingsActivity.EXTRA_HIGHLIGHT));
+        assertEquals("한자 변환", i.getStringExtra(SettingsActivity.EXTRA_HIGHLIGHT));
     }
 
     @Test
@@ -390,7 +390,7 @@ public class HanjaImeTest {
         shootKeyboard("hanja_3_grid");
     }
 
-    /** 실험실 '한자 입력': 팩이 있을 때와 없을 때. */
+    /** 실험실 '한자 변환': 팩이 있을 때와 없을 때. */
     @Test
     public void settingsScreenshots() throws Exception {
         prefs.raw().edit().putBoolean(Prefs.ONBOARDING_DONE, true).commit();

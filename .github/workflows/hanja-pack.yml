@@ -35,6 +35,6 @@ jobs:
           make_latest: false
           # 앱의 '한자 팩 받기'(오프라인 판)가 releases?q=hanja-standard로 이 릴리스를 찾는다: 설명에서 파일 이름을 빼지 않는다.
           body: |
-            NewSwipe의 한자 입력을 위한 한자 팩입니다. 앱 설정 › 실험실 › 한자 입력에서 받거나, 아래 파일을 받아 '한자 팩 설치하기'로 고르세요.
+            NewSwipe의 한자 입력을 위한 한자 팩입니다. 앱 설정 › 실험실 › 한자 변환에서 받거나, 아래 파일을 받아 '한자 팩 설치하기'로 고르세요.
             - hanja-standard-${{ env.PACK_VERSION }}.zip (libhangul 한자 사전, BSD-3-Clause)
             데이터의 출처와 라이선스 전문은 팩 안의 LICENSE.txt에 있습니다.
