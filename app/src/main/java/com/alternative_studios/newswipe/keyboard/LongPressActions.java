@@ -4,7 +4,7 @@ import com.alternative_studios.newswipe.L;
 
 /**
  * 기능키 길게 누르기: Shift 키·기호 키·언어 전환 키·엔터 키·지우기 키와 더한 키(이모지·클립보드·
- * 커서 이동·음성 입력)를 길게 눌렀을 때 실행할 기능을 키마다 직접 정한다 (기능 목록은 {@link SwipeAction}).
+ * 커서 이동·음성 입력·한자)를 길게 눌렀을 때 실행할 기능을 키마다 직접 정한다 (기능 목록은 {@link SwipeAction}).
  * 정하지 않은 키는 기본 동작을 따른다: 기호 키 = 이모지 열기, 언어 전환 키 = 번역 열기, 엔터 키 = 이미지 검색 열기,
  * 지우기 키 = 계속 지우기, 스페이스바 = 밀어서 선택, Shift 키 = 없음. 인터넷 기능을 쓸 수 없으면 언어 전환 키 = 입력 방법 전환 창,
  * 엔터 키 = 없음 ({@link SwipeSpec#offlineDefaultAction}). 예전 버전에서 업데이트한 사용자에게는 예전 기본값(입력 방법 전환 창·없음)을
@@ -19,12 +19,14 @@ public final class LongPressActions {
     public static final int EMOJI_KEY = 5, CLIPBOARD = 6, CURSOR = 7, VOICE = 8;
     /** 스페이스바. 처음에는 '밀어서 선택'이다. */
     public static final int SPACE = 9;
+    /** 더할 수 있는 한자 키 (처음에는 없음). */
+    public static final int HANJA = 10;
     /** 길게 누르기를 저장하는 칸 (SwipeSpec의 방향 자리를 하나만 쓴다). */
     public static final int DIR = Key.SWIPE_DOWN;
     private static String[] labels() {
         return new String[]{
             L.t("Shift 키 (⇧)", "Shift key (⇧)"), L.t("기호 키 (?123·가·ABC)", "Symbol key (?123·가·ABC)"), L.t("언어 전환 키 (🌐︎)", "Globe key (🌐︎)"), L.t("엔터 키 (↵)", "Enter key (↵)"), L.t("지우기 키 (⌫)", "Delete key (⌫)"),
-            L.t("이모지 키", "Emoji key"), L.t("클립보드 키", "Clipboard key"), L.t("커서 이동 키", "Cursor key"), L.t("음성 입력 키", "Voice input key"), L.t("스페이스바", "Space bar")};
+            L.t("이모지 키", "Emoji key"), L.t("클립보드 키", "Clipboard key"), L.t("커서 이동 키", "Cursor key"), L.t("음성 입력 키", "Voice input key"), L.t("스페이스바", "Space bar"), L.t("한자 키", "Hanja key")};
     }
     private static String[] hints() {
         return new String[]{
@@ -38,10 +40,11 @@ public final class LongPressActions {
             L.t("상하좌우로 밀면 커서가 움직입니다.", "Swipe in any direction to move the cursor."),
             L.t("음성 입력", "Voice input"),
             L.t("띄어쓰기", "Space"),
+            L.t("한자 변환", "Converts to Hanja"),
     };
     }
     public static final SwipeSpec SPEC = new SwipeSpec("lp", new String[]{"shift", "mode", "globe", "enter", "delete",
-            "emoji", "clipboard", "cursor", "voice", "space"}) {
+            "emoji", "clipboard", "cursor", "voice", "space", "hanja"}) {
         @Override
         public String defaultAction(int slot, int dir) {
             switch (slot) {
@@ -124,11 +127,12 @@ public final class LongPressActions {
             case Key.CURSOR_PAD: return CURSOR;
             case Key.VOICE: return VOICE;
             case Key.SPACE: return SPACE;
+            case Key.HANJA: return HANJA;
             default: return -1;
         }
     }
 
-    /** 설정의 배치로 칸마다 기능 ID를 담은 배열 (SHIFT~SPACE 순서). */
+    /** 설정의 배치로 칸마다 기능 ID를 담은 배열 (SHIFT~HANJA 순서). */
     public static String[] actions(com.alternative_studios.newswipe.Prefs prefs) {
         String[][] t = SPEC.table(prefs);
         String[] out = new String[t.length];

@@ -1912,6 +1912,9 @@ public final class KeyboardView extends View {
             case Key.VOICE:
                 Icons.draw(c, Icons.MIC, cx, cy, iconSize(iconSize, 22, iconMax), icon);
                 return;
+            case Key.HANJA:
+                Icons.draw(c, Icons.HANJA, cx, cy, iconSize(iconSize, 22, iconMax), icon);
+                return;
             case Key.CURSOR_PAD:
                 Icons.draw(c, Icons.MENU_MOVE, cx, cy, iconSize(iconSize, 22, iconMax), icon);
                 return;

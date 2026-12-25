@@ -25,6 +25,8 @@ public final class SwipeAction {
     public static final String TRANSLATE_OPEN = "translate_open";
     /** 이미지 검색창을 연다 (온라인 기능). 이미 열려 있으면 닫는다. */
     public static final String IMAGE_SEARCH_OPEN = "image_search_open";
+    /** 커서 앞의 단어(또는 선택한 한글)의 한자 후보를 띄운다 (한자 팩이 없으면 필요하다고 알린다). 이미 떠 있으면 닫는다. */
+    public static final String HANJA = "hanja";
     public static final String LINE_START = "line_start";
     public static final String LINE_END = "line_end";
     public static final String TEXT_START = "text_start";
@@ -100,6 +102,7 @@ public final class SwipeAction {
             {TEXT_EDIT_OPEN, L.t("텍스트 편집 창 열기", "Open text editing"), L.t("텍스트 편집", "Text editing")},
             {TRANSLATE_OPEN, L.t("번역 열기", "Open translation"), L.t("번역", "Translate")},
             {IMAGE_SEARCH_OPEN, L.t("이미지 검색 열기", "Open image search"), L.t("이미지 검색", "Image search")},
+            {HANJA, L.t("한자 변환", "Convert to Hanja"), L.t("한자 변환", "Hanja")},
             {IME_PICKER, L.t("입력 방법 전환 창 열기", "Open input method picker"), L.t("입력기 선택", "Switch keyboard")},
             {LANGUAGE, L.t("언어 전환", "Switch language"), L.t("언어 전환", "Switch language")},
             {LANGUAGE_PICK, L.t("언어 고르기 (말풍선에서 골라 바꾸기)", "Pick language (choose from a popup)"), L.t("언어 고르기", "Pick language")},
@@ -149,7 +152,7 @@ public final class SwipeAction {
                     CLIPBOARD_OPEN, CLIPBOARD_PINNED},
             {L.t("지우기·실행 취소", "Delete · Undo"), BACKSPACE, DELETE_WORD, DELETE_LINE_START, DELETE_LINE,
                     DELETE_REPEAT, DELETE_WORD_REPEAT, UNDO, REDO},
-            {L.t("입력", "Input"), SPACE, ENTER, CAPS_LOCK, EMOJI_LATEST, EMOJI_PINNED, VOICE},
+            {L.t("입력", "Input"), SPACE, ENTER, CAPS_LOCK, HANJA, EMOJI_LATEST, EMOJI_PINNED, VOICE},
             {L.t("자판·창 전환", "Keyboards & panels"), SYMBOLS, NUMBER_PAD, EMOJI_OPEN, TEXT_EDIT_OPEN, TRANSLATE_OPEN, IMAGE_SEARCH_OPEN, LANGUAGE, LANGUAGE_PICK, IME_PICKER},
             {L.t("키보드·설정", "Keyboard & settings"), HIDE_KEYBOARD, ONE_HAND_LEFT, ONE_HAND_RIGHT, FLOAT_KEYBOARD, SETTINGS},
     };

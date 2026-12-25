@@ -14,12 +14,12 @@ import java.util.function.BiFunction;
 public final class FunctionSwipes {
     public static final int MODE = 0, GLOBE = 1, SPACE = 2, ENTER = 3, DELETE = 4;
     /** 기능키 사용자화에서 더할 수 있는 키. */
-    public static final int EMOJI_KEY = 5, CLIPBOARD = 6, CURSOR = 7, VOICE = 8;
+    public static final int EMOJI_KEY = 5, CLIPBOARD = 6, CURSOR = 7, VOICE = 8, HANJA = 9;
     /** 편집 화면에 보이는 이름 (이름과 키 모양). */
     private static String[] labels() {
         return new String[]{
             L.t("기호 키 (?123·가·ABC)", "Symbol key (?123·가·ABC)"), L.t("언어 전환 키 (🌐︎)", "Globe key (🌐︎)"), L.t("스페이스바 (␣)", "Space bar (␣)"), L.t("엔터 키 (↵)", "Enter key (↵)"), L.t("지우기 키 (⌫)", "Delete key (⌫)"),
-            L.t("이모지 키", "Emoji key"), L.t("클립보드 키", "Clipboard key"), L.t("커서 이동 키", "Cursor key"), L.t("음성 입력 키", "Voice input key")};
+            L.t("이모지 키", "Emoji key"), L.t("클립보드 키", "Clipboard key"), L.t("커서 이동 키", "Cursor key"), L.t("음성 입력 키", "Voice input key"), L.t("한자 키", "Hanja key")};
     }
     private static String[] hints() {
         return new String[]{
@@ -32,6 +32,7 @@ public final class FunctionSwipes {
             L.t("클립보드 창 열기", "Opens the clipboard panel"),
             L.t("밀어서 커서 이동 (처음에는 네 방향 모두 커서 이동)", "Swipe to move the cursor (all four directions move the cursor by default)"),
             L.t("음성 입력", "Voice input"),
+            L.t("한자 변환", "Converts to Hanja"),
     };
     }
     /** 처음부터 '커서 자유 이동'이 기본인 칸: 스페이스바와 커서 이동 키. */
@@ -40,7 +41,7 @@ public final class FunctionSwipes {
     }
 
     public static final SwipeSpec SPEC = new SwipeSpec("fn", new String[]{"mode", "globe", "space", "enter", "delete",
-            "emoji", "clipboard", "cursor", "voice"}) {
+            "emoji", "clipboard", "cursor", "voice", "hanja"}) {
         @Override
         public String defaultAction(int slot, int dir) {
             if (slot == MODE && dir == Key.SWIPE_UP) return SwipeAction.EMOJI_OPEN;
@@ -117,6 +118,8 @@ public final class FunctionSwipes {
                 return CURSOR;
             case Key.VOICE:
                 return VOICE;
+            case Key.HANJA:
+                return HANJA;
             default:
                 return -1;
         }

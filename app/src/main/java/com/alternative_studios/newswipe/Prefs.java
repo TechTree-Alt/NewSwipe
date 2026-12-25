@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 
 import com.alternative_studios.newswipe.clipboard.ClipboardHistory;
 import com.alternative_studios.newswipe.keyboard.CustomTheme;
+import java.io.File;
 
 /** 설정값. 키보드 서비스와 설정 화면이 함께 쓴다. */
 public final class Prefs {
@@ -229,6 +230,8 @@ public final class Prefs {
     public static final String TOOL_TRANSLATE = "tool_translate";
     /** 도구 막대의 이미지 검색 버튼 (온라인 기능). */
     public static final String TOOL_IMAGE_SEARCH = "tool_image_search";
+    /** 도구 막대의 한자 버튼 (기본 꺼짐: 한자 팩을 설치해도 저절로 켜지 않는다. 팩 없이 누르면 팩이 필요하다고 알린다). */
+    public static final String TOOL_HANJA = "tool_hanja";
     /** 번역 (온라인 기능): 번역 엔진 (TranslateEngines: Microsoft Translator 기본, DeepL). 키는 엔진마다 TranslateKey에 둔다. */
     public static final String TRANSLATE_ENGINE = "translate_engine";
     /** 번역 (온라인 기능): 즐겨찾는 번역 언어 (TranslateLanguages의 코드를 쉼표로 이은 것, TranslateTargets). */
@@ -404,7 +407,7 @@ public final class Prefs {
     public static final String BOTTOM_KEY_ORDER = "bottom_key_order";         // 맨 아래 줄 기능키 순서 (BottomKeys)
     /** 맨 아래 줄에 더할 수 있는 키를 보이는지 (기능키 사용자화, 기본 꺼짐). */
     public static final String BOTTOM_EMOJI_KEY = "bottom_emoji_key", BOTTOM_CLIPBOARD_KEY = "bottom_clipboard_key",
-            BOTTOM_CURSOR_KEY = "bottom_cursor_key", BOTTOM_VOICE_KEY = "bottom_voice_key";
+            BOTTOM_CURSOR_KEY = "bottom_cursor_key", BOTTOM_VOICE_KEY = "bottom_voice_key", BOTTOM_HANJA_KEY = "bottom_hanja_key";
     /**
      * 커서 이동 키의 모드 (BottomKeys.CURSOR_MODE_*): 키 · 조이스틱 · 작은 조이스틱. 조이스틱은 맨 아래 줄에 자리를 차지하지 않고,
      * 순서상 앞뒤 두 키 사이 위에 동그랗게 끼워 넣는다.
@@ -525,8 +528,12 @@ public final class Prefs {
     /** 설정 화면에서 프로필 값을 고칠 때 쓰는 보기: 그 프로필의 분리 키보드가 켜진 것으로 본다. */
     private final boolean profileEdit;
 
+    /** 앱의 파일 폴더 (앱 안에서 하나뿐이라 함께 쓴다). 한자 팩이 있는지 볼 때 쓴다. */
+    private static volatile File filesDir;
+
     public Prefs(Context context) {
         this(new SafePrefs(context.getSharedPreferences(FILE, Context.MODE_PRIVATE)), false, PROFILE_PORTRAIT, false);
+        filesDir = context.getFilesDir();
         LegacySwipeSettings.migrateIfNeeded(this);   // 예전 밀기 규칙 스위치를 키마다 정한 값으로 한 번 옮긴다 (프로필 나누기도 함께)
         migrateLabDubeolsik();
         migrateVibrateOff();
@@ -1090,11 +1097,11 @@ public final class Prefs {
     /** 기능키 사용자화 화면의 값. */
     private static final String[] BOTTOM_KEY_VALUES = {BOTTOM_KEY_ORDER, COMMA_CHAR, PERIOD_CHAR, MODE_KEY_HIDDEN, PERIOD_COMMA,
             LANGUAGE_KEY_HIDDEN, SPACE_KEY_HIDDEN, PERIOD_KEY_HIDDEN, ENTER_KEY_HIDDEN, DELETE_KEY_HIDDEN, KOREAN_SHIFT_HIDDEN,
-            DUBEOLSIK_SHIFT_HIDDEN, KOREAN_SHIFT_FN, BOTTOM_EMOJI_KEY, BOTTOM_CLIPBOARD_KEY, BOTTOM_CURSOR_KEY, BOTTOM_VOICE_KEY,
+            DUBEOLSIK_SHIFT_HIDDEN, KOREAN_SHIFT_FN, BOTTOM_EMOJI_KEY, BOTTOM_CLIPBOARD_KEY, BOTTOM_CURSOR_KEY, BOTTOM_VOICE_KEY, BOTTOM_HANJA_KEY,
             SYMBOL_GLOBE_KEY, CURSOR_KEY_MODE};
     /** 도구 막대 버튼 사용자화 화면의 값. */
     private static final String[] TOOL_BUTTON_VALUES = {TOOL_ORDER, TOOL_CLIPBOARD, TOOL_EMOJI, VOICE_KEY, TOOL_UNDO,
-            TOOL_SETTINGS, TOOL_ONE_HAND, TOOL_FLOAT, TOOL_TEXT_EDIT, TOOL_TRANSLATE, TOOL_IMAGE_SEARCH, TOOL_HIDE};
+            TOOL_SETTINGS, TOOL_ONE_HAND, TOOL_FLOAT, TOOL_TEXT_EDIT, TOOL_TRANSLATE, TOOL_IMAGE_SEARCH, TOOL_HANJA, TOOL_HIDE};
 
     /** 키보드 사용자화의 한 설정 범위: 목록의 되돌리기에 보이는 이름(null이면 보이지 않음)과 그 범위의 값 키·키 앞부분. */
     private static final class EditorScope {
@@ -1976,6 +1983,7 @@ public final class Prefs {
             case com.alternative_studios.newswipe.keyboard.BottomKeys.CLIPBOARD: return sp.getBoolean(BOTTOM_CLIPBOARD_KEY, false);
             case com.alternative_studios.newswipe.keyboard.BottomKeys.CURSOR: return sp.getBoolean(BOTTOM_CURSOR_KEY, false);
             case com.alternative_studios.newswipe.keyboard.BottomKeys.VOICE: return sp.getBoolean(BOTTOM_VOICE_KEY, false);
+            case com.alternative_studios.newswipe.keyboard.BottomKeys.HANJA: return sp.getBoolean(BOTTOM_HANJA_KEY, false);
             default: return false;
         }
     }
@@ -1995,6 +2003,7 @@ public final class Prefs {
             case com.alternative_studios.newswipe.keyboard.BottomKeys.CLIPBOARD: key = BOTTOM_CLIPBOARD_KEY; value = shown; break;
             case com.alternative_studios.newswipe.keyboard.BottomKeys.CURSOR: key = BOTTOM_CURSOR_KEY; value = shown; break;
             case com.alternative_studios.newswipe.keyboard.BottomKeys.VOICE: key = BOTTOM_VOICE_KEY; value = shown; break;
+            case com.alternative_studios.newswipe.keyboard.BottomKeys.HANJA: key = BOTTOM_HANJA_KEY; value = shown; break;
             default: return;
         }
         sp.edit().putBoolean(key, value).apply();
@@ -2541,17 +2550,19 @@ public final class Prefs {
             case com.alternative_studios.newswipe.keyboard.ToolbarButtons.TEXT_EDIT: return TOOL_TEXT_EDIT;
             case com.alternative_studios.newswipe.keyboard.ToolbarButtons.TRANSLATE: return TOOL_TRANSLATE;
             case com.alternative_studios.newswipe.keyboard.ToolbarButtons.IMAGE_SEARCH: return TOOL_IMAGE_SEARCH;
+            case com.alternative_studios.newswipe.keyboard.ToolbarButtons.HANJA: return TOOL_HANJA;
             default: return TOOL_HIDE;
         }
     }
 
     public boolean toolShown(String id) {
         if (!toolAvailable(id)) return false;
-        // 떠 있는 키보드·텍스트 편집·번역·이미지 검색 버튼은 나중에 생겨, 켜야 보인다.
+        // 떠 있는 키보드·텍스트 편집·번역·이미지 검색·한자 버튼은 나중에 생겨, 켜야 보인다.
         return sp.getBoolean(toolShownKey(id), !com.alternative_studios.newswipe.keyboard.ToolbarButtons.FLOAT.equals(id)
                 && !com.alternative_studios.newswipe.keyboard.ToolbarButtons.TEXT_EDIT.equals(id)
                 && !com.alternative_studios.newswipe.keyboard.ToolbarButtons.TRANSLATE.equals(id)
-                && !com.alternative_studios.newswipe.keyboard.ToolbarButtons.IMAGE_SEARCH.equals(id));
+                && !com.alternative_studios.newswipe.keyboard.ToolbarButtons.IMAGE_SEARCH.equals(id)
+                && !com.alternative_studios.newswipe.keyboard.ToolbarButtons.HANJA.equals(id));
     }
 
     /**
@@ -2560,6 +2571,17 @@ public final class Prefs {
      */
     public boolean toolAvailable(String id) {
         return !com.alternative_studios.newswipe.keyboard.ToolbarButtons.isOnline(id) || Edition.online(this) != null;
+    }
+
+    /** 밀기·길게 누르기의 기능(SwipeAction ID)을 지금 쓸 수 있는지 ({@link #toolAvailable}과 같은 기준). */
+    public boolean actionAvailable(String id) {
+        return !com.alternative_studios.newswipe.keyboard.SwipeAction.isOnline(id) || Edition.online(this) != null;
+    }
+
+    /** 한자 팩을 설치해 두었는지. 없으면 한자 버튼·한자 키는 팩이 필요하다고 알린다. */
+    public boolean hanjaInstalled() {
+        File dir = filesDir;
+        return dir != null && com.alternative_studios.newswipe.cjk.CjkPack.isInstalled(dir, com.alternative_studios.newswipe.cjk.CjkPack.HANJA);
     }
 
     /** 번역 엔진 (모르는 값이면 기본 엔진). */

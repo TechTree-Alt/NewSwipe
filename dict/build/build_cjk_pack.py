@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""일본어·중국어 변환 팩(zip)을 만든다. 앱의 설정 > 실험실 > 일본어/중국어 자판에서 '사전 팩 가져오기'로 가져온다.
+"""일본어·중국어 변환 팩과 한자 팩(zip)을 만든다. 앱의 설정 > 실험실 > 추가 언어 입력 / 한자 입력에서 받거나 파일로 설치한다.
 앱에는 변환 엔진만 들어 있고 사전은 이 팩으로만 받는다 (쓰지 않는 사용자의 앱 크기를 늘리지 않는다).
 
 중국어 (jieba 사전 + pypinyin 병음, 둘 다 MIT):
@@ -11,6 +11,12 @@
 일본어 (Mozc 공개 사전 dictionary_oss, BSD-3 + IPAdic 라이선스):
   python3 dict/build/build_cjk_pack.py ja out/ja-standard.zip --mozc mozc/src/data/dictionary_oss \\
       --words 120000 --license-file LICENSES.txt --version 2026.11
+
+한자 (libhangul의 한자 사전 hanja.txt, BSD-3. Debian의 libhangul-data 패키지에 들어 있다):
+  python3 dict/build/build_cjk_pack.py hanja out/hanja-standard.zip --libhangul hanja.txt \\
+      --license-file dict/packs/hanja-standard-LICENSE.txt --version 2026.12
+  한글 읽기마다 한자를 담고, 한 글자짜리는 글자 뒤에 탭과 뜻·음을 붙인다 ("可\\t옳을 가"). 순서는 원본 순서를 따르고
+  dict/lists/hanja_order.txt에 적은 낱말만 앞으로 옮기거나 뺀다. 뜻이 없는 한 글자는 뒤로 모은다.
 
 팩 형식은 app/src/main/java/.../cjk/CjkPack.java, 사전 형식은 cjk/ConversionDictionary.java의 설명을 따른다.
 """
@@ -31,14 +37,14 @@ FORMAT = 1
 MAGIC = b'NSC1'
 
 
-def write_dict(entries):
-    """entries: {읽기: {글자: 비용(0~255)}} → 사전 바이트."""
+def write_dict(entries, keep_order=False):
+    """entries: {읽기: {글자: 비용(0~255)}} → 사전 바이트. keep_order면 비용이 같은 글자는 담은 순서대로 둔다."""
     keys = sorted(entries, key=lambda k: k.encode('utf-8'))
     kb, vb = io.BytesIO(), io.BytesIO()
     ko, vo = [0], [0]
     for k in keys:
         kb.write(k.encode('utf-8'))
-        for text, cost in sorted(entries[k].items(), key=lambda x: (x[1], x[0])):
+        for text, cost in sorted(entries[k].items(), key=(lambda x: x[1]) if keep_order else (lambda x: (x[1], x[0]))):
             t = text.encode('utf-8')
             if not t or len(t) > 255:
                 continue
@@ -216,17 +222,111 @@ def build_ja(a):
     }
 
 
+# ---------------------------------------------------------------- 한자
+
+HANJA = re.compile('^[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003ffff]+$')
+SYLLABLES = re.compile('^[가-힣]+$')
+
+
+def fit(s, limit):
+    """UTF-8로 limit 바이트를 넘지 않게 줄인다. 뜻이 여럿이면 뒤쪽 뜻부터 뺀다."""
+    while len(s.encode('utf-8')) > limit:
+        s = s[:s.rindex(',')].rstrip() if ',' in s else s[:-1]
+    return s
+
+
+CJK_CHAR = re.compile('[\u2e80-\u2fff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003ffff]')
+# 원본이 가리키는 한자가 사전에 없거나 자기 자신을 가리키는 한자: 뜻을 가져올 한자.
+MEANING_FROM = {('강', '繈'): '襁', ('타', '駞'): '駝'}
+
+
+def own_meaning(meaning):
+    """'顏과 同字, 얼굴 안'처럼 다른 한자를 가리키는 부분을 빼고 우리말 뜻만 남긴다. 없으면 빈 문자열."""
+    meaning = re.sub('의 譌字$', '', meaning) if not CJK_CHAR.match(meaning) else meaning   # '비린내 소의 譌字'
+    parts = [p.strip() for p in meaning.split(',')]
+    return ', '.join(p for p in parts if p and not CJK_CHAR.search(p))
+
+
+def meaning_of(source, reading, hanja):
+    """한 글자의 뜻·음. '歌와 同字'처럼 다른 한자만 가리키면 그 한자의 뜻을 가져온다."""
+    raw = source.get(reading, {}).get(hanja, '')
+    meaning = own_meaning(raw)
+    if meaning or not raw:
+        return meaning
+    ref = MEANING_FROM.get((reading, hanja)) or unicodedata.normalize('NFC', CJK_CHAR.search(raw).group())
+    meaning = own_meaning(source.get(reading, {}).get(ref, ''))
+    if not meaning:
+        print(f'hanja: 뜻을 찾지 못해 비움: {reading} {hanja} ({raw})')
+    return meaning
+
+
+def build_hanja(a):
+    entries, chars, words = {}, 0, 0
+    source = {}
+    for line in open(a.libhangul, encoding='utf-8'):
+        line = line.rstrip('\n')
+        if not line or line.startswith('#'):
+            continue
+        reading, hanja, meaning = line.split(':', 2)
+        # 호환 한자(U+F900~)는 모양이 같은 보통 한자로 바꾼다: 그대로 넣으면 받는 쪽에서 검색되지 않는다.
+        hanja = unicodedata.normalize('NFC', hanja)
+        if not SYLLABLES.match(reading) or not HANJA.match(hanja) or len(reading) > a.max_syllables:
+            continue
+        if len(reading) != len(hanja):   # 읽기와 글자 수가 다른 것은 글자마다 읽는 한자어가 아니다
+            continue
+        source.setdefault(reading, {}).setdefault(hanja, meaning.strip())
+    for line in open(a.order, encoding='utf-8'):
+        f = line.split()
+        if not f or f[0].startswith('#'):
+            continue
+        if f[1:] == ['-']:
+            if source.pop(f[0], None) is None:
+                print(f'hanja: 뺄 낱말이 사전에 없음: {f[0]}')
+            continue
+        old = source.get(f[0], {})
+        for h in f[1:]:
+            if len(h) != len(f[0]) or not HANJA.match(h):
+                sys.exit(f'{a.order}: 읽기와 한자의 글자 수가 다릅니다: {line.strip()}')
+            if h not in old:
+                print(f'hanja: 사전에 없어 더함: {f[0]} {h}')
+        source[f[0]] = {**{h: old.get(h, '') for h in f[1:]}, **old}
+    for reading, hs in source.items():
+        d = entries.setdefault(reading, {})
+        if len(reading) == 1:   # 뜻이 없는 한자(드물게 쓰는 글자)는 뒤로 모은다. 그 밖에는 원본 순서 그대로.
+            hs = {h: meaning_of(source, reading, h) for h in hs}
+            hs = dict(sorted(hs.items(), key=lambda x: not x[1]))
+        for i, (h, meaning) in enumerate(hs.items()):
+            text = h
+            if len(h) == 1:
+                chars += 1
+                if meaning:
+                    text = h + '\t' + fit(meaning, 254 - len(h.encode('utf-8')))
+            else:
+                words += 1
+            d[text] = min(i, 255)
+    print(f'hanja: chars {chars}, words {words}, keys {len(entries)}')
+    return entries, {
+        'name': a.name or '한자 표준 사전', 'license': 'BSD-3-Clause',
+        'attribution': 'libhangul 한자 사전 (Choe Hwanjin)',
+        'description': f'한 글자 {chars:,}개와 2~{a.max_syllables}글자 단어 {words:,}개',
+    }
+
+
 def prop(v):
     return v.replace('\\', '\\\\').replace('\n', '\\n').replace('\r', '')
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('lang', choices=['zh', 'ja'])
+    ap.add_argument('lang', choices=['zh', 'ja', 'hanja'])
     ap.add_argument('out')
     ap.add_argument('--jieba')
     ap.add_argument('--pypinyin')
     ap.add_argument('--mozc')
+    ap.add_argument('--libhangul', help='한자: libhangul의 hanja.txt')
+    ap.add_argument('--order', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lists', 'hanja_order.txt'),
+                    help='한자: 앞으로 옮길 낱말 목록')
+    ap.add_argument('--max-syllables', type=int, default=5, help='한자: 담을 단어의 최대 글자 수')
     ap.add_argument('--words', type=int, default=100000)
     ap.add_argument('--kana-words', type=int, default=300, help='일본어: 남길 가나 표기 단어 수')
     ap.add_argument('--katakana-penalty', type=int, default=1000, help='일본어: 다른 표기가 있는 가타카나 표기에 더할 비용')
@@ -238,11 +338,15 @@ def main():
         if not a.jieba or not a.pypinyin:
             sys.exit('--jieba 와 --pypinyin 이 필요합니다')
         entries, meta = build_zh(a)
+    elif a.lang == 'hanja':
+        if not a.libhangul:
+            sys.exit('--libhangul 이 필요합니다')
+        entries, meta = build_hanja(a)
     else:
         if not a.mozc:
             sys.exit('--mozc 가 필요합니다')
         entries, meta = build_ja(a)
-    data = write_dict(entries)
+    data = write_dict(entries, keep_order=a.lang == 'hanja')
     lines = [f'format={FORMAT}', f'lang={a.lang}', f'name={prop(meta["name"])}', f'version={prop(a.version)}',
              f'description={prop(meta["description"])}', f'license={prop(meta["license"])}',
              f'attribution={prop(meta["attribution"])}', f'sha256.convert.bin={hashlib.sha256(data).hexdigest()}']

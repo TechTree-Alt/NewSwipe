@@ -78,6 +78,8 @@ public final class Icons {
     public static final int MENU_TOOLBAR = 70, MENU_NUMBER_ROW = 71, MENU_LETTER_KEY = 72, MENU_FUNCTION_KEY = 73;
     /** 그어 쓰기 (왼쪽 아래에서 물결치며 오른쪽 위로 그은 자취와 그 끝의 손가락 점). */
     public static final int MENU_GLIDE = 74;
+    /** 한자 변환 (한자 字). */
+    public static final int HANJA = 75;
     /** 위쪽을 향한 겹친 꺾쇠 (돌리기 전의 모양). 패키지 밖에서 쓰지 않는다 (MetroIcons도 그린다). */
     static final int WORD_UP = 1001;
 
@@ -139,6 +141,22 @@ public final class Icons {
         path.lineTo(15, 8.5f);
         c.drawPath(path, p);
         path.reset();
+    }
+
+    /** 한자 변환 아이콘: 한자 字 (갓머리 아래의 子). Metro도 이 모양을 그대로 쓴다. */
+    static void drawHanja(Canvas c, Paint p, Path path) {
+        c.drawLine(12, 3, 12, 5.8f, p);
+        path.moveTo(4, 9.2f);
+        path.lineTo(4, 5.8f);
+        path.lineTo(20, 5.8f);
+        path.lineTo(20, 9.2f);
+        path.moveTo(7.8f, 9.8f);
+        path.lineTo(16.2f, 9.8f);
+        path.lineTo(12, 13);
+        path.lineTo(12, 20.5f);
+        path.lineTo(9.4f, 20.5f);
+        c.drawPath(path, p);
+        c.drawLine(4, 15, 20, 15, p);
     }
 
     /** 이미지 검색 아이콘: 둥근 사진 틀, 그 안의 산 두 봉우리와 해. (Metro는 각진 모양을 따로 그린다: MetroIcons) */
@@ -726,6 +744,9 @@ public final class Icons {
                 break;
             case IMAGE_SEARCH:
                 drawImage(c, p, path);
+                break;
+            case HANJA:
+                drawHanja(c, p, path);
                 break;
             case TEXT_EDIT:
                 // 가운데의 I자 커서와 양옆으로 옮기는 꺾쇠

@@ -1301,6 +1301,9 @@ public final class KeyboardLayout {
                 case BottomKeys.VOICE:
                     k = fn(Key.VOICE, "", narrowW);
                     break;
+                case BottomKeys.HANJA:
+                    k = fn(Key.HANJA, "", narrowW);
+                    break;
                 default:   // 스페이스바: 폭은 다른 키를 다 놓은 뒤에 정한다
                     spaceAt = keys.size();
                     continue;
@@ -1343,6 +1346,7 @@ public final class KeyboardLayout {
             case BottomKeys.CLIPBOARD: return Key.CLIPBOARD;
             case BottomKeys.CURSOR: return Key.CURSOR_PAD;
             case BottomKeys.VOICE: return Key.VOICE;
+            case BottomKeys.HANJA: return Key.HANJA;
             case BottomKeys.GLOBE: return Key.LANGUAGE;
             default: return Key.EMOJI_KEY;
         }

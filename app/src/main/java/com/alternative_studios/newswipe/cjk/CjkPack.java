@@ -23,10 +23,10 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * 일본어·중국어 언어 팩(변환 사전). 앱에는 엔진만 들어 있고, 사전은 사용자가 파일로 받아 실험실 '추가 언어 입력'에서 설치하거나, 온라인 판은 GitHub에서 바로 받는다.
+ * 일본어·중국어 언어 팩과 한자 팩(변환 사전). 앱에는 엔진만 들어 있고, 사전은 사용자가 파일로 받아 실험실 '추가 언어 입력'에서 설치하거나, 온라인 판은 GitHub에서 바로 받는다.
  * 팩이 없으면 그 언어의 자판을 켤 수 없다. zip 하나에 다음을 담는다 (dict/build/build_cjk_pack.py가 만든다).
  * <ul>
- *   <li>{@code manifest.properties} (필수, UTF-8): format, lang=ja|zh, name, version, description, license,
+ *   <li>{@code manifest.properties} (필수, UTF-8): format, lang=ja|zh|hanja, name, version, description, license,
  *       attribution, sha256.convert.bin</li>
  *   <li>{@code convert.bin} (필수): 변환 사전 ({@link ConversionDictionary})</li>
  *   <li>{@code LICENSE.txt} (선택): 데이터의 라이선스 전문</li>
@@ -35,10 +35,12 @@ import java.util.zip.ZipInputStream;
  */
 public final class CjkPack {
     public static final int FORMAT = 1;
+    /** 한자 팩의 lang (한국어 자판에서 한글을 한자로 바꾸는 사전, {@link HanjaDictionary}). 따로 고르는 입력 언어가 아니다. */
+    public static final String HANJA = "hanja";
     static final String MANIFEST = "manifest.properties", DICT = "convert.bin", LICENSE = "LICENSE.txt";
     static final long MAX_DICT = 48L << 20, MAX_TEXT = 256L << 10;
 
-    /** 일본어·중국어가 아닌 언어의 팩 (lang은 팩에 적힌 언어, 예: 한국어 사전 팩이면 "ko"). */
+    /** 일본어·중국어·한자가 아닌 팩 (lang은 팩에 적힌 언어, 예: 한국어 사전 팩이면 "ko"). */
     public static final class OtherLanguageException extends InvalidPackException {
         public final String lang;
 
@@ -78,18 +80,24 @@ public final class CjkPack {
         return changes;
     }
 
-    /** 언어 이름 (화면용). */
     /** GitHub 릴리스에 올리는 그 언어 팩 파일 이름의 앞부분 (ja-standard-2026.11.1.zip의 ja-standard, cjk-pack.yml). */
     public static String releaseName(String lang) {
         return lang + "-standard";
     }
 
+    /** 언어 이름 (화면용). */
     public static String languageName(String lang) {
+        if (HANJA.equals(lang)) return L.t("한자", "Hanja");
         return CjkComposer.JA.equals(lang) ? L.t("일본어", "Japanese") : CjkComposer.ZH.equals(lang) ? L.t("중국어", "Chinese") : lang;
     }
 
+    /** 팩 이름 (화면용): 일본어 언어 팩, 한자 팩. */
+    public static String packName(String lang) {
+        return HANJA.equals(lang) ? L.t("한자 팩", "Hanja pack") : languageName(lang) + L.t(" 언어 팩", " language pack");
+    }
+
     static boolean supported(String lang) {
-        return CjkComposer.JA.equals(lang) || CjkComposer.ZH.equals(lang);
+        return CjkComposer.JA.equals(lang) || CjkComposer.ZH.equals(lang) || HANJA.equals(lang);
     }
 
     static File dir(File filesDir, String lang) {
@@ -155,8 +163,8 @@ public final class CjkPack {
         if (format <= 0) throw new InvalidPackException(L.t("언어 팩 형식을 알 수 없습니다", "Unknown language pack format"));
         if (format > FORMAT) throw new InvalidPackException(L.t("이 버전의 앱이 읽을 수 없는 새 형식입니다. 앱을 업데이트해 주세요", "This format is too new for this version of the app. Please update the app"));
         if (expectLang != null && !expectLang.equals(lang)) {
-            throw new InvalidPackException(L.t(languageName(lang) + " 언어 팩입니다. " + languageName(expectLang) + " 팩을 골라 주세요",
-                        "This is a " + languageName(lang) + " language pack. Please choose a " + languageName(expectLang) + " pack"));
+            throw new InvalidPackException(L.t(packName(lang) + "입니다. " + packName(expectLang) + "을 골라 주세요",
+                        "This is a " + packName(lang) + ". Please choose a " + packName(expectLang)));
         }
         String want = p.getProperty("sha256." + DICT, "").trim();
         if (!want.isEmpty() && !want.equalsIgnoreCase(sha256(new File(into, DICT)))) {
@@ -171,6 +179,13 @@ public final class CjkPack {
         if (d.size() == 0) throw new InvalidPackException(L.t("변환 사전이 비어 있습니다", "The conversion dictionary is empty"));
         if (CjkComposer.ZH.equals(lang) && new PinyinConverter(d).syllableCount() < 300) {
             throw new InvalidPackException(L.t("병음 음절(글자 하나의 읽기)이 너무 적습니다", "Too few pinyin syllables (readings of single characters)"));
+        }
+        if (HANJA.equals(lang)) {
+            try {
+                if (!HanjaDictionary.open(new File(into, DICT)).contains("가")) throw new IOException();
+            } catch (IOException ex) {
+                throw new InvalidPackException(L.t("한글 읽기가 담긴 한자 사전이 아닙니다", "Not a Hanja dictionary with Korean readings"));
+            }
         }
         p.setProperty("words", String.valueOf(d.size()));
         try (OutputStream out = new FileOutputStream(new File(into, MANIFEST))) {
@@ -202,6 +217,17 @@ public final class CjkPack {
         synchronized (LOCK) {
             deleteTree(dir(filesDir, lang));
             changes++;
+        }
+    }
+
+    /** 설치된 한자 사전을 메모리 맵으로 연다 (파일 전체를 읽지 않으므로 화면 스레드에서 불러도 된다). 없거나 깨졌으면 null. */
+    public static HanjaDictionary openHanja(File filesDir) {
+        File f = new File(dir(filesDir, HANJA), DICT);
+        if (!f.isFile()) return null;
+        try {
+            return HanjaDictionary.open(f);
+        } catch (IOException e) {
+            return null;
         }
     }
 
