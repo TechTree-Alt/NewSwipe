@@ -57,6 +57,7 @@ Android 13 이상에서는 시스템 설정 › 앱 › NewSwipe › 언어에�
 | 단어 추천 · 추천 단어 | word suggestions · suggestion |
 | 다음 단어 예측 | next-word prediction |
 | 자동 수정 | autocorrect |
+| 한자 · 한자 변환 · 한자 팩 · 한자 버튼 | Hanja · convert to Hanja · Hanja pack · Hanja button |
 | 입력한 단어 학습 · 학습한 단어 · 학습하지 않는 단어 | learn typed words · learned words · blocked words |
 | 단축어 · 문장 | text shortcut · phrase |
 | 자동 완성 | autofill |

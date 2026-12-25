@@ -48,6 +48,8 @@ import com.alternative_studios.newswipe.edit.TextEditPanel;
 import com.alternative_studios.newswipe.cjk.Candidate;
 import com.alternative_studios.newswipe.cjk.CjkComposer;
 import com.alternative_studios.newswipe.cjk.CjkPack;
+import com.alternative_studios.newswipe.cjk.HanjaDictionary;
+import com.alternative_studios.newswipe.cjk.HanjaTarget;
 import com.alternative_studios.newswipe.emoji.EmojiData;
 import com.alternative_studios.newswipe.emoji.EmojiPanel;
 import com.alternative_studios.newswipe.emoji.EmojiRepository;
@@ -131,7 +133,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private FrameLayout topSlot;
     private SwipeStrip toolbar;
     private IconButton clipboardButton, emojiButton, settingsButton, hideButton;
-    private IconButton voiceButton, undoButton, oneHandButton, floatButton, textEditButton;
+    private IconButton voiceButton, undoButton, oneHandButton, floatButton, textEditButton, hanjaButton;
     /**
      * 한 손 모드 배치: body(가로) = [column(도구 막대·검색 결과·자판) | sideStrip(반대편 빈 곳)], 그 아래 liftSpace.
      * 한 손 모드가 꺼져 있으면 column만 꽉 차게 들어가고 sideStrip은 숨긴다. liftSpace는 가로 모드·폴더블 내부 화면의
@@ -208,6 +210,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private String autoEnglishFrom;
     private CandidateView candidateBar, candidateGrid;
     private boolean candidateGridOpen;
+    /** 한자 팩의 사전 (한자 변환을 처음 누를 때 열고, 키보드가 내려가 있으면 놓는다). 없으면 null. */
+    private HanjaDictionary hanjaDict;
+    /** 한자 후보가 떠 있으면 바꿀 곳, 아니면 null. 키를 누를 때마다 보는 것은 이 값뿐이다. */
+    private HanjaTarget hanjaTarget;
+    private List<HanjaDictionary.Entry> hanjaItems = java.util.Collections.emptyList();
+    /** 후보를 띄울 때 커서 앞뒤에 있던 한글 (선택한 글을 바꾸는 중이면 그 글과 null). 그사이 글이 바뀌었는지 볼 때 쓴다. */
+    private String hanjaHead, hanjaTail;
     private int layoutKind = KeyboardLayout.KOREAN;
     private int panel = PANEL_KEYBOARD;
     private int shiftState;
@@ -495,6 +504,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (suggester.isLoaded(true)) parts.add(L.t("한국어 사전", "Korean dictionary"));
         if (suggester.isLoaded(false)) parts.add(L.t("영어 사전", "English dictionary"));
         if (!cjkComposers.isEmpty()) parts.add(L.t("일본어·중국어 사전", "Japanese/Chinese dictionary"));
+        if (hanjaDict != null) parts.add(L.t("한자 사전", "Hanja dictionary"));
         if (emojiPanel != null) parts.add(L.t("이모지", "emoji"));
         if (clipPanel != null) parts.add(L.t("클립보드", "clipboard"));
         if (textEditPanel != null) parts.add(L.t("텍스트 편집", "text editing"));
@@ -857,6 +867,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         content.setClipChildren(false);
         candidateGrid = null;   // 예전 화면의 격자는 버린다
         candidateGridOpen = false;
+        hanjaTarget = null;
         cjkEnterConfirm = false;   // 새 자판의 엔터 키는 원래 모양이다
         keyboard = new KeyboardView(this);
         keyboardTouching = false;
@@ -1195,6 +1206,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         // 이미지 검색 버튼 (온라인 기능): 번역 버튼처럼 밀기 기능은 없다.
         imageSearchButton = toolButton(Icons.IMAGE_SEARCH, L.t("이미지 검색", "Image search"), v -> toggleImageSearch());
         bar.addView(imageSearchButton);
+        // 한자 버튼: 한자 팩을 설치했을 때만 보인다 (Prefs.toolAvailable).
+        hanjaButton = toolButton(Icons.HANJA, L.t("한자 변환", "Convert to Hanja"), v -> toggleHanja());
+        bar.addView(hanjaButton);
         toolSpacer = new View(this);
         bar.addView(toolSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
         // 방금 복사한 내용 칩은 빈 공간 자리에 뜬다 (도구 버튼은 그대로 둔다).
@@ -1204,7 +1218,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         suggestBar = buildSuggestBar();
         suggestBar.setVisibility(View.GONE);
         bar.addView(suggestBar, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-        // 일본어·중국어 변환 후보도 같은 자리에 뜬다 (조합 중인 동안, 막대 전체를 쓴다).
+        // 일본어·중국어·한자 변환 후보도 같은 자리에 뜬다 (막대 전체를 쓴다).
         // 그 언어를 처음 쓸 때 만든다 (ensureCandidateBar): 쓰지 않는 사람은 뷰를 만들지 않는다.
         candidateBar = null;
         // 글자를 선택하면 같은 자리에 편집 칩(잘라내기·복사·붙여넣기·전체 선택)이 뜬다.
@@ -1254,6 +1268,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             case ToolbarButtons.TEXT_EDIT: return textEditButton;
             case ToolbarButtons.TRANSLATE: return translateButton;
             case ToolbarButtons.IMAGE_SEARCH: return imageSearchButton;
+            case ToolbarButtons.HANJA: return hanjaButton;
             default: return hideButton;
         }
     }
@@ -2716,6 +2731,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             hadComposing = false;
         }
         lostComposing = keep;
+        if (hanjaTarget != null && (!restarting || !hanjaStillThere())) closeHanja();
         resetCjk();
         // 다른 앱에 다녀오면 입력란에 조합 중 표시(밑줄)가 남아 있는 일이 있다. 조합 상태는 위에서 비웠으므로
         // 그 표시도 확정해 둔다. 그대로 두면 다음 글자의 setComposingText가 남은 조합 영역(마지막 글자)을 덮어 지운다.
@@ -2886,6 +2902,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         selStart = newSelStart;
         selEnd = newSelEnd;
         deleteUndoSelection(newSelStart, newSelEnd);
+        if (hanjaTarget != null && !hanjaStillThere()) closeHanja();   // 커서를 옮겼거나 글이 바뀌었다
         // 줄 맨 뒤로 보낸 자리에서 커서가 떠났다: 나중에 우연히 같은 자리로 와도 다시 시도하지 않게 잊는다.
         if (lineEndAt >= 0 && focusPos() != lineEndAt) lineEndAt = -1;
         if (barInput() && userMovedCursor(oldSelStart, oldSelEnd, newSelStart, newSelEnd)) {
@@ -3099,6 +3116,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         final int was = panel;
         translateClipOpen = false;   // 번역 줄 아래의 클립보드 창은 다른 창으로 가면 닫힌다 (아래에서 창 보이기를 다시 정한다)
         dismissForgetDialog();   // 삭제 확인 줄이 다른 화면(검색창 등) 위에 남지 않게
+        if (p != PANEL_KEYBOARD) closeHanja();
         if (p != PANEL_SEARCH && panel == PANEL_SEARCH) {
             if (searchText != null) searchText.setCaretActive(false);
             composer.reset();
@@ -3209,7 +3227,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return cjkLang == null && !prefs.toolbar() && !toolbarOnlyNow() && !(cfgSuggest && suggestAllowed)
                 && panel == PANEL_KEYBOARD && !autofillShowing() && !editHoldsSlot() && !shortcutHoldsSlot()
                 // '방금 복사한 내용 붙여넣기' 칩이 떠 있는 동안은 도구 막대를 꺼 두었어도 그 줄을 다시 보인다.
-                && !clipChipShowing() && !deleteUndoHoldsSlot();
+                && !clipChipShowing() && !deleteUndoHoldsSlot() && !hanjaHoldsSlot();
     }
 
     /** 단축어의 문장이 추천란에 떠 있는지. 도구 막대·단어 추천을 꺼 두었으면 이 동안만 도구 막대 줄이 나타난다. */
@@ -3221,6 +3239,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private boolean keyboardTouching, editSlotAtTouch;
     /** 닿은 순간 되돌리기 칩이 도구 막대 자리를 차지하고 있었는지 (editSlotAtTouch와 같은 까닭). */
     private boolean undoSlotAtTouch;
+    /** 닿은 순간 한자 후보가 도구 막대 자리를 차지하고 있었는지 (editSlotAtTouch와 같은 까닭: 길게 눌러 한자로 바꿀 때). */
+    private boolean hanjaSlotAtTouch;
 
     /**
      * 선택 편집 칩이 도구 막대 자리를 차지하는지. 도구 막대를 아예 없앴으면 칩이 뜰 때 그 줄이 생겨 키보드가 높아지는데,
@@ -3237,16 +3257,23 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return keyboardTouching ? undoSlotAtTouch : deleteUndoShowing();
     }
 
+    /** 한자 후보가 도구 막대 자리를 차지하는지. 자판을 누르고 있는 동안은 {@link #editHoldsSlot}처럼 높이를 바꾸지 않는다. */
+    private boolean hanjaHoldsSlot() {
+        return keyboardTouching ? hanjaSlotAtTouch : hanjaTarget != null;
+    }
+
     private void onKeyboardTouch(int action) {
         if (action == MotionEvent.ACTION_DOWN) {
             editSlotAtTouch = editShowing();
             undoSlotAtTouch = deleteUndoShowing();
+            hanjaSlotAtTouch = hanjaTarget != null;
             keyboardTouching = true;
         } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             if (!keyboardTouching) return;
             keyboardTouching = false;
             // 누르는 동안 미뤄 둔 도구 막대 자리를 이제 맞춘다 (자판 처리가 끝난 뒤에).
-            if ((editSlotAtTouch != editShowing() || undoSlotAtTouch != deleteUndoShowing()) && main != null) {
+            if ((editSlotAtTouch != editShowing() || undoSlotAtTouch != deleteUndoShowing()
+                    || hanjaSlotAtTouch != (hanjaTarget != null)) && main != null) {
                 main.post(this::applyTopSlotVisibility);
             }
         }
@@ -4335,6 +4362,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     /** @param skipSelectionCheck 연속 삭제 중이라 선택 영역 확인을 건너뛴다. */
     private void handleDelete(boolean skipSelectionCheck) {
+        closeHanja();
         lastWasSpace = false;
         markTyped();
         if (cjkComposing()) {
@@ -4543,6 +4571,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     private void switchLanguage(String next) {
+        closeHanja();
         commitComposing();
         // 이메일 입력란 등에서 영어로 시작했어도 사용자가 직접 바꿨으면 그 선택을 따른다 (그 칸을 떠나도 되돌리지 않는다).
         if (autoEnglish) {
@@ -4577,6 +4606,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (cjkPackChanges != CjkPack.changes()) {
             cjkPackChanges = CjkPack.changes();
             cjkComposers.clear();
+            hanjaDict = null;
         }
     }
 
@@ -4636,6 +4666,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** 쓰지 않는 동안 사전을 놓아 준다 (다시 쓰면 읽는다). 조합 중이면 그대로 둔다. */
     private void releaseCjk() {
         if (!cjkComposing()) cjkComposers.clear();
+        hanjaDict = null;
     }
 
     private CjkComposer cjkComposer() {
@@ -4770,24 +4801,15 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     /** 후보 막대(와 펼친 격자)를 조합기의 후보로 채운다. 후보가 없으면 감춘다. */
     private void updateCandidates() {
-        // 일본어·중국어를 쓰지 않으면 할 일이 없다 (커서가 움직일 때마다 불리므로 바로 돌아간다).
-        if (cjkLang == null && !cjkEnterConfirm && (candidateBar == null || candidateBar.getVisibility() != View.VISIBLE)) return;
-        if (cjkLang != null) ensureCandidateBar();
+        // 일본어·중국어를 쓰지 않고 한자 후보도 없으면 할 일이 없다 (커서가 움직일 때마다 불리므로 바로 돌아간다).
+        if (cjkLang == null && hanjaTarget == null && !cjkEnterConfirm && (candidateBar == null || candidateBar.getVisibility() != View.VISIBLE)) return;
+        if (cjkLang != null || hanjaTarget != null) ensureCandidateBar();
         if (candidateBar == null) return;
         CjkComposer c = cjkComposer();
-        List<String> texts = new java.util.ArrayList<>();
-        int highlight = -1;
-        if (c != null && !c.isEmpty() && panel == PANEL_KEYBOARD) {
-            for (Candidate x : c.candidates()) texts.add(x.text);
-            highlight = c.highlight();
-        }
-        if (cjkLang != null) {
-            candidateBar.setLanguage(cjkLang);
-            if (candidateGrid != null) candidateGrid.setLanguage(cjkLang);
-        }
-        candidateBar.setCandidates(texts, highlight);
-        if (candidateGrid != null) candidateGrid.setCandidates(texts, highlight);
-        boolean show = !texts.isEmpty();
+        candidateBar.setClosable(hanjaTarget != null);
+        fillCandidates(candidateBar);
+        if (candidateGrid != null) fillCandidates(candidateGrid);
+        boolean show = !candidateBar.isEmpty();
         if (!show) showCandidateGrid(false);
         // 조합 중에는 엔터가 확정만 하므로(보내거나 줄을 바꾸지 않는다) 확정 모양으로 보인다.
         boolean composing = c != null && !c.isEmpty() && panel == PANEL_KEYBOARD;
@@ -4806,6 +4828,26 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
     }
 
+    /** 막대나 격자에 지금 후보를 넣는다: 한자 변환 중이면 한자와 그 뜻·음, 아니면 조합기의 후보. */
+    private void fillCandidates(CandidateView v) {
+        List<String> texts = new java.util.ArrayList<>();
+        if (hanjaTarget != null) {
+            List<String> notes = new java.util.ArrayList<>();
+            for (HanjaDictionary.Entry e : hanjaItems) {
+                texts.add(e.text);
+                notes.add(e.shortMeaning());
+            }
+            v.setLanguage(CjkPack.HANJA);
+            v.setCandidates(texts, notes, -1);
+            return;
+        }
+        CjkComposer c = cjkComposer();
+        boolean composing = c != null && !c.isEmpty() && panel == PANEL_KEYBOARD;
+        if (composing) for (Candidate x : c.candidates()) texts.add(x.text);
+        if (cjkLang != null) v.setLanguage(cjkLang);
+        v.setCandidates(texts, composing ? c.highlight() : -1);
+    }
+
     /** 변환 후보 때문에 자동 완성 칩 줄을 감춰 두었는지. */
     private boolean autofillHiddenForCandidates;
 
@@ -4820,6 +4862,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         @Override
         public void onCandidate(int index) {
             feedback.onKey(null);
+            if (hanjaTarget != null) {
+                applyHanja(index);
+                return;
+            }
             CjkComposer c = cjkComposer();
             if (c == null) return;
             showCandidateGrid(false);
@@ -4831,9 +4877,113 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             feedback.onToolbar();
             showCandidateGrid(!candidateGridOpen);
         }
+
+        @Override
+        public void onClose() {
+            feedback.onToolbar();
+            closeHanja();
+        }
     };
 
-    /** 후보 막대를 도구 막대의 추천 단어 자리 바로 뒤에 만든다 (일본어·중국어를 처음 쓸 때). */
+    // ---------------------------------------------------------------- 한자 변환 (한자 팩, HanjaTarget)
+
+    /** 커서 앞의 단어나 선택한 한글의 한자 후보를 후보 막대에 띄운다. 이미 떠 있으면 닫는다. */
+    private void toggleHanja() {
+        if (hanjaTarget != null) {
+            closeHanja();
+            return;
+        }
+        if (barInput() || !prefs.hanjaOn()) return;
+        if (passwordField) {
+            notice(L.t("비밀번호 입력란에서는 한자로 바꿀 수 없습니다", "Can't convert to Hanja in password fields"));
+            return;
+        }
+        if (!beginEdit()) return;
+        if (panel != PANEL_KEYBOARD) showPanel(PANEL_KEYBOARD);
+        if (hanjaDict == null) hanjaDict = CjkPack.openHanja(getFilesDir());
+        if (hanjaDict == null) {
+            notice(L.t("한자 팩을 읽지 못했습니다. 설정에서 다시 설치해 주세요", "Couldn't read the Hanja pack. Please install it again in settings"));
+            return;
+        }
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        CharSequence sel = ic.getSelectedText(0);
+        boolean selected = sel != null && sel.length() > 0;
+        String head = HanjaTarget.headOf(selected ? sel : ic.getTextBeforeCursor(HanjaTarget.REACH, 0));
+        if (selected && head.length() != sel.length()) head = "";   // 한글이 아닌 글자가 섞였거나 너무 길다
+        String tail = selected || head.isEmpty() ? "" : HanjaTarget.tailOf(ic.getTextAfterCursor(HanjaTarget.REACH, 0));
+        HanjaTarget t = HanjaTarget.find(head, tail, hanjaDict::contains);
+        if (t == null) {
+            notice(head.isEmpty()
+                    ? L.t("단어 뒤에 커서를 두거나 한글 단어를 선택해 주세요", "Place the cursor after a Korean word, or select one")
+                    : L.t("'" + head + tail + "'에 맞는 한자를 찾지 못했습니다", "No Hanja found for '" + head + tail + "'"));
+            return;
+        }
+        hanjaItems = HanjaDictionary.pickedFirst(hanjaDict.lookup(t.reading),
+                prefs.learnWords() ? hanjaLearning().picked(t.reading) : java.util.Collections.emptyList());
+        hanjaTarget = t;
+        hanjaHead = head;
+        hanjaTail = selected ? null : tail;
+        updateCandidates();
+        onAutofillChipsChanged();   // 추천 단어 줄을 감추고, 도구 막대를 꺼 두었으면 그 줄을 보인다
+    }
+
+    /** 고른 한자의 기록 (일본어·중국어 변환 기록처럼 입력란을 떠날 때 저장한다). */
+    private com.alternative_studios.newswipe.cjk.CjkLearning hanjaLearning() {
+        return cjkLearnings.computeIfAbsent(CjkPack.HANJA,
+                k -> com.alternative_studios.newswipe.cjk.CjkLearning.shared(getFilesDir(), k));
+    }
+
+    /** 후보를 띄운 글이 아직 커서 앞뒤에(또는 선택 영역에) 그대로 있는지. */
+    private boolean hanjaStillThere() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return false;
+        CharSequence sel = ic.getSelectedText(0);
+        if (hanjaTail == null) return sel != null && hanjaHead.contentEquals(sel);
+        if (sel != null && sel.length() > 0) return false;
+        CharSequence before = ic.getTextBeforeCursor(hanjaHead.length(), 0);
+        if (before == null || !hanjaHead.contentEquals(before)) return false;
+        if (hanjaTail.isEmpty()) return true;
+        CharSequence after = ic.getTextAfterCursor(hanjaTail.length(), 0);
+        return after != null && hanjaTail.contentEquals(after);
+    }
+
+    /** 누른 한자로 바꾼다. 조사 등 읽기가 아닌 글자는 그대로 둔다. */
+    private void applyHanja(int index) {
+        HanjaTarget t = hanjaTarget;
+        InputConnection ic = getCurrentInputConnection();
+        if (t == null || index >= hanjaItems.size()) return;
+        String text = hanjaItems.get(index).text, head = hanjaHead;
+        boolean selected = hanjaTail == null, there = hanjaStillThere();
+        closeHanja();
+        if (ic == null || !there) return;   // 그사이 글이 바뀌었다: 엉뚱한 글자를 지우지 않는다
+        String inserted = text + t.kept;
+        ic.beginBatchEdit();
+        if (selected) {
+            ic.commitText(head.substring(0, head.length() - t.before) + inserted, 1);
+            mirror.forget();
+        } else {
+            ic.deleteSurroundingText(t.before, t.after);
+            ic.commitText(inserted, 1);
+            mirror.replaceTail(t.before, inserted);
+        }
+        ic.endBatchEdit();
+        if (prefs.learnWords() && learnAllowed && !passwordField) hanjaLearning().record(t.reading, text);
+        clearGlide();
+        clearSuggestions();
+        scheduleSuggest();
+    }
+
+    /** 한자 후보를 거둔다 (떠 있지 않으면 아무 일도 하지 않는다). */
+    private void closeHanja() {
+        if (hanjaTarget == null) return;
+        hanjaTarget = null;
+        hanjaItems = java.util.Collections.emptyList();
+        updateCandidates();
+        onAutofillChipsChanged();
+    }
+
+    /** 후보 막대를 도구 막대의 추천 단어 자리 바로 뒤에 만든다 (일본어·중국어·한자 변환을 처음 쓸 때). */
     private void ensureCandidateBar() {
         if (candidateBar != null || toolbar == null || suggestBar == null) return;
         CandidateView v = new CandidateView(this, false);
@@ -4859,13 +5009,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         if (candidateGrid != null) {
             candidateGrid.setVisibility(open ? View.VISIBLE : View.GONE);
-            if (open) {
-                if (cjkLang != null) candidateGrid.setLanguage(cjkLang);
-                CjkComposer c = cjkComposer();
-                List<String> texts = new java.util.ArrayList<>();
-                if (c != null) for (Candidate x : c.candidates()) texts.add(x.text);
-                candidateGrid.setCandidates(texts, c == null ? -1 : c.highlight());
-            }
+            if (open) fillCandidates(candidateGrid);
         }
     }
 
@@ -5570,7 +5714,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void applySuggestBarVisibility() {
         if (suggestBar != null) {
             suggestBar.setVisibility(suggestions.length > 0 && !deleteUndoShowing() && !autofillShowing() && !editShowing()
-                    ? View.VISIBLE : View.GONE);
+                    && hanjaTarget == null ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -5712,7 +5856,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return Math.max(-1, selStart - n);
     }
 
+    /** 입력·지우기·커서 이동처럼 글을 바꾸는 동작 앞에서 되돌리기 칩과 한자 후보를 거둔다. */
     private void dismissDeleteUndo() {
+        closeHanja();
         deleteUndo.endRun();   // 칩이 아직 없어도, 이어서 지운 글을 모으던 것은 여기서 끊는다
         if (!deleteUndo.active()) return;
         deleteUndo.clear();
@@ -6509,8 +6655,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     public void onKeyFunction(Key key, String actionId) {
         if (actionId == null) return;
         if (barInput() && !SEARCH_SAFE.contains(actionId)) return;
-        if (SwipeAction.isOnline(actionId) && Edition.online(prefs) == null) return;   // 인터넷 기능을 끈 뒤에 남은 설정
+        if (!prefs.actionAvailable(actionId)) return;   // 인터넷 기능을 끄거나 한자 팩을 지운 뒤에 남은 설정
         switch (actionId) {
+            case SwipeAction.HANJA:
+                toggleHanja();
+                break;
             case SwipeAction.TRANSLATE_OPEN:
                 toggleTranslate();
                 break;

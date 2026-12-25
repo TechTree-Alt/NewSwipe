@@ -454,6 +454,9 @@ final class MetroIcons {
             case Icons.TRANSLATE:
                 Icons.drawTranslate(c, p, path);
                 break;
+            case Icons.HANJA:
+                Icons.drawHanja(c, p, path);
+                break;
             case Icons.IMAGE_SEARCH:
                 // WP의 사진 글리프: 각진 틀, 바닥에 꽉 찬 산 두 봉우리, 해는 작은 네모.
                 c.drawRect(3, 5, 21, 19, p);

@@ -17,10 +17,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 일본어·중국어 변환 후보. 후보를 글자 칸으로 직접 그린다 (후보마다 뷰를 만들지 않는다).
+ * 일본어·중국어·한자 변환 후보. 후보를 글자 칸으로 직접 그린다 (후보마다 뷰를 만들지 않는다).
  * <ul>
  *   <li>막대(strip): 도구 막대 자리에 한 줄로 놓고 좌우로 밀어 넘긴다. 오른쪽 끝의 펼치기 단추로 격자를 연다.</li>
  *   <li>격자(grid): 자판 자리를 덮어 후보를 여러 줄로 보이고 위아래로 넘긴다.</li>
+ *   <li>한자 후보에는 뜻·음(可 옳을 가)을 작게 함께 보이고, 막대에 닫기 단추가 붙는다.</li>
  * </ul>
  */
 public final class CandidateView extends View {
@@ -29,6 +30,9 @@ public final class CandidateView extends View {
 
         /** 막대의 펼치기 단추 (격자를 열거나 닫는다). */
         void onExpand();
+
+        /** 막대의 닫기 단추 ({@link #setClosable}). */
+        void onClose();
     }
 
     private final boolean grid;
@@ -41,13 +45,16 @@ public final class CandidateView extends View {
     private KeyboardTheme theme;
     private Listener listener;
     private List<String> items = Collections.emptyList();
+    /** 후보마다 작게 곁들이는 글 (한자의 뜻·음). 없으면 빈 목록. */
+    private List<String> notes = Collections.emptyList();
+    private boolean closable;
     private int highlight = -1;
     private boolean expanded;
     private float[] cx = new float[0], cy = new float[0], cw = new float[0], ch = new float[0];
     private float contentSize;
     private int scroll;
     private int pressed = -1;
-    private boolean pressedExpand;
+    private boolean pressedExpand, pressedClose;
     private final float pad, minCell, expandW, rowH;
 
     public CandidateView(Context context, boolean grid) {
@@ -64,7 +71,8 @@ public final class CandidateView extends View {
             public boolean onDown(MotionEvent e) {
                 scroller.forceFinished(true);
                 pressedExpand = !grid && e.getX() >= getWidth() - expandW;
-                pressed = pressedExpand ? -1 : hit(e.getX(), e.getY());
+                pressedClose = !grid && !pressedExpand && e.getX() >= getWidth() - buttonsWidth();
+                pressed = pressedExpand || pressedClose ? -1 : hit(e.getX(), e.getY());
                 invalidate();
                 return true;
             }
@@ -72,7 +80,7 @@ public final class CandidateView extends View {
             @Override
             public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy) {
                 pressed = -1;
-                pressedExpand = false;
+                pressedExpand = pressedClose = false;
                 scrollTo(scroll + Math.round(grid ? dy : dx));
                 return true;
             }
@@ -91,6 +99,7 @@ public final class CandidateView extends View {
             public boolean onSingleTapUp(MotionEvent e) {
                 if (listener == null) return true;
                 if (pressedExpand) listener.onExpand();
+                else if (pressedClose) listener.onClose();
                 else if (pressed >= 0) listener.onCandidate(pressed);
                 return true;
             }
@@ -106,10 +115,23 @@ public final class CandidateView extends View {
         listener = l;
     }
 
-    /** 후보 글자를 그릴 언어 (같은 한자도 일본어·중국어 글꼴 모양이 다르다). */
+    /** 후보 글자를 그릴 언어 (같은 한자도 일본어·중국어·한국어 글꼴 모양이 다르다). */
     public void setLanguage(String lang) {
-        Locale l = "ja".equals(lang) ? Locale.JAPAN : Locale.SIMPLIFIED_CHINESE;
+        Locale l = "ja".equals(lang) ? Locale.JAPAN : "zh".equals(lang) ? Locale.SIMPLIFIED_CHINESE : Locale.KOREA;
         if (!l.equals(text.getTextLocale())) text.setTextLocale(l);
+    }
+
+    /** 막대의 펼치기 단추 왼쪽에 닫기 단추를 둘지. */
+    public void setClosable(boolean on) {
+        if (closable != on) {
+            closable = on;
+            invalidate();
+        }
+    }
+
+    /** 막대 오른쪽 끝의 단추들이 차지하는 폭. */
+    private float buttonsWidth() {
+        return closable ? 2 * expandW : expandW;
     }
 
     /** 막대의 펼치기 단추 모양 (격자가 열려 있으면 위를 가리킨다). */
@@ -121,9 +143,15 @@ public final class CandidateView extends View {
     }
 
     public void setCandidates(List<String> list, int highlight) {
-        boolean same = list.equals(items);
+        setCandidates(list, Collections.emptyList(), highlight);
+    }
+
+    /** @param noteList 후보마다 곁들일 글 (list와 길이가 같다. 없는 칸은 빈 문자열). 쓰지 않으면 빈 목록. */
+    public void setCandidates(List<String> list, List<String> noteList, int highlight) {
+        boolean same = list.equals(items) && noteList.equals(notes);
         if (same && highlight == this.highlight) return;   // 그대로면 다시 그리지 않는다
         items = list;
+        notes = noteList;
         this.highlight = highlight;
         if (!same) {
             scroller.forceFinished(true);
@@ -150,12 +178,18 @@ public final class CandidateView extends View {
         cy = new float[n];
         cw = new float[n];
         ch = new float[n];
-        text.setTextSize(Ui.dp(getContext(), grid ? 19 : 18));
+        text.setTextSize(textSize());
         float width = getWidth();
+        float[] noteW = new float[n];   // 곁들이는 글의 폭
+        if (!notes.isEmpty()) {
+            text.setTextSize(noteSize());
+            for (int i = 0; i < n; i++) noteW[i] = notes.get(i).isEmpty() ? 0 : text.measureText(notes.get(i));
+            text.setTextSize(textSize());
+        }
         if (!grid) {
             float x = 0;
             for (int i = 0; i < n; i++) {
-                cw[i] = Math.max(minCell, text.measureText(items.get(i)) + 2 * pad);
+                cw[i] = Math.max(minCell, text.measureText(items.get(i)) + (noteW[i] > 0 ? noteGap() + noteW[i] : 0) + 2 * pad);
                 ch[i] = getHeight();
                 cx[i] = x;
                 x += cw[i];
@@ -166,9 +200,9 @@ public final class CandidateView extends View {
         // 격자: 칸 폭을 기본 폭의 배수로 맞춰 줄마다 세로로 가지런하게 놓는다.
         int columns = Math.max(1, Math.round(width / Math.max(minCell, Ui.dp(getContext(), 64))));
         float unit = width / columns;
-        float x = 0, y = 0;
+        float x = 0, y = 0, rowH = rowHeight();
         for (int i = 0; i < n; i++) {
-            float need = text.measureText(items.get(i)) + 2 * pad;
+            float need = Math.max(text.measureText(items.get(i)), noteW[i]) + 2 * pad;
             float w = Math.min(width, (float) Math.ceil(need / unit) * unit);
             if (x > 0 && x + w > width + 0.5f) {
                 x = 0;
@@ -183,8 +217,27 @@ public final class CandidateView extends View {
         contentSize = n == 0 ? 0 : y + rowH;
     }
 
+    private float textSize() {
+        return Ui.dp(getContext(), grid ? 19 : 18);
+    }
+
+    private float noteSize() {
+        return Ui.dp(getContext(), 12);
+    }
+
+    /** 막대에서 후보와 곁들이는 글 사이. */
+    private float noteGap() {
+        return Ui.dp(getContext(), 4);
+    }
+
+    /** 격자의 줄 높이: 뜻·음을 글자 아래에 적을 때는 조금 더 높다. */
+    private float rowHeight() {
+        for (String s : notes) if (!s.isEmpty()) return rowH + Ui.dp(getContext(), 10);
+        return rowH;
+    }
+
     private int maxScroll() {
-        float visible = grid ? getHeight() : getWidth() - expandW;
+        float visible = grid ? getHeight() : getWidth() - buttonsWidth();
         return Math.max(0, Math.round(contentSize - visible));
     }
 
@@ -199,7 +252,7 @@ public final class CandidateView extends View {
     /** 스페이스로 고른 후보가 보이게 넘긴다. */
     private void reveal(int i) {
         if (i >= cx.length) return;
-        float visible = grid ? getHeight() : getWidth() - expandW;
+        float visible = grid ? getHeight() : getWidth() - buttonsWidth();
         float start = grid ? cy[i] : cx[i], size = grid ? ch[i] : cw[i];
         if (start < scroll) scrollTo(Math.round(start));
         else if (start + size > scroll + visible) scrollTo(Math.round(start + size - visible));
@@ -218,7 +271,7 @@ public final class CandidateView extends View {
         boolean r = gestures.onTouchEvent(e);
         if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
             pressed = -1;
-            pressedExpand = false;
+            pressedExpand = pressedClose = false;
             invalidate();
         }
         return r;
@@ -235,8 +288,11 @@ public final class CandidateView extends View {
     @Override
     protected void onDraw(Canvas c) {
         if (theme == null) return;
-        if (grid) c.drawColor(theme.background);
-        float right = getWidth() - expandW;
+        if (grid) {   // drawColor는 부모가 자식을 자르지 않으면 위의 후보 막대까지 덮는다
+            fill.setColor(theme.background);
+            c.drawRect(0, 0, getWidth(), getHeight(), fill);
+        }
+        float right = getWidth() - buttonsWidth();
         text.getFontMetrics(fm);
         float radius = theme.metro ? 0 : Ui.dp(getContext(), 8), inset = Ui.dp(getContext(), 3);
         c.save();
@@ -250,12 +306,54 @@ public final class CandidateView extends View {
                 c.drawRoundRect(tmp, radius, radius, fill);
             }
             text.setColor(theme.text);
-            text.setFakeBoldText(i == 0 && highlight < 0 && !grid);   // 스페이스로 들어갈 첫 후보
-            c.drawText(items.get(i), x + cw[i] / 2f, y + ch[i] / 2f - (fm.ascent + fm.descent) / 2f, text);
+            text.setFakeBoldText(i == 0 && highlight < 0 && !grid && notes.isEmpty());   // 스페이스로 들어갈 첫 후보 (한자는 눌러야 들어간다)
+            float mid = x + cw[i] / 2f, base = y + ch[i] / 2f - (fm.ascent + fm.descent) / 2f;
+            String note = i < notes.size() ? notes.get(i) : "";
+            if (note.isEmpty()) c.drawText(items.get(i), mid, base, text);
+            else drawWithNote(c, items.get(i), note, mid, base);
         }
         text.setFakeBoldText(false);
         c.restore();
-        if (!grid) drawExpand(c, right);
+        if (!grid) {
+            if (closable) drawClose(c, right);
+            drawExpand(c, getWidth() - expandW);
+        }
+    }
+
+    /** 후보와 뜻·음: 막대에서는 나란히(可 옳을 가), 격자에서는 글자 아래에 작게. */
+    private void drawWithNote(Canvas c, String item, String note, float mid, float base) {
+        float itemX = mid, noteX = mid, noteBase = base;
+        if (grid) {
+            base -= Ui.dp(getContext(), 8);
+            noteBase = base + Ui.dp(getContext(), 19);
+        } else {
+            float itemW = text.measureText(item);
+            text.setTextSize(noteSize());
+            float noteW = text.measureText(note);
+            text.setTextSize(textSize());
+            float start = mid - (itemW + noteGap() + noteW) / 2f;
+            itemX = start + itemW / 2f;
+            noteX = start + itemW + noteGap() + noteW / 2f;
+        }
+        c.drawText(item, itemX, base, text);
+        text.setFakeBoldText(false);
+        text.setTextSize(noteSize());
+        text.setColor(theme.hint);
+        c.drawText(note, noteX, noteBase, text);
+        text.setTextSize(textSize());
+    }
+
+    private void drawClose(Canvas c, float left) {
+        float x = left + expandW / 2f, y = getHeight() / 2f, r = Ui.dp(getContext(), 5);
+        if (pressedClose) {
+            fill.setColor(theme.keyPressed);
+            c.drawCircle(x, y, Math.min(expandW, getHeight()) * 0.4f, fill);
+        }
+        fill.setColor(theme.text);
+        fill.setStrokeWidth(Ui.dp(getContext(), 2));
+        fill.setStrokeCap(Metro.on ? Paint.Cap.BUTT : Paint.Cap.ROUND);
+        c.drawLine(x - r, y - r, x + r, y + r, fill);
+        c.drawLine(x - r, y + r, x + r, y - r, fill);
     }
 
     private void drawExpand(Canvas c, float left) {

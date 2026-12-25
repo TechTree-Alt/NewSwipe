@@ -1,0 +1,40 @@
+name: Hanja pack
+
+# 한자 팩 릴리스: hanja-<버전> 태그(예: hanja-2026.12.1)를 올리면 dict/packs/hanja-standard.zip을 릴리스로 게시한다.
+# 앱 릴리스(v* 태그)·한국어 사전 팩(dict-* 태그)·일본어/중국어 팩(cjk-* 태그)과 따로 낸다.
+on:
+  push:
+    tags: [ 'hanja-*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # 태그의 버전과 팩 안 manifest.properties의 version이 같아야 한다.
+      - name: Check pack version
+        run: |
+          want="${GITHUB_REF_NAME#hanja-}"
+          got=$(unzip -p dict/packs/hanja-standard.zip manifest.properties | sed -n 's/^version=//p' | tr -d '\r')
+          echo "tag $want, pack $got"
+          if [ "$want" != "$got" ]; then
+            echo "::error::태그(hanja-$want)와 팩의 version($got)이 다릅니다."
+            exit 1
+          fi
+          cp dict/packs/hanja-standard.zip "hanja-standard-$want.zip"
+          echo "PACK_VERSION=$want" >> "$GITHUB_ENV"
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          name: 한자 팩 ${{ env.PACK_VERSION }}
+          files: hanja-standard-${{ env.PACK_VERSION }}.zip
+          make_latest: false
+          # 앱의 '한자 팩 받기'(오프라인 판)가 releases?q=hanja-standard로 이 릴리스를 찾는다: 설명에서 파일 이름을 빼지 않는다.
+          body: |
+            NewSwipe의 한자 입력을 위한 한자 팩입니다. 앱 설정 › 실험실 › 한자 입력에서 받거나, 아래 파일을 받아 '한자 팩 설치하기'로 고르세요.
+            - hanja-standard-${{ env.PACK_VERSION }}.zip (libhangul 한자 사전, BSD-3-Clause)
+            데이터의 출처와 라이선스 전문은 팩 안의 LICENSE.txt에 있습니다.

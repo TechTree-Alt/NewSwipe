@@ -12,12 +12,12 @@ import java.util.List;
 public final class ToolbarButtons {
     public static final String CLIPBOARD = "clipboard", EMOJI = "emoji", VOICE = "voice", UNDO = "undo",
             SETTINGS = "settings", HIDE = "hide", ONE_HAND = "onehand", FLOAT = "float", TEXT_EDIT = "textedit",
-            TRANSLATE = "translate", IMAGE_SEARCH = "imagesearch";
+            TRANSLATE = "translate", IMAGE_SEARCH = "imagesearch", HANJA = "hanja";
     /** 기본 배치. */
-    public static final String[] DEFAULT_LEFT = {CLIPBOARD, EMOJI, VOICE, UNDO, TEXT_EDIT, TRANSLATE, IMAGE_SEARCH};
+    public static final String[] DEFAULT_LEFT = {CLIPBOARD, EMOJI, VOICE, UNDO, TEXT_EDIT, TRANSLATE, IMAGE_SEARCH, HANJA};
     public static final String[] DEFAULT_RIGHT = {ONE_HAND, FLOAT, SETTINGS, HIDE};
-    /** 모든 버튼. 번역·이미지 검색 버튼은 온라인 기능이라 판·설정에 따라 쓸 수 없을 수 있다 (Prefs.toolAvailable). */
-    public static final String[] ALL = {CLIPBOARD, EMOJI, VOICE, UNDO, TEXT_EDIT, TRANSLATE, IMAGE_SEARCH, ONE_HAND, FLOAT, SETTINGS, HIDE};
+    /** 모든 버튼. 번역·이미지 검색 버튼은 온라인 기능이라 판·설정에 따라 쓸 수 없을 수 있고, 한자 버튼은 한자 팩이 있어야 한다 (Prefs.toolAvailable). */
+    public static final String[] ALL = {CLIPBOARD, EMOJI, VOICE, UNDO, TEXT_EDIT, TRANSLATE, IMAGE_SEARCH, HANJA, ONE_HAND, FLOAT, SETTINGS, HIDE};
 
     private ToolbarButtons() {
     }
@@ -36,6 +36,7 @@ public final class ToolbarButtons {
             case TEXT_EDIT: return L.t("텍스트 편집 버튼", "Text editing button");
             case TRANSLATE: return L.t("번역 버튼", "Translate button");
             case IMAGE_SEARCH: return L.t("이미지 검색 버튼", "Image search button");
+            case HANJA: return L.t("한자 버튼", "Hanja button");
             default: return id;
         }
     }
@@ -51,6 +52,7 @@ public final class ToolbarButtons {
             case TEXT_EDIT: return L.t("커서 이동·선택·복사·붙여넣기 버튼이 모인 텍스트 편집 창을 엽니다.", "Opens the text editing panel with buttons to move the cursor, select, copy and paste.");
             case TRANSLATE: return L.t("번역 줄을 엽니다. 입력한 글을 번역해 입력란에 넣습니다 (Microsoft Translator 또는 DeepL API 키 필요).", "Opens the translation bar. What you type is translated and put into the field (needs a Microsoft Translator or DeepL API key).");
             case IMAGE_SEARCH: return L.t("도구 막대에 이미지 검색창을 엽니다 (DuckDuckGo). 이미지를 누르면 붙여 넣고, 길게 누르면 기기에 저장합니다.", "Opens an image search box in place of the toolbar. Type a search and press Enter to see results in place of the keys; tap an image to paste it into the field, or long-press it to save the original to your device (DuckDuckGo).");
+            case HANJA: return L.t("커서 앞의 단어나 선택한 한글을 한자로 바꿉니다.", "Converts the word before the cursor, or the selected Korean text, to Hanja.");
             default: return null;
         }
     }
@@ -67,6 +69,7 @@ public final class ToolbarButtons {
             case TEXT_EDIT: return Icons.TEXT_EDIT;
             case TRANSLATE: return Icons.TRANSLATE;
             case IMAGE_SEARCH: return Icons.IMAGE_SEARCH;
+            case HANJA: return Icons.HANJA;
             default: return Icons.HIDE;
         }
     }

@@ -42,10 +42,10 @@ final class ActionPicker {
         Context c = AppTheme.dialogContext(activity);
         AppTheme colors = AppTheme.of(activity);
         AppDialog[] dialog = new AppDialog[1];
-        // 온라인 기능(번역·이미지 검색 열기)은 인터넷 기능을 쓸 수 없으면 목록에 없다.
-        boolean online = Edition.online(new Prefs(activity)) != null;
+        // 온라인 기능(번역·이미지 검색 열기)은 인터넷 기능을 쓸 수 없으면, 한자 변환은 한자 팩이 없으면 목록에 없다.
+        Prefs prefs = new Prefs(activity);
         List<String> allowed = new ArrayList<>();
-        for (String id : ids) if (online || !SwipeAction.isOnline(id)) allowed.add(id);
+        for (String id : ids) if (prefs.actionAvailable(id)) allowed.add(id);
 
         LinearLayout root = new LinearLayout(c);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -91,7 +91,7 @@ final class ActionPicker {
         }
         // 갈래에 아직 넣지 않은 기능이 있어도 잃어버리지 않게 '기타'로 보인다.
         List<String> rest = new ArrayList<>();
-        for (String id : ids) if (!placed.contains(id)) rest.add(id);
+        for (String id : allowed) if (!placed.contains(id)) rest.add(id);
         if (!rest.isEmpty()) {
             if (!headers.isEmpty()) list.addView(divider(c, colors));
             TextView header = header(c, colors, L.t("기타", "Other"), headers.isEmpty());

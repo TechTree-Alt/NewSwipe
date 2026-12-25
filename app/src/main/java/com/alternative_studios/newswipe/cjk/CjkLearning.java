@@ -138,6 +138,12 @@ public final class CjkLearning {
         return out;
     }
 
+    /** reading을 그대로 바꿀 때 고른 글자 (자주·최근 고른 것부터, 더 긴 읽기는 보지 않는다). */
+    public synchronized List<String> picked(String reading) {
+        Map<String, Entry> exact = byReading.get(reading);
+        return exact == null ? java.util.Collections.emptyList() : sorted(exact);
+    }
+
     private static List<String> sorted(Map<String, Entry> m) {
         List<Map.Entry<String, Entry>> l = new ArrayList<>(m.entrySet());
         l.sort((a, b) -> compare(a.getValue(), b.getValue()));

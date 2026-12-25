@@ -249,7 +249,7 @@ public final class WordSuggester {
     }
 
     /** s가 조사(서술격 포함) 하나인지 (이, 가, 를, 한테, 이야 ...). */
-    static boolean isParticle(String s) {
+    public static boolean isParticle(String s) {
         for (String[] p : LearnParticles.ALL) if (p[0].equals(s)) return true;
         return false;
     }

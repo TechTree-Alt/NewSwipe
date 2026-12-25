@@ -340,7 +340,7 @@ public final class SettingsActivity extends Activity {
             {SECTION_TRANSLATE, L.t("번역", "Translation"), L.t("번역 엔진, API 키, 언어", "Translation engine, API key, languages")},
             {"onehand", L.t("한 손 모드", "One-handed mode"), L.t("자판 폭·키 높이, 아래쪽 여백", "Keyboard width, key height, bottom padding")},
             {"backup", L.t("백업 및 복원", "Backup & restore"), L.t("모든 설정을 파일로 저장하거나 불러오기", "Save all settings to a file or load them")},
-            {"lab", L.t("실험실", "Labs"), L.t("밀기 방향 판정, 추가 언어 입력, 외장 키보드", "Swipe direction, additional languages, physical keyboard")},
+            {"lab", L.t("실험실", "Labs"), L.t("밀기 방향 판정, 한자 입력, 추가 언어 입력, 외장 키보드", "Swipe direction, Hanja input, additional languages, physical keyboard")},
     };
     }
 
@@ -828,6 +828,7 @@ public final class SettingsActivity extends Activity {
             case "lab":
                 return new String[][]{
                         {L.t("밀기 방향 판정", "Swipe direction"), L.t("밀기 방향 판정", "Swipe direction")},
+                        {L.t("한자", "Hanja"), L.t("한자 입력", "Hanja input")},
                         {L.t("추가 언어", "Languages"), L.t("추가 언어 입력", "Additional languages")},
                         {L.t("외장 키보드", "Physical keyboard"), L.t("외장 키보드", "Physical keyboard")},
                 };
@@ -986,6 +987,7 @@ public final class SettingsActivity extends Activity {
             {"onehand", L.t("자판 폭", "Keyboard width"), L.t("한 손 모드 너비 가로 세로", "one-handed mode width landscape portrait")},
             {"onehand", L.t("키 높이", "Key height"), L.t("한 손 모드 높이", "one-handed mode height")},
             {"onehand", L.t("아래쪽 여백", "Bottom padding"), L.t("한 손 모드 세로 위치 올리기 띄우기", "one-handed mode vertical position raise lift")},
+            {"lab", L.t("한자 입력", "Hanja input"), L.t("한자 변환 한자 팩 받기 설치하기 한자 버튼 뜻 음 漢字 hanja", "hanja chinese characters korean convert hanja pack get install button")},
             {"lab", L.t("추가 언어 입력", "Additional languages"), L.t("일본어 중국어 외국어 자판 언어 팩 받기 설치하기 사전 팩 japanese chinese", "japanese chinese foreign language keyboard language pack get install dictionary pack")},
             {"lab", L.t("일본어 자판", "Japanese keyboard"), L.t("일본어 히라가나 가타카나 한자 변환 플릭 로마자 언어 팩 japanese", "japanese hiragana katakana kanji conversion flick romaji language pack")},
             {"lab", L.t("반각 공백 쓰기", "Use half-width spaces"), L.t("일본어 스페이스 전각 공백 반각 공백 띄어쓰기", "japanese space full-width half-width spacing")},
@@ -3563,6 +3565,7 @@ public final class SettingsActivity extends Activity {
                 Prefs.SWIPE_RATIO_MIN, Prefs.SWIPE_RATIO_MAX, 10, "%"));
         direction.addView(note(L.t("세로 이동 거리가 가로 이동 거리의 이 비율을 넘어야 위·아래로 민 것으로 판단합니다. 값이 클수록 좌우로 밀 때 위·아래로 잘못 인식되는 일이 줄어듭니다. 기본값은 아래 150%, 위 120%입니다.", "For a swipe on a letter key to count as up or down, the vertical distance must exceed this percentage of the horizontal distance. Higher values make up and down stricter, so sideways swipes are still recognized when your finger drifts. Defaults are 150% for down and 120% for up.")));
 
+        addHanja();
         addLanguagePacks();
         addHardwareKeyboard();
     }
@@ -3728,8 +3731,79 @@ public final class SettingsActivity extends Activity {
      */
     private void getLanguagePack(Online online, String lang, String installedVersion) {
         online.getPack(this, com.alternative_studios.newswipe.cjk.CjkPack.releaseName(lang),
-                com.alternative_studios.newswipe.cjk.CjkPack.languageName(lang) + L.t(" 언어 팩", " language pack"), installedVersion,
+                com.alternative_studios.newswipe.cjk.CjkPack.packName(lang), installedVersion,
                 in -> installLanguagePack(in, lang), this::onLanguagePackInstalled);
+    }
+
+    /**
+     * 실험실 '한자 입력': 한글을 한자로 바꾸는 한자 팩. 입력 언어가 아니라 한국어 자판의 기능이라 '추가 언어 입력'과 따로 둔다.
+     * 팩이 없거나 끄면 도구 막대 버튼과 '한자 변환' 기능이 어디에도 보이지 않는다 (Prefs.hanjaOn).
+     */
+    private void addHanja() {
+        LinearLayout box = section(L.t("한자 입력", "Hanja input"));
+        String lang = com.alternative_studios.newswipe.cjk.CjkPack.HANJA;
+        com.alternative_studios.newswipe.cjk.CjkPack.Info info =
+                com.alternative_studios.newswipe.cjk.CjkPack.installed(getFilesDir(), lang);
+        Online online = Edition.online(prefs);
+        if (info == null) {
+            box.addView(note(L.t("한자 팩을 설치하면 입력한 한글을 한자로 바꿀 수 있습니다 (시험 기능).",
+                    "Install the Hanja pack to convert Korean text to Hanja (experimental).")));
+            if (online != null) {
+                box.addView(button(L.t("한자 팩 받기", "Get Hanja pack"), v -> getLanguagePack(online, lang, null)));
+                return;
+            }
+        } else {
+            View group = subGroup(note(L.t("단어 뒤에 커서를 두거나 한글을 선택하고 도구 막대의 한자 버튼을 누르면 한자 후보가 나옵니다. 키를 밀거나 길게 누를 때 실행할 기능으로 '한자 변환'을 고를 수도 있습니다.",
+                    "Place the cursor after a word or select Korean text, then tap the Hanja button on the toolbar to see Hanja candidates. You can also assign 'Convert to Hanja' to a key swipe or long press.")));
+            box.addView(toggle(L.t("한자 입력", "Hanja input"), L.t("커서 앞의 단어나 선택한 한글을 한자로 바꿉니다.", "Converts the word before the cursor, or the selected Korean text, to Hanja."),
+                    Prefs.CJK_PREFIX + lang, prefs.cjkEnabled(lang), group));
+            box.addView(group);
+            addPackDetails(box, lang, info);
+            box.addView(trashButton(L.t("한자 팩 지우기", "Delete Hanja pack"), v -> AppTheme.dialogBuilder(this)
+                    .setTitle(L.t("한자 팩 지우기", "Delete Hanja pack"))
+                    .setMessage(L.t("설치한 한자 팩과 고른 한자의 기록을 지우고 한자 입력을 끕니다. 다시 쓰려면 팩을 다시 설치해야 합니다.",
+                            "Deletes the installed Hanja pack and the history of Hanja you picked, and turns off Hanja input. To use it again, install the pack again."))
+                    .setPositiveButton(L.t("지우기", "Delete"), (d, w) -> {
+                        prefs.setCjkEnabled(lang, false);
+                        com.alternative_studios.newswipe.cjk.CjkPack.remove(getFilesDir(), lang);
+                        forgetCjkLearning(lang);
+                        Toast.makeText(this, L.t("한자 팩을 지웠습니다", "Hanja pack deleted"), Toast.LENGTH_SHORT).show();
+                        recreateQuietly(false);
+                    })
+                    .setNegativeButton(L.t("취소", "Cancel"), null)
+                    .show()));
+            if (online != null) return;   // '업데이트 확인'으로 새 팩을 받는다
+            box.addView(note(L.t("새 버전의 팩을 설치하면 기존 팩을 대체합니다.", "Installing a newer pack replaces the current one.")));
+        }
+        box.addView(button(L.t("한자 팩 받기", "Get Hanja pack"), v -> openUrl(SOURCE_URL + "/releases?q=hanja-standard&expanded=true")));
+        box.addView(iconButton(L.t("한자 팩 설치하기", "Install Hanja pack"), Icons.IMPORT, v -> SettingsImport.pick(this, REQ_HANJA_PACK)));
+    }
+
+    /** 설치한 팩의 이름·크기·출처와 '업데이트 확인'(온라인 판), 라이선스 버튼. */
+    private void addPackDetails(LinearLayout box, String lang, com.alternative_studios.newswipe.cjk.CjkPack.Info info) {
+        StringBuilder b = new StringBuilder(info.name);
+        if (!info.version.isEmpty()) b.append(" ").append(info.version);
+        b.append(L.t("\n읽기 ", "\n")).append(String.format(java.util.Locale.ROOT, "%,d", info.words)).append(L.t("개 · ", " readings · "))
+                .append(String.format(java.util.Locale.ROOT, "%.1f", info.bytes / 1048576.0)).append("MB");
+        if (!info.description.isEmpty()) b.append("\n").append(info.description);
+        if (!info.attribution.isEmpty()) {
+            b.append(L.t("\n출처: ", "\nSource: ")).append(info.attribution);
+            if (!info.license.isEmpty()) b.append(" (").append(info.license).append(")");
+        }
+        box.addView(note(b.toString()));
+        Online online = Edition.online(prefs);
+        if (online != null) {
+            box.addView(button(L.t("업데이트 확인", "Check for updates"), v -> getLanguagePack(online, lang, info.version)));
+        }
+        if (!info.licenseText.isEmpty()) {
+            boolean hanja = com.alternative_studios.newswipe.cjk.CjkPack.HANJA.equals(lang);
+            box.addView(button(hanja ? L.t("한자 팩의 라이선스 보기", "View Hanja pack license")
+                    : L.t("언어 팩의 라이선스 보기", "View language pack license"), v -> AppTheme.dialogBuilder(this)
+                    .setTitle(info.name)
+                    .setMessage(info.licenseText)
+                    .setPositiveButton(L.t("닫기", "Close"), null)
+                    .show()));
+        }
     }
 
     /** '추가 언어 입력'에서 설치된 언어 하나(ja·zh)의 스위치·설정·팩 정보·지우기. */
@@ -3756,27 +3830,7 @@ public final class SettingsActivity extends Activity {
                         : L.t("지구본 키로 중국어 자판으로 바꿀 수 있게 합니다.", "Lets you switch to the Chinese keyboard with the globe key."),
                 Prefs.CJK_PREFIX + lang, prefs.cjkEnabled(lang), group));
         box.addView(group);
-        StringBuilder b = new StringBuilder(info.name);
-        if (!info.version.isEmpty()) b.append(" ").append(info.version);
-        b.append(L.t("\n읽기 ", "\n")).append(String.format(java.util.Locale.ROOT, "%,d", info.words)).append(L.t("개 · ", " readings · "))
-                .append(String.format(java.util.Locale.ROOT, "%.1f", info.bytes / 1048576.0)).append("MB");
-        if (!info.description.isEmpty()) b.append("\n").append(info.description);
-        if (!info.attribution.isEmpty()) {
-            b.append(L.t("\n출처: ", "\nSource: ")).append(info.attribution);
-            if (!info.license.isEmpty()) b.append(" (").append(info.license).append(")");
-        }
-        box.addView(note(b.toString()));
-        Online online = Edition.online(prefs);
-        if (online != null) {
-            box.addView(button(L.t("업데이트 확인", "Check for updates"), v -> getLanguagePack(online, lang, info.version)));
-        }
-        if (!info.licenseText.isEmpty()) {
-            box.addView(button(L.t("언어 팩의 라이선스 보기", "View language pack license"), v -> AppTheme.dialogBuilder(this)
-                    .setTitle(info.name)
-                    .setMessage(info.licenseText)
-                    .setPositiveButton(L.t("닫기", "Close"), null)
-                    .show()));
-        }
+        addPackDetails(box, lang, info);
         box.addView(trashButton(L.t(langName + " 언어 팩 지우기", "Delete " + langName + " language pack"), v -> AppTheme.dialogBuilder(this)
                 .setTitle(L.t(langName + " 언어 팩 지우기", "Delete " + langName + " language pack"))
                 .setMessage(L.t("설치한 " + langName + " 언어 팩과 변환 기록을 지우고 " + name + "을 끕니다. 다시 쓰려면 팩을 다시 설치해야 합니다.",
@@ -3792,7 +3846,7 @@ public final class SettingsActivity extends Activity {
                 .show()));
     }
 
-    /** 일본어·중국어에서 자주 고른 변환 후보의 기록을 지운다 (키보드가 쓰는 것과 같은 기록, 파일은 백그라운드에서 지운다). */
+    /** 일본어·중국어·한자 변환에서 자주 고른 후보의 기록을 지운다 (키보드가 쓰는 것과 같은 기록, 파일은 백그라운드에서 지운다). */
     private void forgetCjkLearning(String... langs) {
         File dir = getFilesDir();
         new Thread(() -> {
@@ -3842,20 +3896,31 @@ public final class SettingsActivity extends Activity {
         return box;
     }
 
+    /** 안내 글에서 부르는 팩 이름: 한자 팩만 받는 자리면 '한자 팩', 아니면 '언어 팩'. */
+    private static String packWord(String expectLang) {
+        return com.alternative_studios.newswipe.cjk.CjkPack.HANJA.equals(expectLang) ? L.t("한자 팩", "Hanja pack") : L.t("언어 팩", "language pack");
+    }
+
+    private static String packFailed(String expectLang) {
+        return L.t(packWord(expectLang) + "을 설치하지 못했습니다: ", "Couldn't install the " + packWord(expectLang) + ": ");
+    }
+
     /**
      * 고른 언어 팩을 검사하고, 팩에 적힌 언어로 설치한 뒤 그 언어의 자판을 켠다. 일본어·중국어 팩만 받으며,
      * 한국어 사전 팩은 설치하지 않고 한국어 사전 설정을 안내한다.
+     *
+     * @param expectLang 이 팩만 받는다 ('한자 입력'의 한자 팩). null이면 팩에 적힌 언어로 설치한다.
      */
-    private void importLanguagePack(android.net.Uri uri) {
-        Toast.makeText(this, L.t("언어 팩을 확인하는 중입니다…", "Checking language pack…"), Toast.LENGTH_SHORT).show();
+    private void importLanguagePack(android.net.Uri uri, String expectLang) {
+        Toast.makeText(this, L.t(packWord(expectLang) + "을 확인하는 중입니다…", "Checking " + packWord(expectLang) + "…"), Toast.LENGTH_SHORT).show();
         Context app = getApplicationContext();
         new Thread(() -> {
             PackResult r;
             try (java.io.InputStream in = app.getContentResolver().openInputStream(uri)) {
-                r = in == null ? new PackResult(false, L.t("언어 팩을 설치하지 못했습니다: ", "Couldn't install the language pack: ")
-                        + L.t("파일을 열지 못했습니다", "Couldn't open the file"), null) : installLanguagePack(in, null);
+                r = in == null ? new PackResult(false, packFailed(expectLang) + L.t("파일을 열지 못했습니다", "Couldn't open the file"), null)
+                        : installLanguagePack(in, expectLang);
             } catch (Exception e) {
-                r = new PackResult(false, L.t("언어 팩을 설치하지 못했습니다: ", "Couldn't install the language pack: ") + e.getMessage(), null);
+                r = new PackResult(false, packFailed(expectLang) + e.getMessage(), null);
             }
             PackResult result = r;
             runOnUiThread(() -> onLanguagePackInstalled(result));
@@ -3871,6 +3936,10 @@ public final class SettingsActivity extends Activity {
         try {
             com.alternative_studios.newswipe.cjk.CjkPack.Info info =
                     com.alternative_studios.newswipe.cjk.CjkPack.install(in, getApplicationContext().getFilesDir(), expectLang);
+            if (com.alternative_studios.newswipe.cjk.CjkPack.HANJA.equals(info.lang)) {
+                return new PackResult(true, L.t("'" + info.name + "'을 설치해 한자 입력을 켰습니다. 도구 막대의 한자 버튼으로 바꿀 수 있습니다",
+                        "Installed '" + info.name + "' and turned on Hanja input. Use the Hanja button on the toolbar"), info.lang);
+            }
             String langName = com.alternative_studios.newswipe.cjk.CjkPack.languageName(info.lang);
             return new PackResult(true, L.t("'" + info.name + "'을 설치해 " + langName + " 자판을 켰습니다. 지구본 키로 바꿀 수 있습니다",
                     "Installed '" + info.name + "' and turned on the " + langName + " keyboard. Switch to it with the globe key"), info.lang);
@@ -3878,16 +3947,17 @@ public final class SettingsActivity extends Activity {
             return new PackResult(false, "ko".equals(e.lang)
                     ? L.t("한국어 사전 팩은 여기서 설치할 수 없습니다. 설정 › 추천, 학습 및 완성 › 한국어 사전에서 가져와 주세요",
                     "Korean dictionary packs can't be installed here. Import it from Settings › Suggestions, learning & autofill › Korean dictionary")
-                    : L.t("설치할 수 없는 언어 팩입니다: ", "Can't install this language pack: ") + e.getMessage(), null);
+                    : L.t("설치할 수 없는 " + packWord(expectLang) + "입니다: ", "Can't install this " + packWord(expectLang) + ": ") + e.getMessage(), null);
         } catch (PackFiles.InvalidPackException e) {
-            return new PackResult(false, L.t("설치할 수 없는 언어 팩입니다: ", "Can't install this language pack: ") + e.getMessage(), null);
+            return new PackResult(false, L.t("설치할 수 없는 " + packWord(expectLang) + "입니다: ", "Can't install this " + packWord(expectLang) + ": ") + e.getMessage(), null);
         } catch (Exception e) {
-            return new PackResult(false, L.t("언어 팩을 설치하지 못했습니다: ", "Couldn't install the language pack: ") + e.getMessage(), null);
+            return new PackResult(false, packFailed(expectLang) + e.getMessage(), null);
         }
     }
 
     private void onLanguagePackInstalled(PackResult r) {
-        if (r.ok) prefs.setCjkEnabled(r.lang, true);
+        if (r.ok && com.alternative_studios.newswipe.cjk.CjkPack.HANJA.equals(r.lang)) prefs.turnOnHanja();
+        else if (r.ok) prefs.setCjkEnabled(r.lang, true);
         Toast.makeText(getApplicationContext(), r.message, Toast.LENGTH_LONG).show();
         if (r.ok && !isFinishing()) recreateQuietly(false);
     }
@@ -4647,12 +4717,13 @@ public final class SettingsActivity extends Activity {
         learn.addView(button(L.t("학습하지 않는 단어 보기", "View blocked words"), v -> openSection(BLOCKED)));
         learn.addView(trashButton(L.t("학습한 단어 모두 지우기", "Delete all learned words"), v -> AppTheme.dialogBuilder(this)
                 .setTitle(L.t("학습한 단어 모두 지우기", "Delete all learned words"))
-                .setMessage(L.t("학습한 단어, 입력 기록, 자동 수정 기록, 일본어·중국어 변환 기록을 모두 지웁니다. 되돌릴 수 없습니다.", "Deletes the words the keyboard remembers, the typing history used to order suggestions (frequent words and word pairs), words picked from suggestions for autocorrect, and the Japanese/Chinese conversion candidates you picked often. This can't be undone."))
+                .setMessage(L.t("학습한 단어, 입력 기록, 자동 수정 기록, 일본어·중국어·한자 변환 기록을 모두 지웁니다. 되돌릴 수 없습니다.", "Deletes the words the keyboard remembers, the typing history used to order suggestions (frequent words and word pairs), words picked from suggestions for autocorrect, and the Japanese, Chinese and Hanja conversion candidates you picked often. This can't be undone."))
                 .setPositiveButton(L.t("모두 지우기", "Delete all"), (d, w) -> {
                     UserDictionary.shared(getFilesDir()).clear();
                     UsageHistory.shared(getFilesDir()).clear();
                     CorrectionMemory.shared(getFilesDir()).clear();
-                    forgetCjkLearning(com.alternative_studios.newswipe.cjk.CjkComposer.JA, com.alternative_studios.newswipe.cjk.CjkComposer.ZH);
+                    forgetCjkLearning(com.alternative_studios.newswipe.cjk.CjkComposer.JA, com.alternative_studios.newswipe.cjk.CjkComposer.ZH,
+                            com.alternative_studios.newswipe.cjk.CjkPack.HANJA);
                     Toast.makeText(this, L.t("학습한 단어를 지웠습니다", "Learned words deleted"), Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton(L.t("취소", "Cancel"), null)
@@ -6179,7 +6250,7 @@ public final class SettingsActivity extends Activity {
         return t;
     }
 
-    private static final int REQ_EXPORT = 1, REQ_IMPORT = 2, REQ_DICT = 3, REQ_LANG_PACK = 4;
+    private static final int REQ_EXPORT = 1, REQ_IMPORT = 2, REQ_DICT = 3, REQ_LANG_PACK = 4, REQ_HANJA_PACK = 5;
     private boolean exportWithWords, exportWithEmoji, exportWithClipboard;
 
     /**
@@ -6327,7 +6398,9 @@ public final class SettingsActivity extends Activity {
         } else if (requestCode == REQ_DICT) {
             importDictionaryPack(uri);
         } else if (requestCode == REQ_LANG_PACK) {
-            importLanguagePack(uri);
+            importLanguagePack(uri, null);
+        } else if (requestCode == REQ_HANJA_PACK) {
+            importLanguagePack(uri, com.alternative_studios.newswipe.cjk.CjkPack.HANJA);
         } else if (requestCode == REQ_IMPORT) {
             SettingsImport.onPicked(this, uri, () -> {
                 importGeneration++;
