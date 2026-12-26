@@ -204,6 +204,7 @@ public final class ThemeEditorActivity extends Activity {
     }
 
     @Override
+    @android.annotation.SuppressLint("GestureBackNavigation") // Legacy fallback. API 33+ uses platform callbacks.
     public void onBackPressed() {
         if (SettingsFrame.consumeBack(this)) return;
         if (dirty()) {

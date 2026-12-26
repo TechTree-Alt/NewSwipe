@@ -242,6 +242,7 @@ public final class ExpressiveChoiceButton extends TextView {
      * Metro UI 모드: WP8 SDK의 ToggleButton 템플릿. 글자 색 3px 테두리의 네모, 고른 칸(Checked)은 테두리 안을 강조색으로 채우고 글자는
      * 그 위의 색. 템플릿에 누름(Pressed) 상태가 없어 누르면 틸트로만 반응한다.
      */
+    @android.annotation.SuppressLint("WrongCall") // Called only from onDraw to layer the inherited text.
     private void drawMetro(Canvas canvas) {
         float w = getWidth(), h = getHeight();
         float t = clamp01(sel);
@@ -274,6 +275,7 @@ public final class ExpressiveChoiceButton extends TextView {
      * 겹쳐 흐려 보인다). 고른 칸은 강조색으로 채우고, 누르는 동안은 안으로 들어간다. 누를 수 없는 칸(키 편집 창 가운데의 키 이름)은
      * 늘 들어간 홈으로 그려 버튼과 구별한다.
      */
+    @android.annotation.SuppressLint("WrongCall") // Called only from onDraw to layer the inherited text.
     private void drawNeu(Canvas canvas) {
         float w = getWidth(), h = getHeight();
         float r = Math.min(h / 2f, Ui.dp(getContext(), 14));

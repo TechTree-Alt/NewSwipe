@@ -1368,6 +1368,7 @@ public final class OnboardingActivity extends Activity {
 
     @Override
     @SuppressWarnings("deprecation")
+    @android.annotation.SuppressLint("GestureBackNavigation") // Legacy fallback. API 33+ uses platform callbacks.
     public void onBackPressed() {   // Android 12 이하
         if (page > PAGE_WELCOME) goTo(previousPage(page));
         else super.onBackPressed();

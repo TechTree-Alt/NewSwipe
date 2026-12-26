@@ -19,4 +19,5 @@
     <item name="metro_feather_overlay" type="id" />
     <!-- 내 테마 키캡: 칩 안쪽을 윗면 가운데로 올리는 일(Runnable)을 이미 붙였는지 (같은 뷰에 거듭 붙지 않게, ui.KeyFaceDrawable.liftContent). -->
     <item name="key_face_lift" type="id" />
+    <item name="settings_scroll" type="id" />
 </resources>

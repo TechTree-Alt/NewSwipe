@@ -341,7 +341,7 @@ public final class WordSuggester {
      */
     public void warmUp(boolean korean, int gen) {
         if (gen != generation) return;
-        WordDictionary d = dictionary(korean);
+        WordDictionary d = dictionary(korean, gen);
         if (d != null && korean && suggestEnabled && gen == generation) d.warmUpChosung();
         if (useUser() && gen == generation) {
             user.load();
@@ -384,22 +384,25 @@ public final class WordSuggester {
 
     /** 기본 사전을 놓아 준다. 화면 스레드에서 불러도 기다리지 않는다. */
     public void release() {
-        generation++;
-        ko = null;
-        en = null;
-        koModel = null;
-        koFailed = false;
-        enFailed = false;
+        synchronized (publicationLock) {
+            generation++;
+            ko = en = null;
+            koModel = null;
+            koFailed = enFailed = false;
+            glideUserKo = glideUserEn = null;
+            glideUsed = false;
+            glideDecoder = new GlideDecoder();
+        }
         GlideDecoder.forgetIndexes();
     }
 
-    private WordDictionary dictionary(boolean korean) {
+    private WordDictionary dictionary(boolean korean, int gen) {
         WordDictionary d = korean ? ko : en;
         if (d != null || (korean ? koFailed : enFailed)) return d;
         synchronized (this) {
             d = korean ? ko : en;
             if (d != null || (korean ? koFailed : enFailed)) return d;
-            int gen = generation;
+            if (gen != generation) return null;
             NextWords next = null;
             DictionaryPack.Loaded pack = null;
             if (korean) {
@@ -413,11 +416,11 @@ public final class WordSuggester {
             } else try (InputStream in = context.getAssets().open(korean ? "dict_ko.bin" : "dict_en.bin")) {
                 d = WordDictionary.load(in);
             } catch (IOException | RuntimeException e) {
-                if (korean) koFailed = true;
-                else enFailed = true;
-                if (gen != generation) {   // 그사이 release()가 있었다: 실패 표시도 지운다
-                    if (korean) koFailed = false;
-                    else enFailed = false;
+                synchronized (publicationLock) {
+                    if (gen == generation) {
+                        if (korean) koFailed = true;
+                        else enFailed = true;
+                    }
                 }
                 return null;
             }
@@ -429,6 +432,7 @@ public final class WordSuggester {
                     next = null;
                 }
             }
+            KoreanSuggest model = null;
             if (korean) {
                 KnownWords known = pack != null ? pack.known : null;
                 if (pack == null) {
@@ -439,22 +443,18 @@ public final class WordSuggester {
                         known = null;
                     }
                 }
-                KoreanSuggest m = new KoreanSuggest(d, next, typo);
-                m.setKnownWords(known);   // 다 정한 뒤에 내놓는다
-                koModel = m;
-                ko = d;
-            } else {
-                en = d;
+                model = new KoreanSuggest(d, next, typo);
+                model.setKnownWords(known);
             }
-            // 읽는 동안(또는 방금) 놓아 달라는 요청이 왔으면 버린다. 넣은 뒤에 다시 확인해야 틈이 없다.
-            if (gen != generation) {
+            // Serialize only publication with release, never disk I/O.
+            synchronized (publicationLock) {
+                if (gen != generation) return null;
                 if (korean) {
-                    ko = null;
-                    koModel = null;
+                    koModel = model;
+                    ko = d;
                 } else {
-                    en = null;
+                    en = d;
                 }
-                return null;
             }
             return d;
         }
@@ -500,16 +500,22 @@ public final class WordSuggester {
     }
 
     /** 그어 쓰기 인식기 (화면 스레드에서만 쓴다). */
-    private final GlideDecoder glideDecoder = new GlideDecoder();
+    private GlideDecoder glideDecoder = new GlideDecoder();
     /** 그어 쓰기를 쓰는 중인지 (색인을 한 번이라도 준비했다). 쓰지 않으면 학습할 때 그어 쓰기용 목록을 만들지 않는다. */
     private volatile boolean glideUsed;
 
     /** 그어 쓰기가 쓸 색인과 학습한 단어 목록을 미리 만든다 (사전을 아직 읽지 않았으면 읽는다). 백그라운드 스레드에서 부른다. */
     public void prepareGlide(GlideKeys keys, boolean korean) {
+        prepareGlide(keys, korean, generation);
+    }
+
+    public void prepareGlide(GlideKeys keys, boolean korean, int gen) {
+        if (gen != generation) return;
         glideUsed = true;
-        WordDictionary d = dictionary(korean);
+        WordDictionary d = dictionary(korean, gen);
+        if (gen != generation) return;
         GlideDecoder.keepIndexes(ko, en);
-        GlideDecoder.prepare(d, keys);
+        GlideDecoder.prepare(d, keys, () -> gen == generation);
         if (d != null) refreshGlideUser(d, korean);
     }
 
@@ -568,6 +574,7 @@ public final class WordSuggester {
     }
 
     /** 언어마다 마지막으로 만든 것 (만든 뒤에는 바꾸지 않으므로 스레드 사이에 그대로 넘긴다). */
+    private final Object publicationLock = new Object();
     private volatile GlideUser glideUserKo, glideUserEn;
 
     /**
@@ -607,8 +614,12 @@ public final class WordSuggester {
             }
         }
         GlideUser g = new GlideUser(d, edits, complete, total, ids, cs, extra);
-        if (korean) glideUserKo = g;
-        else glideUserEn = g;
+        synchronized (publicationLock) {
+            if (d == (korean ? ko : en)) {
+                if (korean) glideUserKo = g;
+                else glideUserEn = g;
+            }
+        }
         return g;
     }
 

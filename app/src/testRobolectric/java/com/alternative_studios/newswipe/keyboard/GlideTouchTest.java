@@ -262,4 +262,21 @@ public class GlideTouchTest {
             assertTrue(a.label + b.label + " " + out, twoFinger || out.size() == 2);
         }
     }
+
+    @Test
+    public void releaseInvalidatesQueuedWorkAndAllowsReopening() throws Exception {
+        GlideKeys keys = GlideKeys.grid(new String[][]{{"a", "s", "d", "f"}}, null);
+        int gen = suggester.generation();
+        suggester.prepareGlide(keys, false, gen);
+        assertTrue(suggester.isLoaded(false));
+        java.lang.reflect.Field saved = WordSuggester.class.getDeclaredField("glideUserEn");
+        saved.setAccessible(true);
+        org.junit.Assert.assertNotNull(saved.get(suggester));
+        suggester.release();
+        suggester.prepareGlide(keys, false, gen);
+        org.junit.Assert.assertNull(saved.get(suggester));
+        org.junit.Assert.assertFalse(suggester.isLoaded(false));
+        suggester.prepareGlide(keys, false);
+        assertTrue(suggester.isLoaded(false));
+    }
 }

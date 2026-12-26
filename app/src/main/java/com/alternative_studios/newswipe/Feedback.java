@@ -189,7 +189,7 @@ final class Feedback {
             case STYLE_TICK: return fixed(WEAK, customMs);
             case STYLE_HEAVY_CLICK: return fixed(STRONG, customMs);
             case STYLE_CUSTOM:
-                if (primitives) {
+                if (Build.VERSION.SDK_INT >= 30 && primitives) {
                     return primitive(prim == PRIMITIVE_TICK ? VibrationEffect.Composition.PRIMITIVE_TICK
                             : VibrationEffect.Composition.PRIMITIVE_CLICK, amp / 100f);
                 }
@@ -212,6 +212,7 @@ final class Feedback {
     }
 
     /** primitive 하나를 세기 scale(0~1)로 울리는 진동. primitives가 참일 때만 부른다. */
+    @android.annotation.TargetApi(30)
     private static VibrationEffect primitive(int id, float scale) {
         return VibrationEffect.startComposition()
                 .addPrimitive(id, Math.max(0.05f, Math.min(1f, scale)))

@@ -83,6 +83,7 @@ public final class ExpressiveButton extends TextView {
     /**
      * Neumorphism: 강조색 면이 바탕에서 솟아오르고, 누르는 동안 안으로 들어간다 (알약 모양 그대로).
      */
+    @android.annotation.SuppressLint("WrongCall") // Called only from onDraw to layer the inherited text.
     private void drawNeu(Canvas canvas) {
         float sx = getScrollX(), sy = getScrollY();
         float w = getWidth(), h = getHeight();

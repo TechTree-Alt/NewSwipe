@@ -287,4 +287,36 @@ public class GlideDecoderTest {
         GlideKeys k = GlideKeys.grid(QWERTY, QWERTY_OFFSETS);
         assertFalse(straight(en, k, 'w', 'e'));
     }
+
+    @Test
+    public void cancelledPreparationCannotRepublishAnIndex() {
+        GlideKeys keys = GlideKeys.grid(DAN8, null);
+        GlideDecoder.forgetIndexes();
+        GlideDecoder.prepare(ko, keys, () -> false);
+        assertEquals(0, GlideDecoder.cachedBytes());
+        GlideDecoder.prepare(ko, keys);
+        assertTrue(GlideDecoder.cachedBytes() > 0);
+        GlideDecoder.forgetIndexes();
+        assertEquals(0, GlideDecoder.cachedBytes());
+    }
+
+    @Test
+    public void twoLargeLayoutsEvictTheInactiveIndex() throws IOException {
+        File pack = new File("../dict/packs/ko-standard.zip");
+        if (!pack.isFile()) pack = new File("dict/packs/ko-standard.zip");
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(pack);
+                InputStream in = zip.getInputStream(zip.getEntry("dict_ko.bin"))) {
+            WordDictionary large = WordDictionary.load(in);
+            GlideDecoder.forgetIndexes();
+            GlideKeys a = GlideKeys.grid(DAN8, null);
+            GlideKeys b = GlideKeys.grid(DAN8, new float[]{0, 0.5f, 0});
+            GlideDecoder.Index first = GlideDecoder.index(large, a);
+            GlideDecoder.Index second = GlideDecoder.index(large, b);
+            assertTrue(first.bytes() + second.bytes() > 4L * 1024 * 1024);
+            assertEquals(second.bytes(), GlideDecoder.cachedBytes());
+            assertTrue(second == GlideDecoder.index(large, b));
+        } finally {
+            GlideDecoder.forgetIndexes();
+        }
+    }
 }

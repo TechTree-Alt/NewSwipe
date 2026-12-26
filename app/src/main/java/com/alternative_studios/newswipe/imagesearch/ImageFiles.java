@@ -121,6 +121,13 @@ public final class ImageFiles {
         return new int[]{Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))};
     }
 
+    /** Visible part of a CENTER_CROP preview, in scaled decoder coordinates. */
+    static int[] previewCrop(int w, int h, int cellW, int cellH) {
+        int width = Math.min(w, cellW), height = Math.min(h, cellH);
+        int x = (w - width) / 2, y = (h - height) / 2;
+        return new int[]{x, y, x + width, y + height};
+    }
+
     /**
      * 받은 원본(tempFile)을 붙여 넣을 파일로 만들고 이름을 돌려준다. 형식을 바꾸거나 너무 크면 목표 크기로 다시 인코딩하고,
      * 아니면 이름만 바꾼다 (복사하지 않는다). 받은 파일은 어느 경우든 남기지 않는다. 백그라운드 스레드에서 부른다.

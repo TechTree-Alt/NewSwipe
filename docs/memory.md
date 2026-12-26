@@ -1,0 +1,43 @@
+# Measuring NewSwipe memory
+
+The device target is **total process PSS below 80,000,000 bytes** (78,125 KiB).
+PSS includes the app's share of mapped pages, native memory and graphics.
+A Java heap limit or the sum of the cache budgets cannot establish this target.
+
+Use a physical device with USB debugging and an authorized adb connection.
+Select the device with ANDROID_SERIAL if needed. Start NewSwipe before sampling.
+From the repository root, run one capture per scenario.
+
+```sh
+python3 tools/measure_pss.py --samples 120 > glide.csv
+```
+
+The sampler writes timestamp, PID and PSS to CSV and reports median, p95 and
+maximum on stderr. It exits with status 1 if a sample reaches the limit.
+Check stderr for device errors or a restarted process before interpreting a
+run. Sampling once per second can miss short peaks. Use Android Studio's
+memory profiler separately for allocation traces.
+
+Compare equivalent release builds before and after on the same OS, device,
+theme, packs and settings. Repeat three times per edition. The editions use
+the same package name. Use a test profile to preserve personal settings.
+
+| Scenario | Checks |
+| --- | --- |
+| Opening and typing | First key latency, taps, swipes and corrections |
+| Glide with standard Korean pack | Repeat fixed gestures, switch layouts and compare ranked suggestions |
+| Japanese, Chinese and Hanja | Switch languages, compose, commit and check learning |
+| Clipboard, emoji and settings | Scroll, rotate, reopen and verify pasted text and images |
+| Image search where available | Scroll both ways, test panoramas, transparent previews, GIFs and original insertion |
+| Idle and reopen | Hide for at least 70 seconds and compare the next first key and suggestions |
+
+The optional **About → Memory usage** recording samples roughly five seconds
+after opening the keyboard or image search and around 60 and 68 seconds
+after hiding. The last two samples bracket idle cleanup. The active label
+identifies the visible panel without recording typed text, queries or URLs.
+Disable recording for baseline captures.
+
+The compressed preview cache is limited to 2 MiB and kept in memory. A
+preview absent from both caches may be fetched again. The glide index cache
+targets 4 MiB of primitive arrays, retaining the active layout even if it
+alone exceeds that budget. Neither cache limit caps total process memory.

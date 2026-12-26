@@ -1,0 +1,91 @@
+package com.alternative_studios.newswipe.imagesearch;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
+import android.os.Looper;
+import android.widget.GridView;
+import android.widget.ImageView;
+
+import com.alternative_studios.newswipe.keyboard.KeyboardTheme;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+
+@RunWith(RobolectricTestRunner.class)
+public class ImagePanelTest {
+    private static boolean loaded(ImageView view) {
+        return view.getDrawable() instanceof BitmapDrawable
+                && ((BitmapDrawable) view.getDrawable()).getBitmap() != null;
+    }
+
+    private static void await(BooleanSupplier ready) throws InterruptedException {
+        long end = System.nanoTime() + 5_000_000_000L;
+        while (!ready.getAsBoolean() && System.nanoTime() < end) {
+            Thread.sleep(10);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+        }
+        assertTrue(ready.getAsBoolean());
+    }
+
+    @Test
+    public void duplicateCellsSharePreviewAndTrimDoesNotRecycleDisplayedPixels() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        ImagePanel panel = new ImagePanel(context, KeyboardTheme.of(context), null);
+        GridView grid = (GridView) panel.getChildAt(0);
+        grid.setColumnWidth(160);
+        AtomicInteger downloads = new AtomicInteger();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        Bitmap source = Bitmap.createBitmap(2400, 120, Bitmap.Config.ARGB_8888);
+        assertTrue(source.compress(Bitmap.CompressFormat.PNG, 100, out));
+        source.recycle();
+        try {
+            panel.search(new ImageSearch() {
+                @Override public List<Result> search(String query) {
+                    Result r = new Result("preview", "original", "test", 2400, 120);
+                    return Arrays.asList(r, r);
+                }
+
+                @Override public byte[] fetch(String url, int limit) {
+                    downloads.incrementAndGet();
+                    return out.toByteArray();
+                }
+
+                @Override public void download(String url, File dest, long limit, Progress progress) {
+                    throw new AssertionError("Original requested for preview");
+                }
+            }, "test");
+            await(() -> grid.getAdapter().getCount() == 2);
+            ImageView a = (ImageView) grid.getAdapter().getView(0, null, grid);
+            ImageView b = (ImageView) grid.getAdapter().getView(1, null, grid);
+            panel.trimMemory();
+            await(() -> loaded(a) && loaded(b));
+            Bitmap bitmap = ((BitmapDrawable) a.getDrawable()).getBitmap();
+            assertSame(bitmap, ((BitmapDrawable) b.getDrawable()).getBitmap());
+            assertTrue(bitmap.getWidth() <= 160);
+            assertEquals(1, downloads.get());
+            ImageView c = (ImageView) grid.getAdapter().getView(0, null, grid);
+            await(() -> loaded(c));
+            assertEquals(2, downloads.get());
+            panel.trimMemory();
+            assertFalse(((BitmapDrawable) c.getDrawable()).getBitmap().isRecycled());
+        } finally {
+            panel.release();
+        }
+    }
+}

@@ -179,7 +179,7 @@ public final class SettingsActivity extends Activity {
         Metro.scrollIndicator(scroll);   // Metro: WP8처럼 끄는 동안만 보이는 가는 표시
         scrollView = scroll;
         scroll.setFillViewport(true);
-        scroll.setId(0x5E771001);   // 화면 모드를 바꿔 다시 만들 때 스크롤 위치를 복원한다
+        scroll.setId(R.id.settings_scroll);   // 화면 모드를 바꿔 다시 만들 때 스크롤 위치를 복원한다
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         int pad = Metro.pagePad(this, 16);
@@ -4596,6 +4596,7 @@ public final class SettingsActivity extends Activity {
             final int mark = Color.luminance(color) > 0.5 ? 0xFF1D1E21 : 0xFFFFFFFF;
             final int ring = hintColor;
             View sw = new View(this) {
+                private final android.graphics.Path path = new android.graphics.Path();
                 private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
                 private final android.graphics.RectF face = new android.graphics.RectF();   // 그릴 때마다 만들지 않게
 
@@ -4631,7 +4632,7 @@ public final class SettingsActivity extends Activity {
                         p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
                         p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
                         p.setColor(mark);
-                        android.graphics.Path path = new android.graphics.Path();
+                        path.rewind();
                         path.moveTo(cx - r * 0.38f, cy + r * 0.02f);
                         path.lineTo(cx - r * 0.1f, cy + r * 0.3f);
                         path.lineTo(cx + r * 0.4f, cy - r * 0.28f);
@@ -5950,12 +5951,12 @@ public final class SettingsActivity extends Activity {
             java.util.List<MemoryReport.Snapshot> history = MemoryReport.history(dir);
             b.append("\n\n").append(L.t("키보드가 남긴 기록 (최근 것이 아래)", "Recorded by the keyboard (newest last)"));
             if (!logging) {
-                b.append("\n").append(L.t("기록이 꺼져 있습니다. '기록 켜기'를 누르면 키보드를 내린 뒤 1분마다 메모리 사용량을 기록합니다 (배터리를 쓰므로 필요할 때만 켜 두세요).",
-                        "Recording is off. Tap 'Start recording' and the keyboard measures its memory about a minute after each time you hide it "
+                b.append("\n").append(L.t("기록이 꺼져 있습니다. '기록 켜기'를 누르면 키보드나 이미지 검색을 연 뒤 5초, 키보드를 내린 뒤 약 1분에 메모리 사용량을 기록합니다 (배터리를 쓰므로 필요할 때만 켜 두세요).",
+                        "Recording is off. Tap 'Start recording' to measure memory five seconds after opening the keyboard or image search and about a minute after hiding the keyboard "
                                 + "(measuring uses a little power, so turn it on only when you need it)."));
             } else if (history.isEmpty()) {
-                b.append("\n").append(L.t("아직 없습니다. 키보드를 쓰고 내린 뒤 1분쯤 지나면 남습니다.",
-                        "Nothing yet. It's recorded about a minute after you use and hide the keyboard."));
+                b.append("\n").append(L.t("아직 없습니다. 키보드를 연 뒤 5초쯤 지나면 남습니다.",
+                        "Nothing yet. Leave the keyboard open for five seconds to record a sample."));
             }
             for (MemoryReport.Snapshot s : history) b.append("\n\n").append(MemoryReport.format(s));
             String text = b.toString();
@@ -6668,6 +6669,7 @@ public final class SettingsActivity extends Activity {
 
     /** 뒤로 가기: 검색창이나 키보드 시험 입력창이 열려 있으면 그것부터 닫고, 그다음에 이전 화면으로 간다 (Android 12 이하). */
     @Override
+    @android.annotation.SuppressLint("GestureBackNavigation") // Legacy fallback. API 33+ uses platform callbacks.
     public void onBackPressed() {
         if (SettingsFrame.consumeBack(this)) return;
         if (panelOpen()) {

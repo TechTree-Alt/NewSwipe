@@ -12,7 +12,6 @@ import static com.alternative_studios.newswipe.suggest.PackFiles.size;
 import com.alternative_studios.newswipe.L;
 import com.alternative_studios.newswipe.suggest.PackFiles.InvalidPackException;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -171,8 +170,8 @@ public final class CjkPack {
             throw new InvalidPackException(L.t(DICT + "이(가) 손상되었습니다 (해시가 다릅니다)", DICT + " is damaged (hash mismatch)"));
         }
         ConversionDictionary d;
-        try (InputStream in = new FileInputStream(new File(into, DICT))) {
-            d = ConversionDictionary.load(in);
+        try {
+            d = ConversionDictionary.open(new File(into, DICT));
         } catch (IOException | RuntimeException ex) {
             throw new InvalidPackException(L.t("변환 사전이 깨졌습니다", "The conversion dictionary is damaged"));
         }
@@ -236,8 +235,8 @@ public final class CjkPack {
         synchronized (LOCK) {
             File f = new File(dir(filesDir, lang), DICT);
             if (!f.isFile()) return null;
-            try (InputStream in = new FileInputStream(f)) {
-                return ConversionDictionary.load(in);
+            try {
+                return ConversionDictionary.open(f);
             } catch (IOException | RuntimeException e) {
                 return null;
             }

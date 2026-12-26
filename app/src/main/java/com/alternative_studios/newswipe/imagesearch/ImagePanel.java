@@ -38,8 +38,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>가볍게 두려고: 격자는 화면에 보이는 칸만 만들어 다시 쓰고(GridView), 미리보기는 칸을 덮을 크기로 바로 디코딩하며
  * (불투명한 사진은 픽셀당 2바이트), 디코딩한 것은 크기를 정한 캐시(두세 화면 분)에만 둔다. 받은 미리보기 파일(압축된 JPEG 등, 하나에
- * 수십 KB)은 창이 열려 있는 동안 모두 메모리에 남겨, 스크롤해 캐시에서 밀려난 칸이 다시 보이면 다시 받지 않고 그 자리에서 디코딩만
- * 한다. 미리보기를 받는 스레드는 쉬면 남기지 않는다. 키보드는 결과 창을 닫을 때 이 창을 통째로 버린다 ({@link #release}).
+ * 수십 KB)은 창이 열려 있는 동안 메모리에만 최대 2MiB까지 남긴다. 두 캐시에서 모두 밀려난 것은 다시 받는다. 미리보기를 받는 스레드는 쉬면 남기지 않는다. 키보드는 결과 창을 닫을 때 이 창을 통째로 버린다 ({@link #release}).
  */
 public final class ImagePanel extends FrameLayout {
 
@@ -59,8 +58,7 @@ public final class ImagePanel extends FrameLayout {
     private static final int COLUMNS = 3;
     /** 미리보기 하나의 최대 크기. */
     private static final int MAX_THUMB_BYTES = 2 * 1024 * 1024;
-    /** 받은 미리보기 파일을 남겨 두는 최대 크기 (결과 100개가 보통 2~3MB라 넘을 일이 드물다. 넘으면 오래된 것부터 버린다). */
-    private static final int MAX_RAW_BYTES = 16 * 1024 * 1024;
+    private static final int MAX_RAW_BYTES = 2 * 1024 * 1024;
 
     private final KeyboardTheme theme;
     private final Listener listener;
@@ -79,8 +77,6 @@ public final class ImagePanel extends FrameLayout {
                 r.run();
             }, "NewSwipe-images"));
     private final LruCache<String, Bitmap> cache;
-    /** 캐시에서 밀려났지만 아직 칸에 보이고 있는 미리보기. 그 칸이 다른 그림으로 바뀌면 놓는다. 화면 스레드에서만. */
-    private final java.util.Set<Bitmap> orphans = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private final android.widget.LinearLayout pick;
     private final TextView pickText;
     private final ProgressBar pickBar;
@@ -89,11 +85,12 @@ public final class ImagePanel extends FrameLayout {
     private List<ImageSearch.Result> results = Collections.emptyList();
     /** 검색할 때마다(와 비울 때) 올린다. 늦게 끝난 이전 일의 결과는 버린다. */
     private volatile int generation;
-    /** 받은 미리보기 파일 (주소 → 압축된 내용, 넣은 순서). 창을 닫거나 다시 검색할 때 비운다. 화면 스레드에서만. */
-    private final java.util.LinkedHashMap<String, byte[]> raw = new java.util.LinkedHashMap<>();
-    private int rawBytes;
-    /** 받는 중인 미리보기 주소 (같은 칸을 다시 그려도 두 번 받지 않게). 화면 스레드에서만. */
-    private final java.util.HashSet<String> pending = new java.util.HashSet<>();
+    // Memory only. Queued downloads must not pin evicted data after a trim.
+    private final LruCache<String, byte[]> raw = new LruCache<String, byte[]>(MAX_RAW_BYTES) {
+        @Override protected int sizeOf(String key, byte[] data) { return data.length; }
+    };
+    private final java.util.Map<String, List<ImageView>> pending = new java.util.HashMap<>();
+    private int cacheEpoch;
     /** 받는 중인 결과 (그 칸을 흐리게 보인다). */
     private ImageSearch.Result busy;
 
@@ -104,21 +101,11 @@ public final class ImagePanel extends FrameLayout {
         this.listener = listener;
         // 칸 하나가 보통 200KB 안팎(픽셀당 2바이트)이라 6MB면 두세 화면 분이다.
         int max = (int) Math.min(Runtime.getRuntime().maxMemory() / 32, 6L * 1024 * 1024);
+        // Detached GridView cells may still own drawables. Do not recycle on eviction.
         cache = new LruCache<String, Bitmap>(max) {
             @Override
             protected int sizeOf(String key, Bitmap b) {
                 return b.getAllocationByteCount();
-            }
-
-            /**
-             * 캐시에서 밀려난 미리보기는 칸에 보이고 있지 않으면 바로 놓는다 (recycle): GC를 기다리지 않고 픽셀(네이티브 메모리)과
-             * 화면에 그리려고 올린 GPU 텍스처를 그 자리에서 돌려준다. 키보드 프로세스는 늘 떠 있어 GC가 드물게 돈다.
-             */
-            @Override
-            protected void entryRemoved(boolean evicted, String key, Bitmap old, Bitmap replacement) {
-                if (old == replacement) return;
-                if (shown(old)) orphans.add(old);   // 칸이 다른 그림으로 바뀔 때 놓는다 (bind)
-                else old.recycle();
             }
         };
         int gap = Ui.dp(context, 4);
@@ -242,12 +229,9 @@ public final class ImagePanel extends FrameLayout {
         }
         adapter.notifyDataSetChanged();
         cache.evictAll();
-        for (Bitmap b : orphans) b.recycle();
-        orphans.clear();
         io.getQueue().clear();
         pending.clear();
-        raw.clear();
-        rawBytes = 0;
+        raw.evictAll();
         progress.setVisibility(GONE);
         note.setVisibility(GONE);
     }
@@ -260,27 +244,9 @@ public final class ImagePanel extends FrameLayout {
 
     /** 메모리가 모자랄 때: 칸에 보이지 않는 디코딩한 미리보기를 놓는다 (다시 보이면 받아 둔 파일에서 다시 디코딩한다). */
     public void trimMemory() {
+        cacheEpoch++;
         cache.evictAll();
-    }
-
-    /** 칸에 그림을 놓는다. 전에 보이던 그림이 캐시에서 이미 밀려난 것이면 이제 놓는다. */
-    private void bind(ImageView v, Bitmap b) {
-        Bitmap old = v.getDrawable() instanceof android.graphics.drawable.BitmapDrawable
-                ? ((android.graphics.drawable.BitmapDrawable) v.getDrawable()).getBitmap() : null;
-        v.setImageBitmap(b);
-        if (old != null && old != b && orphans.remove(old) && !shown(old)) old.recycle();
-    }
-
-    /** 이 비트맵이 지금 어느 칸에 보이고 있는지. */
-    private boolean shown(Bitmap b) {
-        for (int i = 0; i < grid.getChildCount(); i++) {
-            View c = grid.getChildAt(i);
-            if (c instanceof ImageView && ((ImageView) c).getDrawable() instanceof android.graphics.drawable.BitmapDrawable
-                    && ((android.graphics.drawable.BitmapDrawable) ((ImageView) c).getDrawable()).getBitmap() == b) {
-                return true;
-            }
-        }
-        return false;
+        raw.evictAll();
     }
 
     /** 고른 이미지를 받는 동안 그 칸을 흐리게 하고 다른 칸을 막으며 아래에 받는 중 안내를 띄운다 (null이면 푼다). */
@@ -369,9 +335,13 @@ public final class ImagePanel extends FrameLayout {
             v.setGif(r.isGif());
             v.setAlpha(busy == null || busy == r ? (busy == r ? 0.4f : 1f) : 0.7f);
             v.setContentDescription(r.title);
+            if (v.getTag() instanceof String && !r.thumb.equals(v.getTag())) {
+                List<ImageView> previous = pending.get(v.getTag());
+                if (previous != null) previous.remove(v);
+            }
             v.setTag(r.thumb);
             Bitmap b = cache.get(r.thumb);
-            bind(v, b);
+            v.setImageBitmap(b);
             if (b == null) load(v, r.thumb, Math.max(1, h * 4 / 3), h);
             return v;
         }
@@ -384,19 +354,30 @@ public final class ImagePanel extends FrameLayout {
     private void load(ImageView v, String url, int targetW, int targetH) {
         final ImageSearch s = search;
         final int gen = generation;
-        if (s == null || !pending.add(url)) return;
-        final byte[] kept = raw.get(url);
+        if (s == null) return;
+        List<ImageView> waiting = pending.get(url);
+        if (waiting != null) {
+            if (!waiting.contains(v)) waiting.add(v);
+            return;
+        }
+        List<ImageView> targets = new java.util.concurrent.CopyOnWriteArrayList<>();
+        targets.add(v);
+        pending.put(url, targets);
+        final int epoch = cacheEpoch;
         run(() -> {
             Bitmap b = null;
             byte[] fetched = null;
-            if (gen == generation && url.equals(v.getTag())) {   // 아니면 이미 지나간 칸
+            boolean skipped = targets.isEmpty();
+            if (gen == generation && !skipped) {
                 try {
-                    byte[] data = kept;
+                    byte[] data = raw.get(url);
                     if (data == null) data = fetched = s.fetch(url, MAX_THUMB_BYTES);
                     b = android.graphics.ImageDecoder.decodeBitmap(
                             android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(data)), (decoder, info, src) -> {
                                 int[] size = ImageFiles.cover(info.getSize().getWidth(), info.getSize().getHeight(), targetW, targetH);
                                 decoder.setTargetSize(size[0], size[1]);
+                                int[] crop = ImageFiles.previewCrop(size[0], size[1], targetW, targetH);
+                                decoder.setCrop(new android.graphics.Rect(crop[0], crop[1], crop[2], crop[3]));
                                 decoder.setMemorySizePolicy(android.graphics.ImageDecoder.MEMORY_POLICY_LOW_RAM);   // 불투명하면 픽셀당 2바이트
                                 decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);   // 자바 힙에 두어 캐시 크기를 정확히 센다
                             });
@@ -412,23 +393,20 @@ public final class ImagePanel extends FrameLayout {
                     return;
                 }
                 pending.remove(url);
-                if (got != null) keep(url, got);
+                if (skipped) {
+                    for (ImageView target : targets) load(target, url, targetW, targetH);
+                    return;
+                }
                 if (bitmap == null) return;
-                cache.put(url, bitmap);
-                if (url.equals(v.getTag())) bind(v, bitmap);
+                if (epoch == cacheEpoch) {
+                    if (got != null) raw.put(url, got);
+                    if (bitmap.getAllocationByteCount() <= cache.maxSize()) cache.put(url, bitmap);
+                }
+                for (ImageView cell : targets) {
+                    if (url.equals(cell.getTag())) cell.setImageBitmap(bitmap);
+                }
             });
         });
-    }
-
-    /** 받은 미리보기 파일을 남겨 둔다. 모두 합쳐 {@link #MAX_RAW_BYTES}를 넘으면 오래된 것부터 버린다. */
-    private void keep(String url, byte[] data) {
-        byte[] old = raw.put(url, data);
-        rawBytes += data.length - (old != null ? old.length : 0);
-        java.util.Iterator<byte[]> it = raw.values().iterator();
-        while (rawBytes > MAX_RAW_BYTES && it.hasNext()) {
-            rawBytes -= it.next().length;
-            it.remove();
-        }
     }
 
     /** 결과 칸: 미리보기, 원본이 GIF면 오른쪽 아래에 'GIF' 라벨 (뷰를 더 만들지 않고 칸이 직접 그린다). */
