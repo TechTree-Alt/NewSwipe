@@ -50,10 +50,7 @@ public interface ImageSearch {
      */
     List<Result> search(String query) throws IOException;
 
-    /** 주소의 내용을 메모리로 받는다 (미리보기처럼 작은 것, 백그라운드 스레드). maxBytes를 넘으면 IOException. */
-    byte[] fetch(String url, int maxBytes) throws IOException;
-
-    /** 주소의 내용을 파일로 받는다 (원본, 백그라운드 스레드). 메모리에 통째로 두지 않는다. 실패하면 IOException (파일은 지운다). */
+    /** 주소의 내용을 파일로 받는다 (미리보기·원본, 백그라운드 스레드). 메모리에 통째로 두지 않는다. 실패하면 IOException (파일은 지운다). */
     void download(String url, File dest, long maxBytes, Progress progress) throws IOException;
 
 }

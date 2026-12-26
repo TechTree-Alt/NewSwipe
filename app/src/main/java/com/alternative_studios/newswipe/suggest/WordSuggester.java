@@ -44,6 +44,14 @@ public final class WordSuggester {
     /** 고치지 못한 말에서 추천란으로 고른 단어 (같은 단어를 여러 번 고르면 그 단어로 자동 수정한다). null이면 기억하지 않는다. */
     private final CorrectionMemory picks;
     private volatile WordDictionary ko, en;
+    private java.lang.ref.WeakReference<WordDictionary> retiredKorean;
+
+    /** Main thread only. An intervening GC clears this without keeping the old model alive. */
+    public boolean takePendingKoreanReclaim() {
+        boolean pending = retiredKorean != null && retiredKorean.get() != null;
+        retiredKorean = null;
+        return pending;
+    }
     /** 한국어 순위 모형 (단어 사전과 다음 단어 사전을 함께 읽은 뒤 만든다). */
     private volatile KoreanSuggest koModel;
     private final TypoModel typo = new TypoModel();
@@ -403,6 +411,7 @@ public final class WordSuggester {
                 en = null;
                 glideUserEn = null;
             } else {
+                if (ko != null) retiredKorean = new java.lang.ref.WeakReference<>(ko);
                 ko = null;
                 koModel = null;
                 glideUserKo = null;

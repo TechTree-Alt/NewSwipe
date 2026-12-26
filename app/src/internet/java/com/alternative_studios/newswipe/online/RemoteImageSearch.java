@@ -4,13 +4,10 @@ import android.content.Context;
 import android.os.Parcel;
 
 import com.alternative_studios.newswipe.L;
-import com.alternative_studios.newswipe.imagesearch.ImageFiles;
 import com.alternative_studios.newswipe.imagesearch.ImageSearch;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -48,26 +45,6 @@ final class RemoteImageSearch implements ImageSearch {
                 return out;
             }
         });
-    }
-
-    @Override
-    public byte[] fetch(String url, int maxBytes) throws IOException {
-        File tmp = ImageFiles.tempFile(app);
-        try {
-            download(url, tmp, maxBytes, null);
-            long length = tmp.length();
-            if (length > maxBytes) throw new IOException("too large");
-            byte[] b = new byte[(int) length];
-            try (InputStream in = new FileInputStream(tmp)) {
-                int n = 0;
-                for (int r; n < b.length && (r = in.read(b, n, b.length - n)) > 0; ) n += r;
-                if (n != b.length) throw new IOException("short read");
-            }
-            return b;
-        } finally {
-            //noinspection ResultOfMethodCallIgnored
-            tmp.delete();
-        }
     }
 
     @Override

@@ -377,11 +377,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         pruneClipboard();
         prefs.raw().registerOnSharedPreferenceChangeListener(prefListener);
-        getApplication().registerActivityLifecycleCallbacks(activities);
     }
-
-    /** 살아 있는 앱 화면 수를 센다 (메모리 기록에 남긴다). */
-    private final BackgroundActivities activities = new BackgroundActivities();
 
     private final Runnable applyPrefsRunnable = () -> {
         if (keyboard == null) return;
@@ -451,7 +447,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (clipSwap != null) clipSwap.restoreNow();
         if (inputManager != null) inputManager.unregisterInputDeviceListener(inputDeviceListener);
         prefs.raw().unregisterOnSharedPreferenceChangeListener(prefListener);
-        getApplication().unregisterActivityLifecycleCallbacks(activities);
         // 백그라운드 작업이 보내 둔 화면 갱신도 모두 버린다 (끝난 서비스를 붙잡거나, 닫힌 작업 줄에 다시 일을 맡기지 않게).
         main.removeCallbacksAndMessages(null);
         dismissForgetDialog();
@@ -523,9 +518,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (imagePanel != null) parts.add(L.t("미리보기 캐시 ", "preview cache ")
                 + MemoryReport.mb(imagePanel.cacheBytes() / 1024));
         if (translateBar != null) parts.add(L.t("번역 줄", "translation bar"));
-        if (activities.aliveCount() > 0) {
-            parts.add(L.t("뒤에 남은 설정 화면 " + activities.aliveCount() + "개", activities.aliveCount() + " settings screen(s) in the background"));
-        }
+        BackgroundActivities activities = ((NewSwipeApplication) getApplication()).activities;
+        int visible = activities.startedCount();
+        int stopped = activities.aliveCount() - visible;
+        if (visible > 0) parts.add(L.t("보이는 앱 화면 " + visible + "개", visible + " visible app screen(s)"));
+        if (stopped > 0) parts.add(L.t("뒤에 남은 앱 화면 " + stopped + "개", stopped + " stopped app screen(s)"));
         return parts.isEmpty() ? L.t("없음", "nothing") : String.join(", ", parts);
     }
 
@@ -556,7 +553,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** GC 뒤 힙을 줄이고(트림) 비트맵의 네이티브 메모리를 놓는 데 걸리는 시간을 넉넉히 두고 잰다. */
     private static final long IDLE_MEASURE_DELAY_MS = 8_000;
 
-    // Sample before and after the inactive-language grace period.
+    // Sample near the language trim and again after the keyboard has settled.
     private void scheduleActiveMeasurement() {
         main.removeCallbacks(recordActiveMemory);
         main.removeCallbacks(recordSettledMemory);
@@ -582,8 +579,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** 놓은 뒤의 메모리를 재어 남긴다 (정보 › 메모리 사용량: 키보드를 쓰지 않을 때의 값). */
     private final Runnable recordIdleMemory = () -> {
         if (isInputViewShown() || !prefs.memoryLog()) return;
-        runIo(() -> MemoryReport.record(getFilesDir(), MemoryReport.measure(
-                L.t("키보드를 쓰지 않을 때 (놓은 뒤)", "While the keyboard isn't used (after release)"))));
+        String details = L.t("키보드를 쓰지 않을 때 (놓은 뒤)", "While the keyboard isn't used (after release)")
+                + " (" + heldParts() + ")";
+        runIo(() -> MemoryReport.record(getFilesDir(), MemoryReport.measure(details)));
     };
 
     /**
@@ -4698,6 +4696,14 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             if (suggester.isLoaded(false) || suggester.isLoaded(true)) suggester.release();
         } else if (suggester.isLoaded(!korean)) {
             suggester.releaseInactive(korean);
+        }
+        // Avoid overlapping a discarded Korean dictionary with the first batch of previews.
+        // Only request collection once per retirement, never for typing or scrolling.
+        if (panel == PANEL_IMAGES && suggester.takePendingKoreanReclaim()) {
+            runIo(() -> {
+                Runtime runtime = Runtime.getRuntime();
+                if (runtime.totalMemory() - runtime.freeMemory() >= 16L * 1024 * 1024) runtime.gc();
+            });
         }
         // Learning is shared separately. Keep the active composer and all pending edits.
         cjkComposers.entrySet().removeIf(entry -> !entry.getKey().equals(cjkLang)

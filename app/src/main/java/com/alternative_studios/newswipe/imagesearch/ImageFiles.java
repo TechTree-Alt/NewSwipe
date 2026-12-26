@@ -53,10 +53,10 @@ public final class ImageFiles {
         return new File(context.getCacheDir(), DIR);
     }
 
-    /** 원본을 받을 임시 파일 (폴더를 만들고 오래된 파일을 지운다). */
+    /** 미리보기·원본을 받을 임시 파일 (폴더를 만들고 오래된 파일을 지운다). */
     public static File tempFile(Context context) throws IOException {
         File dir = dir(context);
-        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cache");
+        if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) throw new IOException("cache");
         prune(dir, System.currentTimeMillis());
         return new File(dir, TEMP + randomHex());
     }

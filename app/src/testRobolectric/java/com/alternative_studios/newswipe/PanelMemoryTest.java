@@ -28,6 +28,26 @@ public class PanelMemoryTest {
     }
 
     @Test
+    public void reportDistinguishesVisibleAndStoppedScreensCreatedBeforeIme() throws Exception {
+        var screen = Robolectric.buildActivity(android.app.Activity.class).setup();
+        var service = Robolectric.buildService(NewSwipeIME.class).create();
+        try {
+            Method held = NewSwipeIME.class.getDeclaredMethod("heldParts");
+            held.setAccessible(true);
+            String visible = (String) held.invoke(service.get());
+            screen.pause().stop();
+            String stopped = (String) held.invoke(service.get());
+            assertNotEquals(visible, stopped);
+            screen.destroy();
+            String closed = (String) held.invoke(service.get());
+            assertNotEquals(stopped, closed);
+            assertNotEquals(visible, closed);
+        } finally {
+            service.destroy();
+        }
+    }
+
+    @Test
     public void lateDictionaryLoadRetiresOnlyTheInactiveLanguage() throws Exception {
         var service = Robolectric.buildService(NewSwipeIME.class).create();
         try {
@@ -41,6 +61,9 @@ public class PanelMemoryTest {
             int gen = words.generation();
             words.warmUp(active, gen);
             words.warmUp(!active, gen);
+            Field ko = WordSuggester.class.getDeclaredField("ko");
+            ko.setAccessible(true);
+            Object retainedForTest = ko.get(words);
             Method loaded = NewSwipeIME.class.getDeclaredMethod("trimAfterLoad", boolean.class, int.class);
             loaded.setAccessible(true);
             loaded.invoke(ime, !active, gen);
@@ -49,6 +72,10 @@ public class PanelMemoryTest {
             Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
             assertFalse(words.isLoaded(!active));
             assertTrue(words.isLoaded(active));
+            if (active) words.releaseInactive(false);
+            assertTrue(words.takePendingKoreanReclaim());
+            assertFalse(words.takePendingKoreanReclaim());
+            java.lang.ref.Reference.reachabilityFence(retainedForTest);
         } finally {
             service.destroy();
         }

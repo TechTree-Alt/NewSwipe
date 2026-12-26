@@ -24,6 +24,9 @@ import com.alternative_studios.newswipe.L;
 import com.alternative_studios.newswipe.keyboard.KeyboardTheme;
 import com.alternative_studios.newswipe.ui.Ui;
 
+import java.io.DataInputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -38,7 +41,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>가볍게 두려고: 격자는 화면에 보이는 칸만 만들어 다시 쓰고(GridView), 미리보기는 칸을 덮을 크기로 바로 디코딩하며
  * (불투명한 사진은 픽셀당 2바이트), 디코딩한 것은 크기를 정한 캐시(두세 화면 분)에만 둔다. 받은 미리보기 파일(압축된 JPEG 등, 하나에
- * 수십 KB)은 창이 열려 있는 동안 메모리에만 최대 1MiB까지 남긴다. 두 캐시에서 모두 밀려난 것은 다시 받는다. 미리보기를 받는 스레드는 쉬면 남기지 않는다. 키보드는 결과 창을 닫을 때 이 창을 통째로 버린다 ({@link #release}).
+ * 64 KiB 이하)은 창이 열려 있는 동안 메모리에만 최대 1MiB까지 남긴다. 두 캐시에서 모두 밀려난 것은 다시 받는다. 미리보기를 받는 스레드는 쉬면 남기지 않는다. 키보드는 결과 창을 닫을 때 이 창을 통째로 버린다 ({@link #release}).
  */
 public final class ImagePanel extends FrameLayout {
 
@@ -58,6 +61,8 @@ public final class ImagePanel extends FrameLayout {
     private static final int COLUMNS = 3;
     /** 미리보기 하나의 최대 크기. */
     private static final int MAX_THUMB_BYTES = 2 * 1024 * 1024;
+    // Keep scroll-back for small previews. Larger downloads decode from the existing file.
+    private static final int MAX_RAW_ENTRY = 64 * 1024;
     private static final int MAX_RAW_BYTES = 1 * 1024 * 1024;
 
     private final KeyboardTheme theme;
@@ -372,7 +377,7 @@ public final class ImagePanel extends FrameLayout {
     }
 
     /**
-     * 미리보기를 칸 크기로 줄여 디코딩한다. 받아 둔 파일이 있으면 그것으로, 없으면 받아서 (받은 파일은 남겨 둔다).
+     * 압축 캐시에 없는 미리보기는 임시 파일로 받아 디코딩한 뒤 파일을 지운다.
      * 그사이 칸이 다른 결과에 쓰이면 넣지 않는다.
      */
     private void load(ImageView v, String url, int targetW, int targetH) {
@@ -391,12 +396,16 @@ public final class ImagePanel extends FrameLayout {
         run(() -> {
             Bitmap b = null;
             byte[] fetched = null;
+            File tmp = null;
             boolean acquired = false;
             boolean skipped = targets.isEmpty();
             if (gen == generation && !skipped) {
                 try {
                     byte[] data = raw.get(url);
-                    if (data == null) data = fetched = s.fetch(url, MAX_THUMB_BYTES);
+                    if (data == null) {
+                        tmp = ImageFiles.tempFile(getContext());
+                        s.download(url, tmp, MAX_THUMB_BYTES, null);
+                    }
                     decodeSlot.acquire();
                     acquired = true;
                     if (gen != generation) {
@@ -404,20 +413,37 @@ public final class ImagePanel extends FrameLayout {
                         return;
                     }
                     if (targets.isEmpty()) skipped = true;
-                    else b = android.graphics.ImageDecoder.decodeBitmap(
-                            android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(data)), (decoder, info, src) -> {
-                                int[] size = ImageFiles.cover(info.getSize().getWidth(), info.getSize().getHeight(), targetW, targetH);
-                                decoder.setTargetSize(size[0], size[1]);
-                                int[] crop = ImageFiles.previewCrop(size[0], size[1], targetW, targetH);
-                                decoder.setCrop(new android.graphics.Rect(crop[0], crop[1], crop[2], crop[3]));
-                                decoder.setMemorySizePolicy(android.graphics.ImageDecoder.MEMORY_POLICY_LOW_RAM);   // 불투명하면 픽셀당 2바이트
-                                decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);   // 자바 힙에 두어 캐시 크기를 정확히 센다
-                            });
+                    else {
+                        if (data == null) {
+                            long length = tmp.length();
+                            if (length <= 0 || length > MAX_THUMB_BYTES) throw new IOException("invalid preview size");
+                            if (length <= MAX_RAW_ENTRY) {
+                                data = fetched = new byte[(int) length];
+                                try (DataInputStream in = new DataInputStream(new FileInputStream(tmp))) {
+                                    in.readFully(data);
+                                }
+                            }
+                        }
+                        android.graphics.ImageDecoder.Source source = data == null
+                                ? android.graphics.ImageDecoder.createSource(tmp)
+                                : android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(data));
+                        b = android.graphics.ImageDecoder.decodeBitmap(source, (decoder, info, src) -> {
+                            int[] size = ImageFiles.cover(info.getSize().getWidth(), info.getSize().getHeight(), targetW, targetH);
+                            decoder.setTargetSize(size[0], size[1]);
+                            int[] crop = ImageFiles.previewCrop(size[0], size[1], targetW, targetH);
+                            decoder.setCrop(new android.graphics.Rect(crop[0], crop[1], crop[2], crop[3]));
+                            decoder.setMemorySizePolicy(android.graphics.ImageDecoder.MEMORY_POLICY_LOW_RAM);   // 불투명하면 픽셀당 2바이트
+                            decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+                        });
+                    }
                 } catch (InterruptedException cancelled) {
                     Thread.currentThread().interrupt();
                     return;
                 } catch (IOException | RuntimeException | OutOfMemoryError ignored) {
                     // 칸은 빈 채로 둔다
+                } finally {
+                    //noinspection ResultOfMethodCallIgnored
+                    if (tmp != null) tmp.delete();
                 }
             }
             final boolean releaseSlot = acquired;

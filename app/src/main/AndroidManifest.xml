@@ -24,6 +24,7 @@
 
     <!-- 클라우드 백업(allowBackup)과 Android 12 이상의 기기 간 이전(dataExtractionRules)을 모두 끈다. -->
     <application
+        android:name=".NewSwipeApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"

@@ -33,8 +33,10 @@ the same package name. Use a test profile to preserve personal settings.
 
 The optional **About → Memory usage** recording samples roughly five and eighteen seconds
 after opening the keyboard or image search and around 15 and 23 seconds
-after hiding. The last two samples bracket idle cleanup. The active label
-lists loaded components without recording typed text, queries or URLs.
+after hiding. The last two samples bracket idle cleanup. The labels list loaded
+components and distinguish started app screens from stopped ones, including
+screens opened before the IME started. A started screen can be partially
+covered. No typed text, queries or URLs are recorded.
 Native allocated and Java used bytes are heap statistics that overlap with PSS.
 Do not add that figure or cache sizes to the total. The settings screen's live
 reading includes the settings window. Compare keyboard records separately.
@@ -43,10 +45,14 @@ Disable recording for baseline captures.
 Inactive panels are released after two seconds or on entering image results.
 Inactive dictionaries are unloaded five seconds after a language switch,
 including automatic English fields, or immediately on entering image results.
-The active language stays available. Grid previews decode to a visible area
+The active language stays available. When entering image results, if an
+unloaded Korean dictionary is still awaiting collection and the Java heap
+uses at least 16 MiB, the worker requests GC once for that dictionary.
+Grid previews decode to a visible area
 of at most 320 × 240 pixels. Insertion uses the original download path.
-The compressed preview cache is limited to 1 MiB and the decoded cache to
-2 MiB. Visible cells can hold additional images. Two workers can download in parallel. Only one preview can be decoding or waiting for delivery at a time. A
+The compressed preview cache is limited to 1 MiB with a 64 KiB entry limit.
+Larger previews decode directly from the temporary download file, which
+is deleted after decoding. The decoded cache is limited to 2 MiB. Visible cells can hold additional images. Two workers can download in parallel. Only one preview can be decoding or waiting for delivery at a time. A
 preview absent from both caches may be fetched again. The glide index cache
 targets 4 MiB of primitive arrays, retaining the active layout even if it
 alone exceeds that budget. Neither cache limit caps total process memory.
