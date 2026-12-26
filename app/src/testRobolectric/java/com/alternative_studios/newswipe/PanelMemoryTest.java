@@ -3,6 +3,7 @@ package com.alternative_studios.newswipe;
 import static org.junit.Assert.*;
 
 import android.os.Looper;
+import com.alternative_studios.newswipe.suggest.WordSuggester;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.time.Duration;
@@ -24,6 +25,33 @@ public class PanelMemoryTest {
         Method m = NewSwipeIME.class.getDeclaredMethod("showPanel", int.class);
         m.setAccessible(true);
         m.invoke(ime, field(ime, name));
+    }
+
+    @Test
+    public void lateDictionaryLoadRetiresOnlyTheInactiveLanguage() throws Exception {
+        var service = Robolectric.buildService(NewSwipeIME.class).create();
+        try {
+            NewSwipeIME ime = service.get();
+            ime.onCreateInputView();
+            Field hidden = NewSwipeIME.class.getDeclaredField("windowHidden");
+            hidden.setAccessible(true);
+            hidden.setBoolean(ime, false);
+            boolean active = (boolean) field(ime, "korean");
+            WordSuggester words = (WordSuggester) field(ime, "suggester");
+            int gen = words.generation();
+            words.warmUp(active, gen);
+            words.warmUp(!active, gen);
+            Method loaded = NewSwipeIME.class.getDeclaredMethod("trimAfterLoad", boolean.class, int.class);
+            loaded.setAccessible(true);
+            loaded.invoke(ime, !active, gen);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4));
+            assertTrue(words.isLoaded(!active));
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+            assertFalse(words.isLoaded(!active));
+            assertTrue(words.isLoaded(active));
+        } finally {
+            service.destroy();
+        }
     }
 
     @Test

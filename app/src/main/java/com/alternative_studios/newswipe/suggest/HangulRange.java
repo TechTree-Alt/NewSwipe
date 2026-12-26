@@ -34,6 +34,33 @@ final class HangulRange {
         return m != null && matches(w, m);
     }
 
+    /** Reuse both possible final syllables while checking a whole list of endings. */
+    static final class Prefix {
+        private final String typed, other;
+        private final int[] range, otherRange;
+
+        Prefix(String typed) {
+            this.typed = typed;
+            other = typed.isEmpty() ? null : alternate(typed);
+            range = typed.isEmpty() ? null : of(typed.charAt(typed.length() - 1));
+            otherRange = other == null ? null : of(other.charAt(other.length() - 1));
+        }
+
+        boolean accepts(String stem, String ending) {
+            return !typed.isEmpty() && (matches(stem, ending, typed, range)
+                    || other != null && matches(stem, ending, other, otherRange));
+        }
+
+        private static boolean matches(String stem, String ending, String p, int[] range) {
+            int last = p.length() - 1;
+            int split = stem.length();
+            if (split + ending.length() <= last || !stem.regionMatches(0, p, 0, Math.min(split, last))) return false;
+            if (last > split && !ending.regionMatches(0, p, split, last - split)) return false;
+            char c = last < split ? stem.charAt(last) : ending.charAt(last - split);
+            return matchesLast(c, p.charAt(last), range);
+        }
+    }
+
     /**
      * p의 마지막 글자가 될 수 있는 다른 꼴: 받침을 다음 글자로 넘긴 꼴({@link #movedFinal}, 받침이 있을 때)이나 모음을 이중모음으로
      * 바꾼 꼴({@link #doubledVowel}, 받침이 없을 때). 둘은 함께 생기지 않는다. 없으면 null.
@@ -81,7 +108,10 @@ final class HangulRange {
         int n = p.length();
         if (w.length() < n || !w.regionMatches(0, p, 0, n - 1)) return false;
         char last = p.charAt(n - 1), c = w.charAt(n - 1);
-        int[] r = of(last);
+        return matchesLast(c, last, of(last));
+    }
+
+    private static boolean matchesLast(char c, char last, int[] r) {
         if (r != null) return c >= r[0] && c <= r[1];
         return !(last >= 'ㄱ' && last <= 'ㅣ') && c == last;
     }

@@ -15,6 +15,13 @@ import java.util.function.Predicate;
 
 public class ImageFilesTest {
     @Test
+    public void previewTargetBoundsDenseScreensAndPreservesSmallerCells() {
+        assertArrayEquals(new int[]{320, 240}, ImageFiles.previewTarget(540));
+        assertArrayEquals(new int[]{240, 180}, ImageFiles.previewTarget(180));
+        assertArrayEquals(new int[]{1, 1}, ImageFiles.previewTarget(1));
+    }
+
+    @Test
     public void previewCropBoundsPanoramasAndKeepsSmallPreviews() {
         assertArrayEquals(new int[]{5840, 0, 6160, 200}, ImageFiles.previewCrop(12000, 200, 320, 240));
         assertArrayEquals(new int[]{0, 5880, 200, 6120}, ImageFiles.previewCrop(200, 12000, 320, 240));

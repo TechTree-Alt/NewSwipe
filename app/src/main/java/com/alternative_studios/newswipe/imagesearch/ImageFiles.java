@@ -121,6 +121,12 @@ public final class ImageFiles {
         return new int[]{Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))};
     }
 
+    /** Only grid thumbnails are capped. Keep the original bytes for insertion. */
+    static int[] previewTarget(int cellHeight) {
+        int h = Math.min(240, Math.max(1, cellHeight));
+        return new int[]{h * 4 / 3, h};
+    }
+
     /** Visible part of a CENTER_CROP preview, in scaled decoder coordinates. */
     static int[] previewCrop(int w, int h, int cellW, int cellH) {
         int width = Math.min(w, cellW), height = Math.min(h, cellH);

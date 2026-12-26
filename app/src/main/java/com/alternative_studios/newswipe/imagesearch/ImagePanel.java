@@ -363,7 +363,10 @@ public final class ImagePanel extends FrameLayout {
             v.setTag(r.thumb);
             Bitmap b = cache.get(r.thumb);
             v.setImageBitmap(b);
-            if (b == null) load(v, r.thumb, Math.max(1, h * 4 / 3), h);
+            if (b == null) {
+                int[] target = ImageFiles.previewTarget(h);
+                load(v, r.thumb, target[0], target[1]);
+            }
             return v;
         }
     }

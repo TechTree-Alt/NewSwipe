@@ -99,6 +99,7 @@ final class KoreanForms {
             boolean rieul = (last - 0xAC00) % 28 == 8;
             boolean animate = mine || morph.animate(stem);
             String rest = word.substring(k);   // 조사 자리에 이미 친 것 (stem + 조사가 word로 시작하려면 조사가 rest로 시작해야 한다)
+            HangulRange.Prefix prefix = rest.isEmpty() ? null : new HangulRange.Prefix(rest);
             for (int i = 0; i < PARTICLES.length; i++) {
                 if (PARTICLE_ANIMATE[i] && !animate) continue;
                 String[] p = PARTICLES[i];
@@ -108,7 +109,7 @@ final class KoreanForms {
                 else particle = p[1];
                 // 한 글자 말 + 은요·는요·요는 '자는', '우는' 같은 용언 활용 뒤에 요를 붙인 꼴이 되기 쉽다
                 if (k == 1 && particle.endsWith("요") && particle.length() <= 2) continue;
-                if (!rest.isEmpty() && (particle.equals(rest) || !HangulRange.startsWith(particle, rest))) continue;
+                if (prefix != null && (particle.equals(rest) || !prefix.accepts("", particle))) continue;
                 String cand = stem + particle;
                 if (dict.indexOf(cand) >= 0) continue;   // 사전에 있으면 사전 후보로 이미 들어간다
                 double s = ps * PARTICLE_PRIOR[i] * PARTICLE_FACTOR;
@@ -151,9 +152,11 @@ final class KoreanForms {
             int id = dict.indexOf(x);
             double px = cx.score(x, id);
             if (px <= 0) continue;
+            HangulRange.Prefix prefix = new HangulRange.Prefix(word);
             for (String[] b : list) {
+                if (!prefix.accepts(x, b[0])) continue;
                 String cand = x + b[0];
-                if (cand.equals(word) || !HangulRange.startsWith(cand, word) || dict.indexOf(cand) >= 0) continue;
+                if (cand.equals(word) || dict.indexOf(cand) >= 0) continue;
                 double sc = px * Double.parseDouble(b[1]) * BOUND_FACTOR;
                 Double old = pool.get(cand);
                 if (old == null || old < sc) pool.put(cand, sc);
@@ -336,6 +339,7 @@ final class KoreanForms {
     private void emit(Map<String, Double> pool, String word, String stem, String[] endings, boolean dropRieul,
                       double family) {
         if (family <= 0) return;
+        HangulRange.Prefix prefix = new HangulRange.Prefix(word);
         for (int i = 0; i < endings.length; i++) {
             String e = endings[i];
             String s = stem;
@@ -343,8 +347,9 @@ final class KoreanForms {
                 char l = stem.charAt(stem.length() - 1);
                 s = stem.substring(0, stem.length() - 1) + (char) (l - 8);
             }
+            if (!prefix.accepts(s, e)) continue;
             String cand = s + e;
-            if (cand.equals(word) || !HangulRange.startsWith(cand, word) || dict.indexOf(cand) >= 0) continue;
+            if (cand.equals(word) || dict.indexOf(cand) >= 0) continue;
             double sc = family * ENDING_FACTOR * (1 - 0.002 * i);   // 같은 어간이면 흔한 어미부터
             Double old = pool.get(cand);
             if (old == null || old < sc) pool.put(cand, sc);

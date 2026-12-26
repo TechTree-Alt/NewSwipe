@@ -3095,6 +3095,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 setCjkLang(null);
                 korean = false;
                 autoEnglish = true;
+                scheduleLanguageTrim();
             }
             return;
         }
@@ -3104,6 +3105,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             setCjkLang(cjkAvailable(autoEnglishFrom) ? autoEnglishFrom : null);
             korean = cjkLang == null;
             autoEnglishFrom = null;
+            scheduleLanguageTrim();
         }
     }
 
@@ -3302,8 +3304,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         updatePanelSizes();
         if (was == PANEL_IMAGES && p == PANEL_KEYBOARD) scheduleActiveMeasurement();
-        if (p == PANEL_IMAGES) releaseUnusedPanels();
-        else if (was != p) schedulePanelTrim();
+        if (p == PANEL_IMAGES) {
+            releaseUnusedPanels();
+            main.removeCallbacks(trimLanguages);
+            trimLanguages.run();
+        } else if (was != p) schedulePanelTrim();
         if (theme.metro && was != p) {
             // Metro UI: 새로 연 창이 스위블(가로축으로 젖혀졌다 서는 움직임)로 들어온다.
             View shown = p == PANEL_EMOJI ? emojiPanel : p == PANEL_CLIPBOARD ? clipPanel
@@ -3765,7 +3770,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         final boolean lang = korean;
         int gen = suggester.generation();
-        runIo(() -> suggester.prepareGlide(keys, lang, gen));   // 첫 긋기가 색인을 만드느라 멈추지 않게
+        runIo(() -> {
+            suggester.prepareGlide(keys, lang, gen);
+            main.post(() -> trimAfterLoad(lang, gen));
+        });
     }
 
     @Override
@@ -4673,17 +4681,19 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return cjkLang != null ? cjkLang : korean ? "ko" : "en";
     }
 
+    // A queued warm-up can publish the old language after its grace period expired.
+    private void trimAfterLoad(boolean lang, int gen) {
+        if (!windowHidden && gen == suggester.generation() && (cjkLang != null || korean != lang)
+                && suggester.isLoaded(lang)) scheduleLanguageTrim();
+    }
+
     private void scheduleLanguageTrim() {
         main.removeCallbacks(trimLanguages);
-        main.postDelayed(trimLanguages, 12_000);
+        main.postDelayed(trimLanguages, panel == PANEL_IMAGES ? 500 : 5_000);
     }
 
     private final Runnable trimLanguages = () -> {
-        if (windowHidden || autoEnglish) return;
-        if (warmingKo || warmingEn) {
-            scheduleLanguageTrim();
-            return;
-        }
+        if (windowHidden) return;
         if (cjkLang != null) {
             if (suggester.isLoaded(false) || suggester.isLoaded(true)) suggester.release();
         } else if (suggester.isLoaded(!korean)) {
@@ -5577,6 +5587,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             main.post(() -> {
                 if (lang) warmingKo = false;
                 else warmingEn = false;
+                trimAfterLoad(lang, gen);
                 scheduleSuggest();
             });
         });
