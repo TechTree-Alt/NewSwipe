@@ -1,7 +1,9 @@
 package com.alternative_studios.newswipe;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -33,9 +35,10 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * 클립보드 화면(ClipboardPanel)에서 고정 항목을 길게 눌러 끌어 순서를 바꾸는 과정을 PNG로 남긴다.
+ * 클립보드 화면(ClipboardPanel)에서 고정 항목을 길게 눌러 팝업에서 순서 변경을 고르고, 끌어 옮긴 뒤 완료하는 과정을 PNG로 남긴다.
  * ./gradlew testOnlineDebugUnitTest -Probolectric --tests '*ClipboardScreenshotTest'
- * → app/build/screenshots/clipboard_1_before.png, clipboard_2_dragging.png, clipboard_3_after.png
+ * → app/build/screenshots/clipboard_1_before.png, clipboard_menu.png, clipboard_reorder.png,
+ *   clipboard_2_dragging.png, clipboard_3_after.png
  * 터치는 패널에 MotionEvent를 직접 보내 흉내 낸다 (실제 기기의 손가락 움직임과 같지는 않다).
  */
 @RunWith(RobolectricTestRunner.class)
@@ -44,6 +47,7 @@ import java.util.function.Consumer;
 public class ClipboardScreenshotTest {
     private ClipboardHistory.Item moved;
     private ClipboardHistory.Item movedAfter;
+    private String formatted;
     private int movedTo = -1;
 
     @Test
@@ -52,6 +56,7 @@ public class ClipboardScreenshotTest {
         Context c = activity;
         ClipboardPanel panel = new ClipboardPanel(c, KeyboardTheme.of(c), Ui.dp(c, 44), new ClipboardPanel.Listener() {
             @Override public void onClipPaste(String text) {}
+            @Override public void onClipPasteFormatted(String text, String html) { formatted = text; }
             @Override public void onClipPasteImage(ClipboardHistory.Item item) {}
             @Override public void onClipThumbnail(ClipboardHistory.Item item, Consumer<Bitmap> done) {}
             @Override public void onClipBack() {}
@@ -87,7 +92,59 @@ public class ClipboardScreenshotTest {
         layout(activity);
         shoot(panel, "clipboard_1_before");
 
-        // 첫째 고정 항목(링크)을 길게 눌러 넷째 칸(서명 자리)으로 끈다.
+        // 고정하지 않은 서식 없는 항목은 길게 눌러도 할 일이 없다.
+        assertFalse(findByTag(panel, items.get(4).key()).performLongClick());
+        // 서식(줄바꿈)이 있는 고정 항목: 두 가지를 고를 수 있다.
+        assertTrue(findByTag(panel, items.get(3).key()).performLongClick());
+        View menu = menu();
+        assertNotNull(findText(menu, "고정 항목 순서 변경"));
+        menu.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        menu.layout(0, 0, menu.getMeasuredWidth(), menu.getMeasuredHeight());
+        shoot(menu, "clipboard_menu");
+        findText(menu, "서식을 유지하며 붙여넣기").performClick();
+        assertEquals(texts[4], formatted);
+        // 서식이 없는 고정 항목: 순서 변경만. 고르면 순서 변경 모드가 된다.
+        assertTrue(findByTag(panel, items.get(0).key()).performLongClick());
+        assertNull(findText(menu(), "서식을 유지하며 붙여넣기"));
+        findText(menu(), "고정 항목 순서 변경").performClick();
+        layout(activity);
+        shoot(panel, "clipboard_reorder");
+
+        // 첫째 고정 항목(링크)을 길게 눌러 넷째 칸(서명 자리)으로 끌고 취소하면 그대로다.
+        drag(activity, panel, items);
+        assertNull(moved);
+        findText(panel, "취소").performClick();
+        layout(activity);
+        ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS);   // 제자리로 돌아가는 움직임이 끝날 때까지
+        assertNull(moved);
+        assertTrue(center(panel, findByTag(panel, items.get(0).key()))[1] < center(panel, findByTag(panel, items.get(3).key()))[1]);
+
+        // 다시 끌고 완료하면 저장된다. 그사이 온 새 목록에도 같은 옮기기를 한다.
+        findByTag(panel, items.get(0).key()).performLongClick();
+        findText(menu(), "고정 항목 순서 변경").performClick();
+        layout(activity);
+        drag(activity, panel, items);
+        history.add("순서를 바꾸는 동안 복사한 글", 9);
+        panel.show(history.items(10), true, null);
+        assertNull(findText(panel, "순서를 바꾸는 동안 복사한 글"));
+        assertNull(moved);
+        findText(panel, "완료").performClick();
+        ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+        layout(activity);
+        shoot(panel, "clipboard_3_after");
+        assertNotNull(findText(panel, "순서를 바꾸는 동안 복사한 글"));
+
+        assertEquals(items.get(0).text, moved.text);
+        assertEquals(3, movedTo);
+        assertEquals(texts[4], movedAfter.text);   // 서명 뒤로
+        history.movePinned(moved, movedAfter, movedTo);
+        List<ClipboardHistory.Item> after = history.items(10);
+        assertEquals(texts[2], after.get(0).text);
+        assertEquals(texts[1], after.get(3).text);
+    }
+
+    /** 첫째 고정 항목을 길게 눌러 넷째 칸으로 끌어 놓는다. */
+    private static void drag(Activity activity, ClipboardPanel panel, List<ClipboardHistory.Item> items) throws Exception {
         View first = findByTag(panel, items.get(0).key());
         View fourth = findByTag(panel, items.get(3).key());
         assertNotNull(first);
@@ -108,15 +165,25 @@ public class ClipboardScreenshotTest {
         send(panel, t0 + 1200, MotionEvent.ACTION_UP, to[0], to[1]);
         ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS);
         layout(activity);
-        shoot(panel, "clipboard_3_after");
+    }
 
-        assertEquals(items.get(0).text, moved.text);
-        assertEquals(3, movedTo);
-        assertEquals(texts[4], movedAfter.text);   // 서명 뒤로
-        history.movePinned(moved, movedAfter, movedTo);
-        List<ClipboardHistory.Item> after = history.items(10);
-        assertEquals(texts[2], after.get(0).text);
-        assertEquals(texts[1], after.get(3).text);
+    /** 길게 눌러 뜬 팝업의 내용. */
+    private static View menu() {
+        return org.robolectric.Shadows.shadowOf(org.robolectric.RuntimeEnvironment.getApplication()).getLatestPopupWindow().getContentView();
+    }
+
+    /** 보이는 것 중에서 그 글의 뷰 (숨겨 둔 확인 줄에도 '취소'가 있다). */
+    private static View findText(View v, String text) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (v instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) v).getText())) return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View f = findText(g.getChildAt(i), text);
+                if (f != null) return f;
+            }
+        }
+        return null;
     }
 
     private static void layout(Activity activity) {

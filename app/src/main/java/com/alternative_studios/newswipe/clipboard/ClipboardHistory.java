@@ -34,6 +34,8 @@ public final class ClipboardHistory {
     public static final long EXPIRE_MS = EXPIRE_HOURS * 60L * 60 * 1000;
     /** 너무 긴 텍스트는 잘라서 저장한다. */
     public static final int MAX_LENGTH = 20_000;
+    /** 텍스트와 함께 보관하는 서식(HTML)의 한도: 항목 하나와 기록 전체. 넘으면 서식 없이 텍스트만 둔다. */
+    public static final int MAX_HTML = 100_000, MAX_HTML_TOTAL = 500_000;
     /** 고정할 수 있는 항목 수의 기본값. 이미 이보다 많이 고정돼 있던 기록은 그대로 두고, 새로 고정하는 것만 막는다. */
     public static final int MAX_PINNED = 10;
     public static final int PINNED_LIMIT = 30;
@@ -51,17 +53,20 @@ public final class ClipboardHistory {
         public final String text;
         /** 이미지의 형식 (예: image/png). 텍스트 항목이면 null. */
         public final String mime;
+        /** 텍스트와 함께 복사된 서식(HTML). 없거나 이미지면 null. */
+        public final String html;
         public final long time;
         /** 바꾸지 않는다: 화면(메인 스레드)이 같은 객체를 들고 있으므로, 고정 여부가 바뀌면 새 객체로 바꿔 넣는다. */
         public final boolean pinned;
 
         Item(String text, long time, boolean pinned) {
-            this(text, null, time, pinned);
+            this(text, null, null, time, pinned);
         }
 
-        Item(String text, String mime, long time, boolean pinned) {
+        Item(String text, String mime, String html, long time, boolean pinned) {
             this.text = text;
             this.mime = mime;
+            this.html = html;
             this.time = time;
             this.pinned = pinned;
         }
@@ -73,7 +78,7 @@ public final class ClipboardHistory {
         /** 기록에 넣지 않고 붙여 넣기만 할 이미지 항목 (방금 복사한 이미지 칩). 이름이나 형식이 바르지 않으면 null. */
         public static Item image(String id, String mime, long time) {
             String m = cleanMime(mime);
-            return isImageId(id) && m != null ? new Item(id, m, time, false) : null;
+            return isImageId(id) && m != null ? new Item(id, m, null, time, false) : null;
         }
 
         /** 화면에서 항목을 구별하는 값 (텍스트와 이미지 이름이 겹치지 않게). */
@@ -156,10 +161,16 @@ public final class ClipboardHistory {
 
     /** 새로 복사된 텍스트를 맨 앞에 넣는다. 같은 텍스트가 있으면 앞으로 옮긴다. */
     public synchronized void add(String text, long now) {
+        add(text, null, now);
+    }
+
+    /** 서식(HTML)이 있으면 함께 넣는다. 텍스트를 잘라 저장하거나 서식이 너무 길면 서식은 빼고 텍스트만 넣는다. */
+    public synchronized void add(String text, String html, long now) {
         load();
         if (text == null || text.trim().isEmpty()) return;
+        if (html != null && (html.isEmpty() || html.length() > MAX_HTML || text.length() > MAX_LENGTH)) html = null;
         if (text.length() > MAX_LENGTH) text = text.substring(0, MAX_LENGTH);
-        putFront(new Item(text, now, false));
+        putFront(new Item(text, null, html, now, false));
         trim(now);
         save();
     }
@@ -172,7 +183,7 @@ public final class ClipboardHistory {
         load();
         mime = cleanMime(mime);
         if (!isImageId(id) || mime == null) return;
-        putFront(new Item(id, mime, now, false));
+        putFront(new Item(id, mime, null, now, false));
         trim(now);
         save();
     }
@@ -196,7 +207,7 @@ public final class ClipboardHistory {
             }
         }
         if (pinned) {
-            items.add(at, new Item(fresh.text, fresh.mime, fresh.time, true));
+            items.add(at, new Item(fresh.text, fresh.mime, fresh.html, fresh.time, true));
         } else {
             items.add(pinnedCount(), fresh);
         }
@@ -252,7 +263,7 @@ public final class ClipboardHistory {
         if (it == null || it.pinned == pinned) return true;
         if (pinned && pinnedCount() >= maxPinned) return false;
         items.remove(it);
-        it = new Item(it.text, it.mime, it.time, pinned);
+        it = new Item(it.text, it.mime, it.html, it.time, pinned);
         if (pinned) {
             items.add(0, it);
         } else {
@@ -466,6 +477,21 @@ public final class ClipboardHistory {
                 if (it.isImage()) images++;
             }
         }
+        return trimHtml() || changed;
+    }
+
+    /** 서식을 모두 합쳐 MAX_HTML_TOTAL을 넘으면 목록의 뒤쪽(고정하지 않은 오래된 항목)부터 서식만 뺀다. 바뀌었으면 true. */
+    private boolean trimHtml() {
+        int total = 0;
+        for (Item i : items) if (i.html != null) total += i.html.length();
+        boolean changed = false;
+        for (int i = items.size() - 1; i >= 0 && total > MAX_HTML_TOTAL; i--) {
+            Item it = items.get(i);
+            if (it.html == null) continue;
+            total -= it.html.length();
+            items.set(i, new Item(it.text, it.time, it.pinned));
+            changed = true;
+        }
         return changed;
     }
 
@@ -480,6 +506,7 @@ public final class ClipboardHistory {
 
     // ---------------------------------------------------------------- 저장 (한 줄에 하나, 탭 구분)
     // 텍스트: 고정(1/0) \t 시각 \t 텍스트(이스케이프)
+    // 서식 있는 텍스트: h + 고정(1/0) \t 시각 \t 텍스트(이스케이프) \t HTML(이스케이프)
     // 이미지:   i + 고정(1/0) \t 시각 \t 이름 \t 형식
 
     /** 파일이 다른 곳(설정 화면)에서 바뀌었으면 다시 읽는다. */
@@ -500,7 +527,10 @@ public final class ClipboardHistory {
                     if (f[0].startsWith("i")) {
                         String mime = f.length == 4 ? cleanMime(f[3]) : null;
                         if (!isImageId(f[2]) || mime == null) continue;
-                        items.add(new Item(f[2], mime, Long.parseLong(f[1]), "i1".equals(f[0])));
+                        items.add(new Item(f[2], mime, null, Long.parseLong(f[1]), "i1".equals(f[0])));
+                    } else if (f[0].startsWith("h")) {
+                        String html = f.length == 4 && !f[3].isEmpty() ? unescape(f[3]) : null;
+                        items.add(new Item(unescape(f[2]), null, html, Long.parseLong(f[1]), "h1".equals(f[0])));
                     } else {
                         // 텍스트에 탭은 이스케이프되어 있으므로 셋째 칸부터 끝까지가 텍스트다.
                         String text = f.length == 4 ? f[2] + "\t" + f[3] : f[2];
@@ -522,11 +552,16 @@ public final class ClipboardHistory {
         try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) {
             for (Item i : items) {
                 if (i.isImage()) w.write('i');
+                else if (i.html != null) w.write('h');
                 w.write(i.pinned ? "1" : "0");
                 w.write('\t');
                 w.write(Long.toString(i.time));
                 w.write('\t');
                 w.write(i.isImage() ? i.text + "\t" + i.mime : escape(i.text));
+                if (i.html != null) {
+                    w.write('\t');
+                    w.write(escape(i.html));
+                }
                 w.write('\n');
             }
         } catch (IOException e) {

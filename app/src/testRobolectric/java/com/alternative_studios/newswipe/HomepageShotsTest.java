@@ -178,6 +178,7 @@ public class HomepageShotsTest {
                 c, com.alternative_studios.newswipe.keyboard.KeyboardTheme.of(c), com.alternative_studios.newswipe.ui.Ui.dp(c, 44),
                 new com.alternative_studios.newswipe.clipboard.ClipboardPanel.Listener() {
                     @Override public void onClipPaste(String text) {}
+                    @Override public void onClipPasteFormatted(String text, String html) {}
                     @Override public void onClipPasteImage(com.alternative_studios.newswipe.clipboard.ClipboardHistory.Item item) {}
                     @Override public void onClipThumbnail(com.alternative_studios.newswipe.clipboard.ClipboardHistory.Item item, java.util.function.Consumer<Bitmap> done) {}
                     @Override public void onClipBack() {}
