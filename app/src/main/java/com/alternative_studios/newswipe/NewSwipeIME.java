@@ -42,6 +42,7 @@ import com.alternative_studios.newswipe.imagesearch.ImageFiles;
 import com.alternative_studios.newswipe.imagesearch.ImagePanel;
 import com.alternative_studios.newswipe.imagesearch.ImageSearch;
 import com.alternative_studios.newswipe.clipboard.ClipImages;
+import com.alternative_studios.newswipe.clipboard.ClipSwap;
 import com.alternative_studios.newswipe.clipboard.ClipboardHistory;
 import com.alternative_studios.newswipe.clipboard.ClipboardPanel;
 import com.alternative_studios.newswipe.edit.TextEditPanel;
@@ -111,6 +112,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private InlineAutofill autofill;
     private final HangulComposer composer = new HangulComposer();
     private ClipboardManager clipboard;
+    /** 서식을 지키며 붙여 넣는 동안만 시스템 클립보드를 빌린다. 클립보드를 쓸 수 없으면 null. */
+    private ClipSwap clipSwap;
     private ClipboardHistory clipHistory;
     private EmojiRepository emojiRepo;
     /** 파일 읽기·쓰기 같은 뒷일. 키 입력·화면 그리기와 CPU를 다투지 않도록 낮은 우선순위로 돌린다. */
@@ -366,7 +369,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         suggester = new WordSuggester(this, userWords, usageHistory);
         clipHistory = prefs.applyClipboardLimits(new ClipboardHistory(new File(getFilesDir(), "clipboard.txt")));
         clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        if (clipboard != null) clipboard.addPrimaryClipChangedListener(this);
+        if (clipboard != null) {
+            clipSwap = new ClipSwap(this, clipboard, main, () -> notice(L.t("이전 클립보드 내용을 되돌리지 못했습니다",
+                    "Couldn't restore the previous clipboard content")));
+            clipboard.addPrimaryClipChangedListener(this);
+        }
         pruneClipboard();
         prefs.raw().registerOnSharedPreferenceChangeListener(prefListener);
         getApplication().registerActivityLifecycleCallbacks(activities);
@@ -440,6 +447,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     @Override
     public void onDestroy() {
         if (clipboard != null) clipboard.removePrimaryClipChangedListener(this);
+        if (clipSwap != null) clipSwap.restoreNow();
         if (inputManager != null) inputManager.unregisterInputDeviceListener(inputDeviceListener);
         prefs.raw().unregisterOnSharedPreferenceChangeListener(prefListener);
         getApplication().unregisterActivityLifecycleCallbacks(activities);
@@ -2954,7 +2962,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** 지금 클립보드의 이미지가 키보드가 저장한 이미지면 그 id (아니면 null). */
     private String primaryClipImageId() {
         try {
-            ClipData clip = clipboard != null ? clipboard.getPrimaryClip() : null;
+            ClipData clip = clipSwap != null ? clipSwap.userClip() : null;
             if (clip == null || clip.getItemCount() == 0 || clip.getItemAt(0).getUri() == null) return null;
             return ClipImageProvider.idOf(this, clip.getItemAt(0).getUri());
         } catch (RuntimeException e) {
@@ -2965,7 +2973,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** 지금 클립보드의 텍스트 (이미지이거나 읽지 못하면 null). */
     private CharSequence primaryClipText() {
         try {
-            ClipData clip = clipboard != null ? clipboard.getPrimaryClip() : null;
+            ClipData clip = clipSwap != null ? clipSwap.userClip() : null;
             if (clip == null || clip.getItemCount() == 0) return null;
             ClipData.Item first = clip.getItemAt(0);
             return first.getUri() == null ? first.getText() : null;
@@ -6046,7 +6054,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         Uri imageUri = null;
         String mime = null;
         try {
-            ClipData clip = clipboard != null ? clipboard.getPrimaryClip() : null;
+            ClipData clip = clipSwap != null ? clipSwap.userClip() : null;
             if (clip != null && clip.getItemCount() > 0) {
                 ClipData.Item first = clip.getItemAt(0);
                 mime = first.getUri() != null ? imageMime(clip.getDescription(), first.getUri()) : null;
@@ -6882,6 +6890,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** 입력란의 메뉴 동작(모두 선택, 복사, 잘라내기, 붙여넣기)을 실행한다. */
     private void contextAction(int id) {
         if (!beginEdit()) return;
+        if (id == android.R.id.paste && clipSwap != null) clipSwap.restoreNow();   // 사용자가 복사해 둔 내용을 붙여 넣는다
         getCurrentInputConnection().performContextMenuAction(id);
         endEdit();
         if (id == android.R.id.paste) dismissClipChip();   // 방금 복사한 것을 붙여 넣었으니 칩은 할 일을 다 했다
@@ -7988,7 +7997,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private String clipboardText() {
         if (clipboard == null) return null;
         try {
-            ClipData clip = clipboard.getPrimaryClip();
+            ClipData clip = clipSwap.userClip();
             if (clip == null || clip.getItemCount() == 0) return null;
             ClipDescription desc = clip.getDescription();
             PersistableBundle extras = desc != null ? desc.getExtras() : null;
@@ -8206,14 +8215,18 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             main.removeCallbacks(copyRefused);
             notice(L.t("복사했습니다", "Copied"));
         }
-        boolean history = prefs.clipboardHistory(), chip = prefs.clipboardChip();
-        if ((!history && !chip) || clipboard == null) return;
+        if (clipboard == null) return;
         ClipData clip;
         try {
             clip = clipboard.getPrimaryClip();
         } catch (RuntimeException e) {
             return;
         }
+        // 키보드가 붙여 넣으려고 잠깐 담은 글이거나 되돌린 원래 내용이다: 새로 복사한 것이 아니다.
+        if (ClipSwap.isOwn(clip)) return;
+        if (clip != null) clipSwap.forget();
+        boolean history = prefs.clipboardHistory(), chip = prefs.clipboardChip();
+        if (!history && !chip) return;
         if (clip == null || clip.getItemCount() == 0) {
             dismissClipChip();   // 클립보드를 비웠다
             return;
@@ -8226,13 +8239,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         // 키보드가 붙여 넣으려고 담은 이미지는 이미 붙여 넣었거나 그렇다고 알렸다: 칩으로 다시 띄우지 않는다.
         boolean own = ownPastedClip != null && ownPastedClip.equals(first.getUri());
         ownPastedClip = null;
-        // 클립보드 창에서 고른 글을 붙여 넣으려고 담은 것도 마찬가지고, 이미 기록에 있으니 다시 저장하지 않는다.
-        boolean ownText = ownPastedText != null && first.getText() != null && ownPastedText.contentEquals(first.getText());
-        ownPastedText = null;
-        if (ownText) {
-            dismissClipChip();
-            return;
-        }
         if (chip && own) {
             dismissClipChip();
         } else if (chip) {
@@ -8289,6 +8295,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             if (id == null) return;
             clipHistory.addImage(id, mime, now);
             main.post(() -> {
+                if (own == null) clipSwap.rememberImage(uri, ClipImageProvider.uri(this, id, mime));
                 if (clipShown()) refreshClipboard();
             });
         });
@@ -8316,7 +8323,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private String currentClipText() {
         if (clipboard == null) return null;
         try {
-            ClipData clip = clipboard.getPrimaryClip();
+            ClipData clip = clipSwap.userClip();
             if (clip == null || clip.getItemCount() == 0) return null;
             CharSequence t = clip.getItemAt(0).getText();
             if (t == null) return null;
@@ -8463,52 +8470,29 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return false;
     }
 
-    /** 키보드가 붙여 넣으려고 클립보드에 담은 글 (그 변경으로는 칩을 띄우거나 기록에 다시 넣지 않는다). */
-    private String ownPastedText;
-
     /**
-     * 클립보드의 글을 서식을 지키며 붙여 넣는다: 시스템 클립보드에 담고 앱의 붙여넣기를 실행해, 복사하고 바로 붙여 넣은 것과
-     * 같게 한다. 비밀번호 칸과 붙여넣기 메뉴가 없는 터미널 등에는 글자로 넣는다.
+     * 클립보드의 글을 서식을 지키며 붙여 넣는다: 시스템 클립보드에 잠깐 담고 앱의 붙여넣기를 실행해, 복사하고 바로 붙여 넣은 것과
+     * 같게 한다. 원래 클립보드 내용은 잠시 뒤 되돌린다. 비밀번호 칸과 붙여넣기 메뉴가 없는 터미널 등에는 글자로 넣는다.
+     * 민감한 정보도 저장하는 설정이면 이 글이 민감한지 알 수 없으므로, 시스템이 내용을 화면에 띄우지 않게 한다.
      */
     private void pasteFormatted(String text, String html) {
-        if (clipboard == null || passwordField || !textField()) {
+        if (clipSwap == null || passwordField || !textField() || !clipSwap.put(text, html, prefs.clipboardSensitive())) {
             pasteText(text);
             return;
         }
-        if (!primaryClipIs(text, html)) {
-            ClipData clip = html != null ? ClipData.newHtmlText("NewSwipe", text, html) : ClipData.newPlainText("NewSwipe", text);
-            if (prefs.clipboardSensitive()) {
-                // 민감한 정보도 저장하는 설정이면 이 글이 민감한지 알 수 없으므로, 시스템이 내용을 화면에 띄우지 않게 한다.
-                PersistableBundle extras = new PersistableBundle();
-                extras.putBoolean(SENSITIVE_EXTRA, true);
-                clip.getDescription().setExtras(extras);
-            }
-            try {
-                ownPastedText = text;
-                clipboard.setPrimaryClip(clip);
-            } catch (RuntimeException e) {
-                ownPastedText = null;
-                pasteText(text);
-                return;
-            }
+        if (beginEdit()) {
+            getCurrentInputConnection().performContextMenuAction(android.R.id.paste);
+            endEdit();
+            dismissClipChipFor(text);
         }
-        contextAction(android.R.id.paste);
+        clipSwap.restoreLater();
     }
 
-    /** 지금 클립보드가 이미 이 글이면 true (기록에는 앞부분만 저장한 긴 글도). 그러면 클립보드를 바꾸지 않고 바로 붙여 넣는다. */
-    private boolean primaryClipIs(String text, String html) {
-        try {
-            ClipData clip = clipboard.getPrimaryClip();
-            if (clip == null || clip.getItemCount() == 0) return false;
-            ClipData.Item first = clip.getItemAt(0);
-            CharSequence now = first.getText();
-            if (first.getUri() != null || now == null || html != null && first.getHtmlText() == null) return false;
-            if (text.contentEquals(now)) return true;
-            return text.length() == ClipboardHistory.MAX_LENGTH && now.length() > text.length()
-                    && text.contentEquals(now.subSequence(0, text.length()));
-        } catch (RuntimeException e) {
-            return false;
-        }
+    /** 방금 복사한 것과 같은 글을 붙여 넣었으면 칩을 거둔다. */
+    private void dismissClipChipFor(String text) {
+        if (!clipChipActive || clipChipTextLength != text.length()) return;
+        CharSequence clip = primaryClipText();
+        if (clip != null && text.contentEquals(clip)) dismissClipChip();
     }
 
     /** 텍스트를 커서 자리에 붙여 넣는다 (키를 누르는 소리·진동은 부르는 쪽이 정한다). */
@@ -8520,10 +8504,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             ic.commitText(text, 1);
             mirror.commit(text);
             // 클립보드 창·고정 항목 등에서 방금 복사한 것과 같은 글을 붙여 넣었으면 칩을 거둔다.
-            if (clipChipActive && clipChipTextLength == text.length()) {
-                CharSequence clip = primaryClipText();
-                if (clip != null && text.equals(clip.toString())) dismissClipChip();
-            }
+            dismissClipChipFor(text);
         }
     }
 
