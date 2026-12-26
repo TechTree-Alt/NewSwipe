@@ -187,11 +187,11 @@ export NEWSWIPE_KEY_PASSWORD=...
 
 | 워크플로 | 수동 실행 | `v*` 태그 푸시 |
 |---|---|---|
-| **Build** (`build.yml`) | 온라인 판만: 테스트(`testOnlineDebugUnitTest`, 공통 테스트 포함)와 릴리스 APK(`assembleOnlineRelease` → `NewSwipe-<ref>.apk` 아티팩트) | 세 판 모두: 테스트(`testDebugUnitTest`), 온라인·오프라인 판의 릴리스 APK(GitHub 릴리스에 붙인다), Google Play 판의 AAB(`bundlePlayRelease` → `NewSwipe-aab` 아티팩트) |
+| **Build** (`build.yml`) | 온라인 판만: 테스트(`testOnlineDebugUnitTest`, 공통 테스트 포함)와 릴리스 APK(`assembleOnlineRelease` → `NewSwipe-<ref>.apk` 아티팩트) | 세 판 모두: 테스트(`testDebugUnitTest`), 온라인·오프라인 판의 릴리스 APK(GitHub 릴리스에 붙인다), Google Play 판의 AAB(`bundlePlayRelease` → `NewSwipe-<ref>.aab` 아티팩트) |
 | **Build offline** (`build-offline.yml`) | 오프라인 판만: 테스트(`testOfflineDebugUnitTest`, 공통 테스트 포함)와 릴리스 APK(`NewSwipe-Offline-<ref>.apk` 아티팩트) | 돌지 않는다 |
-| **Build play** (`build-play.yml`) | Google Play 판만: 테스트(`testPlayDebugUnitTest`, 공통·인터넷 판 테스트 포함), Play Console에 올리는 AAB(`NewSwipe-aab`), 올리기 전에 기기에서 시험할 APK(`NewSwipe-Play-<ref>.apk`) | 돌지 않는다 (Build가 같은 AAB를 만든다) |
+| **Build play** (`build-play.yml`) | Google Play 판만: 테스트(`testPlayDebugUnitTest`, 공통·인터넷 판 테스트 포함), Play Console에 올리는 AAB(`NewSwipe-<ref>.aab`), 올리기 전에 기기에서 시험할 APK(`NewSwipe-Play-<ref>.apk`) | 돌지 않는다 (Build가 같은 AAB를 만든다) |
 
-APK 아티팩트는 zip으로 묶지 않고 올려서(`archive: false`) 실행 페이지에서 누르면 `.apk` 파일로 바로 받아집니다. AAB는 zip으로 받아집니다.
+APK·AAB 아티팩트는 zip으로 묶지 않고 올려서(`archive: false`) 실행 페이지에서 누르면 `.apk`·`.aab` 파일로 바로 받아집니다.
 
 릴리스 서명을 쓰려면 저장소 **Settings › Secrets and variables › Actions**에 아래 네 개를 등록합니다.
 
@@ -215,11 +215,11 @@ APK 아티팩트는 zip으로 묶지 않고 올려서(`archive: false`) 실행 �
    git push origin v1.0.1
    ```
 
-4. Build 워크플로가 온라인·오프라인 판의 APK를 `NewSwipe-v1.0.1.apk`, `NewSwipe-Offline-v1.0.1.apk`로 이름을 붙여 GitHub 릴리스에 올리고, 릴리스 노트를 자동으로 만듭니다. Google Play 판의 AAB는 릴리스에 붙지 않고 Actions의 `NewSwipe-aab` 아티팩트로 받습니다.
+4. Build 워크플로가 온라인·오프라인 판의 APK를 `NewSwipe-v1.0.1.apk`, `NewSwipe-Offline-v1.0.1.apk`로 이름을 붙여 GitHub 릴리스에 올리고, 릴리스 노트를 자동으로 만듭니다. Google Play 판의 AAB는 릴리스에 붙지 않고 Actions의 `NewSwipe-v1.0.1.aab` 아티팩트로 받습니다.
 
 ## Google Play에 올리기
 
-1. `v*` 태그 릴리스(또는 수동으로 돌린 Build play) 실행 결과의 `NewSwipe-aab` 아티팩트에서 `.aab`를 받습니다. Google Play 판(play flavor)입니다:
+1. `v*` 태그 릴리스(또는 수동으로 돌린 Build play) 실행 결과의 아티팩트에서 `NewSwipe-<ref>.aab`를 받습니다. Google Play 판(play flavor)입니다:
    인터넷 권한이 있고(팩 받기·번역), 앱 안 업데이트 설치 기능은 없습니다. Play Console의 데이터 보안 항목은 번역할 글을 번역 엔진으로 보내는 것을 반영해야 합니다. 릴리스 키로 서명된 것이어야 합니다 (위 '릴리스 서명' 참고).
 2. Play Console의 새 릴리스에 올립니다. 올릴 때마다 `versionCode`가 이전보다 커야 합니다.
 3. **서명:** Play 앱 서명을 쓰면 Play에서 설치한 앱의 최종 서명은 Play가 관리하는 키로 이루어져, GitHub APK와 서명이 달라 서로 덮어 설치할 수 없습니다. 같은 서명을 쓰려면 Play Console에서 앱 서명 키를 등록할 때 이 키스토어를 가져오는 방법을 쓰는데, 첫 릴리스를 만들 때만 고를 수 있는 것으로 알고 있습니다. 자세한 내용은 Play Console 도움말을 확인하세요.

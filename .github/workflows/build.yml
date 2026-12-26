@@ -75,7 +75,7 @@ jobs:
           cp app/build/outputs/bundle/playRelease/app-play-release.aab "aab-out/NewSwipe-${GITHUB_REF_NAME//\//-}.aab"
           ls -la aab-out
 
-      # archive: false로 zip으로 묶지 않고 올려, 받으면 바로 .apk가 되게 한다. 한 번에 파일 하나만 올릴 수 있고
+      # archive: false로 zip으로 묶지 않고 올려, 받으면 바로 .apk·.aab가 되게 한다. 한 번에 파일 하나만 올릴 수 있고
       # 아티팩트 이름은 파일 이름이 된다 (name은 무시된다).
       - uses: actions/upload-artifact@v7
         with:
@@ -92,8 +92,8 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ env.RELEASE == 'true' }}
         with:
-          name: NewSwipe-aab
           path: aab-out/*.aab
+          archive: false
 
       # 릴리스 키로 서명했을 때만 게시한다 (디버그 키로 서명된 APK가 릴리스로 나가지 않게).
       # APK만 붙인다. 릴리스 설명은 손대지 않는다: generate_release_notes나 body·append_body를 넣으면

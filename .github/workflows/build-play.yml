@@ -53,15 +53,16 @@ jobs:
           cp app/build/outputs/apk/play/release/app-play-release.apk "apk-out/NewSwipe-Play-$ref.apk"
           ls -la aab-out apk-out
 
+      # archive: false로 zip으로 묶지 않고 올려, 받으면 바로 .aab·.apk가 되게 한다. 한 번에 파일 하나만 올릴 수 있고
+      # 아티팩트 이름은 파일 이름이 된다 (name은 무시된다).
+
       # Play Console에 올리는 파일.
       - uses: actions/upload-artifact@v7
         with:
-          name: NewSwipe-aab
           path: aab-out/*.aab
+          archive: false
 
       # Play에 올리기 전에 기기에서 시험해 보는 APK (배포용이 아니다).
-      # archive: false로 zip으로 묶지 않고 올려, 받으면 바로 .apk가 되게 한다. 한 번에 파일 하나만 올릴 수 있고
-      # 아티팩트 이름은 파일 이름이 된다 (name은 무시된다).
       - uses: actions/upload-artifact@v7
         with:
           path: apk-out/*.apk
