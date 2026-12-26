@@ -3580,13 +3580,21 @@ public final class SettingsActivity extends Activity {
         LinearLayout box = section(L.t("적응형 인식 범위", "Adaptive touch areas"));
         com.alternative_studios.newswipe.keyboard.TouchModel model =
                 com.alternative_studios.newswipe.keyboard.TouchModel.shared(getFilesDir());
-        model.load();   // 작은 파일 하나 (키보드가 이미 읽었으면 바로 끝난다)
 
-        // 미리보기는 기본 자세(한 손 모드가 아닌)의 지금 화면 방향 값을 보여 준다.
-        KeyboardPreview preview = KeyboardPreview.display(this, prefs, KeyboardTheme.of(this));
-        com.alternative_studios.newswipe.keyboard.KeyboardView kv = preview.keyView();
-        kv.setTouchViewOnly(true);
+        // 미리보기는 기본 자세(한 손 모드가 아닌)의 지금 화면 방향 값을 보여 준다. 자판 하나를 통째로 그리므로 켰을 때만 만든다
+        // (꺼 두었거나 검색 목록을 모으는 중이면 학습 값도 읽지 않는다).
+        android.widget.FrameLayout holder = new android.widget.FrameLayout(this);
+        KeyboardPreview[] shown = new KeyboardPreview[1];
+        int[] tab = {0};
         Runnable refresh = () -> {
+            if (shown[0] == null) {
+                model.load();   // 작은 파일 하나 (키보드가 이미 읽었으면 바로 끝난다)
+                shown[0] = KeyboardPreview.display(this, prefs, KeyboardTheme.of(this));
+                shown[0].keyView().setTouchViewOnly(true);
+                holder.addView(shown[0], matchWrap());
+            }
+            shown[0].setTab(tab[0]);
+            com.alternative_studios.newswipe.keyboard.KeyboardView kv = shown[0].keyView();
             String profile = NewSwipeIME.touchProfile(prefs.profileFor(this), Prefs.ONE_HAND_OFF);
             kv.setTouchAdapt(model, true, profile);
             kv.setTouchMap(true);
@@ -3594,7 +3602,7 @@ public final class SettingsActivity extends Activity {
         };
         View tabs = Ui.choiceRow(this, KeyboardPreview.tabNames(), 0, accentColor, onAccentColor, textColor, hintColor, 0,
                 i -> {
-                    preview.setTab(i);
+                    tab[0] = i;
                     refresh.run();
                 });
         LinearLayout map = new LinearLayout(this);
@@ -3605,15 +3613,14 @@ public final class SettingsActivity extends Activity {
         LinearLayout.LayoutParams plp = matchWrap();
         plp.topMargin = Ui.dp(this, 8);
         plp.bottomMargin = Ui.dp(this, 8);
-        map.addView(preview, plp);
+        map.addView(holder, plp);
         map.addView(trashButton(L.t("학습된 인식 범위 지우기", "Clear learned touch areas"), v -> AppTheme.dialogBuilder(this)
                 .setTitle(L.t("학습된 인식 범위 지우기", "Clear learned touch areas"))
                 .setMessage(L.t("모든 화면과 자세에서 배운 누르는 자리와 밀기 보정 값을 지웁니다. 되돌릴 수 없습니다.",
                         "Clears where you tend to tap and the swipe adjustments for every screen and posture. This can't be undone."))
                 .setPositiveButton(L.t("지우기", "Clear"), (d, w) -> {
                     model.clear();
-                    String text = model.takeIfDirty();
-                    new Thread(() -> model.write(text)).start();
+                    new Thread(model::save).start();
                     refresh.run();
                 })
                 .setNegativeButton(L.t("취소", "Cancel"), null)
@@ -3625,11 +3632,12 @@ public final class SettingsActivity extends Activity {
                         "Learns where you actually tap each key as you type, and extends each key's touch area."),
                 prefs.touchAdapt(), on -> {
                     prefs.raw().edit().putBoolean(Prefs.TOUCH_ADAPT, on).apply();
+                    if (on) refresh.run();
                     Ui.setVisibleAnimated(sub, on);
                 }));
         sub.setVisibility(prefs.touchAdapt() ? View.VISIBLE : View.GONE);
         box.addView(sub);
-        refresh.run();
+        if (prefs.touchAdapt() && !harvesting) refresh.run();
     }
 
     /** 메인 메뉴 '그어 쓰기': 손가락을 떼지 않고 글자 키 위를 그어 단어를 넣는다 (한글·영어). */

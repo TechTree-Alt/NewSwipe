@@ -94,9 +94,8 @@ public final class TouchModel {
     /** 세트가 통째로 바뀔 때(파일 읽기, 가져오기, 초기화)마다 늘어난다: 쓰던 세트를 다시 찾아야 한다. */
     private int epoch;
 
-    /** 파일 쓰기를 한 번에 하나씩 하고, 늦게 받은 글이 먼저 쓰였으면 앞서 받은 글은 쓰지 않는다. */
+    /** 파일 쓰기를 한 번에 하나씩 한다. 이것을 먼저 잡고 this를 잡는다 (거꾸로 잡으면 서로 기다릴 수 있다). */
     private final Object writeLock = new Object();
-    private String lastTaken;
 
     TouchModel(File file) {
         this.file = file;
@@ -382,76 +381,90 @@ public final class TouchModel {
         epoch++;
     }
 
-    /** 바뀐 것이 있으면 저장할 글을 돌려주고 '바뀜' 표시를 지운다 (화면 스레드에서 부르고, 쓰기는 다른 스레드에서 {@link #write}). */
-    public synchronized String takeIfDirty() {
-        // 파일을 읽기 전의 내용으로 파일을 덮어쓰지 않는다 (읽은 뒤에 쓴다).
-        if (!dirty || !loaded) return null;
-        dirty = false;
-        lastTaken = serialize();
-        return lastTaken;
+    /** 저장할 것이 있는지. 파일을 읽기 전의 내용으로 파일을 덮어쓰지 않도록, 읽기 전에는 늘 false다. */
+    public synchronized boolean needsSave() {
+        return dirty && loaded;
     }
 
-    /** takeIfDirty로 받은 글을 파일에 쓴다. */
-    public void write(String text) {
-        if (file == null || text == null) return;
+    /**
+     * 바뀐 것이 있으면 파일에 쓴다 (화면 스레드가 아닌 곳에서 부른다). 글로 만드는 것까지 여기서 하므로 늘 가장 새 값이 쓰인다.
+     * 쓰지 못했으면 '바뀜' 표시를 되살려 다음에 다시 쓴다.
+     */
+    public void save() {
+        if (file == null) return;
         synchronized (writeLock) {
+            String text;
             synchronized (this) {
-                if (text != lastTaken) return;   // 더 새 글을 이미 받아 갔다 (그 글이 쓰인다)
+                if (!needsSave()) return;
+                dirty = false;
+                text = serialize();
             }
-            File tmp = new File(file.getPath() + ".tmp");
-            try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) {
-                w.write(text);
-            } catch (IOException e) {
-                tmp.delete();
-                return;
+            if (write(text)) return;
+            synchronized (this) {
+                dirty = true;
             }
-            if (!tmp.renameTo(file)) tmp.delete();
         }
+    }
+
+    private boolean write(String text) {
+        File tmp = new File(file.getPath() + ".tmp");
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) {
+            w.write(text);
+        } catch (IOException e) {
+            tmp.delete();
+            return false;
+        }
+        if (tmp.renameTo(file)) return true;
+        tmp.delete();
+        return false;
     }
 
     /** 내보내기용 글 (설정 백업). */
     public synchronized String serialize() {
         StringBuilder sb = new StringBuilder("touch 1\n");
         for (Map.Entry<String, float[]> e : tunings.entrySet()) {
-            float[] t = e.getValue();
             sb.append("P ").append(enc(e.getKey()));
-            for (float f : t) sb.append(' ').append(num(f));
+            nums(sb, e.getValue());
             sb.append('\n');
         }
         for (Board b : boards) {
             if (empty(b)) continue;   // 자리만 적어 둔 세트
             sb.append("B ").append(enc(b.profile)).append(' ').append(enc(b.signature)).append(' ').append(b.lastUsed)
-                    .append(' ').append(b.total).append(' ').append(num(b.gN)).append(' ').append(num(b.gX))
-                    .append(' ').append(num(b.gY)).append('\n');
+                    .append(' ').append(b.total);
+            nums(sb, b.gN, b.gX, b.gY);
+            sb.append('\n');
             for (int r = 0; r < MAX_ROWS; r++) {
                 if (b.rN[r] <= 0f) continue;
-                sb.append("R ").append(r).append(' ').append(num(b.rN[r])).append(' ').append(num(b.rX[r]))
-                        .append(' ').append(num(b.rY[r])).append('\n');
+                sb.append("R ").append(r);
+                nums(sb, b.rN[r], b.rX[r], b.rY[r]);
+                sb.append('\n');
             }
             for (Map.Entry<String, KeyStat> e : b.keys.entrySet()) {
                 KeyStat s = e.getValue();
                 if (s.n <= 0f) continue;   // 자리만 적어 둔 키 (배운 것이 없다)
-                sb.append("K ").append(enc(e.getKey())).append(' ').append(s.row).append(' ').append(num(s.n))
-                        .append(' ').append(num(s.mx)).append(' ').append(num(s.my)).append(' ').append(num(s.cx))
-                        .append(' ').append(num(s.cy)).append(' ').append(num(s.w)).append(' ').append(num(s.h)).append('\n');
+                sb.append("K ").append(enc(e.getKey())).append(' ').append(s.row);
+                nums(sb, s.n, s.mx, s.my, s.cx, s.cy, s.w, s.h);
+                sb.append('\n');
             }
         }
         return sb.toString();
     }
 
     /** 가져오기용: 전부 text(serialize와 같은 모양)로 바꾸고 파일에 쓴다. 읽을 수 없는 글이면 바꾸지 않고 false. */
-    public synchronized boolean replaceAll(String text) {
+    public boolean replaceAll(String text) {
         List<Board> readBoards = new ArrayList<>();
         Map<String, float[]> readTunings = new LinkedHashMap<>();
         if (text == null || !parse(text, readBoards, readTunings)) return false;
-        boards.clear();
-        boards.addAll(readBoards);
-        tunings.clear();
-        tunings.putAll(readTunings);
-        loaded = true;
-        epoch++;
-        changed();
-        write(takeIfDirty());
+        synchronized (this) {
+            boards.clear();
+            boards.addAll(readBoards);
+            tunings.clear();
+            tunings.putAll(readTunings);
+            loaded = true;
+            epoch++;
+            changed();
+        }
+        save();
         return true;
     }
 
@@ -525,8 +538,16 @@ public final class TouchModel {
         return Math.max(lo, Math.min(hi, v));
     }
 
-    private static String num(float f) {
-        return String.format(Locale.ROOT, "%.4f", f);
+    /** 값마다 앞에 빈칸을 두고 소수점 아래 네 자리까지 적는다 (키마다 일곱 개라 String.format은 느리다). */
+    static void nums(StringBuilder sb, float... values) {
+        for (float f : values) {
+            long v = Math.round(Math.abs((double) f) * 10_000);
+            sb.append(' ');
+            if (f < 0 && v != 0) sb.append('-');
+            sb.append(v / 10_000).append('.');
+            long frac = v % 10_000;
+            for (long d = 1000; d > 0; d /= 10) sb.append((char) ('0' + frac / d % 10));
+        }
     }
 
     /** 이름을 빈칸 없는 한 낱말로 (빈 이름은 ~). %·빈칸·~와 제어 문자는 %XXXX로 쓴다. */

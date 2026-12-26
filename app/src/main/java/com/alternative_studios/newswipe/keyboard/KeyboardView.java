@@ -3337,6 +3337,12 @@ public final class KeyboardView extends View {
         return Color.rgb(r, gr, bl);
     }
 
+    /** 키 k의 인식 범위를 담을 칠 (번갈아 칠하는 두 무리 가운데 하나). */
+    private Path touchMapFillOf(java.util.Map<Key, Integer> group, Key k) {
+        Integer g = group.get(k);
+        return g != null && g == 1 ? touchMapFillB : touchMapFill;
+    }
+
     /**
      * 판정을 2dp 격자로 훑어 그림을 만든다 (학습 값이나 배치가 바뀔 때만). 키보드 한 장에 2만여 번 판정하지만, 설정 화면에서만
      * 하고 키보드 자체는 그리지 않는다.
@@ -3362,24 +3368,30 @@ public final class KeyboardView extends View {
         // 세로 경계선이 시작된 줄 (경계가 없으면 -1): 같은 자리에서 이어지는 세로선은 한 선으로 긋는다.
         int[] vStart = new int[cols + 1];
         java.util.Arrays.fill(vStart, -1);
+        // 칸마다, 거기서 시작해 아래로 이어지고 있는 사각형의 키·오른쪽 끝·시작 줄 (없으면 null).
+        Key[] openKey = new Key[cols];
+        int[] openEnd = new int[cols], openTop = new int[cols], end = new int[cols];
         for (int r = 0; r < rows; r++) {
-            float y = (r + 0.5f) * step, top = r * step, bottom = (r + 1) * step;
+            float y = (r + 0.5f) * step, top = r * step;
             for (int col = 0; col < cols; col++) {
                 float x = (col + 0.5f) * step;
                 Key got = keyAt(x, y);
                 cur[col] = got;
             }
-            // 같은 칠이 이어지는 칸을 한 사각형으로 묶는다.
-            int start = 0;
-            for (int col = 1; col <= cols; col++) {
-                if (col < cols && cur[col] == cur[start]) continue;
-                Key k = cur[start];
-                if (k != null) {
-                    Integer grp = group.get(k);
-                    Path to = grp != null && grp == 1 ? touchMapFillB : touchMapFill;
-                    to.addRect(start * step, top, col * step, bottom, Path.Direction.CW);
+            // 같은 칠이 이어지는 칸을 한 사각형으로 묶고, 위 줄과 폭이 같으면 세로로도 묶는다 (키 하나가 사각형 몇 개로 줄어든다).
+            for (int col = cols - 1; col >= 0; col--) {
+                end[col] = col + 1 < cols && cur[col + 1] == cur[col] ? end[col + 1] : col + 1;
+            }
+            for (int col = 0; col < cols; col++) {
+                Key k = col == 0 || cur[col] != cur[col - 1] ? cur[col] : null;
+                if (openKey[col] != null && (openKey[col] != k || openEnd[col] != end[col])) {
+                    touchMapFillOf(group, openKey[col]).addRect(col * step, openTop[col] * step, openEnd[col] * step, top, Path.Direction.CW);
+                    openKey[col] = null;
                 }
-                start = col;
+                if (k == null || openKey[col] != null) continue;
+                openKey[col] = k;
+                openEnd[col] = end[col];
+                openTop[col] = r;
             }
             int hStart = -1;   // 가로 경계선이 시작된 칸: 이어지는 가로선도 한 선으로
             for (int col = 0; col <= cols; col++) {
@@ -3401,6 +3413,10 @@ public final class KeyboardView extends View {
             Key[] t = prev;
             prev = cur;
             cur = t;
+        }
+        for (int col = 0; col < cols; col++) {   // 아래 끝까지 이어진 사각형
+            if (openKey[col] == null) continue;
+            touchMapFillOf(group, openKey[col]).addRect(col * step, openTop[col] * step, openEnd[col] * step, rows * step, Path.Direction.CW);
         }
         for (int col = 0; col <= cols; col++) {
             if (vStart[col] < 0) continue;   // 아래 끝까지 이어진 세로선

@@ -877,6 +877,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         candidateGrid = null;   // 예전 화면의 격자는 버린다
         candidateGridOpen = false;
         hanjaTarget = null;
+        hanjaItems = java.util.Collections.emptyList();
         cjkEnterConfirm = false;   // 새 자판의 엔터 키는 원래 모양이다
         keyboard = new KeyboardView(this);
         keyboardTouching = false;
@@ -2052,8 +2053,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** 바뀐 학습 값을 파일에 쓴다 (키보드가 내려갈 때). */
     private void saveTouchModel() {
         if (keyboard != null) keyboard.touchFlush();
-        String text = touchModel == null ? null : touchModel.takeIfDirty();
-        if (text != null) runIo(() -> touchModel.write(text));
+        if (touchModel != null && touchModel.needsSave()) runIo(touchModel::save);
     }
 
     /** 한 손 모드가 실제로 적용되는 상태. 외장 키보드로 도구 막대만 보일 때는 쓰지 않는다 (막대가 좁아지지 않게). */
@@ -4429,6 +4429,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
     }
 
+    /** 연속 삭제 중에 비었는지 묻기 시작하는 커서 위치. 커서 소식이 1초쯤 늦어도 비기 전에 묻기 시작할 만큼 넉넉하다. */
+    private static final int EMPTY_NEAR = 20;
+
     /**
      * 지우기 키를 보내지 않을 빈 입력란인지 (앞뒤에 글자가 하나도 없는 것이 확실할 때만). 커서 소식은 늦게 올 수 있으므로 글자는 앱에 직접 묻는다.
      * 글이나 커서 위치를 알려 주지 않는 입력란(터미널, 일부 게임 등)은 글이 있어도 빈 글로 답할 수 있어 false로 본다.
@@ -4436,11 +4439,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      * <p>문단마다 입력란이 따로인 편집기(노션 등)는 문단 맨 앞에서 받은 지우기 키로 윗문단과 합친다. 그래서 커서 뒤에 글자가 있거나,
      * 웹의 여러 줄 편집 영역이면(빈 문단을 지울 수 있게) 비었어도 false로 보아 키를 보낸다.
      * @param noSelection 선택 영역이 없는 것을 이미 확인했는지 (연속 삭제 중에는 기억해 둔 선택 영역이 늦을 수 있다).
+     *                    연속 삭제 중에는 한 글자마다 앱에 묻지 않도록, 커서가 앞쪽 가까이({@link #EMPTY_NEAR}) 올 때까지는 비지 않은 것으로 본다.
      */
     private boolean emptyField(InputConnection ic, boolean noSelection) {
         if (!textField() || selStart < 0 || (!noSelection && selStart != selEnd)) return false;
         if (multiLineField() && (getCurrentInputEditorInfo().inputType & InputType.TYPE_MASK_VARIATION)
                 == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT) return false;
+        if (noSelection && selStart > EMPTY_NEAR) return false;
         CharSequence before = ic.getTextBeforeCursor(1, 0);
         if (before == null || before.length() > 0) return false;
         CharSequence after = ic.getTextAfterCursor(1, 0);
@@ -8216,6 +8221,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             notice(L.t("복사했습니다", "Copied"));
         }
         if (clipboard == null) return;
+        boolean history = prefs.clipboardHistory(), chip = prefs.clipboardChip();
+        // 기록도 칩도 쓰지 않으면 복사한 내용을 읽지 않는다 (붙여 넣으려고 클립보드를 빌린 동안은 새로 복사했는지 알아야 한다).
+        if (!history && !chip && !clipSwap.borrowed()) return;
         ClipData clip;
         try {
             clip = clipboard.getPrimaryClip();
@@ -8225,7 +8233,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         // 키보드가 붙여 넣으려고 잠깐 담은 글이거나 되돌린 원래 내용이다: 새로 복사한 것이 아니다.
         if (ClipSwap.isOwn(clip)) return;
         if (clip != null) clipSwap.forget();
-        boolean history = prefs.clipboardHistory(), chip = prefs.clipboardChip();
         if (!history && !chip) return;
         if (clip == null || clip.getItemCount() == 0) {
             dismissClipChip();   // 클립보드를 비웠다
@@ -8257,9 +8264,10 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         CharSequence text = first.getText();
         if (text == null) return;
         // 아주 긴 텍스트를 통째로 문자열로 만들지 않고, 저장할 길이만큼만 잘라 온다.
-        final String s = text.length() > ClipboardHistory.MAX_LENGTH
-                ? text.subSequence(0, ClipboardHistory.MAX_LENGTH).toString() : text.toString();
-        final String html = first.getHtmlText();
+        boolean cut = text.length() > ClipboardHistory.MAX_LENGTH;
+        final String s = cut ? text.subSequence(0, ClipboardHistory.MAX_LENGTH).toString() : text.toString();
+        // 잘라 저장하는 글의 서식은 두지 않는다: 붙여 넣으면 자르기 전의 글이 나온다.
+        final String html = cut ? null : first.getHtmlText();
         final long now = System.currentTimeMillis();
         runIo(() -> {
             clipHistory.add(s, html, now);

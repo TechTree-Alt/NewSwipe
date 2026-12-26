@@ -17,6 +17,7 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 
 import com.alternative_studios.newswipe.clipboard.ClipSwap;
+import com.alternative_studios.newswipe.clipboard.ClipboardHistory;
 
 import org.junit.After;
 import org.junit.Before;
@@ -190,5 +191,42 @@ public class ClipSwapImeTest {
         assertEquals(0, pastes);
         assertNull(pasted);
         assertEquals("원래", current());
+    }
+
+    private Object field(Object o, String name) {
+        try {
+            Field f = NewSwipeIME.class.getDeclaredField(name);
+            f.setAccessible(true);
+            return f.get(o);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** 복사한 것이 기록에 들어갈 때까지 기다린 뒤 맨 앞 항목. */
+    private ClipboardHistory.Item firstInHistory() throws Exception {
+        ((java.util.concurrent.ExecutorService) field(ime, "io")).submit(() -> { }).get();
+        return ((ClipboardHistory) field(ime, "clipHistory")).items(System.currentTimeMillis()).get(0);
+    }
+
+    /** 잘라 저장하는 긴 글에 자르기 전의 서식이 붙어 있으면, 붙여 넣을 때 보이는 것과 다른 글이 나온다. */
+    @Test
+    public void historyDropsFormattingOfTruncatedText() throws Exception {
+        String fits = "a".repeat(ClipboardHistory.MAX_LENGTH);
+        userCopies(ClipData.newHtmlText("x", fits, "<b>" + fits + "</b>"));
+        assertEquals("<b>" + fits + "</b>", firstInHistory().html);
+        String longer = "b".repeat(ClipboardHistory.MAX_LENGTH + 1);
+        userCopies(ClipData.newHtmlText("x", longer, "<b>" + longer + "</b>"));
+        assertEquals(ClipboardHistory.MAX_LENGTH, firstInHistory().text.length());
+        assertNull(firstInHistory().html);
+    }
+
+    /** 기록과 칩을 모두 꺼도, 서식을 지키며 붙여 넣는 동안 새로 복사한 것은 지켜진다. */
+    @Test
+    public void newCopyWinsWithHistoryAndChipOff() {
+        new Prefs(RuntimeEnvironment.getApplication()).raw().edit()
+                .putBoolean(Prefs.CLIPBOARD_HISTORY, false).putBoolean(Prefs.CLIPBOARD_CHIP, false).commit();
+        newCopyWins();
+        restoresPreviousClipAfterPaste();
     }
 }

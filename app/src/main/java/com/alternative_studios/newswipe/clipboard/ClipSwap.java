@@ -48,6 +48,11 @@ public final class ClipSwap {
         return extras != null && extras.getBoolean(OWN_EXTRA, false);
     }
 
+    /** 시스템 클립보드를 빌려 쓰는 중인지 (아직 되돌리지 않았다). */
+    public boolean borrowed() {
+        return borrowed;
+    }
+
     /** 사용자가 복사해 둔 내용 (빌려 쓰는 동안에는 되돌릴 내용). 비었으면 null. */
     public ClipData userClip() {
         return borrowed ? previous : clipboard.getPrimaryClip();
