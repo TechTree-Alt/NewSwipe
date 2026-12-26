@@ -115,6 +115,38 @@ public class PanelMemoryTest {
     }
 
     @Test
+    public void imageResultsDeferLanguageTrimButRespectPressure() throws Exception {
+        var service = Robolectric.buildService(NewSwipeIME.class).create();
+        try {
+            NewSwipeIME ime = service.get();
+            ime.onCreateInputView();
+            Field hidden = NewSwipeIME.class.getDeclaredField("windowHidden");
+            hidden.setAccessible(true);
+            hidden.setBoolean(ime, false);
+            boolean active = (boolean) field(ime, "korean");
+            WordSuggester words = (WordSuggester) field(ime, "suggester");
+            words.warmUp(active, words.generation());
+            words.warmUp(!active, words.generation());
+            show(ime, "PANEL_IMAGES");
+            ((Runnable) field(ime, "trimLanguages")).run();
+            assertTrue(words.isLoaded(!active));
+            show(ime, "PANEL_KEYBOARD");
+            var clock = Shadows.shadowOf(Looper.getMainLooper());
+            clock.idleFor(Duration.ofSeconds(20));
+            assertTrue(words.isLoaded(!active));
+            clock.idleFor(Duration.ofSeconds(11));
+            assertFalse(words.isLoaded(!active));
+            words.warmUp(!active, words.generation());
+            show(ime, "PANEL_IMAGES");
+            ime.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW);
+            assertFalse(words.isLoaded(!active));
+            assertTrue(words.isLoaded(active));
+        } finally {
+            service.destroy();
+        }
+    }
+
+    @Test
     public void shortHideReusesDictionaryAndFullIdleReleasesIt() throws Exception {
         var service = Robolectric.buildService(NewSwipeIME.class).create();
         try {

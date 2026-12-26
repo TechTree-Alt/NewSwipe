@@ -188,6 +188,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private KeyboardView keyboard;
     private EmojiPanel emojiPanel;
     private ClipboardPanel clipPanel;
+    private volatile int clipboardRefresh;
     private TextEditPanel textEditPanel;
     private int toolbarHeight, keyboardHeight;
     /** keyboardHeight 중 키 줄이 차지하는 부분 (여백 제외). 일본어 자판 높이는 이 부분만 비율대로 바꾼다. */
@@ -473,7 +474,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         // UI_HIDDEN is a visibility event. It does not signal memory pressure.
         if (level >= TRIM_MEMORY_RUNNING_LOW && level != TRIM_MEMORY_UI_HIDDEN) {
             main.removeCallbacks(trimLanguages);
-            if (!windowHidden) trimLanguages.run();
+            if (!windowHidden) releaseInactiveLanguages();
             releaseUnusedPanels();
             if (imagePanel != null) imagePanel.trimMemory();
         }
@@ -528,7 +529,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (!cjkComposers.isEmpty()) parts.add(L.t("일본어·중국어 사전", "Japanese/Chinese dictionary"));
         if (hanjaDict != null) parts.add(L.t("한자 사전", "Hanja dictionary"));
         if (emojiPanel != null) parts.add(L.t("이모지", "emoji"));
-        if (clipPanel != null) parts.add(L.t("클립보드", "clipboard"));
+        if (clipPanel != null) {
+            parts.add((clipShown() ? L.t("클립보드 미리보기 ", "clipboard previews ")
+                    : L.t("숨긴 클립보드 미리보기 ", "hidden clipboard previews "))
+                    + MemoryReport.mb(clipPanel.thumbnailBytes() / 1024));
+        }
         if (textEditPanel != null) parts.add(L.t("텍스트 편집", "text editing"));
         if (imagePanel != null) parts.add(L.t("미리보기 캐시 ", "preview cache ")
                 + MemoryReport.mb(imagePanel.cacheBytes() / 1024));
@@ -590,6 +595,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void measureVisible(int seconds) {
         if (!isInputViewShown() || !prefs.memoryLog()) return;
         String label = panel == PANEL_IMAGES ? L.t("이미지 검색 중", "Image search")
+                : clipShown() ? L.t("클립보드 사용 중", "Clipboard visible")
                 : L.t("키보드 사용 중", "Keyboard visible");
         String details = label + " +" + seconds + L.t("초", "s") + " (" + heldParts() + ")";
         runIo(() -> {
@@ -681,6 +687,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     private void releaseClipboard() {
         if (clipPanel != null) {
+            clipboardRefresh++;
             clipPanel.dismissDialog();
             if (content != null) content.removeView(clipPanel);
             clipPanel = null;
@@ -3321,7 +3328,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             if (ei != null) keyboard.setEnterIcon(enterIcon(ei));
         }
         updatePanelSizes();
-        if (was == PANEL_IMAGES && p == PANEL_KEYBOARD) scheduleActiveMeasurement();
+        if (was == PANEL_IMAGES && p != PANEL_IMAGES && !windowHidden) scheduleLanguageTrim();
+        if (was != p && (p == PANEL_CLIPBOARD || (p == PANEL_KEYBOARD
+                && (was == PANEL_IMAGES || was == PANEL_CLIPBOARD)))) scheduleActiveMeasurement();
         if (p == PANEL_IMAGES) {
             releaseUnusedPanels();
         } else if (was != p) schedulePanelTrim();
@@ -4722,8 +4731,12 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         main.postDelayed(trimLanguages, Math.max(30_000, remaining));
     }
 
+    // A search may outlast the switching grace period. Re-arm on return to typing.
     private final Runnable trimLanguages = () -> {
-        if (windowHidden) return;
+        if (!windowHidden && panel != PANEL_IMAGES) releaseInactiveLanguages();
+    };
+
+    private void releaseInactiveLanguages() {
         if (cjkLang != null) {
             if (suggester.isLoaded(false) || suggester.isLoaded(true)) {
                 suggester.release();
@@ -4735,7 +4748,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         // Learning is shared separately. Keep the active composer and all pending edits.
         cjkComposers.entrySet().removeIf(entry -> !entry.getKey().equals(cjkLang)
                 && entry.getValue().isEmpty());
-    };
+    }
 
     private void switchLanguage(String next) {
         closeHanja();
@@ -8443,20 +8456,21 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     private void refreshClipboard() {
         if (clipPanel == null) return;
+        final int request = ++clipboardRefresh;
         final boolean enabled = prefs.clipboardHistory();
-        final String current = currentClipText();
         clipPanel.setSplitPinned(prefs.clipboardSplitPinned());
         clipPanel.setFormattedPaste(!translateClipOpen);
         clipPanel.setLimits(prefs.clipboardMaxItems(), prefs.clipboardMaxImages(), prefs.clipboardExpireHours(),
                 prefs.clipboardMaxPinned());
         if (!enabled) {
-            clipPanel.show(Collections.emptyList(), false, current);
+            clipPanel.show(Collections.emptyList(), false, currentClipText());
             return;
         }
         runIo(() -> {
+            if (request != clipboardRefresh) return;
             List<ClipboardHistory.Item> items = clipHistory.items(System.currentTimeMillis());
             main.post(() -> {
-                if (clipPanel != null) clipPanel.show(items, true, current);
+                if (request == clipboardRefresh && clipPanel != null && clipShown()) clipPanel.show(items, true, null);
             });
         });
     }

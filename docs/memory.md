@@ -56,13 +56,22 @@ For energy comparisons, turn logging off, hold brightness and network conditions
 constant and compare CPU time, frame timing and available power rails in Perfetto.
 
 The previous language stays available for 30 seconds. A second switch within
-30 seconds extends retention to 90 seconds. Opening image results keeps this
-grace period. Memory pressure can evict inactive dictionaries sooner.
+30 seconds extends retention to 90 seconds. Image results defer the scheduled
+inactive-language trim until at least 30 seconds after leaving the results.
+Memory pressure can evict inactive dictionaries sooner.
 Inactive panels are released after 10 seconds or on entering image results.
 After 60 seconds hidden the IME releases dictionaries and learned caches.
 It requests at most one GC then, only if no app screen was started at cleanup
 and the worker still sees a hidden keyboard and at least 16 MiB of Java usage.
 Opening or closing image results does not request GC.
+
+## Clipboard
+
+Open a long image history, scroll to the bottom and back, then switch between
+pinned and normal tabs. Nearby previews load on demand with at most two pending
+requests per panel. The optional report distinguishes visible and retained
+clipboard panels and counts their decoded thumbnail bytes. This excludes view
+objects, GPU textures, downloads and conversions. Avoid adding it to PSS.
 
 ## Preview and glide caches
 
