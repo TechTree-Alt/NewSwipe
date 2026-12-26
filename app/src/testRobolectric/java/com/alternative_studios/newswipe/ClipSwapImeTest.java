@@ -115,10 +115,10 @@ public class ClipSwapImeTest {
     public void pastingTwiceQuicklyRestoresTheOriginal() {
         userCopies(ClipData.newPlainText("x", "원래"));
         ime.onClipPasteFormatted("a\nb", null);
-        idle(1000);
+        idle(ClipSwap.RESTORE_MS - 100);
         ime.onClipPasteFormatted("c\nd", null);
         assertEquals("c\nd", pasted.getText().toString());
-        idle(1000);
+        idle(ClipSwap.RESTORE_MS - 100);
         assertEquals("c\nd", current());
         ime.onClipPasteFormatted("c\nd", null);   // 이미 담긴 글을 또 붙여 넣으면 되돌리는 때만 미룬다
         assertEquals(3, pastes);

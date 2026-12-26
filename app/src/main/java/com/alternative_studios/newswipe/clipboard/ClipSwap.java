@@ -17,9 +17,9 @@ import android.os.PersistableBundle;
 public final class ClipSwap {
     /**
      * 붙여넣기를 시킨 뒤 되돌리기까지의 시간. 앱이 클립보드를 언제 읽는지는 알 수 없다: 너무 일찍 되돌리면 앱이
-     * 엉뚱한 내용을 붙여 넣으므로, 느린 웹 편집기도 읽고 남을 만큼 둔다.
+     * 원래 내용을 붙여 넣고, 너무 늦으면 사용자가 곧바로 붙여 넣을 때 고른 항목이 다시 나온다.
      */
-    public static final long RESTORE_MS = 1500;
+    public static final long RESTORE_MS = 500;
     /** 키보드가 담은 클립보드라는 표시 (붙여 넣으려고 담은 글과 되돌린 내용 모두). */
     private static final String OWN_EXTRA = "com.alternative_studios.newswipe.CLIP_SWAP";
     private static final String SENSITIVE_EXTRA = "android.content.extra.IS_SENSITIVE";
