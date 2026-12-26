@@ -42,7 +42,7 @@ import java.util.function.Consumer;
 public final class ClipboardPanel extends LinearLayout {
 
     public interface Listener {
-        void onClipPaste(String text);
+        void onClipPaste(String text, String html);
 
         void onClipPasteImage(ClipboardHistory.Item item);
 
@@ -710,7 +710,7 @@ public final class ClipboardPanel extends LinearLayout {
             t.setMaxLines(MAX_LINES);
             t.setEllipsize(TextUtils.TruncateAt.END);
             card.addView(t, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-            card.setOnClickListener(v -> listener.onClipPaste(text));
+            card.setOnClickListener(v -> listener.onClipPaste(text, item == null ? null : item.html));
         }
         if (item != null) {
             card.setTag(item.key());   // 다시 그릴 때 같은 항목을 찾아 움직임을 이어 준다

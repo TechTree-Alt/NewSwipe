@@ -473,4 +473,52 @@ public class ClipboardHistoryTest {
         assertFalse(hasFiles(h, 2));
         assertFalse(h.imageDir().exists());
     }
+
+    // ---------------------------------------------------------------- 서식(HTML)
+
+    @Test
+    public void htmlSurvivesReloadPinAndMove() throws IOException {
+        File f = tempFile();
+        ClipboardHistory h = new ClipboardHistory(f);
+        String html = "<h1>제목</h1>\n<p>a\tb \\n</p>";
+        h.add("제목\na\tb", html, 1);
+        h.add("plain", 2);
+        ClipboardHistory.Item it = item(new ClipboardHistory(f), "제목\na\tb");
+        assertEquals(html, it.html);
+        assertEquals(null, item(h, "plain").html);
+        h.setPinned(it, true);
+        h.setPinned(item(h, "plain"), true);
+        h.movePinned(it, 0);
+        List<ClipboardHistory.Item> items = new ClipboardHistory(f).items(3);
+        assertEquals("제목\na\tb", items.get(0).text);
+        assertEquals(html, items.get(0).html);
+        assertTrue(items.get(0).pinned);
+        assertFalse(items.get(0).isImage());
+    }
+
+    @Test
+    public void latestCopyDecidesHtml() throws IOException {
+        ClipboardHistory h = new ClipboardHistory(tempFile());
+        h.add("a", "<b>a</b>", 1);
+        h.add("a", 2);
+        assertEquals(1, h.items(3).size());
+        assertEquals(null, item(h, "a").html);
+        h.add("a", "<i>a</i>", 3);
+        assertEquals("<i>a</i>", item(h, "a").html);
+    }
+
+    @Test
+    public void tooLongHtmlIsDroppedButTextKept() throws IOException {
+        ClipboardHistory h = new ClipboardHistory(tempFile());
+        h.add("a", "x".repeat(ClipboardHistory.MAX_HTML + 1), 1);
+        assertEquals(null, item(h, "a").html);
+        h.add("t".repeat(ClipboardHistory.MAX_LENGTH + 1), "<p>t</p>", 2);
+        assertEquals(null, h.items(3).get(0).html);   // 잘린 텍스트에 전체 서식을 붙이지 않는다
+        // 모두 합친 한도를 넘으면 오래된 항목의 서식부터 뺀다
+        String big = "y".repeat(ClipboardHistory.MAX_HTML);
+        int fit = ClipboardHistory.MAX_HTML_TOTAL / ClipboardHistory.MAX_HTML;
+        for (int i = 0; i <= fit; i++) h.add("n" + i, big, 3 + i);
+        assertEquals(null, item(h, "n0").html);
+        for (int i = 1; i <= fit; i++) assertEquals(big, item(h, "n" + i).html);
+    }
 }
