@@ -474,11 +474,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            releaseUnusedPanels();
+            if (imagePanel != null) imagePanel.trimMemory();
+        }
         if (level >= TRIM_MEMORY_BACKGROUND && panel != PANEL_EMOJI && panel != PANEL_SEARCH) {
-            searchWaiting = false;
-            releaseEmoji();
-            if (panel != PANEL_IMAGES) releaseImages();
-            else if (imagePanel != null) imagePanel.trimMemory();   // 보고 있는 칸 말고는 놓는다
             if (!isInputViewShown()) {
                 NeuUi.trimCache();
                 Neu.trimCache();   // 그림자 비트맵은 다시 그릴 때 필요한 것만 굽는다
@@ -493,7 +493,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     /** 키보드를 닫고 이만큼 지나면 이모지·클립보드 패널을 놓아 준다 (곧 다시 열면 그대로 쓴다). */
-    private static final long RELEASE_DELAY_MS = 60_000;
+    private static final long RELEASE_DELAY_MS = 15_000;
 
     private final Runnable releaseWhileHidden = () -> {
         if (isInputViewShown()) return;
@@ -505,7 +505,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         String held = heldParts();
         runIo(() -> {
             MemoryReport.record(getFilesDir(), MemoryReport.measure(
-                    L.t("키보드를 내리고 1분 (놓기 전: ", "1 min after hiding (before release: ") + held + ")"));
+                    L.t("키보드를 내리고 15초 (놓기 전: ", "15 s after hiding (before release: ") + held + ")"));
             main.post(this.releaseNow);
         });
     };
@@ -520,7 +520,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (emojiPanel != null) parts.add(L.t("이모지", "emoji"));
         if (clipPanel != null) parts.add(L.t("클립보드", "clipboard"));
         if (textEditPanel != null) parts.add(L.t("텍스트 편집", "text editing"));
-        if (imagePanel != null) parts.add(L.t("이미지 검색", "image search"));
+        if (imagePanel != null) parts.add(L.t("미리보기 캐시 ", "preview cache ")
+                + MemoryReport.mb(imagePanel.cacheBytes() / 1024));
         if (translateBar != null) parts.add(L.t("번역 줄", "translation bar"));
         if (activities.aliveCount() > 0) {
             parts.add(L.t("뒤에 남은 설정 화면 " + activities.aliveCount() + "개", activities.aliveCount() + " settings screen(s) in the background"));
@@ -533,9 +534,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         // 숨긴 채로 이모지·클립보드·검색 화면에 머물러 있었다면 자판으로 돌려놓고 놓아 준다.
         if (panel != PANEL_KEYBOARD) showPanel(PANEL_KEYBOARD);
         searchWaiting = false;
-        releaseEmoji();
-        releaseClipboard();
-        releaseTextEdit();
+        releaseUnusedPanels();
         pruneClipboard();
         runIo(() -> ImageFiles.prune(this));   // 붙여 넣으려고 받아 둔 이미지 중 한 시간이 지난 것
         suggester.release();
@@ -547,7 +546,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         Neu.trimCache();   // Neumorphism 그림자 비트맵: 다시 올라오면 필요한 크기만 다시 굽는다
         if (keyboard != null) keyboard.trimShadows();   // 조이스틱에 파인 키의 그림자도
         // 놓은 것을 실제로 돌려준다. 키보드 프로세스는 늘 떠 있고 내려가 있는 동안에는 새로 할당하는 것이 없어 GC가 저절로 돌지
-        // 않는다 (창이 내려갈 때 시스템이 한 번 돌리는 GC는 1분 전이라 지금 놓은 것을 보지 못했다). 그러면 놓은 사전·패널과 비트맵의
+        // 않는다 (창이 내려갈 때 시스템이 한 번 돌리는 GC는 15초 전이라 지금 놓은 것을 보지 못했다). 그러면 놓은 사전·패널과 비트맵의
         // 네이티브 메모리가 다음에 키보드를 쓸 때까지 그대로 잡혀 있다. 위에서 맡긴 학습 기록·클립보드 놓기 뒤에 돌도록 같은 줄에 넣는다.
         runIo(NewSwipeIME::reclaimHeap);
         main.removeCallbacks(this.recordIdleMemory);
@@ -567,8 +566,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (!isInputViewShown() || !prefs.memoryLog()) return;
         String label = panel == PANEL_IMAGES ? L.t("이미지 검색 중", "Image search")
                 : L.t("키보드 사용 중", "Keyboard visible");
+        String details = label + " (" + heldParts() + ")";
         runIo(() -> {
-            if (prefs.memoryLog()) MemoryReport.record(getFilesDir(), MemoryReport.measure(label));
+            if (prefs.memoryLog()) MemoryReport.record(getFilesDir(), MemoryReport.measure(details));
         });
     };
 
@@ -619,6 +619,44 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         resultViews.clear();
         resultNote = null;
         emojiRepo.release();
+    }
+
+    // Let quick panel switches reuse their views, but do not keep every panel
+    // for the rest of a typing session. Never interrupt a visible picker.
+    private final Runnable trimPanels = this::releaseUnusedPanels;
+
+    private void schedulePanelTrim() {
+        main.removeCallbacks(trimPanels);
+        main.postDelayed(trimPanels, 2000);
+    }
+
+    private void releaseUnusedPanels() {
+        main.removeCallbacks(trimPanels);
+        if (panel != PANEL_EMOJI && !(panel == PANEL_SEARCH && !searchImages)) {
+            searchWaiting = false;
+            releaseEmoji();
+        }
+        if (!clipShown() && clipPanel != null) {
+            releaseClipboard();
+            runIo(clipHistory::release);
+        }
+        if (panel != PANEL_TEXT_EDIT) releaseTextEdit();
+        if (panel != PANEL_TRANSLATE) releaseTranslateViews();
+    }
+
+    private void releaseTranslateViews() {
+        if (translateBar != null) topSlot.removeView(translateBar);
+        if (translateChips != null) column.removeView(translateChips);
+        translateBar = translatePill = translateChips = null;
+        translateBack = null;
+        translateText = null;
+        translateDir = translateNote = null;
+        translateClipChip = null;
+        translateSelChip = translateUndoChip = translateClipboardChip = null;
+        translateChipGapL = translateChipGapR = null;
+        translateFixedChips = null;
+        translateClipText = null;
+        translator = null;
     }
 
     private void releaseClipboard() {
@@ -806,10 +844,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     public View onCreateInputView() {
         dismissForgetDialog();   // 예전 화면에 붙은 창이 남지 않게
         theme = KeyboardTheme.of(this);
-        emojiPanel = null;
-        clipPanel = null;
-        textEditPanel = null;
+        searchWaiting = false;
+        releaseEmoji();
+        releaseClipboard();
+        releaseTextEdit();
         if (panel == PANEL_TRANSLATE) closeTranslate();   // 넣어 둔 번역문을 확정한다 (새 화면은 자판으로 시작한다)
+        releaseTranslateViews();
+        forgetText = forgetOk = null;
         releaseImages();   // 예전 화면의 결과 창 (새 화면은 자판으로 시작한다)
         panel = PANEL_KEYBOARD;
         toolbarHeight = toolbarHeightPx();
@@ -877,10 +918,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         searchBar = buildSearchBar();
         searchBar.setVisibility(View.GONE);
         topSlot.addView(searchBar);
-        translateBar = null;   // 번역 줄은 처음 열 때 만든다 (ensureTranslateBar)
-        translateChips = null;
         translateClipOpen = false;   // 클립보드 창도 새로 만든다
-        translateText = null;
         forgetBar = null;   // 도구 막대의 확인 줄은 필요할 때 만든다 (새 화면에는 아직 없다)
         column.addView(topSlot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, toolbarHeight));
 
@@ -975,6 +1013,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     public void onWindowShown() {
         super.onWindowShown();
         scheduleActiveMeasurement();
+        scheduleLanguageTrim();
         windowHidden = false;
         floatWindowPx = -1;   // 상태 표시줄·잘린 화면 영역이 앱마다 다를 수 있어 올라올 때마다 한 번 다시 잰다
         boolean entering = floatEnterPending;
@@ -1169,6 +1208,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     public void onWindowHidden() {
         super.onWindowHidden();
         main.removeCallbacks(recordActiveMemory);
+        main.removeCallbacks(trimLanguages);
         windowHidden = true;
         // 진행 중인 움직임은 멈추되 모습은 그대로 둔다: 창은 이 뒤에도 시스템의 내리는 움직임으로 잠깐 더 그려지므로,
         // 여기서 카드를 되돌리면 사라졌던 카드가 다시 보이며 한 번 더 내려간다. 모습은 다음에 올라올 때 되돌린다.
@@ -3253,6 +3293,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             if (ei != null) keyboard.setEnterIcon(enterIcon(ei));
         }
         updatePanelSizes();
+        if (was == PANEL_IMAGES && p == PANEL_KEYBOARD) scheduleActiveMeasurement();
+        if (p == PANEL_IMAGES) releaseUnusedPanels();
+        else if (was != p) schedulePanelTrim();
         if (theme.metro && was != p) {
             // Metro UI: 새로 연 창이 스위블(가로축으로 젖혀졌다 서는 움직임)로 들어온다.
             View shown = p == PANEL_EMOJI ? emojiPanel : p == PANEL_CLIPBOARD ? clipPanel
@@ -4622,6 +4665,27 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         return cjkLang != null ? cjkLang : korean ? "ko" : "en";
     }
 
+    private void scheduleLanguageTrim() {
+        main.removeCallbacks(trimLanguages);
+        main.postDelayed(trimLanguages, 12_000);
+    }
+
+    private final Runnable trimLanguages = () -> {
+        if (windowHidden || autoEnglish) return;
+        if (warmingKo || warmingEn) {
+            scheduleLanguageTrim();
+            return;
+        }
+        if (cjkLang != null) {
+            if (suggester.isLoaded(false) || suggester.isLoaded(true)) suggester.release();
+        } else if (suggester.isLoaded(!korean)) {
+            suggester.releaseInactive(korean);
+        }
+        // Learning is shared separately. Keep the active composer and all pending edits.
+        cjkComposers.entrySet().removeIf(entry -> !entry.getKey().equals(cjkLang)
+                && entry.getValue().isEmpty());
+    };
+
     private void switchLanguage(String next) {
         closeHanja();
         commitComposing();
@@ -4636,6 +4700,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         korean = cjkLang == null && !"en".equals(next);
         clearSuggestions();
         warmSuggester();
+        scheduleLanguageTrim();
         prefs.setLanguage(currentLanguage());
         setShift(0);
         if (lettersKindOf(layoutKind)) {
@@ -7444,7 +7509,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     private final Runnable reclaimImageMemory = () -> {
-        if (imagePanel == null) Runtime.getRuntime().gc();
+        if (imagePanel == null) runIo(() -> Runtime.getRuntime().gc());
     };
 
     /** 고른 이미지 받기를 멈춘다 (늦게 와도 붙여 넣지 않고, 받던 파일은 지운다). */
@@ -8589,6 +8654,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private void closeTranslateClipboard() {
         if (!translateClipOpen) return;
         translateClipOpen = false;
+        schedulePanelTrim();
         if (clipPanel != null) {
             clipPanel.dismissDialog();
             clipPanel.setVisibility(View.GONE);

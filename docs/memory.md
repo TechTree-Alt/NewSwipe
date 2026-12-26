@@ -29,15 +29,22 @@ the same package name. Use a test profile to preserve personal settings.
 | Japanese, Chinese and Hanja | Switch languages, compose, commit and check learning |
 | Clipboard, emoji and settings | Scroll, rotate, reopen and verify pasted text and images |
 | Image search where available | Scroll both ways, test panoramas, transparent previews, GIFs and original insertion |
-| Idle and reopen | Hide for at least 70 seconds and compare the next first key and suggestions |
+| Idle and reopen | Hide for at least 30 seconds and compare the next first key and suggestions |
 
 The optional **About → Memory usage** recording samples roughly five seconds
-after opening the keyboard or image search and around 60 and 68 seconds
+after opening the keyboard or image search and around 15 and 23 seconds
 after hiding. The last two samples bracket idle cleanup. The active label
-identifies the visible panel without recording typed text, queries or URLs.
+lists loaded components without recording typed text, queries or URLs.
+Native allocated bytes are an allocator statistic that overlaps with PSS.
+Do not add that figure or cache sizes to the total. The settings screen's live
+reading includes the settings window. Compare keyboard records separately.
 Disable recording for baseline captures.
 
-The compressed preview cache is limited to 2 MiB and kept in memory. A
+Inactive panels are released after two seconds or on entering image results.
+A twelve-second grace period lets users switch between languages before
+inactive dictionaries are unloaded. The active language stays available.
+The compressed preview cache is limited to 1 MiB and the decoded cache to
+2 MiB. Visible cells can hold additional images. Previews stay in RAM. A
 preview absent from both caches may be fetched again. The glide index cache
 targets 4 MiB of primitive arrays, retaining the active layout even if it
 alone exceeds that budget. Neither cache limit caps total process memory.

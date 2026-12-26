@@ -82,7 +82,11 @@ public class ImagePanelTest {
             ImageView c = (ImageView) grid.getAdapter().getView(0, null, grid);
             await(() -> loaded(c));
             assertEquals(2, downloads.get());
+            assertTrue(panel.cacheBytes() > 0);
             panel.trimMemory();
+            assertEquals(0, panel.cacheBytes());
+            assertSame(c, grid.getAdapter().getView(0, c, grid));
+            assertTrue(loaded(c));
             assertFalse(((BitmapDrawable) c.getDrawable()).getBitmap().isRecycled());
         } finally {
             panel.release();

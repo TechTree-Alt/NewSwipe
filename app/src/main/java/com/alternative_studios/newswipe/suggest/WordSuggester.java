@@ -396,6 +396,23 @@ public final class WordSuggester {
         GlideDecoder.forgetIndexes();
     }
 
+    /** Retire the previous language after the switching grace period, keeping active predictions hot. */
+    public void releaseInactive(boolean korean) {
+        synchronized (publicationLock) {
+            if (korean) {
+                en = null;
+                glideUserEn = null;
+            } else {
+                ko = null;
+                koModel = null;
+                glideUserKo = null;
+            }
+            // Last gesture may still hold next-word tables and learned word IDs.
+            glideDecoder = new GlideDecoder();
+        }
+        GlideDecoder.keepIndexes(ko, en);
+    }
+
     private WordDictionary dictionary(boolean korean, int gen) {
         WordDictionary d = korean ? ko : en;
         if (d != null || (korean ? koFailed : enFailed)) return d;
@@ -515,7 +532,7 @@ public final class WordSuggester {
         WordDictionary d = dictionary(korean, gen);
         if (gen != generation) return;
         GlideDecoder.keepIndexes(ko, en);
-        GlideDecoder.prepare(d, keys, () -> gen == generation);
+        GlideDecoder.prepare(d, keys, () -> gen == generation && d == (korean ? ko : en));
         if (d != null) refreshGlideUser(d, korean);
     }
 

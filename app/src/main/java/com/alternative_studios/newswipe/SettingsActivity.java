@@ -5927,7 +5927,7 @@ public final class SettingsActivity extends Activity {
 
     /**
      * 정보 '메모리 사용량': 키보드 프로세스가 어디에 메모리를 쓰는지 (ADB 없이 보도록). 지금 값(이 설정 화면의 몫이 함께 들어간다)과,
-     * 기록을 켰으면 키보드가 내려가 1분이 지났을 때 놓기 전·놓은 뒤에 잰 기록 ({@link MemoryReport}). 같은 앱의 다른 프로세스(인터넷 :net)도 보인다.
+     * 기록을 켰으면 키보드가 내려가 15초가 지났을 때 놓기 전·놓은 뒤에 잰 기록 ({@link MemoryReport}). 같은 앱의 다른 프로세스(인터넷 :net)도 보인다.
      * 기록은 이 창에서 켜고 끈다 (기본 꺼짐: 재는 데 전력을 쓰므로).
      */
     private void showMemoryReport() {
@@ -5951,8 +5951,8 @@ public final class SettingsActivity extends Activity {
             java.util.List<MemoryReport.Snapshot> history = MemoryReport.history(dir);
             b.append("\n\n").append(L.t("키보드가 남긴 기록 (최근 것이 아래)", "Recorded by the keyboard (newest last)"));
             if (!logging) {
-                b.append("\n").append(L.t("기록이 꺼져 있습니다. '기록 켜기'를 누르면 키보드나 이미지 검색을 연 뒤 5초, 키보드를 내린 뒤 약 1분에 메모리 사용량을 기록합니다 (배터리를 쓰므로 필요할 때만 켜 두세요).",
-                        "Recording is off. Tap 'Start recording' to measure memory five seconds after opening the keyboard or image search and about a minute after hiding the keyboard "
+                b.append("\n").append(L.t("기록이 꺼져 있습니다. '기록 켜기'를 누르면 키보드나 이미지 검색을 연 뒤 5초, 키보드를 내린 뒤 약 15초에 메모리 사용량을 기록합니다 (배터리를 쓰므로 필요할 때만 켜 두세요).",
+                        "Recording is off. Tap 'Start recording' to measure memory five seconds after opening the keyboard or image search and about 15 seconds after hiding the keyboard "
                                 + "(measuring uses a little power, so turn it on only when you need it)."));
             } else if (history.isEmpty()) {
                 b.append("\n").append(L.t("아직 없습니다. 키보드를 연 뒤 5초쯤 지나면 남습니다.",

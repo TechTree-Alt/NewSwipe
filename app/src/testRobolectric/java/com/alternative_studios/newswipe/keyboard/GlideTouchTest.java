@@ -279,4 +279,18 @@ public class GlideTouchTest {
         suggester.prepareGlide(keys, false);
         assertTrue(suggester.isLoaded(false));
     }
+
+    @Test
+    public void inactiveLanguageCanBeReopenedWithoutDroppingActiveDictionary() {
+        int generation = suggester.generation();
+        suggester.warmUp(true, generation);
+        suggester.warmUp(false, generation);
+        assertTrue(suggester.isLoaded(true) && suggester.isLoaded(false));
+        suggester.releaseInactive(false);
+        assertTrue(!suggester.isLoaded(true) && suggester.isLoaded(false));
+        suggester.warmUp(true, suggester.generation());
+        suggester.releaseInactive(true);
+        assertTrue(suggester.isLoaded(true) && !suggester.isLoaded(false));
+        suggester.warmUp(false, suggester.generation());
+    }
 }
