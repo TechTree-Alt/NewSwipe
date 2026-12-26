@@ -1,5 +1,7 @@
 package com.alternative_studios.newswipe.suggest;
 
+import java.util.ArrayDeque;
+
 /**
  * 한 번에 많이 지운 글을 기억해 두었다가 '되돌리기' 칩으로 다시 넣게 한다. 앱의 실행 취소(Ctrl+Z)에 기대지 않는다.
  *
@@ -13,14 +15,22 @@ public final class DeleteUndo {
     public static final int MAX_LENGTH = 100_000;
     public static final long SETTLE_MS = 500;
 
-    private String before, after;   // 커서 앞·뒤에서 지운 글 (before가 null이면 기억한 것이 없다)
+    /**
+     * 커서 앞·뒤에서 지운 글 (before가 null이면 기억한 것이 없다). 커서 앞 글은 before의 beforeFrom부터다: 한 글자씩 지울 때마다
+     * 새 글을 만들지 않으려고, 읽어 둔 글과 시작 자리만 기억한다. beforeIsRun이면 before 대신 runParts를 이은 글이다.
+     */
+    private String before, after;
+    private int beforeFrom;
+    private boolean beforeIsRun;
     private String inserted = "";   // 선택한 글을 지우며 그 자리에 대신 들어간 글 (지우기만 했으면 빈 글)
     private int pos;                // 지운 뒤의 커서 위치 (모르면 -1)
     private long at;
     private boolean echoed;         // 지운 자리의 커서 소식이 왔다
     private boolean strayed;        // 기다리는 동안 마지막으로 온 소식이 다른 자리였다
 
-    private String run = "";        // 지우기 키를 누르고 있는 동안 이어서 지운 글
+    /** 지우기 키를 누르고 있는 동안 이어서 지운 글. 나중에 지운(앞쪽) 글이 앞에 온다. 너무 길어지면 비우고 길이만 센다. */
+    private final ArrayDeque<String> runParts = new ArrayDeque<>();
+    private int runLength;
     private int runPos = -1;
 
     /** 한 글자씩 이어서 지우기 시작할 때 읽어 둘 커서 앞 글의 길이. */
@@ -36,7 +46,23 @@ public final class DeleteUndo {
     }
 
     public String before() {
+        settleBefore();
         return before;
+    }
+
+    /** 자리나 조각으로만 기억하던 글을 온전한 글로 만든다. */
+    private void settleBefore() {
+        if (before == null) return;
+        if (beforeIsRun) before = joinRun();
+        else if (beforeFrom > 0) before = before.substring(beforeFrom);
+        beforeIsRun = false;
+        beforeFrom = 0;
+    }
+
+    private String joinRun() {
+        StringBuilder sb = new StringBuilder(runLength);
+        for (String s : runParts) sb.append(s);
+        return sb.toString();
     }
 
     public String after() {
@@ -65,7 +91,9 @@ public final class DeleteUndo {
 
     /** 이어서 지우던 것이 끝났다 (새로 키를 눌렀다, 입력했다, 손을 떼고 시간이 지났다 등): 모으던 글을 놓는다. 칩의 글은 그대로다. */
     public void endRun() {
-        run = "";
+        if (beforeIsRun) settleBefore();   // 칩의 글은 남는다
+        runParts.clear();
+        runLength = 0;
         runPos = -1;
         holdText = null;
     }
@@ -88,7 +116,7 @@ public final class DeleteUndo {
 
     /** 이어서 지우는 글을 붙잡고 있는지 (다 끝났으면 놓아야 한다). */
     boolean holdsRun() {
-        return holdText != null || !run.isEmpty();
+        return holdText != null || runLength > 0;
     }
 
     /** 누르고 있는 동안 지우기 키를 한 번 보냈다. */
@@ -115,7 +143,7 @@ public final class DeleteUndo {
         holdPos = start;
         strayed = false;
         if (n == 0) return true;
-        deleted(holdText.substring(holdText.length() - n), "", start, now);
+        remember(holdText, holdText.length() - n, "", start, now);
         echoed = true;
         return true;
     }
@@ -125,13 +153,26 @@ public final class DeleteUndo {
      * @param cursor 지운 뒤의 커서 위치 (모르면 음수)
      */
     public void deleted(String before, String after, int cursor, long now) {
-        int length = before.length() + after.length();
-        int chars = before.codePointCount(0, before.length()) + after.codePointCount(0, after.length());
-        if (chars < MIN_CHARS || length > MAX_LENGTH) {
+        remember(before, 0, after, cursor, now);
+    }
+
+    /** 커서 앞에서 지운 글이 text의 from부터인 {@link #deleted}. */
+    private void remember(String text, int from, String after, int cursor, long now) {
+        int length = text.length() - from + after.length();
+        // 두 배가 넘으면 이모지뿐이어도 글자 수가 모자라지 않으므로 세지 않는다.
+        boolean few = length < MIN_CHARS * 2
+                && text.codePointCount(from, text.length()) + after.codePointCount(0, after.length()) < MIN_CHARS;
+        if (few || length > MAX_LENGTH) {
             clear();
             return;
         }
-        this.before = before;
+        set(text, from, false, after, cursor, now);
+    }
+
+    private void set(String text, int from, boolean isRun, String after, int cursor, long now) {
+        before = text;
+        beforeFrom = from;
+        beforeIsRun = isRun;
         this.after = after;
         inserted = "";
         pos = Math.max(-1, cursor);
@@ -143,13 +184,25 @@ public final class DeleteUndo {
     /** 키를 누르고 있는 동안 커서 앞 글을 이어서 지웠다: 그동안 지운 글을 모두 한 번에 지운 것으로 본다. */
     public void deletedInRun(String text, int cursor, long now) {
         // 이어서 지울 때는 앱의 커서 소식이 늦을 수 있어, 앞서 지운 자리에서 직접 센다.
-        runPos = !run.isEmpty() && runPos >= 0 ? Math.max(-1, runPos - text.length()) : cursor;
-        if (run.length() <= MAX_LENGTH) run = text + run;
-        deleted(run, "", runPos, now);
+        runPos = runLength > 0 && runPos >= 0 ? Math.max(-1, runPos - text.length()) : cursor;
+        if (runLength <= MAX_LENGTH) {
+            runLength += text.length();
+            if (runLength <= MAX_LENGTH) runParts.addFirst(text);
+            else runParts.clear();   // 되돌릴 수 없는 길이다: 글은 놓고 넘었다는 것만 기억한다
+        }
+        if (runLength > MAX_LENGTH) {
+            clear();
+        } else if (runLength < MIN_CHARS * 2) {
+            deleted(joinRun(), "", runPos, now);
+        } else {
+            set("", 0, true, "", runPos, now);
+        }
     }
 
     public void clear() {
         before = after = null;
+        beforeFrom = 0;
+        beforeIsRun = false;
         inserted = "";
     }
 
@@ -181,6 +234,7 @@ public final class DeleteUndo {
      */
     public boolean settle() {
         holdText = null;
+        settleBefore();   // 읽어 둔 글을 통째로 붙잡지 않고 지운 만큼만 남긴다
         if (!active() || !strayed) return false;
         leave();
         return true;

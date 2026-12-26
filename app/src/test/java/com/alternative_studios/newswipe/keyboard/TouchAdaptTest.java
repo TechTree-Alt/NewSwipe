@@ -235,7 +235,9 @@ public class TouchAdaptTest {
         TouchGeometry g = qwerty(100, 150);
         TouchModel.Board b = saved.board("", "sig", g, 1);
         for (int i = 0; i < 100; i++) saved.learn(b, "s", 1, 0f, 0.3f, 1f);
-        saved.write(saved.takeIfDirty());
+        assertTrue(saved.needsSave());
+        saved.save();
+        assertFalse(saved.needsSave());
         assertTrue(file.length() > 0);
 
         // 키보드가 켜지며 파일을 읽기 전에 세트를 만들고 내려갔다: 읽기 전의 빈 내용으로 파일을 덮어쓰지 않는다.
@@ -243,7 +245,10 @@ public class TouchAdaptTest {
         TouchModel.Board early = fresh.board("", "sig", g, 2);
         fresh.learn(early, "s", 1, 0.5f, 0f, 1f);
         assertEquals("읽기 전에는 배우지 않는다", 0f, fresh.samples(early, "s"), 0f);
-        assertEquals(null, fresh.takeIfDirty());
+        assertFalse(fresh.needsSave());
+        long size = file.length();
+        fresh.save();
+        assertEquals(size, file.length());
         fresh.load();
         TouchModel.Board after = fresh.board("", "sig", g, 3);
         assertTrue(fresh.samples(after, "s") > 50f);
@@ -252,7 +257,7 @@ public class TouchAdaptTest {
     }
 
     @Test
-    public void olderSnapshotDoesNotOverwriteNewerOne() throws Exception {
+    public void saveWritesTheNewestValues() throws Exception {
         java.io.File dir = java.nio.file.Files.createTempDirectory("touch").toFile();
         java.io.File file = new java.io.File(dir, "touch_model.txt");
         TouchModel m = new TouchModel(file);
@@ -260,15 +265,49 @@ public class TouchAdaptTest {
         TouchGeometry g = qwerty(100, 150);
         TouchModel.Board b = m.board("", "sig", g, 1);
         m.learn(b, "s", 1, 0f, 0.3f, 1f);
-        String older = m.takeIfDirty();
+        m.save();
         m.clear();
-        String newer = m.takeIfDirty();
-        m.write(newer);
-        m.write(older);   // 늦게 도착한 앞선 글
+        m.save();
+        m.save();   // 늦게 도착한 저장: 바뀐 것이 없으면 쓰지 않는다
         String onDisk = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
-        assertEquals(newer, onDisk);
+        assertEquals(m.serialize(), onDisk);
         file.delete();
         dir.delete();
+    }
+
+    @Test
+    public void failedSaveIsTriedAgain() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("touch").toFile();
+        java.io.File sub = new java.io.File(dir, "files");
+        java.io.File file = new java.io.File(sub, "touch_model.txt");
+        TouchModel m = new TouchModel(file);
+        m.load();
+        m.learn(m.board("", "sig", qwerty(100, 150), 1), "s", 1, 0f, 0.3f, 1f);
+        m.save();   // 폴더가 없어 쓰지 못한다
+        assertFalse(file.exists());
+        assertTrue(m.needsSave());
+        assertTrue(sub.mkdir());
+        m.save();
+        assertTrue(file.length() > 0);
+        assertFalse(m.needsSave());
+        file.delete();
+        sub.delete();
+        dir.delete();
+    }
+
+    @Test
+    public void numbersKeepFourDecimals() {
+        java.util.Random rnd = new java.util.Random(7);
+        for (int i = 0; i < 20_000; i++) {
+            float f = (rnd.nextFloat() * 2 - 1) * (i % 2 == 0 ? 1f : 300f);
+            StringBuilder sb = new StringBuilder();
+            TouchModel.nums(sb, f);
+            assertTrue(sb.toString(), sb.toString().matches(" -?\\d+\\.\\d{4}"));
+            assertEquals(f, Double.parseDouble(sb.substring(1)), 0.000051);
+        }
+        StringBuilder sb = new StringBuilder();
+        TouchModel.nums(sb, 0f, 1f, -0.25f, 0.00001f, -0.00001f, 0.0001f, 299.99999f);
+        assertEquals(" 0.0000 1.0000 -0.2500 0.0000 0.0000 0.0001 300.0000", sb.toString());
     }
 
     @Test

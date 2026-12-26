@@ -197,4 +197,43 @@ public class DeleteUndoTest {
         u.deleted("abcdefghij", "", 3, 0);   // 그 뒤에 지우기만 한 것과 섞이지 않는다
         assertEquals("", u.inserted());
     }
+
+    @Test
+    public void longRunIsJoinedInOrderAndSurvivesTheEnd() {
+        StringBuilder all = new StringBuilder();
+        for (int i = 0; i < 500; i++) {
+            String word = "w" + i + " ";
+            all.insert(0, word);
+            u.deletedInRun(word, 100_000, i);
+        }
+        assertTrue(u.active());
+        u.endRun();
+        assertFalse(u.holdsRun());
+        assertEquals(all.toString(), u.before());
+        u.deletedInRun("다음", 5, 10_000);   // 앞서 이어 지운 글과 섞이지 않는다
+        assertFalse(u.active());
+    }
+
+    @Test
+    public void tooLongRunIsDroppedAndStaysDropped() {
+        String half = "a".repeat(DeleteUndo.MAX_LENGTH / 2);
+        u.deletedInRun(half, 0, 0);
+        u.deletedInRun(half, 0, 1);
+        assertEquals(DeleteUndo.MAX_LENGTH, u.before().length());
+        u.deletedInRun("b", 0, 2);
+        assertFalse(u.active());
+        u.deletedInRun("0123456789", 0, 3);   // 앞부분만 되돌리지 않는다
+        assertFalse(u.active());
+        u.endRun();
+        u.deletedInRun("0123456789", 0, 4);
+        assertEquals("0123456789", u.before());
+    }
+
+    @Test
+    public void newDeletionAfterRunReplacesIt() {
+        u.deletedInRun("0123456789 0123456789", 50, 0);
+        u.deleted("abcdefghij", "", 40, 10);
+        u.endRun();
+        assertEquals("abcdefghij", u.before());
+    }
 }

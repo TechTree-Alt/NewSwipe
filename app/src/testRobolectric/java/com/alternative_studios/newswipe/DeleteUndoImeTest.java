@@ -44,6 +44,7 @@ public class DeleteUndoImeTest {
     private EditText field;
     private int lastStart, lastEnd;
     private int deleteKeys, deleteRequests;   // 입력란이 받은 지우기 키와 deleteSurroundingText의 수
+    private int emptyChecks;   // 비었는지 보려고 커서 앞 한 글자를 물은 수
 
     @Before
     public void setUp() {
@@ -66,6 +67,12 @@ public class DeleteUndoImeTest {
             @Override
             public android.text.Editable getEditable() {
                 return field.getText();
+            }
+
+            @Override
+            public CharSequence getTextBeforeCursor(int n, int flags) {
+                if (n == 1) emptyChecks++;
+                return super.getTextBeforeCursor(n, flags);
             }
 
             @Override
@@ -210,7 +217,8 @@ public class DeleteUndoImeTest {
         assertNull(get(undo(), DeleteUndo.class, "before"));
         assertNull(get(undo(), DeleteUndo.class, "after"));
         assertNull(get(undo(), DeleteUndo.class, "holdText"));
-        assertEquals("", get(undo(), DeleteUndo.class, "run"));
+        assertEquals(0, get(undo(), DeleteUndo.class, "runLength"));
+        assertTrue(((java.util.Collection<?>) get(undo(), DeleteUndo.class, "runParts")).isEmpty());
     }
 
     @Test
@@ -316,7 +324,8 @@ public class DeleteUndoImeTest {
         assertTrue(chipShown());
         String left = field.getText().toString();
         idle(2000);
-        assertEquals("", get(undo(), DeleteUndo.class, "run"));
+        assertEquals(0, get(undo(), DeleteUndo.class, "runLength"));
+        assertTrue(((java.util.Collection<?>) get(undo(), DeleteUndo.class, "runParts")).isEmpty());
         assertTrue(left.length() <= 8);
         tapChip();
         assertEquals("one two three four", field.getText().toString());
@@ -501,6 +510,18 @@ public class DeleteUndoImeTest {
         hold(3, false);   // 전체 선택을 지워 비게 된 뒤에도
         assertEquals("", field.getText().toString());
         assertEquals(2, deleteKeys);
+    }
+
+    /** ⌫를 누르고 있는 동안 글자가 넉넉히 남아 있으면 비었는지 앱에 묻지 않는다. */
+    @Test
+    public void holdingDoesNotAskTheAppEveryTime() {
+        start("가".repeat(60), 60, 60, TEXT);
+        hold(30, false);
+        assertEquals(30, deleteKeys);
+        assertTrue("처음 한 번만 묻는다: " + emptyChecks, emptyChecks <= 1);
+        hold(35, false);   // 얼마 남지 않으면 묻고, 비었으면 키를 보내지 않는다
+        assertEquals("", field.getText().toString());
+        assertEquals(60, deleteKeys);
     }
 
     /** 글이나 커서 위치를 알려 주지 않는 입력란은 비었는지 알 수 없으므로 예전처럼 지우기 키를 보낸다. */
