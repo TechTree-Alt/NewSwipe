@@ -4,7 +4,9 @@ import com.alternative_studios.newswipe.L;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Outline;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -18,6 +20,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -36,7 +39,8 @@ import java.util.function.Consumer;
 
 /**
  * 클립보드 기록 화면. 항목을 누르면 붙여넣고, 오른쪽 버튼으로 고정·삭제할 수 있다. 이미지는 미리보기로 보인다.
- * 서식이 있는 항목은 길게 누르면 서식을 지키며 붙여넣고, 고정 항목은 길게 누른 채 끌어 순서를 바꾼다 ({@link Drag}).
+ * 길게 누르면 그 항목에 할 수 있는 일(고정 항목 순서 변경, 서식을 유지하며 붙여넣기)을 고르는 팝업이 뜬다 ({@link #showMenu}).
+ * 순서 변경 모드에서는 고정 항목을 길게 누른 채 끌어 옮기고({@link Drag}), 맨 위 줄의 '완료'를 눌러야 저장된다.
  */
 @SuppressLint("ViewConstructor")
 public final class ClipboardPanel extends LinearLayout {
@@ -44,7 +48,7 @@ public final class ClipboardPanel extends LinearLayout {
     public interface Listener {
         void onClipPaste(String text);
 
-        /** 서식이 있는 항목(고정하지 않은 것)을 길게 눌렀다: 서식을 지키며 붙여 넣는다. */
+        /** 길게 눌러 뜬 팝업에서 '서식을 유지하며 붙여넣기'를 골랐다. */
         void onClipPasteFormatted(String text, String html);
 
         void onClipPasteImage(ClipboardHistory.Item item);
@@ -64,7 +68,7 @@ public final class ClipboardPanel extends LinearLayout {
         /**
          * 고정 항목을 after 바로 뒤(null이면 맨 앞)로 옮겼다. after가 그사이 사라졌으면 고정 항목 사이의 to번째로 옮긴다
          * ({@link ClipboardHistory#movePinned(ClipboardHistory.Item, ClipboardHistory.Item, int)}).
-         * 화면은 이미 바뀌어 있으니 저장만 하면 된다.
+         * 화면은 이미 바뀌어 있으니 저장만 하면 된다. 순서 변경 모드에서 '완료'를 누르면 옮긴 차례대로 한 번씩 부른다.
          */
         void onClipMovePinned(ClipboardHistory.Item item, ClipboardHistory.Item after, int to);
 
@@ -90,6 +94,18 @@ public final class ClipboardPanel extends LinearLayout {
     private final IconButton clear;
     /** 맨 위 줄(뒤로·제목·모두 지우기)과, 모두 지우기를 누르면 그 자리에 대신 보이는 확인 줄. */
     private final LinearLayout header, confirmRow;
+    /** 고정 항목 순서를 바꾸는 동안 맨 위 줄 자리에 대신 보이는 줄 (안내 글, 취소, 완료). */
+    private final LinearLayout reorderRow;
+    /** 고정 항목 순서를 바꾸는 중인지와, 그동안 옮긴 것들 (완료를 누르면 차례대로 저장하고, 취소하면 버린다). */
+    private boolean reordering;
+    private final List<Move> moves = new java.util.ArrayList<>();
+    /** 순서를 바꾸기 전의 목록 (취소하면 이 목록으로 돌아간다). */
+    private List<ClipboardHistory.Item> beforeReorder;
+    /** 길게 눌러 띄운 팝업. 없으면 null. */
+    private PopupWindow menu;
+    /** 팝업 밖을 눌러 닫은 손짓의 나머지는 버린다 (아래 항목이 눌리지 않게). */
+    private boolean swallowTouch;
+    private boolean formattedPaste = true;
     /** 고정·삭제를 누른 뒤 다음 show()에서 항목이 새 자리로 움직이는 애니메이션을 보여 준다. */
     private boolean animateNext;
     private static final long MOVE_MS = 200;
@@ -114,7 +130,7 @@ public final class ClipboardPanel extends LinearLayout {
     private LinearLayout pinnedHost;
     /** 끄는 중인 고정 항목. 없으면 null. */
     private Drag drag;
-    /** 끄는 동안 들어온 show()는 미뤄 두었다가 놓을 때 그린다. */
+    /** 순서를 바꾸는 동안 들어온 show()는 미뤄 두었다가 끝날 때 그린다. */
     private boolean pendingShow;
     private List<ClipboardHistory.Item> pendingItems;
     private boolean pendingEnabled;
@@ -179,7 +195,7 @@ public final class ClipboardPanel extends LinearLayout {
         Ui.metroBare(cancel, theme.keyPressed);   // Metro: 바탕 없이 글자만 (지우기는 강조색 그대로)
         cancel.setOnClickListener(v -> {
             listener.onClipChipPress();
-            dismissDialog();
+            closeConfirm();
         });
         confirmRow.addView(cancel);
         TextView ok = Ui.chipButton(context, L.t("지우기", "Delete"), theme.onAccentChip(theme.onAccent), theme.accent,
@@ -187,12 +203,41 @@ public final class ClipboardPanel extends LinearLayout {
         Neu.apply(ok, theme, theme.accent, Ui.chipRadius(context));
         ok.setOnClickListener(v -> {
             listener.onClipChipPress();
-            dismissDialog();
+            closeConfirm();
             listener.onClipClear();
         });
         confirmRow.addView(ok);
         confirmRow.setVisibility(GONE);
         addView(confirmRow, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, topBarHeight));
+
+        // 고정 항목 순서 변경: 지우기 확인처럼 맨 위 줄을 안내와 취소·완료 버튼으로 바꾼다.
+        reorderRow = new LinearLayout(context);
+        reorderRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView guide = new TextView(context);
+        guide.setText(L.t("길게 누르고 드래그해 순서 변경", "Long-press and drag to reorder"));
+        guide.setTextColor(theme.text);
+        guide.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        guide.setMaxLines(2);
+        guide.setEllipsize(TextUtils.TruncateAt.END);
+        reorderRow.addView(guide, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView undo = Ui.chipButton(context, L.t("취소", "Cancel"), theme.text, theme.functionKey, topBarHeight);
+        Neu.apply(undo, theme, theme.functionKey, Ui.chipRadius(context));
+        Ui.metroBare(undo, theme.keyPressed);
+        undo.setOnClickListener(v -> {
+            listener.onClipChipPress();
+            endReorder(false);
+        });
+        reorderRow.addView(undo);
+        TextView done = Ui.chipButton(context, L.t("완료", "Done"), theme.onAccentChip(theme.onAccent), theme.accent,
+                topBarHeight);
+        Neu.apply(done, theme, theme.accent, Ui.chipRadius(context));
+        done.setOnClickListener(v -> {
+            listener.onClipChipPress();
+            endReorder(true);
+        });
+        reorderRow.addView(done);
+        reorderRow.setVisibility(GONE);
+        addView(reorderRow, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, topBarHeight));
 
         scroll = new ScrollView(context);
         scroll.setVerticalScrollBarEnabled(false);
@@ -386,7 +431,7 @@ public final class ClipboardPanel extends LinearLayout {
 
         private void startDragIfHorizontal(android.view.MotionEvent ev) {
             float dx = ev.getX() - downX, dy = ev.getY() - downY;
-            if (animating || Math.abs(dx) < slop || Math.abs(dx) < Math.abs(dy) * 1.5f) return;
+            if (reordering || animating || Math.abs(dx) < slop || Math.abs(dx) < Math.abs(dy) * 1.5f) return;
             dragging = true;
             downX = ev.getX();   // 문턱만큼 튀지 않게 여기서부터 따라간다
             ViewGroup parent = (ViewGroup) getParent();
@@ -475,6 +520,11 @@ public final class ClipboardPanel extends LinearLayout {
         splitPinned = on;
     }
 
+    /** 팝업에 '서식을 유지하며 붙여넣기'를 보일지. 번역할 글을 고르는 중에는 서식이 쓰이지 않으므로 끈다. 다음 show()부터 적용된다. */
+    public void setFormattedPaste(boolean on) {
+        formattedPaste = on;
+    }
+
     /** 아래 안내 글에 보일 한도 (클립보드 고급 설정). */
     public void setLimits(int items, int images, int expireHours, int pinned) {
         maxItems = items;
@@ -492,6 +542,7 @@ public final class ClipboardPanel extends LinearLayout {
         header.setPadding(barLeft, 0, barRight, 0);
         // 확인 줄의 글은 뒤로 가기 칩 자리만큼 들여 쓴다.
         confirmRow.setPadding(barLeft + Ui.dp(getContext(), 10), 0, barRight, 0);
+        reorderRow.setPadding(barLeft + Ui.dp(getContext(), 10), 0, barRight, 0);
         list.setPadding(keyLeft, top, keyRight, bottom);
         pinList.setPadding(keyLeft, top, keyRight, bottom);
     }
@@ -501,13 +552,18 @@ public final class ClipboardPanel extends LinearLayout {
      * @param current 지금 클립보드에 있는 텍스트 (기록을 끈 경우에도 보여 준다)
      */
     public void show(List<ClipboardHistory.Item> items, boolean enabled, String current) {
-        if (drag != null) {   // 끄는 중에는 카드를 바꾸지 않고, 놓은 뒤에 그린다
+        if (reordering) {   // 순서를 바꾸는 중에는 카드를 바꾸지 않고, 끝난 뒤에 그린다
             pendingShow = true;
             pendingItems = items;
             pendingEnabled = enabled;
             pendingCurrent = current;
             return;
         }
+        render(items, enabled, current);
+    }
+
+    private void render(List<ClipboardHistory.Item> items, boolean enabled, String current) {
+        dismissMenu();   // 팝업이 가리키던 카드가 바뀐다
         shownItems = items;
         shownEnabled = enabled;
         shownCurrent = current;
@@ -533,7 +589,7 @@ public final class ClipboardPanel extends LinearLayout {
         for (ClipboardHistory.Item item : items) if (item.isImage()) shown.add(item.text);
         thumbs.keySet().retainAll(shown);
         clear.setVisibility(enabled && !items.isEmpty() ? VISIBLE : GONE);
-        if (!enabled || items.isEmpty()) dismissDialog();   // 지울 것이 없어졌으면 확인 줄도 닫는다
+        if (!enabled || items.isEmpty()) closeConfirm();   // 지울 것이 없어졌으면 확인 줄도 닫는다
         if (!enabled) {
             if (current != null && !current.isEmpty()) {
                 View card = itemView(current, null);
@@ -564,22 +620,21 @@ public final class ClipboardPanel extends LinearLayout {
             addGrid(list, normal);
         }
         pinnedItems.addAll(pinned);
-        if (pinned.size() >= 2) {
-            for (int i = 0; i < pinnedCards.size(); i++) {
-                View card = pinnedCards.get(i);
-                ClipboardHistory.Item item = pinned.get(i);
-                card.setOnLongClickListener(v -> startDrag(card, item));
-            }
+        for (int i = 0; i < pinnedCards.size(); i++) {
+            View card = pinnedCards.get(i);
+            ClipboardHistory.Item item = pinned.get(i);
+            if (reordering) card.setOnLongClickListener(v -> startDrag(card, item));
+            else setMenu(card, item.text, item, pinned.size() >= 2);
         }
         if (!before.isEmpty()) animateMoves(before);
         String footer = L.t("클립보드 항목은 최대 " + maxItems + "개(이미지 " + maxImages
                 + "개)까지 저장되며, " + expireHours + "시간 후 삭제됩니다. 핀 버튼으로 " + maxPinned
                 + "개까지 고정할 수 있고, 고정 항목은 길게 눌러 순서를 바꿀 수 있습니다. "
-                + "고정하지 않은 항목은 길게 누르면 서식과 줄바꿈을 유지하며 붙여넣습니다.",
+                + "서식이 있는 항목은 길게 눌러 서식을 유지하며 붙여넣을 수 있습니다.",
                 "The clipboard keeps up to " + maxItems + " items (" + maxImages
                 + " images), deleted after " + expireHours + (expireHours == 1 ? " hour" : " hours") + ". Pin up to " + maxPinned
-                + " items with the pin button, and long-press and drag a pinned item to reorder it. "
-                + "Long-press an unpinned item to paste it with its formatting and line breaks.");
+                + " items with the pin button, and long-press a pinned item to reorder pinned items. "
+                + "Long-press an item with formatting to paste it with formatting.");
         list.addView(note(footer));
         if (split) pinList.addView(note(footer));
     }
@@ -706,7 +761,7 @@ public final class ClipboardPanel extends LinearLayout {
         card.setPadding(p, p, p, item == null ? p : 0);
         if (item != null && item.isImage()) {
             card.addView(imageView(item), new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-            card.setOnClickListener(v -> listener.onClipPasteImage(item));
+            if (!reordering) card.setOnClickListener(v -> listener.onClipPasteImage(item));
         } else {
             TextView t = new TextView(c);
             t.setText(text.length() > 400 ? text.substring(0, 400) : text);
@@ -715,20 +770,17 @@ public final class ClipboardPanel extends LinearLayout {
             t.setMaxLines(MAX_LINES);
             t.setEllipsize(TextUtils.TruncateAt.END);
             card.addView(t, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-            card.setOnClickListener(v -> listener.onClipPaste(text));
-            // 고정 항목을 길게 누르는 것은 순서 바꾸기다 (startDrag).
-            String html = item == null ? null : item.html;
-            if ((item == null || !item.pinned) && ClipFormat.isFormatted(text, html)) {
-                card.setOnLongClickListener(v -> {
-                    listener.onClipPasteFormatted(text, html);
-                    return true;   // 시스템이 길게 누르기 진동을 낸다
-                });
+            if (!reordering) {
+                card.setOnClickListener(v -> listener.onClipPaste(text));
+                if (item == null || !item.pinned) setMenu(card, text, item, false);
             }
         }
+        if (reordering && !item.pinned) card.setAlpha(0.4f);   // 순서를 바꾸는 동안에는 고정 항목만 쓸 수 있다
         if (item != null) {
             card.setTag(item.key());   // 다시 그릴 때 같은 항목을 찾아 움직임을 이어 준다
             LinearLayout bar = new LinearLayout(c);
             bar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            if (reordering) bar.setVisibility(INVISIBLE);   // 자리는 남겨 카드 크기가 바뀌지 않게
             LayoutParams barLp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             barLp.rightMargin = -Ui.dp(c, 6);   // 버튼 안쪽 여백만큼 카드 오른쪽 끝에 붙인다
             card.addView(bar, barLp);
@@ -839,25 +891,154 @@ public final class ClipboardPanel extends LinearLayout {
         return t;
     }
 
-    /** 모두 지우기 확인 줄을 닫고 원래 맨 위 줄로 돌아간다 (키보드가 숨겨지거나 패널이 사라질 때도 부른다). */
+    /**
+     * 열려 있는 것(지우기 확인 줄, 길게 눌러 띄운 팝업, 순서 변경 모드)을 모두 닫는다. 저장하지 않은 순서는 버린다.
+     * 키보드가 숨겨지거나 패널이 사라질 때도 부른다.
+     */
     public void dismissDialog() {
+        closeConfirm();
+        dismissMenu();
+        endReorder(false);
+    }
+
+    /** 모두 지우기 확인 줄을 닫고 원래 맨 위 줄로 돌아간다. */
+    private void closeConfirm() {
         if (confirmRow.getVisibility() != VISIBLE) return;
         confirmRow.setVisibility(GONE);
         headerWrap.setVisibility(VISIBLE);
     }
 
-    /** 키보드가 패널을 떼지 않고 숨기기만 해도(GONE) 끌기를 끝낸다. 안 그러면 그 뒤의 show()가 계속 미뤄진다. */
+    // ---------------------------------------------------------------- 길게 눌러 뜨는 팝업
+
+    /** 카드를 길게 누르면 할 수 있는 일을 고르는 팝업을 띄우게 한다. 할 수 있는 일이 없으면 그대로 둔다. */
+    private void setMenu(View card, String text, ClipboardHistory.Item item, boolean canReorder) {
+        String html = item == null ? null : item.html;
+        boolean paste = formattedPaste && (item == null || !item.isImage()) && ClipFormat.isFormatted(text, html);
+        if (!paste && !canReorder) return;
+        card.setOnLongClickListener(v -> {
+            LinearLayout box = new LinearLayout(getContext());
+            box.setOrientation(VERTICAL);
+            if (canReorder) box.addView(menuRow(L.t("고정 항목 순서 변경", "Reorder pinned items"), this::startReorder));
+            if (paste) {
+                box.addView(menuRow(L.t("서식을 유지하며 붙여넣기", "Paste with formatting"),
+                        () -> listener.onClipPasteFormatted(text, html)));
+            }
+            return showMenu(card, box);   // 시스템이 길게 누르기 진동을 낸다
+        });
+    }
+
+    private View menuRow(String label, Runnable action) {
+        Context c = getContext();
+        TextView t = new TextView(c);
+        t.setText(label);
+        t.setTextColor(theme.text);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setSingleLine(true);
+        t.setMinHeight(Ui.dp(c, 48));
+        t.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 16), 0);
+        t.setBackground(Ui.keyPress(theme.keyPressed, null, Ui.dp(c, 8)));
+        t.setLayoutParams(new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        t.setOnClickListener(v -> {
+            dismissMenu();
+            listener.onClipChipPress();
+            action.run();
+        });
+        return t;
+    }
+
+    /** 카드 가운데에 팝업을 띄운다. 패널 밖으로 나가지 않게 자리를 맞춘다. */
+    private boolean showMenu(View card, LinearLayout box) {
+        Context c = getContext();
+        dismissMenu();
+        int p = Ui.dp(c, 4);
+        box.setPadding(p, p, p, p);
+        box.setBackground(Ui.round(theme.popup, theme.metro ? 0 : Ui.dp(c, 12)));
+        box.setElevation(theme.metro ? 0 : Ui.dp(c, 6));   // Metro에는 그림자가 없다
+        int unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+        box.measure(unspecified, unspecified);
+        int w = box.getMeasuredWidth(), h = box.getMeasuredHeight();
+        PopupWindow pw = new PopupWindow(box, w, h, false);   // 포커스를 가져가면 입력이 끊긴다
+        pw.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        pw.setElevation(theme.metro ? 0 : Ui.dp(c, 6));
+        pw.setClippingEnabled(false);
+        getLocationInWindow(locA);
+        card.getLocationInWindow(locB);
+        int cardX = locB[0] - locA[0], cardY = locB[1] - locA[1], edge = Ui.dp(c, 8);
+        int x = Math.max(edge, Math.min(getWidth() - w - edge, cardX + (card.getWidth() - w) / 2));
+        int y = Math.max(edge, Math.min(getHeight() - h - edge, cardY + (card.getHeight() - h) / 2));
+        try {
+            pw.showAsDropDown(card, x - cardX, y - cardY - card.getHeight());
+        } catch (RuntimeException e) {
+            return false;
+        }
+        menu = pw;
+        return true;
+    }
+
+    private void dismissMenu() {
+        if (menu == null) return;
+        menu.dismiss();
+        menu = null;
+    }
+
+    // ---------------------------------------------------------------- 고정 항목 순서 변경 모드
+
+    /** 순서를 바꾸는 동안 한 번 옮긴 것 ({@link Listener#onClipMovePinned}의 인자). */
+    private static final class Move {
+        final ClipboardHistory.Item item, after;
+        final int to;
+
+        Move(ClipboardHistory.Item item, ClipboardHistory.Item after, int to) {
+            this.item = item;
+            this.after = after;
+            this.to = to;
+        }
+    }
+
+    private void startReorder() {
+        if (reordering || pinnedItems.size() < 2) return;
+        closeConfirm();
+        reordering = true;
+        moves.clear();
+        beforeReorder = shownItems;
+        headerWrap.setVisibility(GONE);
+        reorderRow.setVisibility(VISIBLE);
+        render(shownItems, shownEnabled, shownCurrent);
+    }
+
+    /** 순서 변경 모드를 끝낸다. save면 옮긴 것을 저장하고, 아니면 원래 순서로 돌아간다. */
+    private void endReorder(boolean save) {
+        if (!reordering) return;
+        cancelDrag(false);
+        reordering = false;
+        reorderRow.setVisibility(GONE);
+        headerWrap.setVisibility(VISIBLE);
+        // 그사이 새 목록이 왔으면 그 목록에 같은 옮기기를 한다 (저장할 때도 같은 결과가 된다).
+        List<ClipboardHistory.Item> items = pendingShow ? pendingItems : beforeReorder;
+        boolean enabled = pendingShow ? pendingEnabled : shownEnabled;
+        String current = pendingShow ? pendingCurrent : shownCurrent;
+        List<Move> done = save ? new java.util.ArrayList<>(moves) : java.util.Collections.emptyList();
+        clearPending();
+        moves.clear();
+        beforeReorder = null;
+        for (Move m : done) items = ClipboardHistory.withPinnedMoved(items, m.item, m.after, m.to);
+        animateNext = isShown();
+        render(items, enabled, current);
+        for (Move m : done) listener.onClipMovePinned(m.item, m.after, m.to);
+    }
+
+    /** 키보드가 패널을 떼지 않고 숨기기만 해도(GONE) 팝업과 순서 변경을 끝낸다. 안 그러면 그 뒤의 show()가 계속 미뤄진다. */
     @Override
     public void onVisibilityAggregated(boolean isVisible) {
         super.onVisibilityAggregated(isVisible);
-        if (!isVisible) cancelDrag(false);
+        if (!isVisible) dismissDialog();
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         dismissDialog();
-        cancelDrag(false);
         if (lastTouch != null) {
             lastTouch.recycle();
             lastTouch = null;
@@ -954,7 +1135,12 @@ public final class ClipboardPanel extends LinearLayout {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && drag != null) cancelDrag(true);   // 놓친 끝 (드물다)
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            if (drag != null) cancelDrag(true);   // 놓친 끝 (드물다)
+            swallowTouch = menu != null;   // 팝업 밖을 눌렀다: 팝업만 닫는다
+            dismissMenu();
+        }
+        if (swallowTouch) return true;
         if (drag != null) {
             onDragTouch(ev);
             return true;
@@ -963,11 +1149,11 @@ public final class ClipboardPanel extends LinearLayout {
             lastTouch.recycle();
             lastTouch = null;
         }
-        if (pinnedCards.size() >= 2) lastTouch = MotionEvent.obtain(ev);   // 끌 수 있는 고정 항목이 있을 때만 기억한다
+        if (reordering) lastTouch = MotionEvent.obtain(ev);   // 끌 수 있을 때만 기억한다
         return super.dispatchTouchEvent(ev);
     }
 
-    /** 고정 카드를 길게 눌렀다: 카드를 들어 올리고, 이 손짓의 나머지 이벤트는 패널이 직접 받아 끈다. */
+    /** 순서 변경 모드에서 고정 카드를 길게 눌렀다: 카드를 들어 올리고, 이 손짓의 나머지 이벤트는 패널이 직접 받아 끈다. */
     private boolean startDrag(View card, ClipboardHistory.Item item) {
         if (drag != null || lastTouch == null || pinnedHost == null || !card.isAttachedToWindow()) return false;
         int from = pinnedCards.indexOf(card);
@@ -1094,7 +1280,7 @@ public final class ClipboardPanel extends LinearLayout {
         if (drag != null && !drag.scrolling) scrollStep.run();
     }
 
-    /** 놓았다: 자리가 바뀌었으면 새 순서로 바로 다시 그리고 저장을 맡긴다. */
+    /** 놓았다: 자리가 바뀌었으면 새 순서로 다시 그린다. 저장은 완료를 누를 때 한다. */
     private void drop() {
         Drag d = drag;
         if (d == null) return;
@@ -1104,18 +1290,13 @@ public final class ClipboardPanel extends LinearLayout {
         }
         removeCallbacks(scrollStep);
         drag = null;
-        // 끄는 동안 새 목록이 왔으면 그 목록에 같은 옮기기를 한다 (저장할 때도 같은 결과가 된다).
-        List<ClipboardHistory.Item> base = pendingShow ? pendingItems : shownItems;
-        boolean enabled = pendingShow ? pendingEnabled : shownEnabled;
-        String current = pendingShow ? pendingCurrent : shownCurrent;
-        clearPending();
         animateNext = true;   // 카드들이 지금 보이는 자리에서 새 자리로 이어서 움직인다
         ClipboardHistory.Item after = d.after();
-        show(ClipboardHistory.withPinnedMoved(base, d.item, after, d.to), enabled, current);
-        listener.onClipMovePinned(d.item, after, d.to);
+        moves.add(new Move(d.item, after, d.to));
+        render(ClipboardHistory.withPinnedMoved(shownItems, d.item, after, d.to), shownEnabled, shownCurrent);
     }
 
-    /** 끌기를 그만두고 카드들을 제자리로 돌린다. 끄는 동안 미뤄 둔 show()가 있으면 그린다. */
+    /** 끌기를 그만두고 카드들을 제자리로 돌린다. */
     private void cancelDrag(boolean animate) {
         Drag d = drag;
         if (d == null) return;
@@ -1144,13 +1325,6 @@ public final class ClipboardPanel extends LinearLayout {
                 c.setScaleY(1f);
                 c.setTranslationZ(0f);
             }
-        }
-        if (pendingShow) {
-            List<ClipboardHistory.Item> items = pendingItems;
-            boolean enabled = pendingEnabled;
-            String current = pendingCurrent;
-            clearPending();
-            show(items, enabled, current);
         }
     }
 

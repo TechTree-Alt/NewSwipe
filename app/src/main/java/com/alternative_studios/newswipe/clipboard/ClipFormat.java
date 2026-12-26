@@ -2,7 +2,7 @@ package com.alternative_studios.newswipe.clipboard;
 
 /**
  * 클립보드 글에 지킬 서식이 있는지 가린다. 글자만 입력하면(commitText) 앱의 붙여넣기 처리를 거치지 않아 서식(HTML)이 빠지고,
- * 웹 편집기 등에서는 줄바꿈과 마크다운도 풀린다. 그런 글은 길게 눌러 앱의 붙여넣기로 넣을 수 있게 한다.
+ * 웹 편집기 등에서는 줄바꿈과 마크다운도 풀린다. 그런 글은 길게 누르면 뜨는 팝업에서 앱의 붙여넣기로 넣을 수 있게 한다.
  */
 public final class ClipFormat {
     private ClipFormat() {}

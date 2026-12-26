@@ -8306,6 +8306,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         final boolean enabled = prefs.clipboardHistory();
         final String current = currentClipText();
         clipPanel.setSplitPinned(prefs.clipboardSplitPinned());
+        clipPanel.setFormattedPaste(!translateClipOpen);
         clipPanel.setLimits(prefs.clipboardMaxItems(), prefs.clipboardMaxImages(), prefs.clipboardExpireHours(),
                 prefs.clipboardMaxPinned());
         if (!enabled) {
@@ -8340,7 +8341,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         pasteClip(text, null, false);
     }
 
-    /** 서식이 있는 항목을 길게 눌렀다: 서식을 지키며 붙여 넣는다 (진동은 시스템이 길게 누르기로 낸다). */
+    /** 길게 눌러 뜬 팝업에서 '서식을 유지하며 붙여넣기'를 골랐다 (누르는 소리·진동은 팝업이 냈다). */
     @Override
     public void onClipPasteFormatted(String text, String html) {
         pasteClip(text, html, true);
