@@ -556,21 +556,28 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** GC 뒤 힙을 줄이고(트림) 비트맵의 네이티브 메모리를 놓는 데 걸리는 시간을 넉넉히 두고 잰다. */
     private static final long IDLE_MEASURE_DELAY_MS = 8_000;
 
-    // One opt-in sample per opening, without recording input or search contents.
+    // Sample before and after the inactive-language grace period.
     private void scheduleActiveMeasurement() {
         main.removeCallbacks(recordActiveMemory);
-        if (prefs.memoryLog()) main.postDelayed(recordActiveMemory, 5000);
+        main.removeCallbacks(recordSettledMemory);
+        if (prefs.memoryLog()) {
+            main.postDelayed(recordActiveMemory, 5000);
+            main.postDelayed(recordSettledMemory, 18_000);
+        }
     }
 
-    private final Runnable recordActiveMemory = () -> {
+    private final Runnable recordActiveMemory = () -> measureVisible(5);
+    private final Runnable recordSettledMemory = () -> measureVisible(18);
+
+    private void measureVisible(int seconds) {
         if (!isInputViewShown() || !prefs.memoryLog()) return;
         String label = panel == PANEL_IMAGES ? L.t("이미지 검색 중", "Image search")
                 : L.t("키보드 사용 중", "Keyboard visible");
-        String details = label + " (" + heldParts() + ")";
+        String details = label + " +" + seconds + L.t("초", "s") + " (" + heldParts() + ")";
         runIo(() -> {
             if (prefs.memoryLog()) MemoryReport.record(getFilesDir(), MemoryReport.measure(details));
         });
-    };
+    }
 
     /** 놓은 뒤의 메모리를 재어 남긴다 (정보 › 메모리 사용량: 키보드를 쓰지 않을 때의 값). */
     private final Runnable recordIdleMemory = () -> {
@@ -1208,6 +1215,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     public void onWindowHidden() {
         super.onWindowHidden();
         main.removeCallbacks(recordActiveMemory);
+        main.removeCallbacks(recordSettledMemory);
         main.removeCallbacks(trimLanguages);
         windowHidden = true;
         // 진행 중인 움직임은 멈추되 모습은 그대로 둔다: 창은 이 뒤에도 시스템의 내리는 움직임으로 잠깐 더 그려지므로,

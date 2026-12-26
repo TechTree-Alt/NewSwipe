@@ -285,32 +285,31 @@ public final class GlideDecoder {
             this.keys = keys;
             int n = dict.size(), kc = keys.size();
             int[] seq = new int[MAX_KEYS];
-            byte[] first = new byte[n];   // 첫 키 + 1 (0: 키가 하나뿐이거나 그을 수 없는 말이라 뺀다)
-            int[] count = new int[kc + 1];
+            // Place each word directly in its first-key/score bucket. Scanning in
+            // dictionary order keeps the same tie order without an int per word.
+            int[] cursor = new int[kc * 256];
             for (int i = 0; i < n; i++) {
-                int kn = keys.keys(dict, i, seq);
-                if (kn < 2) continue;
-                first[i] = (byte) (seq[0] + 1);
-                count[seq[0] + 1]++;
+                if (keys.keys(dict, i, seq) >= 2) cursor[seq[0] * 256 + 255 - dict.score(i)]++;
             }
             from = new int[kc + 1];
-            for (int k = 0; k < kc; k++) from[k + 1] = from[k] + count[k + 1];
-            int total = from[kc];
+            int total = 0;
+            for (int k = 0; k < kc; k++) {
+                from[k] = total;
+                for (int j = k * 256; j < (k + 1) * 256; j++) {
+                    int count = cursor[j];
+                    cursor[j] = total;
+                    total += count;
+                }
+            }
+            from[kc] = total;
             word = new int[total];
             last = new byte[total];
             len = new char[total];
             folds = new byte[total];
-            int[] fill = Arrays.copyOf(from, kc);
-            // 묶음 안은 흔한 말부터 (좋은 후보를 일찍 찾아 뒤의 말을 빨리 거른다): 점수로 세어 나누기
-            int[] byScore = new int[257];
-            for (int i = 0; i < n; i++) byScore[256 - (dict.score(i) & 0xFF)]++;
-            for (int b = 1; b < 257; b++) byScore[b] += byScore[b - 1];
-            int[] order = new int[n];
-            for (int i = 0; i < n; i++) order[byScore[255 - (dict.score(i) & 0xFF)]++] = i;
-            for (int i : order) {
-                if (first[i] == 0) continue;
+            for (int i = 0; i < n; i++) {
                 int kn = keys.keys(dict, i, seq);
-                int at = fill[(first[i] & 0xFF) - 1]++;
+                if (kn < 2) continue;
+                int at = cursor[seq[0] * 256 + 255 - dict.score(i)]++;
                 word[at] = i;
                 last[at] = (byte) seq[kn - 1];
                 float l = 0;

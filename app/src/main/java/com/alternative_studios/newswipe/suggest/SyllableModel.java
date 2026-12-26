@@ -17,32 +17,61 @@ final class SyllableModel {
     private final int[] keys, counts;
     private final double total, symbols;
 
+    /** Count distinct pairs directly instead of sorting every occurrence.
+     * The low word holds the key, the high word holds its positive count. */
+    private static final class Pairs {
+        private long[] entries;
+        private int size;
+
+        Pairs(int words) {
+            int capacity = 256;
+            while (capacity < words && capacity < (1 << 18)) capacity *= 2;
+            entries = new long[capacity];
+        }
+
+        private int slot(int key) {
+            int mask = entries.length - 1;
+            int hash = key * 0x9e3779b9;
+            int i = (hash ^ (hash >>> 16)) & mask;
+            while (entries[i] != 0 && (int) entries[i] != key) i = (i + 1) & mask;
+            return i;
+        }
+
+        void add(int key) {
+            int i = slot(key);
+            if (entries[i] == 0) {
+                entries[i] = key;
+                size++;
+            }
+            entries[i] += 1L << 32;
+            if (size > entries.length * 2 / 3) {
+                long[] previous = entries;
+                entries = new long[previous.length * 2];
+                for (long pair : previous) if (pair != 0) entries[slot((int) pair)] = pair;
+            }
+        }
+    }
+
     SyllableModel(WordDictionary dict) {
-        // 이음은 단어마다 글자 수 + 1(끝)개를 넘지 않으므로 한 번에 잡는다 (늘려 가며 옮겨 담지 않는다).
-        // 단어도 String으로 만들지 않고 사전의 글자를 바로 읽는다.
-        int[] buf = new int[dict.textLength() + dict.size()];
-        int n = 0;
+        Pairs pairs = new Pairs(dict.size());
         boolean[] seen = new boolean[SYMBOLS];
         for (int id = 0; id < dict.size(); id++) {
             int prev = START;
             for (int k = dict.start(id), e = dict.end(id); k <= e; k++) {
                 int cur = k == e ? END : sym(dict.at(k));
                 if (cur < 0) break;   // 한글 음절이 아닌 말은 세지 않는다 (사전은 한글뿐이다)
-                buf[n++] = prev * SYMBOLS + cur;
+                pairs.add(prev * SYMBOLS + cur);
                 left[prev]++;
                 seen[prev] = seen[cur] = true;
                 prev = cur;
             }
         }
-        Arrays.sort(buf, 0, n);
-        int distinct = 0;
-        for (int i = 0; i < n; i++) if (i == 0 || buf[i] != buf[i - 1]) distinct++;
-        keys = new int[distinct];
-        counts = new int[distinct];
-        for (int i = 0, k = -1; i < n; i++) {
-            if (i == 0 || buf[i] != buf[i - 1]) keys[++k] = buf[i];
-            counts[k]++;
-        }
+        keys = new int[pairs.size];
+        counts = new int[pairs.size];
+        int pos = 0;
+        for (long pair : pairs.entries) if (pair != 0) keys[pos++] = (int) pair;
+        Arrays.sort(keys);
+        for (int i = 0; i < keys.length; i++) counts[i] = (int) (pairs.entries[pairs.slot(keys[i])] >>> 32);
         long sum = 0;
         for (int c : left) sum += c;
         total = sum;

@@ -30,7 +30,7 @@ public final class MemoryReport {
     }
 
     static final String FILE = "memory_log.txt";
-    static final int KEEP = 10;
+    static final int KEEP = 16;
 
     /** 잰 값 하나 (KB). */
     public static final class Snapshot {
@@ -79,7 +79,10 @@ public final class MemoryReport {
         // Allocator bytes are diagnostic only. They overlap PSS and must not be added to it.
         String allocation = L.t("네이티브 할당 ", "Native allocated ")
                 + mb((int) (Debug.getNativeHeapAllocatedSize() / 1024));
-        return new Snapshot(System.currentTimeMillis(), label + " · " + allocation, mi.getTotalPss(),
+        Runtime runtime = Runtime.getRuntime();
+        String used = L.t("Java 사용 ", "Java used ")
+                + mb((int) ((runtime.totalMemory() - runtime.freeMemory()) / 1024));
+        return new Snapshot(System.currentTimeMillis(), label + " · " + allocation + " · " + used, mi.getTotalPss(),
                 stat(mi, "summary.java-heap"), stat(mi, "summary.native-heap"), stat(mi, "summary.graphics"),
                 stat(mi, "summary.code"), stat(mi, "summary.stack"), stat(mi, "summary.private-other"),
                 stat(mi, "summary.system"));

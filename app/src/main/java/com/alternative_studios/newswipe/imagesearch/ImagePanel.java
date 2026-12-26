@@ -76,6 +76,9 @@ public final class ImagePanel extends FrameLayout {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
                 r.run();
             }, "NewSwipe-images"));
+    // Downloads can overlap, but do not start another decode until the main
+    // thread has consumed or discarded the previous bitmap.
+    private final java.util.concurrent.Semaphore decodeSlot = new java.util.concurrent.Semaphore(1);
     private final LruCache<String, Bitmap> cache;
     private final android.widget.LinearLayout pick;
     private final TextView pickText;
@@ -385,12 +388,18 @@ public final class ImagePanel extends FrameLayout {
         run(() -> {
             Bitmap b = null;
             byte[] fetched = null;
+            boolean acquired = false;
             boolean skipped = targets.isEmpty();
             if (gen == generation && !skipped) {
                 try {
                     byte[] data = raw.get(url);
                     if (data == null) data = fetched = s.fetch(url, MAX_THUMB_BYTES);
-                    if (gen != generation) return;
+                    decodeSlot.acquire();
+                    acquired = true;
+                    if (gen != generation) {
+                        decodeSlot.release();
+                        return;
+                    }
                     if (targets.isEmpty()) skipped = true;
                     else b = android.graphics.ImageDecoder.decodeBitmap(
                             android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(data)), (decoder, info, src) -> {
@@ -401,37 +410,51 @@ public final class ImagePanel extends FrameLayout {
                                 decoder.setMemorySizePolicy(android.graphics.ImageDecoder.MEMORY_POLICY_LOW_RAM);   // 불투명하면 픽셀당 2바이트
                                 decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);   // 자바 힙에 두어 캐시 크기를 정확히 센다
                             });
+                } catch (InterruptedException cancelled) {
+                    Thread.currentThread().interrupt();
+                    return;
                 } catch (IOException | RuntimeException | OutOfMemoryError ignored) {
                     // 칸은 빈 채로 둔다
                 }
             }
+            final boolean releaseSlot = acquired;
             final boolean retryIfVisible = skipped;
             final Bitmap bitmap = b;
-            final byte[] got = bitmap != null ? fetched : null;   // 디코딩할 수 없는 파일은 남기지 않는다
-            main.post(() -> {
-                if (gen != generation) {   // 그사이 비웠거나 버렸다: 쓰지 않을 미리보기는 바로 놓는다
-                    if (bitmap != null) bitmap.recycle();
-                    return;
-                }
-                pending.remove(url);
-                if (retryIfVisible) {
-                    for (ImageView target : targets) load(target, url, targetW, targetH);
-                    return;
-                }
-                if (bitmap == null) return;
-                if (targets.isEmpty()) {
-                    bitmap.recycle();
-                    return;
-                }
-                if (epoch == cacheEpoch) {
-                    if (got != null) raw.put(url, got);
-                    if (bitmap.getAllocationByteCount() <= cache.maxSize()) cache.put(url, bitmap);
-                }
-                for (ImageView cell : targets) {
-                    if (url.equals(cell.getTag())) cell.setImageBitmap(bitmap);
+            final byte[] got = bitmap != null ? fetched : null;
+            boolean posted = main.post(() -> {
+                try {
+                    deliver(gen, epoch, url, targets, targetW, targetH, retryIfVisible, bitmap, got);
+                } finally {
+                    if (releaseSlot) decodeSlot.release();
                 }
             });
+            if (!posted && releaseSlot) decodeSlot.release();
         });
+    }
+
+    private void deliver(int gen, int epoch, String url, List<ImageView> targets, int targetW, int targetH,
+                         boolean skipped, Bitmap bitmap, byte[] got) {
+        if (gen != generation) {   // 그사이 비웠거나 버렸다: 쓰지 않을 미리보기는 바로 놓는다
+            if (bitmap != null) bitmap.recycle();
+            return;
+        }
+        pending.remove(url);
+        if (skipped) {
+            for (ImageView target : targets) load(target, url, targetW, targetH);
+            return;
+        }
+        if (bitmap == null) return;
+        if (targets.isEmpty()) {
+            bitmap.recycle();
+            return;
+        }
+        if (epoch == cacheEpoch) {
+            if (got != null) raw.put(url, got);
+            if (bitmap.getAllocationByteCount() <= cache.maxSize()) cache.put(url, bitmap);
+        }
+        for (ImageView cell : targets) {
+            if (url.equals(cell.getTag())) cell.setImageBitmap(bitmap);
+        }
     }
 
     /** 결과 칸: 미리보기, 원본이 GIF면 오른쪽 아래에 'GIF' 라벨 (뷰를 더 만들지 않고 칸이 직접 그린다). */

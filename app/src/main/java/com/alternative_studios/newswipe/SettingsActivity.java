@@ -5951,8 +5951,8 @@ public final class SettingsActivity extends Activity {
             java.util.List<MemoryReport.Snapshot> history = MemoryReport.history(dir);
             b.append("\n\n").append(L.t("키보드가 남긴 기록 (최근 것이 아래)", "Recorded by the keyboard (newest last)"));
             if (!logging) {
-                b.append("\n").append(L.t("기록이 꺼져 있습니다. '기록 켜기'를 누르면 키보드나 이미지 검색을 연 뒤 5초, 키보드를 내린 뒤 약 15초에 메모리 사용량을 기록합니다 (배터리를 쓰므로 필요할 때만 켜 두세요).",
-                        "Recording is off. Tap 'Start recording' to measure memory five seconds after opening the keyboard or image search and about 15 seconds after hiding the keyboard "
+                b.append("\n").append(L.t("기록이 꺼져 있습니다. '기록 켜기'를 누르면 키보드나 이미지 검색을 연 뒤 5초와 18초, 키보드를 내린 뒤 약 15초에 메모리 사용량을 기록합니다 (배터리를 쓰므로 필요할 때만 켜 두세요).",
+                        "Recording is off. Tap 'Start recording' to measure memory five and 18 seconds after opening the keyboard or image search and about 15 seconds after hiding the keyboard "
                                 + "(measuring uses a little power, so turn it on only when you need it)."));
             } else if (history.isEmpty()) {
                 b.append("\n").append(L.t("아직 없습니다. 키보드를 연 뒤 5초쯤 지나면 남습니다.",

@@ -44,7 +44,12 @@ public final class NextWords implements WordGroups {
      * @param dictSize 함께 쓸 단어 사전의 단어 수. 파일이 다른 사전으로 만들어졌으면 IOException.
      */
     public static NextWords load(InputStream in, int dictSize) throws IOException {
-        DataInputStream d = new DataInputStream(WordDictionary.open(in));
+        try (DataInputStream d = new DataInputStream(WordDictionary.open(in))) {
+            return readNextWords(d, dictSize);
+        }
+    }
+
+    private static NextWords readNextWords(DataInputStream d, int dictSize) throws IOException {
         byte[] magic = new byte[4];
         d.readFully(magic);
         if (magic[0] != 'N' || magic[1] != 'S' || magic[2] != 'N' || magic[3] < '1' || magic[3] > '3') {

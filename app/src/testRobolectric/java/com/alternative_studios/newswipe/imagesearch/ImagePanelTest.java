@@ -58,7 +58,7 @@ public class ImagePanelTest {
             panel.search(new ImageSearch() {
                 @Override public List<Result> search(String query) {
                     Result r = new Result("preview", "original", "test", 2400, 120);
-                    return Arrays.asList(r, r);
+                    return Arrays.asList(r, r, new Result("other", "original", "other", 2400, 120));
                 }
 
                 @Override public byte[] fetch(String url, int limit) {
@@ -70,7 +70,7 @@ public class ImagePanelTest {
                     throw new AssertionError("Original requested for preview");
                 }
             }, "test");
-            await(() -> grid.getAdapter().getCount() == 2);
+            await(() -> grid.getAdapter().getCount() == 3);
             ImageView a = (ImageView) grid.getAdapter().getView(0, null, grid);
             ImageView b = (ImageView) grid.getAdapter().getView(1, null, grid);
             panel.trimMemory();
@@ -80,8 +80,9 @@ public class ImagePanelTest {
             assertTrue(bitmap.getWidth() <= 160);
             assertEquals(1, downloads.get());
             ImageView c = (ImageView) grid.getAdapter().getView(0, null, grid);
-            await(() -> loaded(c));
-            assertEquals(2, downloads.get());
+            ImageView d = (ImageView) grid.getAdapter().getView(2, null, grid);
+            await(() -> loaded(c) && loaded(d));
+            assertEquals(3, downloads.get());
             assertTrue(panel.cacheBytes() > 0);
             panel.trimMemory();
             assertEquals(0, panel.cacheBytes());

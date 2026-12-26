@@ -118,7 +118,12 @@ public final class WordDictionary {
      * 같은 값을 열마다 모아 더 잘 압축된다. 한글은 배치 2로 음절 대부분이 한 바이트가 된다.
      */
     public static WordDictionary load(InputStream in) throws IOException {
-        DataInputStream d = new DataInputStream(open(in));
+        try (DataInputStream d = new DataInputStream(open(in))) {
+            return readDictionary(d);
+        }
+    }
+
+    private static WordDictionary readDictionary(DataInputStream d) throws IOException {
         byte[] magic = new byte[4];
         d.readFully(magic);
         if (magic[0] != 'N' || magic[1] != 'S' || magic[2] != 'D' || (magic[3] != '1' && magic[3] != '2')) {
@@ -548,31 +553,39 @@ public final class WordDictionary {
     /** 초성 검색 색인을 만들어 둔다 (두 글자 이상인 한글 단어만). 백그라운드 스레드에서 부른다. */
     public void warmUpChosung() {
         if (chosung != null || count >= (1 << ID_BITS)) return;
-        long[] keys = new long[count];
+        // Stable radix passes over dictionary IDs. Preserve dictionary order
+        // for equal initials without building a separate long key per word.
+        int[] scratch = new int[count];
         int k = 0;
-        for (int i = 0; i < count; i++) {
-            int s = offsets[i], e = offsets[i + 1];
-            if (e - s < 2) continue;
-            long key = 0;
-            boolean ok = true;
-            for (int j = 0; j < CHO_SLOTS; j++) {
-                int code = 0;
-                if (s + j < e) {
-                    char c = chars[s + j];
-                    if (c < 0xAC00 || c > 0xD7A3) {
-                        ok = false;
-                        break;
-                    }
-                    code = (c - 0xAC00) / 588 + 1;
-                }
-                key = (key << 5) | code;
+        words: for (int i = 0; i < count; i++) {
+            int start = offsets[i], end = offsets[i + 1];
+            if (end - start < 2) continue;
+            for (int j = start; j < Math.min(end, start + CHO_SLOTS); j++) {
+                if (chars[j] < 0xAC00 || chars[j] > 0xD7A3) continue words;
             }
-            if (ok) keys[k++] = (key << ID_BITS) | i;
+            scratch[k++] = i;
         }
-        java.util.Arrays.sort(keys, 0, k);
-        int[] idx = new int[k];
-        for (int j = 0; j < k; j++) idx[j] = (int) (keys[j] & ((1 << ID_BITS) - 1));
+        int[] idx = java.util.Arrays.copyOf(scratch, k);
+        int[] buckets = new int[20];
+        for (int pos = CHO_SLOTS - 1; pos >= 0; pos--) {
+            java.util.Arrays.fill(buckets, 0);
+            for (int id : idx) buckets[initialAt(id, pos)]++;
+            if (buckets[0] == k) continue;
+            int start = 0;
+            for (int j = 0; j < buckets.length; j++) {
+                int size = buckets[j];
+                buckets[j] = start;
+                start += size;
+            }
+            for (int id : idx) scratch[buckets[initialAt(id, pos)]++] = id;
+            System.arraycopy(scratch, 0, idx, 0, k);
+        }
         chosung = idx;
+    }
+
+    private int initialAt(int id, int pos) {
+        int at = offsets[id] + pos;
+        return at < offsets[id + 1] ? (chars[at] - 0xAC00) / 588 + 1 : 0;
     }
 
     /** 단어 i의 초성 열쇠 (warmUpChosung과 같은 계산; 한글 음절만으로 된 단어에만 쓴다). */

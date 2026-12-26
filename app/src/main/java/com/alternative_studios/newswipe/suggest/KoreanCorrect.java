@@ -15,7 +15,12 @@ final class KoreanCorrect {
     /** 사전에 없지만 맞는 말로 알아볼 말 (없으면 null). 있으면 그만큼 더 드문 단어로도 고친다 (SHAPE_MIN_KNOWN). */
     private volatile KnownWords known;
     /** 사전 단어마다 ln(빈도) + SHAPE_LM·ln P(단어) (미리 재 두어 고칠 단어를 찾을 때 편집 거리를 잴 단어를 빨리 거른다). */
-    private final float[] prior;
+    private final float[][] prior;
+    private final int priorMin;
+
+    private float wordPrior(int id) {
+        return (float) (Math.log(morph.prob(dict.score(id)) * 1e6) + SHAPE_LM * shape.logProb(dict, id));
+    }
 
     KoreanCorrect(KoreanSuggest ks, WordDictionary dict, KoreanMorph morph, TypoModel typo) {
         this.ks = ks;
@@ -23,11 +28,15 @@ final class KoreanCorrect {
         this.morph = morph;
         this.typo = typo;
         this.shape = new SyllableModel(dict);
-        prior = new float[dict.size()];
-        for (int id = 0; id < prior.length; id++) {
-            prior[id] = (float) (Math.log(morph.prob(dict.score(id)) * 1e6) + SHAPE_LM * shape.logProb(dict, id));
+        // The regular scan already groups candidates by length. Keep priors
+        // only for those IDs. Rare prefix matches are scored on demand.
+        priorMin = ks.scoreFor(SHAPE_SCAN_FREQ);
+        int[][] ids = dict.idsByLength(priorMin);
+        prior = new float[ids.length][];
+        for (int len = 0; len < ids.length; len++) {
+            prior[len] = new float[ids[len].length];
+            for (int i = 0; i < ids[len].length; i++) prior[len][i] = wordPrior(ids[len][i]);
         }
-        dict.idsByLength(ks.scoreFor(SHAPE_SCAN_FREQ));   // 처음 고칠 때 기다리지 않게 미리 만든다
         particlePrior();                                   // 사전을 읽는 백그라운드에서 미리 잰다
     }
 
@@ -436,10 +445,11 @@ final class KoreanCorrect {
             int va = ia < la.length ? la[ia] : Integer.MAX_VALUE, vb = ib < lb.length ? lb[ib] : Integer.MAX_VALUE,
                     vc = ic < lc.length ? lc[ic] : Integer.MAX_VALUE;
             int id = Math.min(va, Math.min(vb, vc));
+            int position = -1;
             if (id != Integer.MAX_VALUE) {
-                if (id == va) ia++;
-                else if (id == vb) ib++;
-                else ic++;
+                if (id == va) position = ia++;
+                else if (id == vb) position = ib++;
+                else position = ic++;
             } else {
                 if (!rare || next >= range[1]) break;
                 id = next++;
@@ -451,7 +461,8 @@ final class KoreanCorrect {
             double partial = 0;
             if (SHAPE_RULE) {
                 // 오타 비용을 뺀 부분을 먼저 본다: 가장 싼 오타(같은 키의 다른 동작)여도 기준에 못 미치면 편집 거리를 재지 않는다
-                partial = prior[id] - SHAPE_LM * lmTyped;
+                float base = position >= 0 && scanMin == priorMin ? prior[len][position] : wordPrior(id);
+                partial = base - SHAPE_LM * lmTyped;
                 double top = partial + SHAPE_CONTEXT - SHAPE_COST * (TypoModel.VARIANT - 0.6);
                 // endLog는 끝 글자만 다른 말에만 쓴다 (다른 말은 여느 기준으로 걸러 느려지지 않게)
                 if (top < scanLog && (top < endLog || len != syll || !dict.startsWith(id, head))) continue;
