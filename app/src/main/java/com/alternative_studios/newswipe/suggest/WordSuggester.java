@@ -44,14 +44,18 @@ public final class WordSuggester {
     /** 고치지 못한 말에서 추천란으로 고른 단어 (같은 단어를 여러 번 고르면 그 단어로 자동 수정한다). null이면 기억하지 않는다. */
     private final CorrectionMemory picks;
     private volatile WordDictionary ko, en;
-    private java.lang.ref.WeakReference<WordDictionary> retiredKorean;
+    // Single loader, lock-free diagnostic reads. No words or queries are recorded.
+    private volatile int koLoads, enLoads;
+    private volatile long loadedNanos;
 
-    /** Main thread only. An intervening GC clears this without keeping the old model alive. */
-    public boolean takePendingKoreanReclaim() {
-        boolean pending = retiredKorean != null && retiredKorean.get() != null;
-        retiredKorean = null;
-        return pending;
+    public int loadCount(boolean korean) {
+        return korean ? koLoads : enLoads;
     }
+
+    public long loadMillis() {
+        return loadedNanos / 1_000_000;
+    }
+
     /** 한국어 순위 모형 (단어 사전과 다음 단어 사전을 함께 읽은 뒤 만든다). */
     private volatile KoreanSuggest koModel;
     private final TypoModel typo = new TypoModel();
@@ -411,7 +415,6 @@ public final class WordSuggester {
                 en = null;
                 glideUserEn = null;
             } else {
-                if (ko != null) retiredKorean = new java.lang.ref.WeakReference<>(ko);
                 ko = null;
                 koModel = null;
                 glideUserKo = null;
@@ -429,6 +432,7 @@ public final class WordSuggester {
             d = korean ? ko : en;
             if (d != null || (korean ? koFailed : enFailed)) return d;
             if (gen != generation) return null;
+            long started = System.nanoTime();
             NextWords next = null;
             DictionaryPack.Loaded pack = null;
             if (korean) {
@@ -475,10 +479,13 @@ public final class WordSuggester {
             // Serialize only publication with release, never disk I/O.
             synchronized (publicationLock) {
                 if (gen != generation) return null;
+                loadedNanos += System.nanoTime() - started;
                 if (korean) {
+                    koLoads++;
                     koModel = model;
                     ko = d;
                 } else {
+                    enLoads++;
                     en = d;
                 }
             }
@@ -791,7 +798,7 @@ public final class WordSuggester {
      */
     public static String previousWord(CharSequence before) {
         if (before == null) return null;
-        int i = before.length() - currentWord(before, true).length();
+        int i = currentWordStart(before, true);
         int j = i;
         while (j > 0 && before.charAt(j - 1) == ' ') j--;
         if (j == i || j == 0) return null;
@@ -848,6 +855,11 @@ public final class WordSuggester {
      * 영어는 글자 뒤에 붙은 '도 단어에 넣는다: 끝에 막 친 '도 넣어야 don' 에서 don't 를 추천한다.
      */
     public static String currentWord(CharSequence before, boolean korean) {
+        int start = currentWordStart(before, korean);
+        return start == before.length() ? "" : before.subSequence(start, before.length()).toString();
+    }
+
+    private static int currentWordStart(CharSequence before, boolean korean) {
         int i = before.length();
         while (i > 0) {
             char c = before.charAt(i - 1);
@@ -856,7 +868,7 @@ public final class WordSuggester {
             if (!ok) break;
             i--;
         }
-        return before.subSequence(i, before.length()).toString();
+        return i;
     }
 
     /**

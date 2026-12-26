@@ -179,14 +179,42 @@ public final class TextMirror {
         return true;
     }
 
+    // Scan the committed and composing segments in place. Only materialize the word
+    // that leaves this object, never expose a mutable view to callers.
+    private final CharSequence context = new CharSequence() {
+        @Override public int length() {
+            return text.length() + composing.length();
+        }
+
+        @Override public char charAt(int index) {
+            int split = text.length();
+            return index < split ? text.charAt(index) : composing.charAt(index - split);
+        }
+
+        @Override public String subSequence(int start, int end) {
+            int split = text.length();
+            if (end <= split) return text.substring(start, end);
+            if (start >= split) return composing.substring(start - split, end - split);
+            return new StringBuilder(end - start).append(text, start, split)
+                    .append(composing, 0, end - split).toString();
+        }
+
+        @Override public String toString() {
+            return subSequence(0, length());
+        }
+    };
+
+    public String previousWord() {
+        return valid ? WordSuggester.previousWord(context) : null;
+    }
+
     /**
      * 커서 앞의 입력 중인 단어. 기억이 없거나 단어가 기억한 범위 밖까지 이어질 수 있으면 null (앱에 물어야 한다).
      */
     public String currentWord(boolean korean) {
         if (!valid) return null;
-        String all = composing.isEmpty() ? text.toString() : text + composing;
-        String w = WordSuggester.currentWord(all, korean);
-        if (w.length() == all.length() && !fromStart && !w.isEmpty()) return null;
+        String w = WordSuggester.currentWord(context, korean);
+        if (w.length() == context.length() && !fromStart && !w.isEmpty()) return null;
         return w;
     }
 

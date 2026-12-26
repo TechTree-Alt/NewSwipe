@@ -61,21 +61,78 @@ public class PanelMemoryTest {
             int gen = words.generation();
             words.warmUp(active, gen);
             words.warmUp(!active, gen);
-            Field ko = WordSuggester.class.getDeclaredField("ko");
-            ko.setAccessible(true);
-            Object retainedForTest = ko.get(words);
             Method loaded = NewSwipeIME.class.getDeclaredMethod("trimAfterLoad", boolean.class, int.class);
             loaded.setAccessible(true);
             loaded.invoke(ime, !active, gen);
-            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4));
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(29));
             assertTrue(words.isLoaded(!active));
             Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
             assertFalse(words.isLoaded(!active));
             assertTrue(words.isLoaded(active));
-            if (active) words.releaseInactive(false);
-            assertTrue(words.takePendingKoreanReclaim());
-            assertFalse(words.takePendingKoreanReclaim());
-            java.lang.ref.Reference.reachabilityFence(retainedForTest);
+            words.warmUp(active, gen);
+            assertEquals(1, words.loadCount(active));
+            words.warmUp(!active, gen);
+            assertEquals(2, words.loadCount(!active));
+        } finally {
+            service.destroy();
+        }
+    }
+
+    @Test
+    public void switchingBackKeepsBothDictionariesUntilPressureOrTimeout() throws Exception {
+        var service = Robolectric.buildService(NewSwipeIME.class).create();
+        try {
+            NewSwipeIME ime = service.get();
+            ime.onCreateInputView();
+            Field hidden = NewSwipeIME.class.getDeclaredField("windowHidden");
+            hidden.setAccessible(true);
+            hidden.setBoolean(ime, false);
+            boolean active = (boolean) field(ime, "korean");
+            WordSuggester words = (WordSuggester) field(ime, "suggester");
+            words.warmUp(active, words.generation());
+            words.warmUp(!active, words.generation());
+            Method change = NewSwipeIME.class.getDeclaredMethod("languageChanged");
+            change.setAccessible(true);
+            change.invoke(ime);
+            var clock = Shadows.shadowOf(Looper.getMainLooper());
+            clock.idleFor(Duration.ofSeconds(15));
+            change.invoke(ime);
+            clock.idleFor(Duration.ofSeconds(89));
+            assertTrue(words.isLoaded(!active));
+            clock.idleFor(Duration.ofSeconds(2));
+            assertFalse(words.isLoaded(!active));
+            assertTrue(words.isLoaded(active));
+            words.warmUp(!active, words.generation());
+            change.invoke(ime);
+            ime.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN);
+            assertTrue(words.isLoaded(!active));
+            ime.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW);
+            assertFalse(words.isLoaded(!active));
+            assertTrue(words.isLoaded(active));
+        } finally {
+            service.destroy();
+        }
+    }
+
+    @Test
+    public void shortHideReusesDictionaryAndFullIdleReleasesIt() throws Exception {
+        var service = Robolectric.buildService(NewSwipeIME.class).create();
+        try {
+            NewSwipeIME ime = service.get();
+            ime.onCreateInputView();
+            WordSuggester words = (WordSuggester) field(ime, "suggester");
+            words.warmUp(true, words.generation());
+            var clock = Shadows.shadowOf(Looper.getMainLooper());
+            ime.onWindowHidden();
+            clock.idleFor(Duration.ofSeconds(35));
+            assertTrue(words.isLoaded(true));
+            ime.onWindowShown();
+            clock.idleFor(Duration.ofSeconds(27));
+            words.warmUp(true, words.generation());
+            assertEquals(1, words.loadCount(true));
+            ime.onWindowHidden();
+            clock.idleFor(Duration.ofSeconds(61));
+            assertFalse(words.isLoaded(true));
         } finally {
             service.destroy();
         }
@@ -92,14 +149,14 @@ public class PanelMemoryTest {
             assertNotNull(clipboard);
             show(ime, "PANEL_KEYBOARD");
             show(ime, "PANEL_CLIPBOARD");
-            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(7));
             assertSame(clipboard, field(ime, "clipPanel"));
             show(ime, "PANEL_TEXT_EDIT");
-            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11));
             assertNull(field(ime, "clipPanel"));
             assertNotNull(field(ime, "textEditPanel"));
             show(ime, "PANEL_KEYBOARD");
-            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11));
             assertNull(field(ime, "textEditPanel"));
             show(ime, "PANEL_CLIPBOARD");
             assertNotSame(clipboard, field(ime, "clipPanel"));
@@ -118,7 +175,7 @@ public class PanelMemoryTest {
             Object first = field(ime, "translateBar");
             assertNotNull(first);
             show(ime, "PANEL_KEYBOARD");
-            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11));
             assertNull(field(ime, "translateFixedChips"));
             assertNull(field(ime, "translatePill"));
             show(ime, "PANEL_TRANSLATE");

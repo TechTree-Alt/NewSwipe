@@ -53,11 +53,10 @@ public final class ImageFiles {
         return new File(context.getCacheDir(), DIR);
     }
 
-    /** 미리보기·원본을 받을 임시 파일 (폴더를 만들고 오래된 파일을 지운다). */
+    /** 다운로드마다 폴더 전체를 훑지 않는다. 검색 창을 닫거나 키보드를 쉴 때 prune을 호출한다. */
     public static File tempFile(Context context) throws IOException {
         File dir = dir(context);
         if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) throw new IOException("cache");
-        prune(dir, System.currentTimeMillis());
         return new File(dir, TEMP + randomHex());
     }
 
@@ -249,14 +248,9 @@ public final class ImageFiles {
         }
     }
 
-    /** 한 시간보다 오래된 파일을 지운다. */
-    /** 한 시간이 지난 파일을 지우고, 폴더가 비면 폴더도 지운다. 파일을 보므로 백그라운드 스레드에서 부른다. */
+    /** Keep the directory so a concurrent download can safely open a new file. */
     public static void prune(Context context) {
-        File dir = dir(context);
-        prune(dir, System.currentTimeMillis());
-        String[] left = dir.list();
-        //noinspection ResultOfMethodCallIgnored
-        if (left != null && left.length == 0) dir.delete();
+        prune(dir(context), System.currentTimeMillis());
     }
 
     private static void prune(File dir, long now) {

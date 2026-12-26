@@ -1,6 +1,8 @@
 # Measuring NewSwipe memory
 
-The device target is **total process PSS below 80,000,000 bytes** (78,125 KiB).
+The reference for ordinary typing is **total process PSS below 80,000,000 bytes**
+(78,125 KiB). Temporary peaks during language switching, searches or settings
+are acceptable when they preserve responsiveness or reduce repeated work.
 PSS includes the app's share of mapped pages, native memory and graphics.
 A Java heap limit or the sum of the cache budgets cannot establish this target.
 
@@ -29,10 +31,10 @@ the same package name. Use a test profile to preserve personal settings.
 | Japanese, Chinese and Hanja | Switch languages, compose, commit and check learning |
 | Clipboard, emoji and settings | Scroll, rotate, reopen and verify pasted text and images |
 | Image search where available | Scroll both ways, test panoramas, transparent previews, GIFs and original insertion |
-| Idle and reopen | Hide for at least 30 seconds and compare the next first key and suggestions |
+| Idle and reopen | Compare 20-second and 75-second pauses, first key latency and suggestions |
 
 The optional **About → Memory usage** recording samples roughly five and eighteen seconds
-after opening the keyboard or image search and around 15 and 23 seconds
+after opening the keyboard or image search and around 60 and 68 seconds
 after hiding. The last two samples bracket idle cleanup. The labels list loaded
 components and distinguish started app screens from stopped ones, including
 screens opened before the IME started. A started screen can be partially
@@ -42,12 +44,28 @@ Do not add that figure or cache sizes to the total. The settings screen's live
 reading includes the settings window. Compare keyboard records separately.
 Disable recording for baseline captures.
 
-Inactive panels are released after two seconds or on entering image results.
-Inactive dictionaries are unloaded five seconds after a language switch,
-including automatic English fields, or immediately on entering image results.
-The active language stays available. When entering image results, if an
-unloaded Korean dictionary is still awaiting collection and the Java heap
-uses at least 16 MiB, the worker requests GC once for that dictionary.
+## Responsiveness and power
+
+Switch between Korean and English every 10 seconds for two minutes. Check
+the cumulative KO and EN load counts and combined load time in the optional
+report. These are successful dictionary publications since service creation.
+They exclude glide preparation and do not measure first key latency or energy.
+With stable packs and no memory pressure, each dictionary should load once.
+Repeat with short pauses between messages and after a 75-second idle period.
+For energy comparisons, turn logging off, hold brightness and network conditions
+constant and compare CPU time, frame timing and available power rails in Perfetto.
+
+The previous language stays available for 30 seconds. A second switch within
+30 seconds extends retention to 90 seconds. Opening image results keeps this
+grace period. Memory pressure can evict inactive dictionaries sooner.
+Inactive panels are released after 10 seconds or on entering image results.
+After 60 seconds hidden the IME releases dictionaries and learned caches.
+It requests at most one GC then, only if no app screen was started at cleanup
+and the worker still sees a hidden keyboard and at least 16 MiB of Java usage.
+Opening or closing image results does not request GC.
+
+## Preview and glide caches
+
 Grid previews decode to a visible area
 of at most 320 × 240 pixels. Insertion uses the original download path.
 The compressed preview cache is limited to 1 MiB with a 64 KiB entry limit.
