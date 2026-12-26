@@ -22,7 +22,9 @@ import android.widget.LinearLayout;
 import android.widget.inline.InlineContentView;
 import android.widget.inline.InlinePresentationSpec;
 
+import com.alternative_studios.newswipe.keyboard.Icons;
 import com.alternative_studios.newswipe.keyboard.KeyboardTheme;
+import com.alternative_studios.newswipe.ui.IconButton;
 import com.alternative_studios.newswipe.ui.Metro;
 import com.alternative_studios.newswipe.ui.Ui;
 
@@ -37,6 +39,7 @@ import java.util.List;
  * 입력란(로그인 칸 등)에서 칩을 보내 준다. 칩은 서비스가 그리는 화면({@link InlineContentView})이라 키보드는 자리만
  * 내준다. 칩을 누르면 서비스가 입력란을 채운다. 서비스가 고정(pinned) 칩(예: 비밀번호 목록 열기)을 보내면 막대 오른쪽
  * 끝에 따로 놓는다. 칩은 스크롤하지 않고 줄에 온전히 들어가는 만큼씩 쪽으로 넘겨 본다 (좌우로 밀거나 화살표).
+ * 막대 맨 오른쪽의 닫기 버튼을 누르면 그 입력란에 있는 동안 칩을 띄우지 않는다 ({@link AutofillDismissal}).
  *
  * <p>칩의 모양은 AndroidX autofill 라이브러리(androidx.autofill.inline v1)가 읽는 Bundle 형식으로 넘긴다.
  * 라이브러리를 쓰지 않으려고 그 형식(키 이름)을 그대로 만든다.
@@ -50,7 +53,7 @@ final class InlineAutofill {
     interface Host {
         void onAutofillBarChanged();
 
-        /** 칩(또는 열쇠 버튼)을 눌렀다: 다른 도구 버튼처럼 누른 느낌(진동·소리)을 준다. */
+        /** 칩(또는 열쇠·쪽 넘김·닫기 버튼)을 눌렀다: 다른 도구 버튼처럼 누른 느낌(진동·소리)을 준다. */
         void onAutofillChipClicked();
     }
 
@@ -73,6 +76,10 @@ final class InlineAutofill {
     private int generation;
     /** 요청할 때 정한 칩 높이 (px). 칩은 이 높이로 만든다 (요청한 크기 범위를 벗어나면 만들 수 없다). */
     private int chipHeight;
+    /** 닫기 버튼으로 이 입력란의 칩을 닫았는지. */
+    private final AutofillDismissal dismissal = new AutofillDismissal();
+    /** 닫아 둔 동안 마지막으로 온 제안. 다른 칸으로 옮긴 것을 알기 전에 그 칸의 제안이 먼저 왔을 때 쓴다. */
+    private List<InlineSuggestion> held;
 
     InlineAutofill(Context context, Host host) {
         this.context = context;
@@ -110,6 +117,15 @@ final class InlineAutofill {
         pinned.setPadding(Ui.dp(context, 4), 0, 0, 0);
         bar.addView(pinned, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
+        // 닫기 버튼은 고정 칩보다도 오른쪽, 막대 맨 끝에 둔다. 쪽 넘김 표시처럼 바탕 없이 흐린 색 아이콘만 그린다.
+        IconButton close = new IconButton(context, Icons.CLOSE, theme.hint, theme.keyPressed,
+                L.t("자동 완성 닫기", "Close autofill"));
+        close.setIconSize(Ui.dp(context, 18));
+        close.setOnClickListener(v -> {
+            host.onAutofillChipClicked();
+            dismiss();
+        });
+        bar.addView(close, new LinearLayout.LayoutParams(Ui.dp(context, CLOSE_DP), ViewGroup.LayoutParams.MATCH_PARENT));
         // 막대나 고정 칩의 폭이 정해지거나 바뀌면 쪽을 다시 나눈다.
         bar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> relayoutPage());
         pinned.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> relayoutPage());
@@ -119,10 +135,12 @@ final class InlineAutofill {
     /** 쪽 넘김 표시의 폭(dp): 칩이 쓸 자리를 최대한 남기려고 얇은 〈 〉 모양만 둔다. */
     private static final int ARROW_DP = 18;
     private static final int PINNED_DP = 48;
+    /** 닫기 버튼의 폭(dp). */
+    private static final int CLOSE_DP = 36;
 
-    /** 칩 줄 폭에서 칩이 쓸 수 없는 폭 (px): 양옆 쪽 넘김 표시와 고정 칩(열쇠)의 대략적인 폭. 칩 최대 폭을 정할 때 뺀다. */
+    /** 칩 줄 폭에서 칩이 쓸 수 없는 폭 (px): 양옆 쪽 넘김 표시와 고정 칩(열쇠)의 대략적인 폭, 닫기 버튼. 칩 최대 폭을 정할 때 뺀다. */
     int reservedWidth() {
-        return Ui.dp(context, 2 * ARROW_DP + PINNED_DP);
+        return Ui.dp(context, 2 * ARROW_DP + PINNED_DP + CLOSE_DP);
     }
 
     private LinearLayout.LayoutParams arrowParams() {
@@ -177,6 +195,9 @@ final class InlineAutofill {
      * 자동 완성 서비스에 보낼 요청: 칩의 크기 범위와 모양. toolbarHeight는 도구 막대 높이(px), maxWidth는 칩 하나의 최대 폭.
      */
     InlineSuggestionsRequest request(KeyboardTheme theme, int toolbarHeight, int maxWidth) {
+        // 서비스가 제안을 새로 준비한다 (다른 칸으로 갔거나 사용자가 자동 완성을 직접 불렀다): 닫아 둔 것을 푼다.
+        dismissal.reset();
+        held = null;
         // 도구 막대 높이에서 위아래를 조금 남긴다. 도구 버튼의 칩 배경과 같은 높이다 (기본 막대 40dp면 칩 32dp).
         chipHeight = Ui.chipHeight(context, toolbarHeight);
         Size min = new Size(Ui.dp(context, 32), chipHeight);
@@ -191,6 +212,10 @@ final class InlineAutofill {
 
     /** 서비스가 보낸 제안을 칩으로 만들어 보여 준다. 빈 목록이면 막대를 감춘다. */
     void show(List<InlineSuggestion> suggestions) {
+        if (dismissal.dismissed()) {   // 서비스는 입력할 때마다 목록을 다시 보내기도 한다. 닫았으면 띄우지 않는다
+            held = suggestions;
+            return;
+        }
         int gen = ++generation;
         if (bar == null || suggestions == null || suggestions.isEmpty()) {
             removeChips();
@@ -325,7 +350,7 @@ final class InlineAutofill {
     }
 
     /**
-     * 칩을 쪽으로 나누어 배치한다. 막대 폭에서 고정 칩 폭을 뺀 만큼이 칩 줄 자리이고, 칩이 다 들어가면 한 쪽(화살표 없음),
+     * 칩을 쪽으로 나누어 배치한다. 막대 폭에서 고정 칩과 닫기 버튼 폭을 뺀 만큼이 칩 줄 자리이고, 칩이 다 들어가면 한 쪽(화살표 없음),
      * 아니면 양옆 화살표 자리를 떼고 쪽을 나눈다. 쪽에 안 들어가는 칩은 숨긴다 (가리는 칩은 잘리지 않고 통째로 숨는다).
      */
     private void relayoutPage() {
@@ -334,7 +359,7 @@ final class InlineAutofill {
             hideAccountChips();
             return;
         }
-        int slot = bar.getWidth() - pinned.getWidth();
+        int slot = bar.getWidth() - pinned.getWidth() - Ui.dp(context, CLOSE_DP);
         if (slot <= 0 || slot == laidOutSlot) return;
         laidOutSlot = slot;
         row.setVisibility(View.VISIBLE);
@@ -420,8 +445,29 @@ final class InlineAutofill {
         }
     }
 
-    /** 입력란을 떠났을 때: 칩을 모두 버리고 막대를 감춘다. 아직 만들고 있는 칩도 버린다. */
+    /** 닫기 버튼: 칩을 버리고, 이 입력란에 있는 동안은 제안이 다시 와도 띄우지 않는다. */
+    private void dismiss() {
+        dismissal.dismiss();
+        removeAll();
+    }
+
+    /** 입력이 시작됐다. 다른 입력란이면 닫아 둔 것을 풀고, 그 칸의 제안이 먼저 와 있었으면 보여 준다. */
+    void onStartInput(int fieldId, int inputType, boolean restarting) {
+        if (!dismissal.enterField(fieldId, inputType, restarting)) return;
+        List<InlineSuggestion> waiting = held;
+        held = null;
+        if (waiting != null) show(waiting);
+    }
+
+    /** 입력란을 떠났을 때: 칩을 모두 버리고 막대를 감춘다. 닫아 둔 것도 푼다. */
     void clear() {
+        dismissal.reset();
+        removeAll();
+    }
+
+    /** 칩을 모두 버리고 막대를 감춘다. 아직 만들고 있는 칩도 버린다. */
+    private void removeAll() {
+        held = null;
         generation++;
         removeChips();
         setShown(false);

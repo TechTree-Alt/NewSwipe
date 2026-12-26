@@ -2720,6 +2720,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         else deleteUndoSelection(attribute.initialSelStart, attribute.initialSelEnd);
         // 외장 키보드를 쓰면 자판 화면이 뜨지 않아 onStartInputView가 불리지 않는다. 입력란에 맞는 언어는 여기서도 정한다.
         applyFieldLanguage(attribute, restarting);
+        if (autofill != null) autofill.onStartInput(attribute.fieldId, attribute.inputType, restarting);
     }
 
     @Override
