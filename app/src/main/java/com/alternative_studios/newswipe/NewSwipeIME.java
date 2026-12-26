@@ -41,7 +41,6 @@ import com.alternative_studios.newswipe.clipboard.ClipImageProvider;
 import com.alternative_studios.newswipe.imagesearch.ImageFiles;
 import com.alternative_studios.newswipe.imagesearch.ImagePanel;
 import com.alternative_studios.newswipe.imagesearch.ImageSearch;
-import com.alternative_studios.newswipe.clipboard.ClipFormat;
 import com.alternative_studios.newswipe.clipboard.ClipImages;
 import com.alternative_studios.newswipe.clipboard.ClipboardHistory;
 import com.alternative_studios.newswipe.clipboard.ClipboardPanel;
@@ -6044,7 +6043,6 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      */
     private void pasteClipChip() {
         CharSequence text = null;
-        String html = null;
         Uri imageUri = null;
         String mime = null;
         try {
@@ -6053,10 +6051,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                 ClipData.Item first = clip.getItemAt(0);
                 mime = first.getUri() != null ? imageMime(clip.getDescription(), first.getUri()) : null;
                 if (mime != null) imageUri = first.getUri();
-                else {
-                    text = first.getText();
-                    html = first.getHtmlText();
-                }
+                else text = first.getText();
             }
         } catch (RuntimeException ignored) {
             // 클립보드를 읽지 못했다
@@ -6069,7 +6064,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (text == null || text.length() == 0) return;
         correctedTo = null;
         lastWasSpace = false;
-        pasteClipText(text.toString(), html);
+        pasteText(text.toString());
     }
 
     /**
@@ -6642,17 +6637,17 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
             ClipboardHistory.Item pinned = clipHistory.firstPinned(System.currentTimeMillis());
             main.post(() -> {
                 if (pinned != null && pinned.isImage()) pasteImage(pinned);
-                else pasteClipOrNotify(pinned, L.t("고정한 클립보드 항목 없음", "No pinned clips"));
+                else pasteClipOrNotify(pinned == null ? null : pinned.text, L.t("고정한 클립보드 항목 없음", "No pinned clips"));
             });
         });
     }
 
-    private void pasteClipOrNotify(ClipboardHistory.Item item, String emptyMessage) {
-        if (item == null || item.text.isEmpty()) {
+    private void pasteClipOrNotify(String text, String emptyMessage) {
+        if (text == null || text.isEmpty()) {
             notice(emptyMessage);
             return;
         }
-        pasteClipText(item.text, item.html);
+        pasteText(text);
     }
 
     /** 도구 막대를 밀었을 때 정해 둔 기능을 실행한다 (기본: 왼쪽 = 줄의 맨 앞, 오른쪽 = 줄의 맨 끝, 위아래 = 한 줄 위·아래). */
@@ -8333,14 +8328,25 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     }
 
     @Override
-    public void onClipPaste(String text, String html) {
+    public void onClipPaste(String text) {
         feedback.onKey(null);
+        pasteClip(text, null, false);
+    }
+
+    /** 서식이 있는 항목을 길게 눌렀다: 서식을 지키며 붙여 넣는다 (진동은 시스템이 길게 누르기로 낸다). */
+    @Override
+    public void onClipPasteFormatted(String text, String html) {
+        pasteClip(text, html, true);
+    }
+
+    private void pasteClip(String text, String html, boolean formatted) {
         if (translateClipOpen) {   // 번역 줄의 클립보드: 닫고 그 글을 원문에 넣어 바로 번역한다
             closeTranslateClipboard();
             translateFrom(text, false);
             return;
         }
-        pasteClipText(text, html);
+        if (formatted) pasteFormatted(text, html);
+        else pasteText(text);
         closeClipboardAfterUse();
     }
 
@@ -8461,15 +8467,11 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private String ownPastedText;
 
     /**
-     * 클립보드의 글을 붙여 넣는다. 서식·줄바꿈·마크다운이 있는 글은 시스템 클립보드에 담고 앱의 붙여넣기를 실행해,
-     * 복사하고 바로 붙여 넣은 것과 같게 한다. 그럴 필요가 없는 짧은 글, 비밀번호 칸, 붙여넣기 메뉴가 없는 터미널 등은 글자로 넣는다.
+     * 클립보드의 글을 서식을 지키며 붙여 넣는다: 시스템 클립보드에 담고 앱의 붙여넣기를 실행해, 복사하고 바로 붙여 넣은 것과
+     * 같게 한다. 비밀번호 칸과 붙여넣기 메뉴가 없는 터미널 등에는 글자로 넣는다.
      */
-    private void pasteClipText(String text, String html) {
+    private void pasteFormatted(String text, String html) {
         if (clipboard == null || passwordField || !textField()) {
-            pasteText(text);
-            return;
-        }
-        if (!ClipFormat.needsPaste(text, html)) {
             pasteText(text);
             return;
         }

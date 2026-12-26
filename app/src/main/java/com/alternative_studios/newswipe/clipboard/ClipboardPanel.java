@@ -36,13 +36,16 @@ import java.util.function.Consumer;
 
 /**
  * 클립보드 기록 화면. 항목을 누르면 붙여넣고, 오른쪽 버튼으로 고정·삭제할 수 있다. 이미지는 미리보기로 보인다.
- * 고정 항목은 길게 누른 채 끌어 순서를 바꾼다 ({@link Drag}).
+ * 서식이 있는 항목은 길게 누르면 서식을 지키며 붙여넣고, 고정 항목은 길게 누른 채 끌어 순서를 바꾼다 ({@link Drag}).
  */
 @SuppressLint("ViewConstructor")
 public final class ClipboardPanel extends LinearLayout {
 
     public interface Listener {
-        void onClipPaste(String text, String html);
+        void onClipPaste(String text);
+
+        /** 서식이 있는 항목(고정하지 않은 것)을 길게 눌렀다: 서식을 지키며 붙여 넣는다. */
+        void onClipPasteFormatted(String text, String html);
 
         void onClipPasteImage(ClipboardHistory.Item item);
 
@@ -571,10 +574,12 @@ public final class ClipboardPanel extends LinearLayout {
         if (!before.isEmpty()) animateMoves(before);
         String footer = L.t("클립보드 항목은 최대 " + maxItems + "개(이미지 " + maxImages
                 + "개)까지 저장되며, " + expireHours + "시간 후 삭제됩니다. 핀 버튼으로 " + maxPinned
-                + "개까지 고정할 수 있고, 고정 항목은 길게 눌러 순서를 바꿀 수 있습니다.",
+                + "개까지 고정할 수 있고, 고정 항목은 길게 눌러 순서를 바꿀 수 있습니다. "
+                + "고정하지 않은 항목은 길게 누르면 서식과 줄바꿈을 유지하며 붙여넣습니다.",
                 "The clipboard keeps up to " + maxItems + " items (" + maxImages
                 + " images), deleted after " + expireHours + (expireHours == 1 ? " hour" : " hours") + ". Pin up to " + maxPinned
-                + " items with the pin button, and long-press and drag a pinned item to reorder it.");
+                + " items with the pin button, and long-press and drag a pinned item to reorder it. "
+                + "Long-press an unpinned item to paste it with its formatting and line breaks.");
         list.addView(note(footer));
         if (split) pinList.addView(note(footer));
     }
@@ -710,7 +715,15 @@ public final class ClipboardPanel extends LinearLayout {
             t.setMaxLines(MAX_LINES);
             t.setEllipsize(TextUtils.TruncateAt.END);
             card.addView(t, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-            card.setOnClickListener(v -> listener.onClipPaste(text, item == null ? null : item.html));
+            card.setOnClickListener(v -> listener.onClipPaste(text));
+            // 고정 항목을 길게 누르는 것은 순서 바꾸기다 (startDrag).
+            String html = item == null ? null : item.html;
+            if ((item == null || !item.pinned) && ClipFormat.isFormatted(text, html)) {
+                card.setOnLongClickListener(v -> {
+                    listener.onClipPasteFormatted(text, html);
+                    return true;   // 시스템이 길게 누르기 진동을 낸다
+                });
+            }
         }
         if (item != null) {
             card.setTag(item.key());   // 다시 그릴 때 같은 항목을 찾아 움직임을 이어 준다

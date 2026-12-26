@@ -51,7 +51,8 @@ public class ClipboardScreenshotTest {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         Context c = activity;
         ClipboardPanel panel = new ClipboardPanel(c, KeyboardTheme.of(c), Ui.dp(c, 44), new ClipboardPanel.Listener() {
-            @Override public void onClipPaste(String text, String html) {}
+            @Override public void onClipPaste(String text) {}
+            @Override public void onClipPasteFormatted(String text, String html) {}
             @Override public void onClipPasteImage(ClipboardHistory.Item item) {}
             @Override public void onClipThumbnail(ClipboardHistory.Item item, Consumer<Bitmap> done) {}
             @Override public void onClipBack() {}
