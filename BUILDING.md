@@ -187,9 +187,11 @@ export NEWSWIPE_KEY_PASSWORD=...
 
 | 워크플로 | 수동 실행 | `v*` 태그 푸시 |
 |---|---|---|
-| **Build** (`build.yml`) | 온라인 판만: 테스트(`testOnlineDebugUnitTest`, 공통 테스트 포함)와 릴리스 APK(`assembleOnlineRelease` → `NewSwipe-<ref>.apk`)를 `NewSwipe-apk` 아티팩트로 | 세 판 모두: 테스트(`testDebugUnitTest`), 온라인·오프라인 판의 릴리스 APK(GitHub 릴리스에 붙인다), Google Play 판의 AAB(`bundlePlayRelease` → `NewSwipe-aab` 아티팩트) |
-| **Build offline** (`build-offline.yml`) | 오프라인 판만: 테스트(`testOfflineDebugUnitTest`, 공통 테스트 포함)와 릴리스 APK(`NewSwipe-Offline-<ref>.apk` → `NewSwipe-Offline-apk` 아티팩트) | 돌지 않는다 |
-| **Build play** (`build-play.yml`) | Google Play 판만: 테스트(`testPlayDebugUnitTest`, 공통·인터넷 판 테스트 포함), Play Console에 올리는 AAB(`NewSwipe-aab`), 올리기 전에 기기에서 시험할 APK(`NewSwipe-Play-apk`) | 돌지 않는다 (Build가 같은 AAB를 만든다) |
+| **Build** (`build.yml`) | 온라인 판만: 테스트(`testOnlineDebugUnitTest`, 공통 테스트 포함)와 릴리스 APK(`assembleOnlineRelease` → `NewSwipe-<ref>.apk` 아티팩트) | 세 판 모두: 테스트(`testDebugUnitTest`), 온라인·오프라인 판의 릴리스 APK(GitHub 릴리스에 붙인다), Google Play 판의 AAB(`bundlePlayRelease` → `NewSwipe-aab` 아티팩트) |
+| **Build offline** (`build-offline.yml`) | 오프라인 판만: 테스트(`testOfflineDebugUnitTest`, 공통 테스트 포함)와 릴리스 APK(`NewSwipe-Offline-<ref>.apk` 아티팩트) | 돌지 않는다 |
+| **Build play** (`build-play.yml`) | Google Play 판만: 테스트(`testPlayDebugUnitTest`, 공통·인터넷 판 테스트 포함), Play Console에 올리는 AAB(`NewSwipe-aab`), 올리기 전에 기기에서 시험할 APK(`NewSwipe-Play-<ref>.apk`) | 돌지 않는다 (Build가 같은 AAB를 만든다) |
+
+APK 아티팩트는 zip으로 묶지 않고 올려서(`archive: false`) 실행 페이지에서 누르면 `.apk` 파일로 바로 받아집니다. AAB는 zip으로 받아집니다.
 
 릴리스 서명을 쓰려면 저장소 **Settings › Secrets and variables › Actions**에 아래 네 개를 등록합니다.
 

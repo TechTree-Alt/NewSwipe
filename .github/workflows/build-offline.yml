@@ -51,7 +51,9 @@ jobs:
           cp app/build/outputs/apk/offline/release/app-offline-release.apk "out/NewSwipe-Offline-${GITHUB_REF_NAME//\//-}.apk"
           ls -la out
 
+      # archive: false로 zip으로 묶지 않고 올려, 받으면 바로 .apk가 되게 한다. 한 번에 파일 하나만 올릴 수 있고
+      # 아티팩트 이름은 파일 이름이 된다 (name은 무시된다).
       - uses: actions/upload-artifact@v7
         with:
-          name: NewSwipe-Offline-apk
           path: out/*.apk
+          archive: false

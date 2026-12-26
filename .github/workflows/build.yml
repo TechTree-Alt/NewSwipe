@@ -61,6 +61,7 @@ jobs:
         run: |
           mkdir -p out
           ref="${GITHUB_REF_NAME//\//-}"
+          echo "APK_REF=$ref" >> "$GITHUB_ENV"
           cp app/build/outputs/apk/online/release/app-online-release.apk "out/NewSwipe-$ref.apk"
           if [ "$RELEASE" = "true" ]; then
             cp app/build/outputs/apk/offline/release/app-offline-release.apk "out/NewSwipe-Offline-$ref.apk"
@@ -74,10 +75,18 @@ jobs:
           cp app/build/outputs/bundle/playRelease/app-play-release.aab "aab-out/NewSwipe-${GITHUB_REF_NAME//\//-}.aab"
           ls -la aab-out
 
+      # archive: false로 zip으로 묶지 않고 올려, 받으면 바로 .apk가 되게 한다. 한 번에 파일 하나만 올릴 수 있고
+      # 아티팩트 이름은 파일 이름이 된다 (name은 무시된다).
       - uses: actions/upload-artifact@v7
         with:
-          name: NewSwipe-apk
-          path: out/*.apk
+          path: out/NewSwipe-${{ env.APK_REF }}.apk
+          archive: false
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ env.RELEASE == 'true' }}
+        with:
+          path: out/NewSwipe-Offline-${{ env.APK_REF }}.apk
+          archive: false
 
       # Google Play에 올리는 파일 (Google Play 판). GitHub 릴리스에는 붙이지 않는다. v* 태그 릴리스에서만 만든다 (수동으로는 Build play).
       - uses: actions/upload-artifact@v7
