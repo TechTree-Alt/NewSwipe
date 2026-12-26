@@ -7,6 +7,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.os.Bundle;
 import android.util.Size;
@@ -62,6 +63,7 @@ final class InlineAutofill {
     private LinearLayout bar, pinned;
     private ChipRow row;
     private PageChevron prev, next;
+    private IconButton close;
     /** 스크롤하지 않는 대신 쪽(page)으로 넘긴다: 칩이 줄 폭에 다 들어가면 한 쪽이고, 아니면 칩 단위로 넘긴다. */
     private final List<InlineContentView> chipViews = new ArrayList<>();
     /** 지금 쪽의 첫 칩 번호. */
@@ -117,15 +119,20 @@ final class InlineAutofill {
         pinned.setPadding(Ui.dp(context, 4), 0, 0, 0);
         bar.addView(pinned, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
-        // 닫기 버튼은 고정 칩보다도 오른쪽, 막대 맨 끝에 둔다. 쪽 넘김 표시처럼 바탕 없이 흐린 색 아이콘만 그린다.
-        IconButton close = new IconButton(context, Icons.CLOSE, theme.hint, theme.keyPressed,
+        // 닫기 버튼은 고정 칩보다도 오른쪽, 막대 맨 끝에 둔다. 옆의 자동 완성 칩과 같은 바탕·색·높이로 그린다.
+        close = new IconButton(context, Icons.CLOSE, theme.text, theme.keyPressed,
                 L.t("자동 완성 닫기", "Close autofill"));
+        Drawable chip = context.getDrawable(chipShape(theme)).mutate();
+        chip.setTintList(chipFill(theme));
+        close.setBackground(chip);
         close.setIconSize(Ui.dp(context, 18));
         close.setOnClickListener(v -> {
             host.onAutofillChipClicked();
             dismiss();
         });
-        bar.addView(close, new LinearLayout.LayoutParams(Ui.dp(context, CLOSE_DP), ViewGroup.LayoutParams.MATCH_PARENT));
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(Ui.dp(context, CLOSE_DP), closeHeight());
+        closeParams.leftMargin = closeParams.rightMargin = Ui.dp(context, CHIP_MARGIN_DP);
+        bar.addView(close, closeParams);
         // 막대나 고정 칩의 폭이 정해지거나 바뀌면 쪽을 다시 나눈다.
         bar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> relayoutPage());
         pinned.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> relayoutPage());
@@ -135,12 +142,24 @@ final class InlineAutofill {
     /** 쪽 넘김 표시의 폭(dp): 칩이 쓸 자리를 최대한 남기려고 얇은 〈 〉 모양만 둔다. */
     private static final int ARROW_DP = 18;
     private static final int PINNED_DP = 48;
-    /** 닫기 버튼의 폭(dp). */
+    /** 칩 양옆의 여백(dp). */
+    private static final int CHIP_MARGIN_DP = 2;
+    /** 닫기 버튼의 폭(dp, 양옆 여백 제외). */
     private static final int CLOSE_DP = 36;
+
+    /** 닫기 버튼이 막대에서 차지하는 폭 (px, 양옆 여백 포함). */
+    private int closeSlot() {
+        return Ui.dp(context, CLOSE_DP) + 2 * Ui.dp(context, CHIP_MARGIN_DP);
+    }
+
+    /** 닫기 버튼의 높이: 칩과 같다 (칩 높이는 요청할 때 정해진다). */
+    private int closeHeight() {
+        return chipHeight > 0 ? chipHeight : ViewGroup.LayoutParams.MATCH_PARENT;
+    }
 
     /** 칩 줄 폭에서 칩이 쓸 수 없는 폭 (px): 양옆 쪽 넘김 표시와 고정 칩(열쇠)의 대략적인 폭, 닫기 버튼. 칩 최대 폭을 정할 때 뺀다. */
     int reservedWidth() {
-        return Ui.dp(context, 2 * ARROW_DP + PINNED_DP + CLOSE_DP);
+        return Ui.dp(context, 2 * ARROW_DP + PINNED_DP) + closeSlot();
     }
 
     private LinearLayout.LayoutParams arrowParams() {
@@ -248,7 +267,8 @@ final class InlineAutofill {
     private void place(List<InlineSuggestion> suggestions, InlineContentView[] made) {
         if (bar == null) return;
         removeChips();   // 예전 응답의 칩을 이제 바꾼다
-        int margin = Ui.dp(context, 2);
+        close.getLayoutParams().height = closeHeight();   // 아래 requestLayout에서 반영된다
+        int margin = Ui.dp(context, CHIP_MARGIN_DP);
         for (int i = 0; i < made.length; i++) {
             InlineContentView v = made[i];
             if (v == null) continue;
@@ -359,7 +379,7 @@ final class InlineAutofill {
             hideAccountChips();
             return;
         }
-        int slot = bar.getWidth() - pinned.getWidth() - Ui.dp(context, CLOSE_DP);
+        int slot = bar.getWidth() - pinned.getWidth() - closeSlot();
         if (slot <= 0 || slot == laidOutSlot) return;
         laidOutSlot = slot;
         row.setVisibility(View.VISIBLE);
@@ -500,16 +520,26 @@ final class InlineAutofill {
     private static final String KEY_VERSIONS = "androidx.autofill.inline.ui.version:key";
     private static final String VERSION_1 = "androidx.autofill.inline.ui.version:v1";
 
+    /** 칩 바탕의 모양: 둥근 네모, Metro는 모서리 없는 네모. */
+    private static int chipShape(KeyboardTheme theme) {
+        return theme.metro ? R.drawable.autofill_chip_metro : R.drawable.autofill_chip;
+    }
+
+    /**
+     * 칩 바탕의 색: 키 색, 누르는 동안 눌린 키 색.
+     * Metro: 도구 막대 버튼처럼 바탕 없는 네모, 누르는 동안 강조색(keyPressed)으로 채운다.
+     */
+    private static ColorStateList chipFill(KeyboardTheme theme) {
+        return new ColorStateList(new int[][]{{android.R.attr.state_pressed}, {}},
+                new int[]{theme.keyPressed, theme.metro ? 0 : theme.key});
+    }
+
     /** 칩 모양: 둥근 배경(키 색)에 글자(자판 글자 색), 부제목은 흐린 색. 아이콘만 있는 칩은 아이콘을 글자 색으로 칠한다. */
     private Bundle style(KeyboardTheme theme) {
         int h = Ui.dp(context, 14);
         // 누르면 배경이 눌린 키 색으로 바뀌도록 색 상태 목록으로 칠한다. 칩은 서비스가 그리는 화면이지만 배경 그림은
         // 이 목록으로 칠해져 오고, 칩 화면이 눌리면 그 상태(pressed)에 맞는 색이 된다.
-        // Metro: 도구 막대 버튼처럼 바탕 없는 네모, 누르는 동안 강조색(keyPressed)으로 채운다.
-        ColorStateList fill = new ColorStateList(
-                new int[][]{{android.R.attr.state_pressed}, {}}, new int[]{theme.keyPressed, theme.metro ? 0 : theme.key});
-        Icon background = Icon.createWithResource(context, theme.metro ? R.drawable.autofill_chip_metro
-                : R.drawable.autofill_chip).setTintList(fill);
+        Icon background = Icon.createWithResource(context, chipShape(theme)).setTintList(chipFill(theme));
         Bundle v1 = new Bundle();
         v1.putBoolean("style_v1", true);
         v1.putBundle("chip_style", viewStyle(background, new int[]{h, 0, h, 0}));
