@@ -147,11 +147,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     private View liftSpace;
     /**
      * 떠 있는 키보드: root = [floatTop | body | liftSpace], body = [floatLeft | column | floatRight] (빈 곳은 모두 투명),
-     * column 맨 아래에 손잡이(floatHandle). 키보드 창은 상태 표시줄 아래부터 화면 아래까지 늘 같은 높이이고(root 최소 높이),
+     * column 맨 아래에 손잡이(floatHandle). root는 키보드 창과 같은 높이이고(최소 높이),
      * 세로 자리는 liftSpace 높이로 정하며 floatTop이 남는 위쪽을 채운다. 끄는 동안에는 translation·scale만 바꿔
      * 창 크기도 레이아웃도 바뀌지 않는다. 터치는 column 영역만 받는다 (onComputeInsets).
      */
     private View floatTop, floatLeft, floatRight, floatHandle;
+    /** 키보드 창의 크기와 하단 바 자리. */
+    private KeyboardWindow keyboardWindow;
     /** 지금 배치가 떠 있는 키보드인지 (applyOneHand가 마지막으로 놓은 상태). */
     private boolean floatingApplied;
     private final int[] floatLoc = new int[2];
@@ -323,25 +325,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         setTheme(R.style.Theme_NewSwipe_Ime);   // super.onCreate()보다 먼저 지정해야 키보드 창에 적용된다.
         super.onCreate();
         L.init(this);   // 앱 언어
-        // 키보드 창의 창 장식(decor)이 시스템 바 높이만큼 스스로 안쪽 여백을 두지 않게 한다. 하단 바 자리는
-        // 입력 뷰의 root만 비운다 (applySystemInsets). Android 15 이상에서 edge-to-edge가 강제되면 시스템이 이미 이렇게 하므로
-        // 이 호출은 아무 일도 하지 않지만, 강제되지 않는 경우(제조사 설정 등)에도 두 겹으로 비우지 않게 모든 버전에서 부른다.
-        // Android 9~10에는 이 메서드가 없어 applyNavigationBarStyle의 배치 플래그가 같은 일을 한다.
-        if (Build.VERSION.SDK_INT >= 30 && getWindow() != null && getWindow().getWindow() != null) {
-            getWindow().getWindow().setDecorFitsSystemWindows(false);
-        }
-        // 키보드 창을 카메라 구멍처럼 잘린 화면 위까지 놓는다. 기본값이면 시스템이 가로 모드에서 창을 잘린 화면 안쪽에
-        // 놓아, 폴더블 등에서 키보드 한쪽에 앱 화면이 보이는 빈 띠가 생겼다. 잘린 화면 인셋은 applySystemInsets에서도
-        // 무시하므로 자판이 화면 가로 끝까지 펼쳐진다. Android 9~10에는 ALWAYS가 없어 SHORT_EDGES를 쓴다
-        // (가로 모드의 옆쪽처럼 짧은 변의 잘린 화면은 같게 동작한다).
-        if (getWindow() != null && getWindow().getWindow() != null) {
-            android.view.Window w = getWindow().getWindow();
-            android.view.WindowManager.LayoutParams lp = w.getAttributes();
-            lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
-                    ? android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                    : android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            w.setAttributes(lp);
-        }
+        keyboardWindow = new KeyboardWindow(getWindow().getWindow(), this::applySystemBars);
         prefs = new Prefs(this);
         feedback = new Feedback(this);
         inputManager = (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
@@ -502,6 +486,16 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (panel != PANEL_KEYBOARD) showPanel(PANEL_KEYBOARD);
         releaseUnusedPanels();
     };
+
+    /**
+     * 내려간 키보드 창의 그래픽 메모리를 반환한다. 그냥 두면 시스템이 다시 빨리 띄우려고 내린 뒤에도 한동안 들고 있는데, 창이
+     * 화면 전체 크기라 작지 않다. 다시 올릴 때는 시스템이 창을 보이게 하고(InputMethodService.showWindow) 새 인셋을 준다.
+     */
+    private final Runnable releaseWindow = () -> {
+        if (windowHidden && getWindow() != null) getWindow().hide();
+    };
+    /** 시스템의 내리는 움직임(최대 0.34초)이 끝난 뒤. 시스템이 스스로 반환할 때 기다리는 시간과 같다. */
+    private static final long WINDOW_RELEASE_DELAY_MS = 500;
 
     private final Runnable releaseWhileHidden = () -> {
         if (!windowHidden || isInputViewShown()) return;
@@ -843,28 +837,35 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         updateCandidates();   // 펼치기 단추
     }
 
+    /** 키보드 창은 늘 화면 전체다 (KeyboardWindow). */
+    @Override
+    public void onConfigureWindow(android.view.Window win, boolean isFullscreen, boolean isCandidatesOnly) {
+        KeyboardWindow.fillScreen(win);
+    }
+
+    @Override
+    public void setInputView(View view) {
+        super.setInputView(view);
+        KeyboardWindow.dockToBottom(view);
+    }
+
+    /** 창은 화면 전체이므로, 앱 화면이 어디에서 끝나고 어디까지 터치를 받는지를 입력 화면의 자리로 알린다. */
     @Override
     public void onComputeInsets(Insets outInsets) {
         super.onComputeInsets(outInsets);
-        if (floatingApplied && column != null && column.getHeight() > 0 && getWindow() != null
-                && getWindow().getWindow() != null) {
+        if (floatingApplied && column != null && column.getHeight() > 0 && column.isShown()) {
             // 떠 있는 키보드: 앱 화면은 키보드 때문에 줄어들거나 밀려 올라가지 않고, 터치는 떠 있는 키보드 영역만 받는다
             // (나머지는 뒤의 앱으로 지나간다). 시스템이 그리는 키보드 내비게이션 바는 시스템이 따로 터치 영역에 더한다.
-            int h = getWindow().getWindow().getDecorView().getHeight();
-            outInsets.contentTopInsets = h;
-            outInsets.visibleTopInsets = h;
+            outInsets.contentTopInsets = outInsets.visibleTopInsets = keyboardWindow.height();
             column.getLocationInWindow(floatLoc);   // 끄는 중의 translation까지 들어간 자리
             outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION;
             outInsets.touchableRegion.set(floatLoc[0], floatLoc[1],
                     floatLoc[0] + column.getWidth(), floatLoc[1] + column.getHeight());
             return;
         }
-        // 툴바까지 키보드 영역으로 취급해 앱 화면이 툴바 위에서 끝나게 한다.
-        if (root != null && root.getHeight() > 0 && !isFullscreenMode()) {
-            int top = root.getTop() + (root.getParent() instanceof View ? ((View) root.getParent()).getTop() : 0);
-            outInsets.contentTopInsets = top;
-            outInsets.visibleTopInsets = top;
-        }
+        // 도구 막대까지 키보드 영역으로 취급해 앱 화면이 도구 막대 위에서 끝나게 한다. 터치도 그 아래만 받는다.
+        outInsets.contentTopInsets = outInsets.visibleTopInsets = keyboardWindow.topOf(root);
+        outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE;
     }
 
     @Override
@@ -887,22 +888,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         root.setBackgroundColor(theme.background);
         root.setClipChildren(false);
         root.setClipToPadding(false);
-        // 키보드 창은 하단 바(내비게이션 바·키보드 내비게이션 바·작업 표시줄) 뒤까지 그려지므로, 그 자리만큼 root에
-        // 안쪽 여백을 두어 키를 그 위에 놓는다 (applySystemInsets). 여백 자리에는 root 배경(키보드 배경색)이 보인다.
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
-            refreshServerInsets();   // 비교할 창 관리자 값이 방금 온 인셋보다 오래되지 않게
-            applySystemInsets();
-            return insets;
-        });
-        root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) {
-                v.getViewTreeObserver().addOnGlobalLayoutListener(systemInsetsWatcher);
-                v.requestApplyInsets();
-            }
-            @Override public void onViewDetachedFromWindow(View v) {
-                v.getViewTreeObserver().removeOnGlobalLayoutListener(systemInsetsWatcher);
-            }
-        });
+        keyboardWindow.pad(root);   // 하단 바 자리. 바뀌면 applySystemBars가 다시 맞춘다
 
         // 한 손 모드에서는 column(도구 막대와 자판)이 한쪽으로 좁아지고, 반대편에 sideStrip이 붙는다.
         body = new LinearLayout(this);
@@ -1008,8 +994,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /**
      * 하단 바(내비게이션 바) 영역의 색과 아이콘 밝기를 키보드 테마에 맞춘다.
      * 키보드 창은 모든 Android 버전에서 하단 바 뒤까지 그리고(창 자체는 시스템이 늘 화면 아래 끝까지 놓고, 창 장식이 여백을
-     * 두지 않게 하는 것은 11 이상은 onCreate의 setDecorFitsSystemWindows, 9~10은 아래의 배치 플래그), 하단 바 자체는 테마에서
-     * 투명이다. 하단 바 영역은 입력 뷰의 root가 배경색으로 직접 채운다 (안쪽 여백, applySystemInsets). 떠 있는 키보드에서는 root 배경이
+     * 두지 않게 하는 것은 11 이상은 KeyboardWindow의 setDecorFitsSystemWindows, 9~10은 아래의 배치 플래그), 하단 바 자체는 테마에서
+     * 투명이다. 하단 바 영역은 입력 뷰의 root가 배경색으로 직접 채운다 (안쪽 여백, KeyboardWindow). 떠 있는 키보드에서는 root 배경이
      * 투명이라 하단 바 뒤로 앱이 보인다. 그래서 Android 15에서 지원 중단된 Window.setNavigationBarColor는 쓰지 않는다.
      * 하단 바 색이 투명이면 시스템이 아이콘을 구분하려고 그 위에 거의 불투명한 흰색·검은색 막을 까는데(Android 10 이상의 기본값),
      * 그러면 키보드 배경색이 가려지므로 끈다. 떠 있는 키보드만은 하단 바 뒤가 어떤 색일지 모르는 앱 화면이라 막을 그대로 둔다.
@@ -1058,178 +1044,25 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         updateFloatBack();
         refreshHwToolbar();
+        main.removeCallbacks(releaseWindow);
         main.removeCallbacks(trimHiddenPanels);
         main.removeCallbacks(releaseWhileHidden);
         main.removeCallbacks(recordIdleMemory);
         applyNavigationBarStyle();
-        recheckSystemInsets();
     }
 
-    /**
-     * 키보드 창에서 시스템이 가리는 아래쪽(과 옆쪽)만큼 root에 안쪽 여백을 두어, 키를 그 위·안쪽에 놓는다.
-     * Gboard·삼성 키보드처럼 키보드 창 자신이 받은 인셋만 기준으로 삼는다:
-     * 1) 키보드 창은 시스템이 늘 화면 아래 끝까지 놓는다 (InputMethodService가 창의 아래쪽을 시스템 바에 맞추지 않는다).
-     *    그 창이 받은 인셋에는 아래를 가리는 것이 모두 들어 있다: 버튼 탐색의 내비게이션 바, 제스처 탐색의 제스처 핸들,
-     *    제스처 탐색에서 시스템이 키보드 창 맨 아래에 직접 그리는 키보드 내비게이션 바(˅·입력기 전환 버튼, captionBar 인셋),
-     *    태블릿·폴더블의 작업 표시줄, 제조사가 키보드 창에만 더하는 하단 바(비보 등). 각 종류의 높이 중 가장 큰 값이 가려진 높이다.
-     *    창 관리자에게 따로 묻는 값(다른 창 기준의 인셋)과 섞으면 기기에 따라 두 겹으로 더해지거나 모자라므로 쓰지 않는다.
-     * 2) 지금 보이는 바만 센다: 앱이 하단 바를 숨긴 몰입 모드나 제스처 핸들을 끈 기기에서는 키보드가 화면 아래 끝까지 내려간다.
-     *    시스템이 그리는 키보드 내비게이션 바도 같은 기준(보이는 시스템 바)으로 높이를 정한다.
-     * 3) 시스템이 키보드 창 위에 실제로 그린 키보드 내비게이션 바(NavigationBarFrame)보다는 항상 높이 띄운다 (인셋 값이 어긋나도).
-     * 4) 창 장식 등 root의 부모가 이미 비운 만큼은 뺀다. 창 장식이 시스템 바 높이를 스스로 비우는 경우(Android 15에서
-     *    edge-to-edge 강제가 꺼진 창 등)에도 여백이 두 겹이 되지 않는다.
-     * 5) 키보드 창이 받은 인셋이 탐색 방법을 바꾸기 전의 옛 값일 때가 있다: 시스템은 숨은 창에 인셋 변경을 보내지 않아,
-     *    내려가 있는 동안 탐색 방법을 바꾸면 다음에 올라올 때 옛 값으로 놓이고, 그 뒤로 새 값이 오지 않으면 그 한 번 동안
-     *    높이가 옛 탐색 방법대로 남는다 (닫았다 열면 맞는다). 그래서 창 관리자가 지금 계산하는 값(refreshServerInsets)과
-     *    탐색 방법(제스처인지)을 견주어, 다르면 키보드 창 인셋의 내비게이션 바 높이 대신 창 관리자 값을 쓴다.
-     *    키보드 창이 직접 정하는 키보드 내비게이션 바(captionBar)는 그대로 쓰고, 옛 인셋으로 높이를 정한
-     *    NavigationBarFrame은 이때 보지 않는다. 높이를 바꾸면 창 크기가 바뀌어 키보드 창도 새 인셋을 받아 다시 맞는다.
-     * 옆쪽: 버튼 탐색의 가로 모드에서 옆에 붙은 내비게이션 바는 시스템이 창을 그 안쪽에 놓아 인셋이 0이다.
-     * 카메라 구멍처럼 잘린 화면(displayCutout)은 보지 않는다: 폴더블 등에서 가로 모드의 잘린 화면 인셋이 크게 와
-     * 키보드 한쪽에 넓은 빈 띠가 생겼다. 원래처럼 잘린 화면은 무시한다.
-     * 부르는 때: 인셋이 올 때, 레이아웃이 끝날 때(값이 바뀐 경우만 다시 놓는다), 키보드가 올라올 때와 그 뒤 잠시 동안,
-     * 화면 설정이 바뀔 때와 그 뒤 잠시 동안 (recheckSystemInsets).
-     */
-    @SuppressWarnings("deprecation")   // Android 9~10에는 WindowInsets.Type이 없다
-    private void applySystemInsets() {
+    /** 시스템 바 자리가 바뀌었다 (회전, 접기·펼치기, 탐색 방법 변경, 몰입 모드 등). */
+    private void applySystemBars() {
         if (root == null) return;
-        WindowInsets insets = root.getRootWindowInsets();   // 부모가 먼저 쓰기 전의, 키보드 창이 받은 그대로의 인셋
-        if (insets == null) return;   // 아직 창에 붙지 않았다
-        int left, right, bottom;
-        boolean stale = false;
-        if (Build.VERSION.SDK_INT >= 30) {
-            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
-                    | WindowInsets.Type.tappableElement());
-            left = bars.left;
-            right = bars.right;
-            bottom = bars.bottom;
-            stale = serverNavBottom >= 0 && serverGesture != gestureNavigation(insets);
-            if (stale) {
-                bottom = Math.max(serverNavBottom, insets.getInsets(WindowInsets.Type.captionBar()).bottom);
-            }
-        } else {
-            left = insets.getSystemWindowInsetLeft();
-            right = insets.getSystemWindowInsetRight();
-            bottom = insets.getSystemWindowInsetBottom();
-        }
-        View decor = getWindow() != null && getWindow().getWindow() != null
-                ? getWindow().getWindow().peekDecorView() : null;
-        if (!stale) bottom = Math.max(bottom, imeNavBarFrameHeight(decor));
-        // 부모가 이미 비운 만큼 (안쪽 여백·바깥 여백)
-        View child = root;
-        android.view.ViewParent p = root.getParent();
-        while (p instanceof View) {
-            View parent = (View) p;
-            ViewGroup.LayoutParams lp = child.getLayoutParams();
-            if (lp instanceof ViewGroup.MarginLayoutParams) {
-                ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) lp;
-                left -= m.leftMargin;
-                right -= m.rightMargin;
-                bottom -= m.bottomMargin;
-            }
-            left -= parent.getPaddingLeft();
-            right -= parent.getPaddingRight();
-            bottom -= parent.getPaddingBottom();
-            if (parent == decor) break;
-            child = parent;
-            p = parent.getParent();
-        }
-        left = Math.max(0, left);
-        right = Math.max(0, right);
-        bottom = Math.max(0, bottom);
-        if (root.getPaddingLeft() == left && root.getPaddingRight() == right && root.getPaddingBottom() == bottom) return;
-        root.setPadding(left, 0, right, bottom);
+        keyboardWindow.pad(root);
         if (floatingApplied) applyOneHand();   // 띄울 수 있는 높이가 바뀌었다
     }
-
-    /** 창 관리자가 마지막으로 계산해 준 내비게이션 바·작업 표시줄 높이 (-1 = 모른다, Android 9~10)와 그때의 탐색 방법. */
-    private int serverNavBottom = -1;
-    private boolean serverGesture;
-
-    /**
-     * 창 관리자에게 지금의 시스템 바 상태를 새로 묻는다 (프로세스 사이 호출이라 인셋이 올 때·올라올 때 등에만 부른다).
-     * 이 값은 키보드 창 기준이 아니어서(키보드 내비게이션 바·키보드 창에만 붙는 영역이 빠진다) 높이로 바로 쓰지 않고,
-     * 키보드 창 인셋이 옛 탐색 방법의 값인지 가리는 데 쓴다 (applySystemInsets 5).
-     */
-    private void refreshServerInsets() {
-        serverNavBottom = -1;
-        if (Build.VERSION.SDK_INT < 30) return;
-        try {
-            android.view.WindowManager wm = getWindow() != null && getWindow().getWindow() != null
-                    ? getWindow().getWindow().getWindowManager() : null;
-            if (wm == null) wm = getSystemService(android.view.WindowManager.class);
-            if (wm == null) return;
-            WindowInsets w = wm.getCurrentWindowMetrics().getWindowInsets();
-            serverNavBottom = w.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.tappableElement()).bottom;
-            serverGesture = gestureNavigation(w);
-        } catch (RuntimeException e) {
-            serverNavBottom = -1;
-        }
-    }
-
-    /**
-     * 제스처 탐색인지: 제스처 탐색은 화면 왼쪽·오른쪽 가장자리에 뒤로 가기 손짓 영역이 있고, 버튼 탐색에는 없다.
-     * 키보드 창에만 붙는 하단 영역과 상관없이 탐색 방법만 보여 주는 신호다.
-     */
-    private static boolean gestureNavigation(WindowInsets insets) {
-        if (Build.VERSION.SDK_INT < 30) return false;
-        android.graphics.Insets g = insets.getInsets(WindowInsets.Type.systemGestures());
-        return g.left > 0 || g.right > 0;
-    }
-
-    /**
-     * 지금 바로, 그리고 잠시 뒤 몇 번 더 하단 바 자리를 다시 맞춘다. 탐색 방법·화면이 바뀐 직후에는 시스템 UI가
-     * 새 하단 바를 늦게 놓아, 키보드가 올라온 뒤에야 값이 바뀌기도 한다. 키보드가 내려가면 남은 확인은 버린다.
-     */
-    private void recheckSystemInsets() {
-        main.removeCallbacks(systemInsetsRecheck);
-        systemInsetsRechecks = 0;
-        systemInsetsRecheck.run();
-    }
-
-    private static final long[] SYSTEM_INSETS_RECHECK_MS = {150, 500, 1200};
-    private int systemInsetsRechecks;
-    private final Runnable systemInsetsRecheck = new Runnable() {
-        @Override
-        public void run() {
-            if (root == null) return;
-            refreshServerInsets();
-            applySystemInsets();
-            root.requestApplyInsets();   // 창이 받아 둔 최신 인셋을 다시 받는다
-            if (!windowHidden && systemInsetsRechecks < SYSTEM_INSETS_RECHECK_MS.length) {
-                main.postDelayed(this, SYSTEM_INSETS_RECHECK_MS[systemInsetsRechecks++]);
-            }
-        }
-    };
-
-    /**
-     * 시스템이 키보드 창 맨 아래에 직접 붙여 그리는 키보드 내비게이션 바(NavigationBarFrame)의 높이. 없거나 숨겨졌으면 0.
-     * 이 뷰는 키보드 창 decor의 바로 아래 자식으로 붙고 id가 없어 클래스 이름으로 찾는다.
-     */
-    private int imeNavBarFrameHeight(View decor) {
-        if (!(decor instanceof ViewGroup)) return 0;
-        ViewGroup g = (ViewGroup) decor;
-        for (int i = 0; i < g.getChildCount(); i++) {
-            View c = g.getChildAt(i);
-            if (c != root && "NavigationBarFrame".equals(c.getClass().getSimpleName())) {
-                return c.getVisibility() == View.VISIBLE ? c.getHeight() : 0;
-            }
-        }
-        return 0;
-    }
-
-    /**
-     * 키보드 내비게이션 바는 인셋과 따로 나타나거나 높이가 바뀔 수 있고, 창 장식의 여백도 인셋이 온 뒤에 놓인다.
-     * 레이아웃이 끝날 때마다 다시 맞춘다 (창 관리자에 묻지 않는 가벼운 계산이고, 값이 같으면 아무것도 바꾸지 않는다).
-     */
-    private final android.view.ViewTreeObserver.OnGlobalLayoutListener systemInsetsWatcher = this::applySystemInsets;
 
     @Override
     public void onConfigurationChanged(android.content.res.Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         L.init(this);   // 기기 언어나 앱별 언어가 바뀌었을 수 있다
         floatWindowPx = -1;   // 화면 크기·방향이 바뀌었을 수 있다
-        recheckSystemInsets();   // 폴더블을 접고 펴거나 화면을 돌리거나 탐색 방법을 바꾸면 하단 바 자리가 달라진다
         hwKeyboardConnected = findHwKeyboard();   // 외장 키보드를 연결하거나 뺐다
         if (!hwKeyboardConnected) hwTyping = false;
         updateInputViewShown();
@@ -1247,12 +1080,13 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         main.removeCallbacks(trimPanels);
         main.removeCallbacks(trimHiddenPanels);
         main.postDelayed(trimHiddenPanels, PANEL_DELAY_MS);
+        main.removeCallbacks(releaseWindow);
+        main.postDelayed(releaseWindow, WINDOW_RELEASE_DELAY_MS);
         // 진행 중인 움직임은 멈추되 모습은 그대로 둔다: 창은 이 뒤에도 시스템의 내리는 움직임으로 잠깐 더 그려지므로,
         // 여기서 카드를 되돌리면 사라졌던 카드가 다시 보이며 한 번 더 내려간다. 모습은 다음에 올라올 때 되돌린다.
         stopFloatAnimations();
         updateFloatBack();
         hwFullKeyboard = false;   // 다음에 올라올 때는 다시 도구 막대만 보인다
-        main.removeCallbacks(systemInsetsRecheck);
         main.removeCallbacks(suggestRunnable);
         main.removeCallbacks(releaseWhileHidden);
         main.postDelayed(releaseWhileHidden, RELEASE_DELAY_MS);
