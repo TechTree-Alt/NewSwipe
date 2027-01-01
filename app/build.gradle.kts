@@ -17,8 +17,8 @@ android {
         applicationId = "com.alternative_studios.newswipe"
         minSdk = 28
         targetSdk = 36
-        versionCode = 33
-        versionName = "3.7.0"
+        versionCode = 34
+        versionName = "3.8.0"
     }
 
     // 판은 셋이다 (assembleRelease → apk/online/…, apk/offline/…, apk/play/…).
