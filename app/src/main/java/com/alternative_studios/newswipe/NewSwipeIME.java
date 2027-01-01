@@ -922,6 +922,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      * 두지 않게 하는 것은 11 이상은 onCreate의 setDecorFitsSystemWindows, 9~10은 아래의 배치 플래그), 하단 바 자체는 테마에서
      * 투명이다. 하단 바 영역은 입력 뷰의 root가 배경색으로 직접 채운다 (안쪽 여백, applySystemInsets). 떠 있는 키보드에서는 root 배경이
      * 투명이라 하단 바 뒤로 앱이 보인다. 그래서 Android 15에서 지원 중단된 Window.setNavigationBarColor는 쓰지 않는다.
+     * 하단 바 색이 투명이면 시스템이 아이콘을 구분하려고 그 위에 거의 불투명한 흰색·검은색 막을 까는데(Android 10 이상의 기본값),
+     * 그러면 키보드 배경색이 가려지므로 끈다. 떠 있는 키보드만은 하단 바 뒤가 어떤 색일지 모르는 앱 화면이라 막을 그대로 둔다.
      * 아이콘 밝기는 창 테마(Theme.NewSwipe.Ime)가 시스템 화면 모드만 따르므로, 설정에서 시스템과 다른 화면 모드·키보드 테마를
      * 골랐을 때를 위해 여기서 다시 지정한다. 일부 기기(비보 등)의 하단 바 아이콘 색은 기기에서 확인해야 한다
      * (BUILDING.md '배포 전 기기에서 확인할 것').
@@ -931,6 +933,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         if (theme == null || getWindow() == null || getWindow().getWindow() == null) return;
         android.view.Window w = getWindow().getWindow();
         View d = w.getDecorView();
+        if (Build.VERSION.SDK_INT >= 29 && w.isNavigationBarContrastEnforced() != floatingApplied) {
+            w.setNavigationBarContrastEnforced(floatingApplied);
+        }
         if (Build.VERSION.SDK_INT >= 30) {
             android.view.WindowInsetsController c = d.getWindowInsetsController();
             if (c != null) {
