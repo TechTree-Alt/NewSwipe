@@ -53,11 +53,10 @@ public final class ImageFiles {
         return new File(context.getCacheDir(), DIR);
     }
 
-    /** 원본을 받을 임시 파일 (폴더를 만들고 오래된 파일을 지운다). */
+    /** 다운로드마다 폴더 전체를 훑지 않는다. 검색 창을 닫거나 키보드를 쉴 때 prune을 호출한다. */
     public static File tempFile(Context context) throws IOException {
         File dir = dir(context);
-        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cache");
-        prune(dir, System.currentTimeMillis());
+        if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) throw new IOException("cache");
         return new File(dir, TEMP + randomHex());
     }
 
@@ -119,6 +118,19 @@ public final class ImageFiles {
         float k = Math.max(cellW / (float) w, cellH / (float) h);
         if (k >= 1) return new int[]{w, h};
         return new int[]{Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))};
+    }
+
+    /** Only grid thumbnails are capped. Keep the original bytes for insertion. */
+    static int[] previewTarget(int cellHeight) {
+        int h = Math.min(240, Math.max(1, cellHeight));
+        return new int[]{h * 4 / 3, h};
+    }
+
+    /** Visible part of a CENTER_CROP preview, in scaled decoder coordinates. */
+    static int[] previewCrop(int w, int h, int cellW, int cellH) {
+        int width = Math.min(w, cellW), height = Math.min(h, cellH);
+        int x = (w - width) / 2, y = (h - height) / 2;
+        return new int[]{x, y, x + width, y + height};
     }
 
     /**
@@ -236,14 +248,9 @@ public final class ImageFiles {
         }
     }
 
-    /** 한 시간보다 오래된 파일을 지운다. */
-    /** 한 시간이 지난 파일을 지우고, 폴더가 비면 폴더도 지운다. 파일을 보므로 백그라운드 스레드에서 부른다. */
+    /** Keep the directory so a concurrent download can safely open a new file. */
     public static void prune(Context context) {
-        File dir = dir(context);
-        prune(dir, System.currentTimeMillis());
-        String[] left = dir.list();
-        //noinspection ResultOfMethodCallIgnored
-        if (left != null && left.length == 0) dir.delete();
+        prune(dir(context), System.currentTimeMillis());
     }
 
     private static void prune(File dir, long now) {

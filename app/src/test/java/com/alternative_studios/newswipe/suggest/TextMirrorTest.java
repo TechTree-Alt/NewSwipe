@@ -9,6 +9,24 @@ import org.junit.Test;
 
 public class TextMirrorTest {
     @Test
+    public void wordScansMatchSnapshotsAcrossEveryCompositionSplit() {
+        TextMirror m = new TextMirror();
+        for (String all : new String[]{"", "아침", "좋은 아침", "알겠어ㅋㅋ  ㅎ", "오늘도 좋은 ", "I don't", "hi 😀 ㅋㅋ", "3월에 가"}) {
+            for (int i = 0; i <= all.length(); i++) {
+                m.start(i, i);
+                m.fill(all.substring(0, i), TextMirror.KEEP);
+                m.setComposing(all.substring(i));
+                assertEquals(WordSuggester.currentWord(all, true), m.currentWord(true));
+                assertEquals(WordSuggester.currentWord(all, false), m.currentWord(false));
+                assertEquals(WordSuggester.previousWord(all), m.previousWord());
+                assertEquals(all, m.text());
+                m.forget();
+                assertNull(m.previousWord());
+            }
+        }
+    }
+
+    @Test
     public void needsFetchUntilFilled() {
         TextMirror m = new TextMirror();
         m.start(0, 0);

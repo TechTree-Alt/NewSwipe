@@ -212,13 +212,15 @@ public final class BottomKeysEditorActivity extends EditorActivity {
         // 쉼표·온점 키의 '다른 키로 설정'처럼 이름과 지금 고른 키를 한 줄에 놓는다. 자리가 모자라면 고른 키의 글씨를
         // 최소 크기까지 줄여 한 줄에 맞추고, 그래도 안 되면 이름 아래에 작게 놓는다.
         LinearLayout texts = new LinearLayout(this) {
+            private final android.text.TextPaint paint = new android.text.TextPaint();
+
             @Override
             protected void onMeasure(int widthSpec, int heightSpec) {
                 android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
                 float full = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 15, dm);
                 float min = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11, dm);
                 // 15sp로 잰 너비에서 비례로 크기를 구한다. 글자 크기를 바꿔 가며 재면 레이아웃을 다시 요청해 끝없이 돈다.
-                android.text.TextPaint paint = new android.text.TextPaint(title.getPaint());
+                paint.set(title.getPaint());
                 paint.setTextSize(full);
                 float titleW = paint.measureText(title.getText().toString());
                 float valueW = paint.measureText(current.getText().toString());

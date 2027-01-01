@@ -44,10 +44,12 @@ final class EndingContext implements WordGroups {
             if (c < 0xAC00 || c > 0xD7A3) continue;
             order[n++] = ((long) (c - 0xAC00) << 32) | g;
         }
-        order = Arrays.copyOf(order, n);
-        Arrays.sort(order);
-        double[] acc = new double[dict.size()];
-        int[] touched = new int[dict.size()];
+        Arrays.sort(order, 0, n);
+        // A syllable touches only a fraction of the vocabulary. Store 1-based
+        // slots by word ID, then reuse the dense working set for each syllable.
+        int[] slot = new int[dict.size()];
+        double[] acc = new double[1024];
+        int[] touched = new int[acc.length];
         int[] outStart = new int[1024];
         int[] outSyl = new int[1024];
         int[] outHeads = new int[1024];
@@ -65,18 +67,27 @@ final class EndingContext implements WordGroups {
                 mass += ch;
                 for (int k = nw.from(g); k < nw.to(g); k++) {
                     int w = nw.word(k);
-                    if (acc[w] == 0) touched[nt++] = w;
-                    acc[w] += ch * nw.prob(k);
+                    if (slot[w] == 0) {
+                        if (nt == touched.length) {
+                            touched = Arrays.copyOf(touched, nt * 2);
+                            acc = Arrays.copyOf(acc, nt * 2);
+                        }
+                        touched[nt] = w;
+                        acc[nt] = 0;
+                        slot[w] = ++nt;
+                    }
+                    acc[slot[w] - 1] += ch * nw.prob(k);
                 }
             }
             int headCount = j - i;
             i = j;
             if (headCount < MIN_HEADS || nt == 0 || mass <= 0) {
-                for (int t = 0; t < nt; t++) acc[touched[t]] = 0;
+                for (int t = 0; t < nt; t++) slot[touched[t]] = 0;
                 continue;
             }
             int keep = Math.min(TOP, nt);
-            int[] ids = top(acc, touched, nt, keep);
+            int[] ids = top(acc, nt, keep);
+            for (int k = 0; k < keep; k++) ids[k] = touched[ids[k]];
             Arrays.sort(ids);
             if (ng == outStart.length) {
                 outStart = Arrays.copyOf(outStart, ng * 2);
@@ -93,10 +104,10 @@ final class EndingContext implements WordGroups {
             ng++;
             for (int id : ids) {
                 outNext[np] = id;
-                outProb[np] = (float) (acc[id] / mass);
+                outProb[np] = (float) (acc[slot[id] - 1] / mass);
                 np++;
             }
-            for (int t = 0; t < nt; t++) acc[touched[t]] = 0;
+            for (int t = 0; t < nt; t++) slot[touched[t]] = 0;
         }
         if (ng == 0) return null;
         int[] st = Arrays.copyOf(outStart, ng + 1);
@@ -105,12 +116,11 @@ final class EndingContext implements WordGroups {
                 Arrays.copyOf(outHeads, ng), Arrays.copyOf(outSyl, ng));
     }
 
-    /** ids[0..n) 중 w가 가장 큰 keep개 (순서 없음). 작은 것이 맨 위인 힙으로 고른다. */
-    private static int[] top(double[] w, int[] ids, int n, int keep) {
+    /** w[0..n) 중 w가 가장 큰 keep개 (순서 없음). 작은 것이 맨 위인 힙으로 고른다. */
+    private static int[] top(double[] w, int n, int keep) {
         int[] heap = new int[keep];
         int size = 0;
-        for (int t = 0; t < n; t++) {
-            int id = ids[t];
+        for (int id = 0; id < n; id++) {
             if (size < keep) {
                 int i = size++;
                 while (i > 0 && w[heap[(i - 1) / 2]] > w[id]) {

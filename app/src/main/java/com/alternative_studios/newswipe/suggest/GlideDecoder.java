@@ -276,37 +276,40 @@ public final class GlideDecoder {
         final byte[] folds;
         static final float LEN_SCALE = 64f;
 
+        long bytes() {
+            return 4L * (from.length + word.length) + last.length + 2L * len.length + folds.length;
+        }
+
         Index(WordDictionary dict, GlideKeys keys) {
             this.dict = dict;
             this.keys = keys;
             int n = dict.size(), kc = keys.size();
             int[] seq = new int[MAX_KEYS];
-            byte[] first = new byte[n];   // 첫 키 + 1 (0: 키가 하나뿐이거나 그을 수 없는 말이라 뺀다)
-            int[] count = new int[kc + 1];
+            // Place each word directly in its first-key/score bucket. Scanning in
+            // dictionary order keeps the same tie order without an int per word.
+            int[] cursor = new int[kc * 256];
             for (int i = 0; i < n; i++) {
-                int kn = keys.keys(dict, i, seq);
-                if (kn < 2) continue;
-                first[i] = (byte) (seq[0] + 1);
-                count[seq[0] + 1]++;
+                if (keys.keys(dict, i, seq) >= 2) cursor[seq[0] * 256 + 255 - dict.score(i)]++;
             }
             from = new int[kc + 1];
-            for (int k = 0; k < kc; k++) from[k + 1] = from[k] + count[k + 1];
-            int total = from[kc];
+            int total = 0;
+            for (int k = 0; k < kc; k++) {
+                from[k] = total;
+                for (int j = k * 256; j < (k + 1) * 256; j++) {
+                    int count = cursor[j];
+                    cursor[j] = total;
+                    total += count;
+                }
+            }
+            from[kc] = total;
             word = new int[total];
             last = new byte[total];
             len = new char[total];
             folds = new byte[total];
-            int[] fill = Arrays.copyOf(from, kc);
-            // 묶음 안은 흔한 말부터 (좋은 후보를 일찍 찾아 뒤의 말을 빨리 거른다): 점수로 세어 나누기
-            int[] byScore = new int[257];
-            for (int i = 0; i < n; i++) byScore[256 - (dict.score(i) & 0xFF)]++;
-            for (int b = 1; b < 257; b++) byScore[b] += byScore[b - 1];
-            int[] order = new int[n];
-            for (int i = 0; i < n; i++) order[byScore[255 - (dict.score(i) & 0xFF)]++] = i;
-            for (int i : order) {
-                if (first[i] == 0) continue;
+            for (int i = 0; i < n; i++) {
                 int kn = keys.keys(dict, i, seq);
-                int at = fill[(first[i] & 0xFF) - 1]++;
+                if (kn < 2) continue;
+                int at = cursor[seq[0] * 256 + 255 - dict.score(i)]++;
                 word[at] = i;
                 last[at] = (byte) seq[kn - 1];
                 float l = 0;
@@ -323,11 +326,16 @@ public final class GlideDecoder {
      */
     private static final List<Index> INDEXES = new ArrayList<>();
     private static final int MAX_INDEXES = 3;
+    private static final int INDEX_BUDGET = 4 * 1024 * 1024;
     /** 다 만든 색인들 (INDEXES의 사본). 색인을 만드는 동안 기다리지 않고 볼 때 쓴다 ({@link #straightWord}). */
     private static volatile Index[] built = new Index[0];
 
     /** dict와 keys의 색인 (없으면 만든다). 다른 스레드가 만드는 중이면 기다린다. */
     static Index index(WordDictionary dict, GlideKeys keys) {
+        return index(dict, keys, () -> true);
+    }
+
+    private static synchronized Index index(WordDictionary dict, GlideKeys keys, java.util.function.BooleanSupplier current) {
         synchronized (INDEXES) {
             for (int i = 0; i < INDEXES.size(); i++) {
                 Index ix = INDEXES.get(i);
@@ -336,9 +344,22 @@ public final class GlideDecoder {
                     return ix;
                 }
             }
-            Index ix = new Index(dict, keys);
+        }
+        // Building a large index must not block release on the UI thread.
+        Index ix = new Index(dict, keys);
+        synchronized (INDEXES) {
+            if (!current.getAsBoolean()) return ix;
             INDEXES.add(0, ix);
-            while (INDEXES.size() > MAX_INDEXES) INDEXES.remove(INDEXES.size() - 1);
+            // Always retain the current layout, even for an unusually large pack.
+            long bytes = ix.bytes();
+            for (int i = 1; i < INDEXES.size();) {
+                long extra = INDEXES.get(i).bytes();
+                if (i >= MAX_INDEXES || bytes + extra > INDEX_BUDGET) INDEXES.remove(i);
+                else {
+                    bytes += extra;
+                    i++;
+                }
+            }
             built = INDEXES.toArray(new Index[0]);
             return ix;
         }
@@ -346,7 +367,11 @@ public final class GlideDecoder {
 
     /** 색인을 미리 만든다 (백그라운드 스레드에서 부른다). */
     public static void prepare(WordDictionary dict, GlideKeys keys) {
-        if (dict != null && keys != null && keys.size() > 0) index(dict, keys);
+        prepare(dict, keys, () -> true);
+    }
+
+    static void prepare(WordDictionary dict, GlideKeys keys, java.util.function.BooleanSupplier current) {
+        if (dict != null && keys != null && keys.size() > 0) index(dict, keys, current);
     }
 
     /** a·b가 아닌 사전의 색인을 버린다 (사전 팩을 바꿨을 때 예전 사전을 붙들고 있지 않게). */
@@ -354,6 +379,12 @@ public final class GlideDecoder {
         synchronized (INDEXES) {
             if (INDEXES.removeIf(ix -> ix.dict != a && ix.dict != b)) built = INDEXES.toArray(new Index[0]);
         }
+    }
+
+    static long cachedBytes() {
+        long total = 0;
+        for (Index index : built) total += index.bytes();
+        return total;
     }
 
     /** 사전을 놓을 때 색인도 버린다. */

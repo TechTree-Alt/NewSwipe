@@ -163,7 +163,7 @@ final class KeyboardNotice {
         android.view.accessibility.AccessibilityManager am =
                 (android.view.accessibility.AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
         if (am == null || !am.isEnabled()) return;
-        android.view.accessibility.AccessibilityEvent e = new android.view.accessibility.AccessibilityEvent(
+        android.view.accessibility.AccessibilityEvent e = android.view.accessibility.AccessibilityEvent.obtain(
                 android.view.accessibility.AccessibilityEvent.TYPE_ANNOUNCEMENT);
         e.setPackageName(context.getPackageName());
         e.getText().add(text);

@@ -318,4 +318,28 @@ public class ConverterTest {
         }
         return b.toByteArray();
     }
+
+    @Test
+    public void mappedPackSurvivesReplacementAndRejectsBadLengths() throws IOException {
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("cjk-map");
+        java.nio.file.Path file = dir.resolve("convert.bin");
+        try {
+            byte[] original = CjkTestData.bytes(CjkTestData.ZH);
+            java.nio.file.Files.write(file, original);
+            ConversionDictionary mapped = ConversionDictionary.open(file.toFile());
+            java.nio.file.Files.delete(file); // Existing readers keep the original mapping.
+            assertEquals("你好", mapped.firstText(mapped.find(ConversionDictionary.utf8("ni'hao"))));
+            assertEquals(original.length - 16, mapped.bytes());
+            byte[] oversized = original.clone();
+            java.nio.ByteBuffer.wrap(oversized).putInt(4, ConversionDictionary.MAX_KEYS);
+            for (byte[] bad : new byte[][]{oversized, java.util.Arrays.copyOf(original, original.length + 1),
+                    java.util.Arrays.copyOf(original, original.length - 1)}) {
+                java.nio.file.Files.write(file, bad);
+                org.junit.Assert.assertThrows(IOException.class, () -> ConversionDictionary.open(file.toFile()));
+            }
+        } finally {
+            java.nio.file.Files.deleteIfExists(file);
+            java.nio.file.Files.deleteIfExists(dir);
+        }
+    }
 }

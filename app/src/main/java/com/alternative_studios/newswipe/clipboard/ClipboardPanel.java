@@ -6,6 +6,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Outline;
+import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
@@ -119,6 +120,17 @@ public final class ClipboardPanel extends LinearLayout {
     private static final int CELL_DP = 190;
     /** 읽어 둔 이미지 미리보기 (이미지 이름 → 그림). 패널을 놓으면 함께 사라지고, 기록에서 빠진 이미지는 show()에서 버린다. */
     private final Map<String, Bitmap> thumbs = new HashMap<>();
+    private final Map<String, ThumbView> imageCards = new java.util.LinkedHashMap<>();
+    private final Set<String> loading = new HashSet<>();
+    private final Rect cardBounds = new Rect();
+    private boolean layoutDirty = true;
+    private boolean updatePosted;
+
+    public int thumbnailBytes() {
+        int bytes = 0;
+        for (Bitmap b : thumbs.values()) bytes += b.getAllocationByteCount();
+        return bytes;
+    }
 
     /** 지금 보이는 목록과 그 인자 (끌어 옮긴 뒤 저장을 기다리지 않고 새 순서로 다시 그릴 때 쓴다). */
     private List<ClipboardHistory.Item> shownItems = java.util.Collections.emptyList();
@@ -270,6 +282,10 @@ public final class ClipboardPanel extends LinearLayout {
         pager.setVisibility(GONE);
         // 일반 항목 목록은 분리했을 때 왼쪽 페이지에 들어간다 (list를 두 곳에 두지 않고 부모를 옮긴다).
         normalPage = normalScroll;
+        View.OnScrollChangeListener changed = (v, x, y, oldX, oldY) -> scheduleThumbnails();
+        scroll.setOnScrollChangeListener(changed);
+        normalPage.setOnScrollChangeListener(changed);
+        pinScroll.setOnScrollChangeListener(changed);
         addView(scroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         addView(pager, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
     }
@@ -517,16 +533,20 @@ public final class ClipboardPanel extends LinearLayout {
 
     /** 고정 항목을 따로 한 페이지에 모을지 ('고정 항목 분리'). 다음 show()부터 적용된다. */
     public void setSplitPinned(boolean on) {
+        layoutDirty |= splitPinned != on;
         splitPinned = on;
     }
 
     /** 팝업에 '서식을 유지하며 붙여넣기'를 보일지. 번역할 글을 고르는 중에는 서식이 쓰이지 않으므로 끈다. 다음 show()부터 적용된다. */
     public void setFormattedPaste(boolean on) {
+        layoutDirty |= formattedPaste != on;
         formattedPaste = on;
     }
 
     /** 아래 안내 글에 보일 한도 (클립보드 고급 설정). */
     public void setLimits(int items, int images, int expireHours, int pinned) {
+        layoutDirty |= maxItems != items || maxImages != images || this.expireHours != expireHours
+                || maxPinned != pinned;
         maxItems = items;
         maxImages = images;
         this.expireHours = expireHours;
@@ -559,11 +579,19 @@ public final class ClipboardPanel extends LinearLayout {
             pendingCurrent = current;
             return;
         }
+        // History snapshots reuse immutable Item instances until a change.
+        if (!layoutDirty && !animateNext && shownEnabled == enabled && shownItems.equals(items)
+                && (enabled || TextUtils.equals(shownCurrent, current))) {
+            for (ThumbView img : imageCards.values()) img.failed = false;
+            scheduleThumbnails();
+            return;
+        }
         render(items, enabled, current);
     }
 
     private void render(List<ClipboardHistory.Item> items, boolean enabled, String current) {
         dismissMenu();   // 팝업이 가리키던 카드가 바뀐다
+        layoutDirty = false;
         shownItems = items;
         shownEnabled = enabled;
         shownCurrent = current;
@@ -585,9 +613,12 @@ public final class ClipboardPanel extends LinearLayout {
         setSplit(split);
         list.removeAllViews();
         pinList.removeAllViews();
-        Set<String> shown = new HashSet<>();
-        for (ClipboardHistory.Item item : items) if (item.isImage()) shown.add(item.text);
-        thumbs.keySet().retainAll(shown);
+        imageCards.clear();
+        if (!thumbs.isEmpty()) {
+            Set<String> shown = new HashSet<>();
+            for (ClipboardHistory.Item item : items) if (item.isImage()) shown.add(item.text);
+            thumbs.keySet().retainAll(shown);
+        }
         clear.setVisibility(enabled && !items.isEmpty() ? VISIBLE : GONE);
         if (!enabled || items.isEmpty()) closeConfirm();   // 지울 것이 없어졌으면 확인 줄도 닫는다
         if (!enabled) {
@@ -807,7 +838,8 @@ public final class ClipboardPanel extends LinearLayout {
     private View imageView(ClipboardHistory.Item item) {
         Context c = getContext();
         FrameLayout box = new FrameLayout(c);
-        ImageView img = new ThumbView(c, maxContentHeight(), Ui.dp(c, 56));
+        ThumbView img = new ThumbView(c, maxContentHeight(), Ui.dp(c, 56), item);
+        imageCards.put(item.text, img);
         img.setContentDescription(L.t("복사한 이미지", "Copied image"));
         int r = Ui.dp(c, 6);
         img.setOutlineProvider(new ViewOutlineProvider() {
@@ -820,16 +852,56 @@ public final class ClipboardPanel extends LinearLayout {
         box.addView(img, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         Bitmap cached = thumbs.get(item.text);
-        if (cached != null) {
-            img.setImageBitmap(cached);
-        } else {
-            listener.onClipThumbnail(item, b -> {
-                if (b == null) return;
-                thumbs.put(item.text, b);
-                img.setImageBitmap(b);
-            });
-        }
+        if (cached != null) img.setImageBitmap(cached);
         return box;
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        scheduleThumbnails();
+    }
+
+    private void scheduleThumbnails() {
+        if (updatePosted || imageCards.isEmpty() || !isShown()) return;
+        updatePosted = true;
+        postOnAnimation(updateThumbnails);
+    }
+
+    // Keep a row of slack above and below each viewport. Dropping the pixels
+    // preserves the measured aspect ratio so the scroll position stays stable.
+    private final Runnable updateThumbnails = this::updateThumbnailWindow;
+
+    private void updateThumbnailWindow() {
+        updatePosted = false;
+        if (!isShown()) return;
+        for (ThumbView img : imageCards.values()) {
+            LinearLayout host = splitShown && img.item.pinned ? pinList : list;
+            ScrollView viewport = (ScrollView) host.getParent();
+            if (viewport == null || viewport.getVisibility() != VISIBLE || viewport.getHeight() == 0
+                    || !img.isLaidOut()) continue;
+            img.getDrawingRect(cardBounds);
+            host.offsetDescendantRectToMyCoords(img, cardBounds);
+            int y = viewport.getScrollY() - host.getTop();
+            int extra = Math.max(img.emptyHeight, img.maxHeight);
+            img.near = cardBounds.bottom >= y - extra && cardBounds.top <= y + viewport.getHeight() + extra;
+            String id = img.item.text;
+            if (!img.near) {
+                if (thumbs.remove(id) != null) img.setImageDrawable(null);
+            } else if (img.getDrawable() == null && !img.failed && loading.size() < 2 && loading.add(id)) {
+                listener.onClipThumbnail(img.item, bitmap -> {
+                    loading.remove(id);
+                    scheduleThumbnails();
+                    ThumbView target = imageCards.get(id);
+                    if (target == null || !target.near || !isShown()) return;
+                    target.failed = bitmap == null;
+                    if (bitmap != null) {
+                        thumbs.put(id, bitmap);
+                        target.setImageBitmap(bitmap);
+                    }
+                });
+            }
+        }
     }
 
     /**
@@ -841,8 +913,13 @@ public final class ClipboardPanel extends LinearLayout {
         private final int maxHeight;
         private final int emptyHeight;
 
-        ThumbView(Context context, int maxHeight, int emptyHeight) {
+        final ClipboardHistory.Item item;
+        boolean near, failed;
+        private float ratio;
+
+        ThumbView(Context context, int maxHeight, int emptyHeight, ClipboardHistory.Item item) {
             super(context);
+            this.item = item;
             this.maxHeight = maxHeight;
             this.emptyHeight = emptyHeight;
             setScaleType(ScaleType.FIT_XY);
@@ -852,11 +929,13 @@ public final class ClipboardPanel extends LinearLayout {
         protected void onMeasure(int widthSpec, int heightSpec) {
             int avail = MeasureSpec.getSize(widthSpec);
             Drawable d = getDrawable();
-            if (d == null || d.getIntrinsicWidth() <= 0 || d.getIntrinsicHeight() <= 0 || avail <= 0) {
+            if (d != null && d.getIntrinsicWidth() > 0 && d.getIntrinsicHeight() > 0) {
+                ratio = (float) d.getIntrinsicWidth() / d.getIntrinsicHeight();
+            }
+            if (ratio <= 0 || avail <= 0) {
                 setMeasuredDimension(avail, emptyHeight);   // 읽는 동안 자리만 잡아 둔다
                 return;
             }
-            float ratio = (float) d.getIntrinsicWidth() / d.getIntrinsicHeight();
             int h = Math.max(1, Math.min(Math.round(avail / ratio), Math.min(avail, maxHeight)));
             int w = Math.max(1, Math.min(avail, Math.round(h * ratio)));
             setMeasuredDimension(w, h);
@@ -1033,10 +1112,13 @@ public final class ClipboardPanel extends LinearLayout {
     public void onVisibilityAggregated(boolean isVisible) {
         super.onVisibilityAggregated(isVisible);
         if (!isVisible) dismissDialog();
+        else scheduleThumbnails();
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        removeCallbacks(updateThumbnails);
+        updatePosted = false;
         super.onDetachedFromWindow();
         dismissDialog();
         if (lastTouch != null) {

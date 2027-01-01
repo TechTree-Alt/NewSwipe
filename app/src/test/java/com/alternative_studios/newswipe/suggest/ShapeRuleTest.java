@@ -147,4 +147,20 @@ public class ShapeRuleTest {
         assertEquals("사람은", ks.correct("사름은", null, KoreanSuggest.FIELD_NORMAL, null, null));
         assertNull(ks.correct("느림이", null, KoreanSuggest.FIELD_NORMAL, null, null));   // 흔한 명사형은 명사로도 쓴다
     }
+
+    @Test
+    public void distinctAndRepeatedTransitionsSurviveCounterGrowth() throws Exception {
+        String[][] words = new String[192][2];
+        for (int i = 0; i < words.length; i++) {
+            words[i][0] = "가" + (char) ('나' + i) + "다라";
+            words[i][1] = "100";
+        }
+        SyllableModel model = new SyllableModel(KoreanSuggestTest.buildDict(words));
+        for (int i = 0; i < words.length; i++) {
+            assertEquals(1, model.pairCount('가', (char) ('나' + i)));
+            assertEquals(1, model.pairCount((char) ('나' + i), '다'));
+        }
+        assertEquals(words.length, model.pairCount('다', '라'));
+        assertEquals(words.length, model.pairCount('라', (char) 0));
+    }
 }

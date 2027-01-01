@@ -540,8 +540,9 @@ final class KoreanSuggest {
                 float[] cost = new float[FUZZY_N];
                 int n = dict.fuzzyPrefix(word, typo, FUZZY_MAX, scoreFor(FUZZY_MIN_FREQ), FUZZY_N, ids, cost);
                 for (int i = 0; i < n; i++) {
-                    if (pool.containsKey(dict.word(ids[i]))) continue;
-                    add(pool, cx, dict.word(ids[i]), ids[i], Math.exp(-FUZZY_PENALTY * cost[i]));
+                    String candidate = dict.word(ids[i]);
+                    if (pool.containsKey(candidate)) continue;
+                    add(pool, cx, candidate, ids[i], Math.exp(-FUZZY_PENALTY * cost[i]));
                 }
             }
             cx.tag(pool, SRC_TYPO);
@@ -683,7 +684,8 @@ final class KoreanSuggest {
                         int id = next.word(i);
                         if (id >= rg[2 * r + 1]) break;
                         if (next.prob(i) < SPLIT_MIN_P) continue;
-                        putSplit(pool, head + dict.word(id), ph * ch.score(dict.word(id), id) * SPLIT_FACTOR);
+                        String suffix = dict.word(id);
+                        putSplit(pool, head + suffix, ph * ch.score(suffix, id) * SPLIT_FACTOR);
                     }
                 }
             }
@@ -758,16 +760,25 @@ final class KoreanSuggest {
         boolean rerank = st >= 0 && RERANK != null && RERANK[st] != null;
         if (rerank || sink != null) {
             int k = Math.min(RERANK_TOP, out.size());
-            double[][] f = new double[k][];
-            for (int i = 0; i < k; i++) f[i] = features(cx, out.get(i), all.get(i).getValue());
-            if (sink != null) sink.accept(cx, out.subList(0, k), f);
+            double[][] rows = null;
+            if (sink != null) {
+                rows = new double[k][];
+                for (int i = 0; i < k; i++) rows[i] = features(cx, out.get(i), all.get(i).getValue());
+                sink.accept(cx, out.subList(0, k), rows);
+            }
             if (rerank) {
                 double[] w = RERANK[st];
                 Integer[] order = new Integer[k];
                 double[] sc = new double[k];
+                double[] row = rows == null ? new double[NF] : null;
                 for (int i = 0; i < k; i++) {
                     order[i] = i;
-                    for (int j = 0; j < NF; j++) sc[i] += w[j] * f[i][j];
+                    if (rows != null) row = rows[i];
+                    else {
+                        Arrays.fill(row, 0);
+                        fillFeatures(cx, out.get(i), all.get(i).getValue(), row);
+                    }
+                    for (int j = 0; j < NF; j++) sc[i] += w[j] * row[j];
                 }
                 Arrays.sort(order, (a, b) -> Double.compare(sc[b], sc[a]));   // 같으면 원래 순서
                 List<String> top = new ArrayList<>(k);
@@ -816,6 +827,11 @@ final class KoreanSuggest {
      */
     double[] features(Context cx, String w, double score) {
         double[] f = new double[NF];
+        fillFeatures(cx, w, score, f);
+        return f;
+    }
+
+    private void fillFeatures(Context cx, String w, double score, double[] f) {
         int id = dict.indexOf(w);
         boolean inDict = id >= 0;
         f[0] = Math.log(Math.max(score, FLOOR));
@@ -854,7 +870,6 @@ final class KoreanSuggest {
         f[19] = w.length();
         f[20] = f[7] > 0 ? 1 : 0;
         f[21] = f[8] > 0 ? 1 : 0;
-        return f;
     }
 
     /** 자판에서 칠 키 수 (글자마다 초성·중성 + 받침, 자모 하나는 한 키). */
