@@ -1084,7 +1084,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      *    탐색 방법(제스처인지)을 견주어, 다르면 키보드 창 인셋의 내비게이션 바 높이 대신 창 관리자 값을 쓴다.
      *    키보드 창이 직접 정하는 키보드 내비게이션 바(captionBar)는 그대로 쓰고, 옛 인셋으로 높이를 정한
      *    NavigationBarFrame은 이때 보지 않는다. 높이를 바꾸면 창 크기가 바뀌어 키보드 창도 새 인셋을 받아 다시 맞는다.
-     * 6) 탐색 방법은 같아도 하단 바가 숨어 있던 때의 옛 값(0)이 남아 키가 하단 바에 가려질 때가 있다 (#250). 받은 값이 0인데
+     * 6) 탐색 방법은 같아도 하단 바가 숨어 있던 때(화면을 돌려 하단 바를 다시 그리는 동안 등)의 옛 값(0)이 남아
+     *    키가 하단 바에 가려질 때가 있다 (#250). 받은 값이 0인데
      *    버튼 탐색의 하단 바가 창을 실제로 덮고 있을 때만 덮인 만큼 띄운다 (BottomInset). 5)처럼 새 인셋이 오면 그 값으로 돌아간다.
      * 옆쪽: 버튼 탐색의 가로 모드에서 옆에 붙은 내비게이션 바는 시스템이 창을 그 안쪽에 놓아 인셋이 0이다.
      * 카메라 구멍처럼 잘린 화면(displayCutout)은 보지 않는다: 폴더블 등에서 가로 모드의 잘린 화면 인셋이 크게 와
@@ -1183,17 +1184,20 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
 
     /**
      * 제스처 탐색인지: 제스처 탐색은 화면 왼쪽·오른쪽 가장자리에 뒤로 가기 손짓 영역이 있고, 버튼 탐색에는 없다.
+     * 가로 모드에서 옆에 붙은 버튼 탐색 바도 그쪽 손짓 영역으로 함께 들어오므로, 바 자리(mandatorySystemGestures)보다 넓을 때만 센다.
      * 키보드 창에만 붙는 하단 영역과 상관없이 탐색 방법만 보여 주는 신호다.
      */
     private static boolean gestureNavigation(WindowInsets insets) {
         if (Build.VERSION.SDK_INT < 30) return false;
         android.graphics.Insets g = insets.getInsets(WindowInsets.Type.systemGestures());
-        return g.left > 0 || g.right > 0;
+        android.graphics.Insets bar = insets.getInsets(WindowInsets.Type.mandatorySystemGestures());
+        return g.left > bar.left || g.right > bar.right;
     }
 
     /**
      * 지금 바로, 그리고 잠시 뒤 몇 번 더 하단 바 자리를 다시 맞춘다. 탐색 방법·화면이 바뀐 직후에는 시스템 UI가
      * 새 하단 바를 늦게 놓아, 키보드가 올라온 뒤에야 값이 바뀌기도 한다. 키보드가 내려가면 남은 확인은 버린다.
+     * 화면을 돌리면 시스템이 하단 바를 새로 그리는 것을 길면 2초까지 기다리므로, 마지막 확인은 그 뒤에 한다 (#250).
      */
     private void recheckSystemInsets() {
         main.removeCallbacks(systemInsetsRecheck);
@@ -1201,7 +1205,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         systemInsetsRecheck.run();
     }
 
-    private static final long[] SYSTEM_INSETS_RECHECK_MS = {150, 500, 1200};
+    private static final long[] SYSTEM_INSETS_RECHECK_MS = {150, 500, 1200, 1200};   // 앞 확인부터 잰 간격
     private int systemInsetsRechecks;
     private final Runnable systemInsetsRecheck = new Runnable() {
         @Override

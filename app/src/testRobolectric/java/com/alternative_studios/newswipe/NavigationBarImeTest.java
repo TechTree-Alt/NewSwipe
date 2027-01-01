@@ -96,6 +96,27 @@ public class NavigationBarImeTest {
         assertEquals(0, root.getPaddingBottom());
     }
 
+    /** 가로 모드에서 옆에 붙은 버튼 탐색 바를 제스처 탐색으로 잘못 보지 않는지. */
+    @Test
+    public void sideButtonBarIsNotGestureNavigation() throws Exception {
+        assertFalse(gesture(insets(0, 126, 126)));   // 오른쪽 버튼 바
+        assertFalse(gesture(insets(0, 0, 0)));       // 아래쪽 버튼 바
+        assertTrue(gesture(insets(80, 80, 0)));      // 제스처: 양옆 뒤로 가기 영역
+    }
+
+    private static android.view.WindowInsets insets(int left, int right, int barRight) {
+        return new android.view.WindowInsets.Builder()
+                .setInsets(android.view.WindowInsets.Type.systemGestures(), android.graphics.Insets.of(left, 0, right, 0))
+                .setInsets(android.view.WindowInsets.Type.mandatorySystemGestures(), android.graphics.Insets.of(0, 0, barRight, 0))
+                .build();
+    }
+
+    private static boolean gesture(android.view.WindowInsets insets) throws Exception {
+        Method m = NewSwipeIME.class.getDeclaredMethod("gestureNavigation", android.view.WindowInsets.class);
+        m.setAccessible(true);
+        return (boolean) m.invoke(null, insets);
+    }
+
     private void apply() throws Exception {
         Method m = NewSwipeIME.class.getDeclaredMethod("applySystemInsets");
         m.setAccessible(true);
