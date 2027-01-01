@@ -1084,6 +1084,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
      *    탐색 방법(제스처인지)을 견주어, 다르면 키보드 창 인셋의 내비게이션 바 높이 대신 창 관리자 값을 쓴다.
      *    키보드 창이 직접 정하는 키보드 내비게이션 바(captionBar)는 그대로 쓰고, 옛 인셋으로 높이를 정한
      *    NavigationBarFrame은 이때 보지 않는다. 높이를 바꾸면 창 크기가 바뀌어 키보드 창도 새 인셋을 받아 다시 맞는다.
+     * 6) 탐색 방법은 같아도 하단 바가 숨어 있던 때의 옛 값(0)이 남아 키가 하단 바에 가려질 때가 있다 (#250). 받은 값이 0인데
+     *    버튼 탐색의 하단 바가 창을 실제로 덮고 있을 때만 덮인 만큼 띄운다 (BottomInset). 5)처럼 새 인셋이 오면 그 값으로 돌아간다.
      * 옆쪽: 버튼 탐색의 가로 모드에서 옆에 붙은 내비게이션 바는 시스템이 창을 그 안쪽에 놓아 인셋이 0이다.
      * 카메라 구멍처럼 잘린 화면(displayCutout)은 보지 않는다: 폴더블 등에서 가로 모드의 잘린 화면 인셋이 크게 와
      * 키보드 한쪽에 넓은 빈 띠가 생겼다. 원래처럼 잘린 화면은 무시한다.
@@ -1114,7 +1116,14 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         View decor = getWindow() != null && getWindow().getWindow() != null
                 ? getWindow().getWindow().peekDecorView() : null;
-        if (!stale) bottom = Math.max(bottom, imeNavBarFrameHeight(decor));
+        if (!stale) {
+            bottom = Math.max(bottom, imeNavBarFrameHeight(decor));
+            if (bottom == 0 && serverNavBottom > 0 && decor != null) {
+                decor.getLocationOnScreen(decorLoc);
+                bottom = BottomInset.orCovered(bottom, serverNavBottom, serverGesture,
+                        decorLoc[1] + decor.getHeight(), serverScreenBottom);
+            }
+        }
         // 부모가 이미 비운 만큼 (안쪽 여백·바깥 여백)
         View child = root;
         android.view.ViewParent p = root.getParent();
@@ -1145,11 +1154,14 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
     /** 창 관리자가 마지막으로 계산해 준 내비게이션 바·작업 표시줄 높이 (-1 = 모른다, Android 9~10)와 그때의 탐색 방법. */
     private int serverNavBottom = -1;
     private boolean serverGesture;
+    /** 그때의 화면 아래 끝 (화면 좌표). serverNavBottom은 여기서부터 잰 높이다. */
+    private int serverScreenBottom;
+    private final int[] decorLoc = new int[2];
 
     /**
      * 창 관리자에게 지금의 시스템 바 상태를 새로 묻는다 (프로세스 사이 호출이라 인셋이 올 때·올라올 때 등에만 부른다).
      * 이 값은 키보드 창 기준이 아니어서(키보드 내비게이션 바·키보드 창에만 붙는 영역이 빠진다) 높이로 바로 쓰지 않고,
-     * 키보드 창 인셋이 옛 탐색 방법의 값인지 가리는 데 쓴다 (applySystemInsets 5).
+     * 키보드 창 인셋이 옛 값인지 가리는 데 쓴다 (applySystemInsets 5·6).
      */
     private void refreshServerInsets() {
         serverNavBottom = -1;
@@ -1159,7 +1171,9 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
                     ? getWindow().getWindow().getWindowManager() : null;
             if (wm == null) wm = getSystemService(android.view.WindowManager.class);
             if (wm == null) return;
-            WindowInsets w = wm.getCurrentWindowMetrics().getWindowInsets();
+            android.view.WindowMetrics metrics = wm.getCurrentWindowMetrics();
+            WindowInsets w = metrics.getWindowInsets();
+            serverScreenBottom = metrics.getBounds().bottom;
             serverNavBottom = w.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.tappableElement()).bottom;
             serverGesture = gestureNavigation(w);
         } catch (RuntimeException e) {

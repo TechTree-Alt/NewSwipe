@@ -53,4 +53,58 @@ public class NavigationBarImeTest {
         m.invoke(ime, false);
         assertFalse(window.isNavigationBarContrastEnforced());
     }
+
+    /**
+     * 키보드 창이 받은 하단 바 높이가 0인데 버튼 탐색의 하단 바가 창을 덮고 있으면 그만큼 띄운다 (#250).
+     * 창 장식이 이미 비운 만큼은 빼고, 하단 바가 사라지면 여백도 없앤다 (여백이 두 겹이 되지 않게).
+     */
+    @Test
+    public void coveredKeyboardIsRaisedOnce() throws Exception {
+        // 시스템이 주는 창 토큰이 있어야 키보드 창이 뜬다
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(ime.getWindow(), "setToken",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(android.os.IBinder.class, new android.os.Binder()));
+        ime.getWindow().show();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        android.view.View decor = window.getDecorView();
+        android.util.DisplayMetrics dm = ime.getResources().getDisplayMetrics();
+        decor.measure(android.view.View.MeasureSpec.makeMeasureSpec(dm.widthPixels, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(300, android.view.View.MeasureSpec.EXACTLY));
+        decor.layout(0, 0, dm.widthPixels, 300);
+        int[] loc = new int[2];
+        decor.getLocationOnScreen(loc);
+        assertTrue(decor.getHeight() > 0);
+        android.view.View root = (android.view.View) field("root").get(ime);
+        assertTrue("창에 붙어 있어야 한다", root.getRootWindowInsets() != null);
+        assertEquals(0, root.getPaddingBottom());
+
+        field("serverGesture").setBoolean(ime, false);
+        field("serverScreenBottom").setInt(ime, loc[1] + decor.getHeight());
+        field("serverNavBottom").setInt(ime, 48);
+        apply();
+        assertEquals(48, root.getPaddingBottom());
+        apply();
+        assertEquals(48, root.getPaddingBottom());
+
+        android.view.View parent = (android.view.View) root.getParent();
+        parent.setPadding(0, 0, 0, 48);
+        apply();
+        assertEquals(0, root.getPaddingBottom());
+        parent.setPadding(0, 0, 0, 0);
+
+        field("serverNavBottom").setInt(ime, 0);
+        apply();
+        assertEquals(0, root.getPaddingBottom());
+    }
+
+    private void apply() throws Exception {
+        Method m = NewSwipeIME.class.getDeclaredMethod("applySystemInsets");
+        m.setAccessible(true);
+        m.invoke(ime);
+    }
+
+    private static java.lang.reflect.Field field(String name) throws Exception {
+        java.lang.reflect.Field f = NewSwipeIME.class.getDeclaredField(name);
+        f.setAccessible(true);
+        return f;
+    }
 }
