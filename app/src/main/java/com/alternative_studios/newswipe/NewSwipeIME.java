@@ -487,6 +487,16 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         releaseUnusedPanels();
     };
 
+    /**
+     * 내려간 키보드 창의 그래픽 메모리를 반환한다. 그냥 두면 시스템이 다시 빨리 띄우려고 내린 뒤에도 한동안 들고 있는데, 창이
+     * 화면 전체 크기라 작지 않다. 다시 올릴 때는 시스템이 창을 보이게 하고(InputMethodService.showWindow) 새 인셋을 준다.
+     */
+    private final Runnable releaseWindow = () -> {
+        if (windowHidden && getWindow() != null) getWindow().hide();
+    };
+    /** 시스템의 내리는 움직임(최대 0.34초)이 끝난 뒤. 시스템이 스스로 반환할 때 기다리는 시간과 같다. */
+    private static final long WINDOW_RELEASE_DELAY_MS = 500;
+
     private final Runnable releaseWhileHidden = () -> {
         if (!windowHidden || isInputViewShown()) return;
         if (!prefs.memoryLog()) {
@@ -1034,6 +1044,7 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         }
         updateFloatBack();
         refreshHwToolbar();
+        main.removeCallbacks(releaseWindow);
         main.removeCallbacks(trimHiddenPanels);
         main.removeCallbacks(releaseWhileHidden);
         main.removeCallbacks(recordIdleMemory);
@@ -1069,6 +1080,8 @@ public final class NewSwipeIME extends InputMethodService implements KeyboardVie
         main.removeCallbacks(trimPanels);
         main.removeCallbacks(trimHiddenPanels);
         main.postDelayed(trimHiddenPanels, PANEL_DELAY_MS);
+        main.removeCallbacks(releaseWindow);
+        main.postDelayed(releaseWindow, WINDOW_RELEASE_DELAY_MS);
         // 진행 중인 움직임은 멈추되 모습은 그대로 둔다: 창은 이 뒤에도 시스템의 내리는 움직임으로 잠깐 더 그려지므로,
         // 여기서 카드를 되돌리면 사라졌던 카드가 다시 보이며 한 번 더 내려간다. 모습은 다음에 올라올 때 되돌린다.
         stopFloatAnimations();

@@ -24,6 +24,8 @@ import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.util.concurrent.TimeUnit;
+
 /** 키보드 창은 화면 전체이고 자판은 그 아래쪽에 붙으며, 아래 여백은 창이 받은 시스템 바 인셋 그대로인지 (#250). */
 @RunWith(RobolectricTestRunner.class)
 public class KeyboardWindowImeTest {
@@ -42,6 +44,7 @@ public class KeyboardWindowImeTest {
         ime.setInputView(ime.onCreateInputView());
         ime.updateFullscreenMode();
         ime.getWindow().show();
+        window.getDecorView().setVisibility(View.VISIBLE);   // 토큰을 받으면 시스템이 감춰 둔다
         ShadowLooper.idleMainLooper();
         area().setVisibility(View.VISIBLE);   // 시스템이 자판을 보일 때 하는 일
         layout();
@@ -145,6 +148,37 @@ public class KeyboardWindowImeTest {
         layout();
         ShadowLooper.idleMainLooper();
         layout();
+    }
+
+    /** 키보드를 내리면 움직임이 끝난 뒤 창을 숨겨 그래픽 메모리를 반환하고, 다시 올리면 새로 받은 인셋대로 놓인다. */
+    @Test
+    public void hiddenWindowIsReleased() {
+        View decor = window.getDecorView();
+        receive(BAR, 0);
+        ime.onWindowShown();
+        ime.onWindowHidden();
+        ShadowLooper.idleMainLooper(400, TimeUnit.MILLISECONDS);
+        assertEquals(View.VISIBLE, decor.getVisibility());   // 아직 내려가는 중
+        ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
+        assertEquals(View.GONE, decor.getVisibility());
+
+        ime.onWindowShown();   // 시스템이 올릴 때의 순서
+        ime.getWindow().show();
+        receive(63, 0);
+        assertEquals(View.VISIBLE, decor.getVisibility());
+        assertEquals(63, root().getPaddingBottom());
+        assertEquals(H, root().getBottom());
+    }
+
+    /** 내리자마자 다시 올리면 숨기지 않는다. */
+    @Test
+    public void quicklyReshownWindowStays() {
+        ime.onWindowShown();
+        ime.onWindowHidden();
+        ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
+        ime.onWindowShown();
+        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS);
+        assertEquals(View.VISIBLE, window.getDecorView().getVisibility());
     }
 
     private View root() {
