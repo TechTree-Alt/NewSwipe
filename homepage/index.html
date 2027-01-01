@@ -299,11 +299,6 @@ header .lang:hover{border-color:var(--sub)}
 
 /* 만드는 방식 */
 .made .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px 72px}
-.made ol{display:grid;gap:0;counter-reset:none}
-.made li{padding:20px 0;border-top:1px solid var(--line)}
-.made li:last-child{border-bottom:1px solid var(--line)}
-.made li b{display:block;font-weight:600}
-.made li span{color:var(--sub);font-size:15px}
 @media (max-width:860px){.made .wrap{grid-template-columns:1fr}}
 
 /* 받기 */
@@ -346,6 +341,7 @@ header .lang:hover{border-color:var(--sub)}
 .qs summary{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:68px;padding:12px 0;font-size:clamp(17px,1.5vw,19px);font-weight:600;cursor:pointer;list-style:none}
 .qs summary::after{content:"+";color:var(--blue);font-size:24px;font-weight:400}
 .qs [open] summary::after{content:"−"}
+.made .qs{margin-top:0}
 .qs p{max-width:42em;padding:0 48px 24px 0;color:var(--sub)}
 :is(.all,.qs) summary::-webkit-details-marker{display:none}
 
@@ -769,11 +765,20 @@ header.top:has(:focus-visible) :is(nav,.lang,.cta){opacity:1}
       <h2 id="made-h">AI 사용 고지</h2>
       <p class="lead">NewSwipe는 비전공자가 Claude Code로 만든 앱입니다. 앱의 품질을 높게 유지하기 위해, 아래와 같은 원칙을 지킵니다.</p>
     </div>
-    <ol>
-      <li><b>직접 써 본 기능만</b><span>개발자가 직접 확인하거나 써 보지 않은 기능은 넣지 않습니다. 모든 기능을 직접 사용하며 버그가 없고 사용성이 좋은지 확인합니다.</span></li>
-      <li><b>다른 기능과 잘 어울리게</b><span>기능 하나를 넣을 때도 기존 기능과 충돌이 없는지 살피고, 버그가 확실히 고쳐진 다음에 업데이트합니다.</span></li>
-      <li><b>요청이 많은 기능은 실험실부터</b><span>직접 확인하기 어려운 기능은 '실험실'에 먼저 넣어 사용자 의견을 듣고, 다듬은 뒤 정식 기능으로 출시합니다.</span></li>
-    </ol>
+    <div class="qs">
+      <details>
+        <summary>직접 써 본 기능만</summary>
+        <p>개발자가 직접 확인하거나 써 보지 않은 기능은 넣지 않습니다. 모든 기능을 직접 사용하며 버그가 없고 사용성이 좋은지 확인합니다.</p>
+      </details>
+      <details>
+        <summary>다른 기능과 잘 어울리게</summary>
+        <p>기능 하나를 넣을 때도 기존 기능과 충돌이 없는지 살피고, 버그가 확실히 고쳐진 다음에 업데이트합니다.</p>
+      </details>
+      <details>
+        <summary>요청이 많은 기능은 실험실부터</summary>
+        <p>직접 확인하기 어려운 기능은 '실험실'에 먼저 넣어 사용자 의견을 듣고, 다듬은 뒤 정식 기능으로 출시합니다.</p>
+      </details>
+    </div>
   </div>
 </section>
 
